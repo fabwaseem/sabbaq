@@ -412,7 +412,7 @@ export function agentCard(input: {
     q.timeline ? labelTimeline(q.timeline) : null,
     q.financing === "cash" ? "Cash" : q.financing === "mortgage" ? "Mortgage" : null,
     q.purpose === "live" ? "Live" : q.purpose === "invest" ? "Invest" : null,
-    `lang ${input.language}`,
+    `Language: ${input.language === "ar" ? "Arabic" : "English"}`,
   ]
     .filter(Boolean)
     .join(" · ");

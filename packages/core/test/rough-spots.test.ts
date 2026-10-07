@@ -99,7 +99,7 @@ describe("spoken budgets", () => {
     const english = turn("about 1.2 million", seeded());
     expect(english.result.state.qualification.budgetMinAed).toBe(1_080_000);
     expect(english.result.state.qualification.budgetMaxAed).toBe(1_320_000);
-    expect(formatBudgetRange(1_080_000, 1_320_000)).toBe("about AED 1.2m");
+    expect(formatBudgetRange(1_080_000, 1_320_000)).toBe("about AED\u00A01.2m");
 
     const around = extractFromText("around 1.2m AED");
     expect(around.budgetMinAed).toBe(1_080_000);
@@ -119,7 +119,7 @@ describe("spoken budgets", () => {
     expect(extractFromText("3.5M").budgetMinAed).toBe(2_800_000);
     expect(extractFromText("75k")).toMatchObject({ budgetMinAed: 60_000, budgetMaxAed: 75_000 });
     expect(extractFromText("160k/yr")).toMatchObject({ budgetMinAed: 128_000, budgetMaxAed: 160_000 });
-    expect(formatBudgetRange(1_000_000, 1_500_000)).toBe("AED 1m–1.5m");
+    expect(formatBudgetRange(1_000_000, 1_500_000)).toBe("AED\u00A01m–1.5m");
 
     const tapped = handleTurn({
       state: emptyState(),
@@ -164,7 +164,7 @@ describe("arabic listing lines and agent card", () => {
     expect(line).toContain(`${FSI}JVC${PDI}`);
     expect(line).toContain(`${FSI}Palm Vista Tower${PDI}`);
     expect(line).toContain(`${FSI}JVC-S-2-01${PDI}`);
-    expect(line).toContain(`${FSI}AED 1,150,000${PDI}`);
+    expect(line).toContain(`${FSI}AED\u00A01,150,000${PDI}`);
     expect(line.startsWith(`• ${FSI}JVC${PDI} · ${FSI}Palm Vista Tower${PDI} · ${FSI}JVC-S-2-01${PDI}`)).toBe(true);
     expect(line).not.toContain("Palm Vista Tower, JVC");
     expect(line).toContain("غرفتين نوم");
@@ -184,7 +184,7 @@ describe("arabic listing lines and agent card", () => {
     expect(marina).toBeTruthy();
     const line = formatListingLine(marina!, "ar");
     expect(line.startsWith(`• دبي مارينا · ${FSI}Marina Crest Residences${PDI} · ${FSI}MAR-S-1-06${PDI}`)).toBe(true);
-    expect(line).toContain(`${FSI}AED 1,650,000${PDI}`);
+    expect(line).toContain(`${FSI}AED\u00A01,650,000${PDI}`);
     expect(line).not.toContain("Marina Crest Residences,");
     expect(line).not.toContain(" - ");
     expect(paragraphDirection(line)).toBe("rtl");
@@ -200,7 +200,7 @@ describe("arabic listing lines and agent card", () => {
     expect(text).toContain(`و${FSI}Layla Hassan${PDI}`);
     expect(text).not.toContain(`و ${FSI}Layla Hassan${PDI}`);
     expect(text).not.toContain("وLayla");
-    expect(text).toContain(`${FSI}Palm Crest Properties${PDI}`);
+    expect(text).toContain(`${FSI}Palm Crest Properties${PDI}:`);
     const listingLines = text.split("\n").filter((line) => line.startsWith("•"));
     expect(listingLines.length).toBeGreaterThan(1);
     expect(listingLines[0]).toContain("JVC-S-2-01");
@@ -239,6 +239,8 @@ describe("arabic listing lines and agent card", () => {
     expect(leadSaidLine("للسكن")).toBeNull();
     expect(leadSaidLine("Viewing requested: tomorrow at 16:00 GST")).toBeNull();
     expect(leadSaidLine("2 bed in JVC, cash")).toBe("Lead said: 2 bed in JVC, cash");
+    expect(card.text).toContain("Language: Arabic");
+    expect(card.text).not.toContain("lang ar");
     expect(card.text.startsWith("New lead")).toBe(true);
     expect(paragraphDirection(card.text)).toBe("ltr");
   });

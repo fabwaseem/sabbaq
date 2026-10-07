@@ -34,7 +34,8 @@ function magnitude(amount: number): { n: string; scale: "m" | "k" | "n" } {
   return { n: Math.round(amount).toLocaleString("en-US"), scale: "n" };
 }
 
-const SCALE_AR = { m: " مليون درهم", k: " ألف درهم", n: " درهم" } as const;
+const NBSP = "\u00A0";
+const SCALE_AR = { m: `${NBSP}مليون درهم`, k: `${NBSP}ألف درهم`, n: `${NBSP}درهم` } as const;
 
 function arabicAmountParts(amount: number): TextPart[] {
   const { n, scale } = magnitude(amount);
@@ -72,7 +73,7 @@ export function budgetParts(min: number | null, max: number | null, locale: Loca
 
 function compactArabicAmount(amount: number): TextPart[] {
   const { n, scale } = magnitude(amount);
-  const unit = scale === "m" ? " مليون" : scale === "k" ? " ألف" : " درهم";
+  const unit = scale === "m" ? `${NBSP}مليون` : scale === "k" ? `${NBSP}ألف` : `${NBSP}درهم`;
   return [
     { text: n, dir: "ltr" },
     { text: unit },
@@ -96,7 +97,7 @@ export function budgetNeedParts(min: number | null, max: number | null, locale: 
     const a = magnitude(min);
     const b = magnitude(max);
     if (a.scale === b.scale) {
-      const unit = a.scale === "m" ? " مليون" : a.scale === "k" ? " ألف" : " درهم";
+      const unit = a.scale === "m" ? `${NBSP}مليون` : a.scale === "k" ? `${NBSP}ألف` : `${NBSP}درهم`;
       return [
         { text: `${a.n}–${b.n}`, dir: "ltr" },
         { text: unit },

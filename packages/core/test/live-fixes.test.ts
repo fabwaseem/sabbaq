@@ -29,8 +29,8 @@ describe("colloquial hundreds", () => {
     const around = extractFromText("حوالي مليون وسبعمية ألف");
     expect(around.budgetMinAed).toBe(1_530_000);
     expect(around.budgetMaxAed).toBe(1_870_000);
-    expect(formatBudgetRange(around.budgetMinAed, around.budgetMaxAed)).toBe("about AED 1.7m");
-    expect(formatBudgetRange(spoken.budgetMinAed, spoken.budgetMaxAed)).toBe("about AED 1.7m");
+    expect(formatBudgetRange(around.budgetMinAed, around.budgetMaxAed)).toBe("about AED\u00A01.7m");
+    expect(formatBudgetRange(spoken.budgetMinAed, spoken.budgetMaxAed)).toBe("about AED\u00A01.7m");
   });
 
   it("does not fold a bedroom count into ٢٠٠ ألف", () => {
@@ -40,17 +40,17 @@ describe("colloquial hundreds", () => {
     expect(spoken.area).toBe("Dubai Hills");
     expect(spoken.budgetMaxAed).toBe(220_000);
     expect(spoken.budgetMinAed).toBe(180_000);
-    expect(formatBudgetRange(spoken.budgetMinAed, spoken.budgetMaxAed)).toBe("about AED 200k");
+    expect(formatBudgetRange(spoken.budgetMinAed, spoken.budgetMaxAed)).toBe("about AED\u00A0200k");
   });
 
   it("shows the stated amount, and a range only for a real band or quote", () => {
-    expect(formatBudgetRange(1_360_000, 1_700_000)).toBe("about AED 1.7m");
-    expect(formatBudgetRange(160_000, 200_000)).toBe("about AED 200k");
-    expect(formatBudgetRange(Math.round(203_000 * 0.9), Math.round(203_000 * 1.1))).toBe("about AED 200k");
-    expect(formatBudgetRange(60_000, 75_000)).toBe("about AED 75k");
-    expect(formatBudgetRange(1_000_000, 2_000_000)).toBe("AED 1m–2m");
-    expect(formatBudgetRange(80_000, 120_000)).toBe("AED 80k–120k");
-    expect(formatBudgetRange(1_000_000, 1_500_000)).toBe("AED 1m–1.5m");
+    expect(formatBudgetRange(1_360_000, 1_700_000)).toBe("about AED\u00A01.7m");
+    expect(formatBudgetRange(160_000, 200_000)).toBe("about AED\u00A0200k");
+    expect(formatBudgetRange(Math.round(203_000 * 0.9), Math.round(203_000 * 1.1))).toBe("about AED\u00A0200k");
+    expect(formatBudgetRange(60_000, 75_000)).toBe("about AED\u00A075k");
+    expect(formatBudgetRange(1_000_000, 2_000_000)).toBe("AED\u00A01m–2m");
+    expect(formatBudgetRange(80_000, 120_000)).toBe("AED\u00A080k–120k");
+    expect(formatBudgetRange(1_000_000, 1_500_000)).toBe("AED\u00A01m–1.5m");
   });
 
   it("accepts colloquial and MSA hundreds", () => {
@@ -137,7 +137,7 @@ describe("plain rent budget", () => {
     const yearly = extractFromText("ميزانيتي ٢٠٠ ألف بالسنة");
     expect(yearly.budgetMinAed).toBe(180_000);
     expect(yearly.budgetMaxAed).toBe(220_000);
-    expect(formatBudgetRange(yearly.budgetMinAed, yearly.budgetMaxAed)).toBe("about AED 200k");
+    expect(formatBudgetRange(yearly.budgetMinAed, yearly.budgetMaxAed)).toBe("about AED\u00A0200k");
 
     const english = extractFromText("I want to rent and my budget is 200k");
     expect(english.intent).toBe("rent");
@@ -171,6 +171,8 @@ describe("agent copy", () => {
       viewingLabel: null,
       reason: "qualified",
     });
+    expect(card.text).toContain("Language: English");
+    expect(card.text).not.toContain("lang en");
     expect(card.text).toContain("1 bed");
     expect(card.text).not.toContain("1 beds");
     expect(buildSummary(one)).toContain("1 bed");
