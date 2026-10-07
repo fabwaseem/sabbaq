@@ -55,8 +55,10 @@ export function LoginForm({ brokerageName }: { brokerageName: string }) {
       <form onSubmit={submit} className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-surface shadow-lg">
         <div className="flex flex-col items-center px-8 pb-2 pt-10 text-center">
           <StackedMark />
-          <p className="mt-6 text-[28px] font-semibold leading-9 tracking-tight">{t.loginTagline}</p>
-          <p className="mt-1 text-sm text-text-muted" lang={locale === "ar" ? "en" : "ar"}>
+          <p className="mt-6 text-[28px] font-semibold leading-9 tracking-tight" dir={locale === "ar" ? "rtl" : "ltr"}>
+            {t.loginTagline}
+          </p>
+          <p className="mt-1 text-sm text-text-muted" lang={locale === "ar" ? "en" : "ar"} dir={locale === "ar" ? "ltr" : "rtl"}>
             {t.loginOther}
           </p>
           {!product ? (
@@ -72,10 +74,9 @@ export function LoginForm({ brokerageName }: { brokerageName: string }) {
           </label>
           <input id="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} className={cn(inputClass, "mt-2")} autoFocus />
           {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
-          <button type="submit" className={cn(btnPrimary, "mt-5 h-11 w-full")} disabled={busy}>
+          <button type="submit" className={cn(btnPrimary, "mt-5 h-11 w-full whitespace-nowrap")} disabled={busy}>
             {busy ? t.sending : t.openDesk}
           </button>
-          <p className="mt-4 text-xs text-text-subtle">{t.localDefault}</p>
         </div>
         <img src="/brand/sadu-band_light.svg" alt="" className="sb-theme-light h-3 w-full object-cover sb-no-flip" />
         <img src="/brand/sadu-band_dark.svg" alt="" className="sb-theme-dark h-3 w-full object-cover sb-no-flip" />

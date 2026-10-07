@@ -2,6 +2,7 @@
 
 import type { Qualification } from "@/lib/types";
 import { copy } from "@/lib/i18n";
+import { budgetLabel } from "@/lib/utils";
 import { usePrefs } from "./preferences";
 
 const TIMELINE_KEY = {
@@ -24,7 +25,7 @@ export function QualifyGrid({ q, language }: { q: Qualification; language?: stri
   const timeline = timelineKey ? t[timelineKey] : q.timeline || t.none;
   const rows: Array<[string, string, boolean]> = [
     [t.intent, intent || t.none, false],
-    [t.budget, budget(q.budgetMinAed, q.budgetMaxAed), true],
+    [t.budget, q.budgetMinAed == null && q.budgetMaxAed == null ? t.none : budgetLabel(q.budgetMinAed, q.budgetMaxAed), true],
     [t.area, q.area ?? t.none, /[A-Za-z]/.test(q.area ?? "")],
     [t.bedrooms, q.bedrooms === 0 ? t.studio : q.bedrooms != null ? String(q.bedrooms) : t.none, q.bedrooms != null],
     [t.timeline, timeline, false],
@@ -45,13 +46,3 @@ export function QualifyGrid({ q, language }: { q: Qualification; language?: stri
   );
 }
 
-function budget(min: number | null, max: number | null): string {
-  const short = (value: number) => {
-    if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M`;
-    if (value >= 1000) return `${Math.round(value / 1000)}K`;
-    return String(value);
-  };
-  if (min == null && max == null) return "—";
-  if (min != null && max != null && min !== max) return `AED ${short(min)}–${short(max)}`;
-  return `AED ${short((max ?? min) as number)}`;
-}

@@ -29,8 +29,12 @@ export function slaRank(state: SlaState): number {
 export function slaOf(lead: SlaInput): { state: SlaState; ms: number | null; mode: SlaMode } {
   if (lead.status === "lost") return { state: "paused", ms: null, mode: "still" };
   if (lead.slaAlertedAt) {
-    const over = lead.slaRemainingMs != null && lead.slaRemainingMs < 0 ? -lead.slaRemainingMs : null;
-    return { state: "breached", ms: over, mode: "up" };
+    if (lead.slaRemainingMs != null && lead.slaRemainingMs < 0) {
+      return { state: "breached", ms: -lead.slaRemainingMs, mode: "up" };
+    }
+    const alertAt = new Date(lead.slaAlertedAt).getTime();
+    const over = Number.isNaN(alertAt) ? 0 : Math.max(0, Date.now() - alertAt);
+    return { state: "breached", ms: over, mode: "still" };
   }
   if (lead.agentAckAt || lead.status === "viewing_booked") {
     return { state: "met", ms: lead.firstReplyMs, mode: "still" };
@@ -61,6 +65,29 @@ export function formatClock(ms: number | null | undefined, breached = false): st
   const seconds = total % 60;
   const body = `${minutes}:${seconds.toString().padStart(2, "0")}`;
   return negative ? `+${body}` : body;
+}
+
+/** Under a minute reads as "1.6 s". Longer values read as "1.5 min". */
+export function formatDurationShort(ms: number): { value: string; unit: "s" | "min" } {
+  const abs = Math.abs(ms);
+  if (abs < 60_000) {
+    const seconds = abs / 1000;
+    if (seconds < 0.05) return { value: "<1", unit: "s" };
+    const value = seconds < 10 ? (Math.round(seconds * 10) / 10).toFixed(1).replace(/\.0$/, "") : String(Math.round(seconds));
+    return { value, unit: "s" };
+  }
+  const minutes = abs / 60_000;
+  const value = minutes < 10 ? (Math.round(minutes * 10) / 10).toFixed(1).replace(/\.0$/, "") : String(Math.round(minutes));
+  return { value, unit: "min" };
+}
+
+/** Advance a snapshot clock. Finished durations stay put. */
+export function tickSla(sla: { ms: number | null; mode: SlaMode }, now: number, fetchedAt: number): number | null {
+  if (sla.ms == null) return null;
+  const age = Math.max(0, now - fetchedAt);
+  if (sla.mode === "up") return sla.ms + age;
+  if (sla.mode === "down") return Math.max(0, sla.ms - age);
+  return sla.ms;
 }
 
 export function formatReply(ms: number): string {

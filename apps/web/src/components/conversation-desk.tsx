@@ -1,17 +1,19 @@
 "use client";
 
 import { paragraphDirection } from "@awwal/core/bidi";
+import { formatPriceShort } from "@awwal/core";
 import { Phone, Send } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { ChatMessage, ConversationSummary, Interactive, Listing, Qualification, Settings } from "@/lib/types";
-import { agentLabel, assistantLabel, leadInitials } from "@/lib/assistant";
+import { agentLabel, assistantLabel } from "@/lib/assistant";
+import { previewText, westernDigits } from "@/lib/digits";
 import { copy, handedLine, replyAs } from "@/lib/i18n";
-import { formatClock, slaOf } from "@/lib/sla";
+import { formatClock, slaOf, tickSla } from "@/lib/sla";
 import { cn } from "@/lib/utils";
 import { usePrefs } from "./preferences";
-import { LangChip, ReplyBadge, SlaBadge, StatusBadge } from "./badges";
+import { LangChip, LeadAvatar, ReplyBadge, SlaBadge, StatusBadge } from "./badges";
 import { ChatBubble, QuickReplies, TypingDots, type BubbleRole, type Tick } from "./chat/chat-bubble";
 import { QualifyGrid } from "./qualify";
 import { Seal } from "./logo";
@@ -53,7 +55,7 @@ export function ConversationDesk({
   const t = copy(locale);
   const arabic = locale === "ar";
   const router = useRouter();
-  const { data: leads } = usePoll<ConversationSummary[]>("/api/desk/conversations", 1500);
+  const { data: leads, fetchedAt } = usePoll<ConversationSummary[]>("/api/desk/conversations", 1500);
   const { data: settings } = usePoll<Settings>("/api/desk/settings", 5000);
   const { data: listings } = usePoll<Listing[]>("/api/desk/listings", 10000);
   const selected = id ?? leads?.[0]?.id ?? null;
@@ -129,36 +131,46 @@ export function ConversationDesk({
     }
   }
 
-  const offered = listings?.find((listing) => data?.state.offeredListingRefs?.includes(listing.ref));
+  const offeredRef = data?.state.offeredListingRefs?.[0];
+  const offered = offeredRef ? listings?.find((listing) => listing.ref === offeredRef) : undefined;
+  const hasSlot = Boolean(data?.state.viewing && data.state.viewing.status !== "declined");
   const quick = latestQuick(leadMessages);
 
   return (
-    <div className="grid h-full grid-cols-1 overflow-hidden lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_320px]">
+    <div className="grid h-full grid-cols-1 overflow-hidden lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_260px]">
       <aside className="hidden overflow-auto border-e border-border bg-surface lg:block">
         {(leads ?? []).map((lead) => {
-          const preview = lead.lastMessage?.body ?? "";
+          const preview = lead.lastMessage?.body ? previewText(lead.lastMessage.body) : "";
           const dir = preview ? paragraphDirection(preview) : "ltr";
+          const rowSla = slaOf({ ...lead, slaMinutes: settings?.slaMinutes ?? 10, shadowMode: settings?.shadowMode });
           return (
             <button
               key={lead.id}
               type="button"
               onClick={() => router.push(`/leads/${lead.id}`)}
               className={cn(
-                "flex w-full gap-2.5 border-b border-border px-3.5 py-3 text-start transition duration-fast",
+                "flex w-full gap-2 border-b border-border px-3 py-2.5 text-start transition duration-fast",
                 lead.id === selected ? "bg-accent-tint" : "hover:bg-surface-sunken",
               )}
             >
-              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-sunken text-[11px] font-semibold">
-                {leadInitials(lead.leadName, lead.leadPhone)}
-              </div>
+              <LeadAvatar name={lead.leadName} size="sm" />
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <b className="truncate text-[13.5px] font-medium">{lead.leadName || lead.leadPhone}</b>
-                  <LangChip language={lead.language} />
+                <div className="flex items-center gap-1.5">
+                  {lead.leadName ? (
+                    <b className="min-w-0 flex-1 truncate text-[13px] font-medium">{lead.leadName}</b>
+                  ) : (
+                    <b className="min-w-0 flex-1 truncate text-[13px] font-medium" dir="ltr">
+                      <bdi>{lead.leadPhone}</bdi>
+                    </b>
+                  )}
+                  <SlaBadge state={rowSla.state} ms={tickSla(rowSla, now, fetchedAt)} />
                 </div>
-                <p dir={dir} lang={dir === "rtl" ? "ar" : "en"} className="truncate text-[12.5px] text-text-muted">
-                  {preview || t.none}
-                </p>
+                <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                  <LangChip language={lead.language} />
+                  <p dir={dir} className="sb-preview min-w-0 flex-1 text-[12px] text-text-muted">
+                    {preview || t.none}
+                  </p>
+                </div>
               </div>
             </button>
           );
@@ -180,32 +192,37 @@ export function ConversationDesk({
         {error ? <p className="p-6 text-sm text-danger">{t.failed}</p> : null}
         {data ? (
           <>
-            <header className="flex items-center gap-3 border-b border-border bg-surface px-5 py-3">
-              <div className="grid h-9 w-9 place-items-center rounded-full bg-surface-sunken text-xs font-semibold">
-                {leadInitials(data.leadName, data.leadPhone)}
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h2 className="truncate text-[15px] font-semibold">{data.leadName || data.leadPhone}</h2>
-                  <StatusBadge status={data.status} locale={locale} />
-                </div>
-                <p className="truncate text-[12px] text-text-muted">
-                  <span lang="en" className="sb-phone font-mono">
-                    {data.leadPhone}
+            <header className="sb-conv-header flex h-[60px] shrink-0 items-center gap-2 overflow-hidden border-b border-border bg-surface px-3">
+              <LeadAvatar name={data.leadName} />
+              <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <h2 className="min-w-0 truncate text-[15px] font-semibold leading-5" dir={data.leadName ? undefined : "ltr"}>
+                    {data.leadName ? data.leadName : <bdi>{data.leadPhone}</bdi>}
+                  </h2>
+                  <span className="shrink-0">
+                    <StatusBadge status={data.status} locale={locale} />
                   </span>
-                  {" · "}
-                  {data.language === "ar" ? t.arabic : t.english}
-                  {" · "}
-                  {data.assignedAgent?.name ?? t.unassigned}
-                </p>
+                </div>
+                <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                  {data.leadName ? (
+                    <bdi dir="ltr" className="sb-phone shrink-0 font-mono text-[12px] text-text-muted">
+                      {data.leadPhone}
+                    </bdi>
+                  ) : null}
+                  <span className="truncate text-[12px] leading-4 text-text-muted">
+                    {data.language === "ar" ? t.arabic : t.english}
+                    {" · "}
+                    {data.assignedAgent?.name ?? t.unassigned}
+                  </span>
+                </div>
               </div>
-              <div className="ms-auto flex items-center gap-2">
-                {replyMs != null ? <ReplyBadge ms={replyMs} label={t.repliedIn} large /> : null}
-                <a href={`tel:${data.leadPhone}`} className={btnSecondary}>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {replyMs != null ? <ReplyBadge ms={replyMs} label={t.repliedIn} /> : null}
+                <a href={`tel:${data.leadPhone}`} className={cn(btnSecondary, "h-8 whitespace-nowrap px-2.5 text-[13px]")}>
                   <Phone className="h-4 w-4" strokeWidth={1.75} />
                   {t.call}
                 </a>
-                <button type="button" className={btnPrimary} onClick={() => composer.current?.focus()}>
+                <button type="button" className={cn(btnPrimary, "h-8 whitespace-nowrap px-2.5 text-[13px]")} onClick={() => composer.current?.focus()}>
                   {t.takeOver}
                 </button>
               </div>
@@ -257,7 +274,7 @@ export function ConversationDesk({
               {waitingForBot ? <TypingDots label={assistant} /> : null}
             </div>
             <form
-              className="flex items-end gap-2.5 border-t border-border bg-surface px-5 py-3"
+              className="flex shrink-0 items-center gap-2 border-t border-border bg-surface px-4 py-2.5"
               onSubmit={(event) => {
                 event.preventDefault();
                 void sendReply();
@@ -275,10 +292,11 @@ export function ConversationDesk({
                   }
                 }}
                 placeholder={replyAs(agentName, locale)}
-                className={cn(inputClass, "h-auto min-h-[38px] flex-1 py-2")}
+                className={cn(inputClass, "box-border !h-10 min-h-0 flex-1 resize-none !py-[9px] !leading-5")}
               />
-              <button type="submit" className={cn(btnPrimary, "h-10 w-10 px-0")} disabled={busy || !reply.trim()} aria-label={t.send}>
+              <button type="submit" className={cn(btnPrimary, "h-10 shrink-0 whitespace-nowrap px-3")} disabled={busy || !reply.trim()}>
                 <Send className="sb-flip h-4 w-4" strokeWidth={1.75} />
+                {t.send}
               </button>
             </form>
           </>
@@ -308,16 +326,25 @@ export function ConversationDesk({
                 <p className="mt-1 text-sm font-medium">
                   {offered.bedrooms === 0 ? t.studio : `${offered.bedrooms}BR`}, {offered.building}
                 </p>
-                <p lang="en" className="sb-ltr font-mono text-[12px] text-text-muted">
-                  {offered.ref} · {offered.sizeSqft.toLocaleString("en-US")} sq ft · AED {(offered.priceAed / 1_000_000).toFixed(2)}M
+                <p lang="en" dir="ltr" className="sb-ltr font-mono text-[12px] text-text-muted">
+                  <bdi>
+                    {offered.ref} · {offered.sizeSqft.toLocaleString("en-US")} sq ft · {formatPriceShort(offered.priceAed)}
+                  </bdi>
                 </p>
               </div>
             ) : null}
-            <div className={cn("rounded-lg p-3", data.state.viewing?.status === "confirmed" ? "bg-inverse text-inverse-fg" : "border border-border")}>
+            <div
+              className={cn(
+                "rounded-lg p-3",
+                data.state.viewing?.status === "confirmed"
+                  ? "bg-[var(--sb-c-graphite)] text-[var(--sb-c-chalk)]"
+                  : "border border-border bg-surface text-text",
+              )}
+            >
               <div className="text-[12px] font-medium">{data.state.viewing?.status === "confirmed" ? t.viewingConfirmed : t.viewing}</div>
-              <p className="mt-1 text-sm">
+              <p className="mt-1 text-sm" dir={arabic ? "rtl" : "ltr"}>
                 {data.state.viewing
-                  ? `${arabic ? data.state.viewing.labelAr : data.state.viewing.labelEn}`
+                  ? westernDigits(arabic ? data.state.viewing.labelAr : data.state.viewing.labelEn)
                   : t.notRequested}
               </p>
             </div>
@@ -329,7 +356,7 @@ export function ConversationDesk({
                   dir={cardDirection(agentCard)}
                   className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md bg-surface-sunken p-2.5 font-sans text-[12px] leading-relaxed text-text"
                 >
-                  {agentCard.body}
+                  {westernDigits(agentCard.body)}
                 </pre>
               </div>
             ) : null}
@@ -337,12 +364,16 @@ export function ConversationDesk({
               <button type="button" className={btnSecondary} onClick={() => void act("ack")}>
                 {t.acknowledge}
               </button>
-              <button type="button" className={btnPrimary} onClick={() => void act("confirm")}>
-                {t.confirmViewing}
-              </button>
-              <button type="button" className={btnSecondary} onClick={() => void act("decline")}>
-                {t.decline}
-              </button>
+              {hasSlot ? (
+                <>
+                  <button type="button" className={btnPrimary} onClick={() => void act("confirm")}>
+                    {t.confirmViewing}
+                  </button>
+                  <button type="button" className={btnSecondary} onClick={() => void act("decline")}>
+                    {t.decline}
+                  </button>
+                </>
+              ) : null}
               <p className="font-mono text-[11px] text-text-muted tabular-nums">
                 {t.costLine} AED {data.cost.aed.toFixed(2)} · {data.cost.whatsappMessages} · {data.cost.inputTokens + data.cost.outputTokens}
               </p>

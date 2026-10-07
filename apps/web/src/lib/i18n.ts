@@ -107,6 +107,7 @@ const en = {
   unansweredFrom: "Unanswered goes from",
   to: "to",
   min: "min",
+  pts: "pts",
   noLeads: "No leads yet.",
   settingsTitle: "Settings",
   settingsHelp: "Rename the desk per prospect. The inbox title becomes “[name] · Leads”.",
@@ -139,11 +140,11 @@ const en = {
   agentAdded: "Agent added.",
   loginTagline: "Not one enquiry left unanswered.",
   loginOther: "ولا استفسار بلا رد.",
-  loginBody: "The demo desk for a Dubai brokerage. Password protection is enough for a Loom and a live call.",
+  loginBody: "Sign in to the brokerage lead desk.",
   password: "Password",
   openDesk: "Open the desk",
-  badPassword: "That password doesn't match DEMO_PASSWORD.",
-  localDefault: "Local default is the value of DEMO_PASSWORD, which ships as demo.",
+  badPassword: "That password is not right.",
+  localDefault: "",
   powered: "Powered by Sabbaq",
   simulatorTitle: "Two phones, one desk",
   simulatorHelp:
@@ -304,6 +305,7 @@ const ar: typeof en = {
   unansweredFrom: "بلا رد من",
   to: "إلى",
   min: "د",
+  pts: "نقطة",
   noLeads: "لا عملاء بعد.",
   settingsTitle: "الإعدادات",
   settingsHelp: "غيّر اسم المكتب لكل عميل محتمل. عنوان الصفحة يصبح «الاسم · العملاء».",
@@ -335,11 +337,11 @@ const ar: typeof en = {
   agentAdded: "تمت إضافة الوكيل.",
   loginTagline: "ولا استفسار بلا رد.",
   loginOther: "Not one enquiry left unanswered.",
-  loginBody: "مكتب العرض لوسيط في دبي. كلمة المرور تكفي لتسجيل وفيديو ومكالمة مباشرة.",
+  loginBody: "ادخل إلى مكتب العملاء.",
   password: "كلمة المرور",
   openDesk: "افتح المكتب",
-  badPassword: "كلمة المرور لا تطابق DEMO_PASSWORD.",
-  localDefault: "الافتراضي المحلي هو قيمة DEMO_PASSWORD، وتُشحن كـ demo.",
+  badPassword: "كلمة المرور غير صحيحة.",
+  localDefault: "",
   powered: "بدعم سبّاق",
   simulatorTitle: "هاتفان، مكتب واحد",
   simulatorHelp: "هاتف العميل يحدّث المكتب. هاتف الوكيل يستلم الإحالة. كلاهما على نفس المحرّك المستخدم مع واجهة واتساب.",
@@ -426,7 +428,8 @@ export function agentsLine(count: number, locale: Locale): string {
 }
 
 export function wasBefore(value: string, locale: Locale): string {
-  return locale === "ar" ? `كان ${value} قبل سبّاق` : `was ${value} before Sabbaq`;
+  const isolated = `\u2066${value}\u2069`;
+  return locale === "ar" ? `كان ${isolated} قبل سبّاق` : `was ${isolated} before Sabbaq`;
 }
 
 export function handedLine(name: string, sla: string, locale: Locale): string {
@@ -434,5 +437,6 @@ export function handedLine(name: string, sla: string, locale: Locale): string {
 }
 
 export function replyAs(name: string, locale: Locale): string {
-  return locale === "ar" ? `الرد باسم ${name}… (يتوقف المساعد أثناء الكتابة)` : `Reply as ${name}… (the assistant pauses while you type)`;
+  const isolated = `\u2066${name}\u2069`;
+  return locale === "ar" ? `الرد باسم ${isolated}…` : `Reply as ${name}…`;
 }

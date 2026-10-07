@@ -91,10 +91,10 @@ html.dark .sb-theme-dark {
 .sb-reply {
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 8px;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 5px;
   background: var(--sb-accent);
   color: var(--sb-accent-fg);
   box-shadow: var(--sb-shadow-sm);
@@ -103,19 +103,28 @@ html.dark .sb-theme-dark {
   direction: ltr;
   unicode-bidi: isolate;
   white-space: nowrap;
+  flex: none;
 }
 
 .sb-reply small {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .sb-reply b {
-  font-size: 15px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: -0.03em;
+}
+
+.sb-preview {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  unicode-bidi: isolate;
 }
 
 .sb-reply--lg {
@@ -169,24 +178,38 @@ html.dark .sb-theme-dark {
 }
 
 .phone-bezel {
-  width: 340px;
-  flex: none;
-  border-radius: 36px;
-  padding: 10px;
-  background: var(--sb-c-graphite);
-  box-shadow: var(--sb-shadow-lg);
-}
-
-.phone-bezel.lead {
-  width: 380px;
-}
-
-.phone-screen {
-  height: 680px;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  max-height: 100%;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   border-radius: 28px;
+  padding: 8px;
+  background: var(--sb-c-graphite);
+  box-shadow: var(--sb-shadow-lg);
+}
+
+/* Shell and thread titles stay one compact line. Arabic display line-heights are for marketing type. */
+.sb-app-header h1 {
+  line-height: 26px;
+  font-size: 18px;
+}
+
+.sb-conv-header h2 {
+  line-height: 20px;
+}
+
+.phone-screen {
+  height: auto;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
   background: var(--sb-chat-wallpaper);
 }
 

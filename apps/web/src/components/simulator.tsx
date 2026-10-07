@@ -42,12 +42,12 @@ interface ThreadPayload {
 
 const LINES = [
   { label: "1 · Enquiry", text: "Hi, is the 2-bed in Demo Tower, JVC still available?" },
-  { label: "3 · Arabic", text: "ميزانيتي حوالي مليون ونص" },
-  { label: "4 · Voice note", voice: true, transcript: "كاش، وخلال هذا الشهر، وللسكن" },
-  { label: "Negotiate 1.1m", text: "Can you do 1.1m?" },
-  { label: "Human", text: "Can I talk to a real person?" },
-  { label: "Off topic", text: "What's the weather in Dubai tomorrow?" },
-  { label: "Mortgage advice", text: "Which bank should I use and what interest rate can I get?" },
+  { label: "2 · Arabic", text: "ميزانيتي حوالي مليون ونص" },
+  { label: "3 · Voice note", voice: true, transcript: "كاش، وخلال هذا الشهر، وللسكن" },
+  { label: "4 · Negotiate 1.1m", text: "Can you do 1.1m?" },
+  { label: "5 · Human", text: "Can I talk to a real person?" },
+  { label: "6 · Off topic", text: "What's the weather in Dubai tomorrow?" },
+  { label: "7 · Mortgage advice", text: "Which bank should I use and what interest rate can I get?" },
 ];
 
 export function Simulator() {
@@ -143,13 +143,14 @@ export function Simulator() {
   }, [data]);
 
   const quickLabels = latestAction && !answeredAfter && latestAction.interactive ? titles(latestAction.interactive) : [];
+  const hasSlot = Boolean(data?.conversation?.state.viewing);
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-auto p-5 sm:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[24px] font-semibold tracking-tight">{t.simulatorTitle}</h1>
-          <p className="max-w-2xl text-sm text-text-muted">{t.simulatorHelp}</p>
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden p-4">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="!text-[18px] font-semibold !leading-6 tracking-tight">{t.simulatorTitle}</h1>
+          <p className="max-w-xl truncate !text-[13px] !leading-5 text-text-muted">{t.simulatorHelp}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {replyMs != null ? <ReplyBadge ms={replyMs} label={t.repliedIn} large /> : null}
@@ -184,7 +185,7 @@ export function Simulator() {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex shrink-0 flex-wrap gap-2">
         {LINES.map((line) => (
           <button
             key={line.label}
@@ -198,7 +199,7 @@ export function Simulator() {
         ))}
       </div>
 
-      <div className="flex gap-4 overflow-x-auto pb-4">
+      <div className="grid h-0 min-h-0 w-full flex-1 grid-cols-3 grid-rows-1 gap-3">
         <Phone
           wide
           title={brokerage}
@@ -297,16 +298,20 @@ export function Simulator() {
             </select>
           }
           footer={
-            <div className="grid grid-cols-3 gap-2 border-t border-border bg-surface p-2">
-              <button className={cn(btnSecondary, btnSm)} type="button" onClick={() => void agentAct("ack")}>
+            <div className={cn("grid gap-1.5 border-t border-border bg-surface p-2", hasSlot ? "grid-cols-3" : "grid-cols-1")}>
+              <button className={cn(btnSecondary, btnSm, "whitespace-nowrap px-1")} type="button" onClick={() => void agentAct("ack")}>
                 {t.acknowledge}
               </button>
-              <button className={cn(btnPrimary, btnSm)} type="button" onClick={() => void agentAct("confirm")}>
-                {t.confirmViewing}
-              </button>
-              <button className={cn(btnSecondary, btnSm, "text-danger")} type="button" onClick={() => void agentAct("decline")}>
-                {t.decline}
-              </button>
+              {hasSlot ? (
+                <>
+                  <button className={cn(btnPrimary, btnSm, "whitespace-nowrap px-1")} type="button" onClick={() => void agentAct("confirm")}>
+                    {t.confirmViewing}
+                  </button>
+                  <button className={cn(btnSecondary, btnSm, "whitespace-nowrap px-1 text-danger")} type="button" onClick={() => void agentAct("decline")}>
+                    {t.decline}
+                  </button>
+                </>
+              ) : null}
             </div>
           }
         >
@@ -327,13 +332,18 @@ export function Simulator() {
                 />
                 {message.direction === "out" && message.interactive?.kind === "buttons" && message.id === agentMessages.at(-1)?.id ? (
                   <QuickReplies
-                    labels={message.interactive.buttons.map((button) => button.title)}
+                    labels={message.interactive.buttons
+                      .filter((button) => hasSlot || (button.id !== "agent:confirm" && button.id !== "agent:decline"))
+                      .map((button) => button.title)}
                     onPick={(_label, index) => {
-                      const button = message.interactive?.kind === "buttons" ? message.interactive.buttons[index] : undefined;
+                      const buttons = message.interactive?.kind === "buttons"
+                        ? message.interactive.buttons.filter((button) => hasSlot || (button.id !== "agent:confirm" && button.id !== "agent:decline"))
+                        : [];
+                      const button = buttons[index];
                       if (!button) return;
                       if (button.id === "agent:ack") void agentAct("ack");
-                      if (button.id === "agent:confirm") void agentAct("confirm");
-                      if (button.id === "agent:decline") void agentAct("decline");
+                      if (button.id === "agent:confirm" && hasSlot) void agentAct("confirm");
+                      if (button.id === "agent:decline" && hasSlot) void agentAct("decline");
                     }}
                   />
                 ) : null}
@@ -356,10 +366,10 @@ export function Simulator() {
         </Phone>
       </div>
 
-      <div className="flex flex-wrap gap-4 font-mono text-[12px] text-text-muted tabular-nums">
-        <span lang="en" className="sb-phone">
+      <div className="flex shrink-0 flex-wrap gap-4 font-mono text-[12px] text-text-muted tabular-nums">
+        <bdi lang="en" dir="ltr" className="sb-phone">
           {phone}
-        </span>
+        </bdi>
         <span>
           {t.firstReply} {replyMs == null ? "—" : formatDuration(replyMs)}
         </span>
@@ -418,12 +428,12 @@ function Phone({
   return (
     <div className={cn("phone-bezel", wide && "lead")}>
       <div className="phone-screen">
-        <div className="flex items-center gap-2.5 border-b border-border bg-surface px-3.5 py-3">
-          <div className="grid h-9 w-9 place-items-center rounded-full bg-inverse text-[12px] font-semibold text-inverse-fg">{initials}</div>
+        <div className="flex shrink-0 items-center gap-2.5 border-b border-border bg-surface px-3.5 py-2.5">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--sb-c-graphite)] text-[12px] font-semibold text-[var(--sb-c-chalk)]">{initials}</div>
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold">{title}</div>
-            <div lang="en" className="sb-phone truncate font-mono text-[11px] text-text-muted">
-              {subtitle}
+            <div lang="en" dir="ltr" className="sb-phone truncate font-mono text-[11px] text-text-muted">
+              <bdi>{subtitle}</bdi>
             </div>
             {extra}
           </div>
@@ -431,7 +441,7 @@ function Phone({
         <div className="sb-thread min-h-0 flex-1 overflow-auto" ref={scroller}>
           {children}
         </div>
-        {footer}
+        {footer ? <div className="shrink-0">{footer}</div> : null}
       </div>
     </div>
   );

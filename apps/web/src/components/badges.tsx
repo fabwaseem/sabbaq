@@ -1,7 +1,8 @@
 "use client";
 
-import { AlertTriangle, Check, Clock, Pause } from "lucide-react";
+import { AlertTriangle, Check, Clock, Pause, User } from "lucide-react";
 import type { Locale } from "@/components/preferences";
+import { leadInitials } from "@/lib/assistant";
 import { statusText } from "@/lib/i18n";
 import { formatClock, formatReply, type SlaState } from "@/lib/sla";
 import { cn } from "@/lib/utils";
@@ -66,11 +67,26 @@ function SlaIcon({ state }: { state: SlaState }) {
 
 export function ReplyBadge({ ms, large = false, label }: { ms: number; large?: boolean; label: string }) {
   const slow = ms >= 5 * 60_000;
+  const time = formatReply(ms);
   return (
-    <span className={cn("sb-reply", large && "sb-reply--lg", slow && "sb-reply--slow")} dir="ltr">
-      <small>{label}</small>
-      <b>{formatReply(ms)}</b>
+    <span className={cn("sb-reply", large && "sb-reply--lg", slow && "sb-reply--slow")} dir="ltr" title={`${label} ${time}`}>
+      {large ? <small>{label}</small> : null}
+      <b>{time}</b>
     </span>
+  );
+}
+
+export function LeadAvatar({ name, size = "md" }: { name: string | null; size?: "sm" | "md" }) {
+  const initials = leadInitials(name);
+  return (
+    <div
+      className={cn(
+        "grid shrink-0 place-items-center rounded-full bg-surface-sunken font-semibold text-text",
+        size === "sm" ? "h-8 w-8 text-[11px]" : "h-[30px] w-[30px] text-[11px]",
+      )}
+    >
+      {initials ?? <User className="h-3.5 w-3.5 text-text-muted" strokeWidth={1.75} />}
+    </div>
   );
 }
 

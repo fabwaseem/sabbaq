@@ -163,8 +163,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
               ))}
             </nav>
           </div>
-          <header className="flex h-[60px] shrink-0 items-center gap-3.5 border-b border-border bg-bg px-4 sm:px-6">
-            <h1 className="min-w-0 truncate text-[20px] font-semibold leading-[26px] tracking-[-0.01em]">
+          <header className="sb-app-header flex h-[60px] shrink-0 items-center gap-2 border-b border-border bg-bg px-4 sm:px-5">
+            <h1 className="shrink-0 whitespace-nowrap text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">
               {name ? (
                 <>
                   <span lang={/[A-Za-z]/.test(name) ? "en" : undefined}>{name}</span>{" "}
@@ -175,8 +175,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
               )}
             </h1>
             <div className="flex-1" />
-            <label className="hidden h-9 w-[320px] items-center gap-2 rounded-md border border-border-strong bg-surface px-3 text-text-subtle xl:flex">
-              <Search className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            <label className="hidden h-9 min-w-0 max-w-[200px] flex-1 items-center gap-2 rounded-md border border-border-strong bg-surface px-2.5 text-text-subtle xl:flex">
+              <Search className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
               <input
                 id="desk-search"
                 value={q}
@@ -185,11 +185,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   if (path !== "/") router.push(tab ? `/?tab=${tab}` : "/");
                 }}
                 placeholder={t.search}
-                className="w-full bg-transparent text-[13px] text-text outline-none placeholder:text-text-subtle"
+                className="w-full min-w-0 bg-transparent text-[13px] text-text outline-none placeholder:text-text-subtle"
               />
-              <kbd className="ms-auto rounded border border-border px-1 font-mono text-[10.5px] text-text-muted">⌘K</kbd>
+              <kbd className="ms-auto hidden shrink-0 rounded border border-border px-1 font-mono text-[10.5px] text-text-muted 2xl:inline">⌘K</kbd>
             </label>
-            <div className="flex items-center rounded-md border border-border p-0.5 text-[12px] font-medium">
+            <div className="flex shrink-0 items-center rounded-md border border-border p-0.5 text-[12px] font-medium">
               <button type="button" onClick={() => setLocale("en")} className={cn("rounded px-1.5 py-0.5", locale === "en" && "bg-surface-sunken")} lang="en">
                 EN
               </button>
@@ -197,17 +197,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 ع
               </button>
             </div>
-            <button type="button" onClick={toggleTheme} className={btnGhost + " h-9 w-9 px-0"} aria-label={theme === "dark" ? "light" : "dark"}>
+            <button type="button" onClick={toggleTheme} className={btnGhost + " h-9 w-9 shrink-0 px-0"} aria-label={theme === "dark" ? "light" : "dark"}>
               {theme === "dark" ? <Sun className="h-4 w-4" strokeWidth={1.75} /> : <Moon className="h-4 w-4" strokeWidth={1.75} />}
             </button>
-            <button type="button" onClick={() => void toggleShadow()} className="flex items-center gap-2 text-[13px] text-text-muted">
-              <span className={cn("relative h-[18px] w-8 rounded-full transition duration-fast", settings?.shadowMode ? "bg-accent" : "bg-border-strong")}>
+            <button type="button" onClick={() => void toggleShadow()} className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-text-muted">
+              <span className={cn("relative h-[18px] w-8 shrink-0 rounded-full transition duration-fast", settings?.shadowMode ? "bg-accent" : "bg-border-strong")}>
                 <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-surface transition duration-fast", settings?.shadowMode ? "start-4" : "start-0.5")} />
               </span>
               <span className="hidden md:inline">{t.shadow}</span>
             </button>
             {path === "/" ? (
-              <Link href="/simulator" className={btnPrimary}>
+              <Link href="/simulator" className={cn(btnPrimary, "shrink-0 whitespace-nowrap px-3")}>
                 <Plus className="h-4 w-4" strokeWidth={1.75} />
                 {t.newLead}
               </Link>

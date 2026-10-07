@@ -407,6 +407,7 @@ function pushHandoff(
       ]
         .filter((line) => line != null)
         .join("\n"),
+      Boolean(state.viewing && state.viewing.status !== "declined"),
     ),
   );
 }

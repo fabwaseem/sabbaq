@@ -8,12 +8,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { usePoll } from "@/lib/use-poll";
 import type { ConversationSummary, Qualification } from "@/lib/types";
 import { copy, wasBefore } from "@/lib/i18n";
-import { formatClock, slaOf, slaRank } from "@/lib/sla";
-import { cn } from "@/lib/utils";
-import { leadInitials } from "@/lib/assistant";
+import { formatDurationShort, slaOf, slaRank, tickSla } from "@/lib/sla";
+import { budgetLabel, cn } from "@/lib/utils";
+import { previewText } from "@/lib/digits";
 import { usePrefs } from "./preferences";
 import { useDeskQuery } from "./shell";
-import { LangChip, ReplyBadge, SlaBadge, SourceChip, StatusBadge } from "./badges";
+import { LangChip, LeadAvatar, ReplyBadge, SlaBadge, SourceChip, StatusBadge } from "./badges";
 import { Seal } from "./logo";
 import { btnSecondary, btnSm } from "./ui";
 
@@ -168,11 +168,20 @@ export function Inbox() {
         ) : null}
         {filtered.length > 0 ? (
           <div className="overflow-auto">
-            <table className="w-full min-w-[980px] border-collapse text-[13.5px]">
+            <table className="w-full table-fixed border-collapse text-[13px]">
+              <colgroup>
+                <col className="w-[22%]" />
+                <col className="w-[7%]" />
+                <col className="w-[20%]" />
+                <col className="w-[12%]" />
+                <col className="w-[12%]" />
+                <col className="w-[8%]" />
+                <col className="w-[19%]" />
+              </colgroup>
               <thead>
                 <tr>
                   {[t.colLead, t.colSource, t.colNeed, t.colAgent, t.colStatus, t.colSla, t.colLast].map((heading) => (
-                    <th key={heading} className="sb-label bg-surface px-4 py-2.5 text-start font-medium">
+                    <th key={heading} className="sb-label bg-surface px-3 py-2 text-start font-medium">
                       {heading}
                     </th>
                   ))}
@@ -180,46 +189,54 @@ export function Inbox() {
               </thead>
               <tbody>
                 {filtered.map(({ lead, sla }, index) => {
-                  const name = lead.leadName || lead.leadPhone;
-                  const dir = lead.lastMessage?.body ? paragraphDirection(lead.lastMessage.body) : "ltr";
+                  const preview = lead.lastMessage?.body ? previewText(lead.lastMessage.body) : "";
+                  const dir = preview ? paragraphDirection(preview) : "ltr";
                   return (
                     <tr
                       key={lead.id}
                       onClick={() => router.push(`/leads/${lead.id}`)}
-                      className={cn("cursor-pointer border-b border-border transition duration-fast", index === 0 ? "bg-accent-tint" : "hover:bg-surface-sunken")}
+                      className={cn("h-14 cursor-pointer border-b border-border transition duration-fast", index === 0 ? "bg-accent-tint" : "hover:bg-surface-sunken")}
                     >
-                      <td className={cn("px-4 py-2.5", sla.state === "breached" && "shadow-[inset_3px_0_0_var(--sb-danger)] rtl:shadow-[inset_-3px_0_0_var(--sb-danger)]")}>
+                      <td className={cn("h-14 px-3", sla.state === "breached" && "shadow-[inset_3px_0_0_var(--sb-danger)] rtl:shadow-[inset_-3px_0_0_var(--sb-danger)]")}>
                         <div className="flex items-center gap-2.5">
-                          <div className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-surface-sunken text-[11px] font-semibold">
-                            {leadInitials(lead.leadName, lead.leadPhone)}
-                          </div>
+                          <LeadAvatar name={lead.leadName} />
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <b className="truncate font-medium leading-[17px]">{name}</b>
+                            <div className="flex items-center gap-1.5">
+                              {lead.leadName ? (
+                                <b className="truncate font-medium leading-[17px]">{lead.leadName}</b>
+                              ) : (
+                                <b className="truncate font-medium leading-[17px]" dir="ltr">
+                                  <bdi>{lead.leadPhone}</bdi>
+                                </b>
+                              )}
                               {lead.firstReplyMs != null ? <ReplyBadge ms={lead.firstReplyMs} label={t.repliedIn} /> : null}
                             </div>
-                            <small lang="en" className="sb-phone font-mono text-[12px] text-text-muted">
-                              {lead.leadPhone}
-                            </small>
+                            {lead.leadName ? (
+                              <small className="block truncate text-[12px] text-text-muted" dir="ltr">
+                                <bdi className="sb-phone font-mono">{lead.leadPhone}</bdi>
+                              </small>
+                            ) : null}
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-3">
                         <SourceChip source={sourceOf(lead.channel)} />
                       </td>
-                      <td className="px-4 py-2.5 text-[13px] text-text-muted">{needLine(lead.qualification, t)}</td>
-                      <td className="px-4 py-2.5">{lead.agent?.name ?? t.none}</td>
-                      <td className="px-4 py-2.5">
+                      <td className="overflow-hidden px-3 text-[13px] text-text-muted">
+                        <span className="sb-preview block">{needLine(lead.qualification, t)}</span>
+                      </td>
+                      <td className="truncate px-3">{lead.agent?.name ?? t.none}</td>
+                      <td className="px-3">
                         <StatusBadge status={lead.status} locale={locale} />
                       </td>
-                      <td className="px-4 py-2.5">
-                        <SlaBadge state={sla.state} ms={displayMs(sla, now, fetchedAt)} />
+                      <td className="px-3">
+                        <SlaBadge state={sla.state} ms={tickSla(sla, now, fetchedAt)} />
                       </td>
-                      <td className="px-4 py-2.5">
-                        <div className="flex items-center gap-2">
+                      <td className="max-w-0 overflow-hidden px-3">
+                        <div className="flex min-w-0 items-center gap-1.5">
                           <LangChip language={lead.language} />
-                          <span dir={dir} lang={dir === "rtl" ? "ar" : "en"} className="max-w-[230px] truncate text-[13px] text-text-muted">
-                            {lead.lastMessage?.body || t.none}
+                          <span dir={dir} className="sb-preview min-w-0 flex-1 text-[13px] leading-[18px] text-text-muted">
+                            {preview || t.none}
                           </span>
                         </div>
                       </td>
@@ -233,14 +250,6 @@ export function Inbox() {
       </section>
     </div>
   );
-}
-
-function displayMs(sla: { ms: number | null; mode: "up" | "down" | "still" }, now: number, fetchedAt: number): number | null {
-  if (sla.ms == null) return null;
-  const age = Math.max(0, now - fetchedAt);
-  if (sla.mode === "up") return sla.ms + age;
-  if (sla.mode === "down") return Math.max(0, sla.ms - age);
-  return sla.ms;
 }
 
 function needsAgent(lead: ConversationSummary): boolean {
@@ -257,16 +266,13 @@ function sourceOf(channel: string): string {
 function needLine(q: Qualification, t: ReturnType<typeof copy>): string {
   const intent = q.purpose === "invest" && q.intent !== "rent" ? t.invest : q.intent === "buy" ? t.buy : q.intent === "rent" ? t.rent : null;
   const beds = q.bedrooms === 0 ? t.studio : q.bedrooms != null ? `${q.bedrooms}BR` : null;
-  const budget = moneyCompact(q.budgetMaxAed ?? q.budgetMinAed);
-  const parts = [intent, beds, q.area, budget].filter(Boolean);
+  const budget = q.budgetMinAed == null && q.budgetMaxAed == null ? null : isolate(budgetLabel(q.budgetMinAed, q.budgetMaxAed));
+  const parts = [intent, beds ? isolate(beds) : null, q.area ? isolate(q.area) : null, budget].filter(Boolean);
   return parts.length ? parts.join(" · ") : "—";
 }
 
-function moneyCompact(value: number | null): string | null {
-  if (value == null) return null;
-  if (value >= 1_000_000) return `AED ${(value / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M`;
-  if (value >= 1000) return `AED ${Math.round(value / 1000)}K`;
-  return `AED ${value}`;
+function isolate(value: string): string {
+  return `\u2066${value}\u2069`;
 }
 
 function KpiRow({
@@ -282,20 +288,26 @@ function KpiRow({
 }) {
   const afterMs = metrics?.after.medianFirstReplyMs ?? null;
   const beforeMs = metrics ? metrics.before.medianMinutes * 60_000 : null;
+  const after = afterMs == null ? null : formatDurationShort(afterMs);
+  const before = beforeMs == null ? null : formatDurationShort(beforeMs);
   const deltaMin = afterMs != null && beforeMs != null ? Math.round((beforeMs - afterMs) / 60_000) : null;
   const answered = metrics?.after.answeredUnderFiveMinPct ?? null;
   const answeredDelta = metrics ? Math.round(metrics.after.answeredUnderFiveMinPct - (100 - metrics.before.unansweredPct)) : null;
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
       <article className="relative overflow-hidden rounded-lg border border-inverse bg-inverse p-4 text-inverse-fg">
-        <div className="sb-label text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">{t.median}</div>
-        <div className="mt-1 font-sans text-[30px] font-semibold leading-[34px] tracking-tight tabular-nums" dir="ltr">
-          {afterMs == null ? "—" : formatClock(afterMs)}
-          <small className="ms-1 text-[15px] font-medium text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">{t.min}</small>
+        <div className="sb-label pe-20 leading-4 text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">{t.median}</div>
+        <div className="mt-1 font-mono text-[30px] font-semibold leading-[34px] tracking-tight tabular-nums" dir="ltr">
+          {after ? after.value : "—"}
+          {after ? (
+            <small className="ms-1 font-sans text-[15px] font-medium text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">
+              {after.unit}
+            </small>
+          ) : null}
         </div>
         <div className="mt-1.5 flex items-center gap-2 text-[12px] text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">
-          {deltaMin != null ? <Delta value={`${deltaMin > 0 ? "−" : "+"}${Math.abs(deltaMin)} ${t.min}`} up={deltaMin >= 0} /> : null}
-          <span>{beforeMs != null ? wasBefore(formatClock(beforeMs), locale) : ""}</span>
+          {deltaMin != null ? <Delta value={`${deltaMin > 0 ? "−" : "+"}${Math.abs(deltaMin)} min`} up={deltaMin >= 0} /> : null}
+          <span className="truncate">{before ? wasBefore(`${before.value} ${before.unit}`, locale) : ""}</span>
         </div>
         {beforeMs != null && afterMs != null ? <Spark from={beforeMs} to={Math.max(afterMs, 1)} className="text-sb-signal" down /> : null}
       </article>
@@ -303,12 +315,12 @@ function KpiRow({
         label={t.answered}
         value={answered == null ? "—" : `${Math.round(answered)}`}
         unit="%"
-        delta={answeredDelta == null ? null : `${answeredDelta >= 0 ? "▲" : "▼"} ${Math.abs(answeredDelta)} pts`}
+        delta={answeredDelta == null ? null : `${answeredDelta >= 0 ? "▲" : "▼"} ${Math.abs(answeredDelta)} ${t.pts}`}
         up={answeredDelta == null ? true : answeredDelta >= 0}
         hint={t.vsBefore}
         spark={answered == null ? null : { from: Math.max(0, (answered ?? 0) - (answeredDelta ?? 0)), to: answered }}
       />
-      <Kpi label={t.leads} value={metrics ? String(metrics.after.leads) : "—"} hint={channelMix || t.vsBefore} />
+      <Kpi label={t.leads} value={metrics ? String(metrics.after.leads) : "—"} hint={channelMix || t.vsBefore} hintLtr={Boolean(channelMix)} />
       <Kpi label={t.viewingsBooked} value={metrics ? String(metrics.after.viewingsBooked) : "—"} hint={t.booked} />
     </div>
   );
@@ -321,6 +333,7 @@ function Kpi({
   delta,
   up = true,
   hint,
+  hintLtr = false,
   spark,
 }: {
   label: string;
@@ -329,6 +342,7 @@ function Kpi({
   delta?: string | null;
   up?: boolean;
   hint?: string;
+  hintLtr?: boolean;
   spark?: { from: number; to: number } | null;
 }) {
   return (
@@ -340,7 +354,11 @@ function Kpi({
       </div>
       <div className="mt-1.5 flex items-center gap-2 text-[12px] text-text-muted">
         {delta ? <Delta value={delta} up={up} /> : null}
-        {hint ? <span className="truncate">{hint}</span> : null}
+        {hint ? (
+          <span className="truncate" dir={hintLtr ? "ltr" : undefined} lang={hintLtr ? "en" : undefined}>
+            {hintLtr ? <bdi>{hint}</bdi> : hint}
+          </span>
+        ) : null}
       </div>
       {spark ? <Spark from={spark.from} to={spark.to} className="text-accent" /> : null}
     </article>
@@ -349,7 +367,7 @@ function Kpi({
 
 function Delta({ value, up }: { value: string; up: boolean }) {
   return (
-    <span className={cn("rounded-[5px] px-1.5 py-0.5 font-mono text-[11.5px] font-semibold tabular-nums", up ? "bg-success-tint text-success" : "bg-danger-tint text-danger")} dir="ltr">
+    <span className={cn("shrink-0 whitespace-nowrap rounded-[5px] px-1.5 py-0.5 font-mono text-[11.5px] font-semibold tabular-nums", up ? "bg-success-tint text-success" : "bg-danger-tint text-danger")} dir="ltr">
       {value}
     </span>
   );
@@ -376,7 +394,7 @@ function Spark({ from, to, className, down = false }: { from: number; to: number
   const d = coords.map((point, index) => `${index === 0 ? "M" : "L"}${point[0].toFixed(1)} ${point[1].toFixed(1)}`).join(" ");
   const last = coords[coords.length - 1];
   return (
-    <svg viewBox="0 0 96 32" className={cn("pointer-events-none absolute end-3.5 top-3.5 h-7 w-[84px] rtl:-scale-x-100", className)} aria-hidden>
+    <svg viewBox="0 0 96 32" className={cn("pointer-events-none absolute end-3 top-3.5 h-5 w-16 rtl:-scale-x-100", className)} aria-hidden>
       <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
       <circle cx={last[0]} cy={last[1]} r="3" fill="currentColor" />
     </svg>

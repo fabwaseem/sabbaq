@@ -21,13 +21,11 @@ export function workspaceInitials(name: string): string {
   return "SB";
 }
 
-export function leadInitials(name: string | null, phone: string): string {
-  if (name) {
-    const parts = name.trim().split(/\s+/).filter(Boolean);
-    const letters = parts.map((part) => part[0]).filter((char) => /[A-Za-z\u0600-\u06FF]/.test(char));
-    if (letters.length >= 2) return (letters[0] + letters[1]).toUpperCase();
-    if (letters.length === 1) return letters[0].toUpperCase();
-  }
-  const digits = phone.replace(/\D/g, "");
-  return digits.slice(-2) || "•";
+export function leadInitials(name: string | null | undefined): string | null {
+  if (!name?.trim()) return null;
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const letters = parts.map((part) => part[0]).filter((char) => /[A-Za-z\u0600-\u06FF]/.test(char));
+  if (letters.length >= 2) return (letters[0] + letters[1]).toUpperCase();
+  if (letters.length === 1) return letters[0].toUpperCase();
+  return null;
 }

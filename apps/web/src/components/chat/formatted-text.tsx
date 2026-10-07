@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { westernDigits } from "@/lib/digits";
 
 /** Bare http(s) and www links. Customer text is rendered as React children, never as HTML. */
 const LINK = /(https?:\/\/[^\s<]+|www\.[^\s<]+)/gi;
@@ -8,7 +9,7 @@ const LINK = /(https?:\/\/[^\s<]+|www\.[^\s<]+)/gi;
  * `*bold*`, `_italic_`, and `~strike~` are the marks the phone already uses.
  */
 export function FormattedText({ text }: { text: string }) {
-  return <>{renderInline(text)}</>;
+  return <>{renderInline(westernDigits(text))}</>;
 }
 
 function renderInline(value: string): ReactNode[] {
