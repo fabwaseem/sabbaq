@@ -280,7 +280,12 @@ export class DeskService implements OnModuleInit {
     return {
       ...row,
       state,
-      summary: buildSummary(state.qualification, state.handoffReason ? `Hand-off: ${state.handoffReason}` : ""),
+      summary: [
+        buildSummary(state.qualification),
+        state.handoffReason ? `Hand-off: ${state.handoffReason}` : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
       cost: {
         usd,
         aed: usdToAed(usd),
@@ -504,7 +509,7 @@ export class DeskService implements OnModuleInit {
         agentName: row.assignedAgent?.name ?? state.agentName ?? "The agent",
         leadPhone: row.leadPhone,
         waitedMinutes: waited,
-        summary: buildSummary(state.qualification, ""),
+        summary: buildSummary(state.qualification),
       });
       await this.deliver({
         conversationId: row.id,

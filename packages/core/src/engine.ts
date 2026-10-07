@@ -2,6 +2,7 @@ import {
   agentCard,
   agentFollowUp,
   buildSummary,
+  leadSaidLine,
   guardrailReply,
   identityAnswer,
   lostReply,
@@ -358,10 +359,8 @@ function pushHandoff(
   note: string,
 ) {
   const matches = rankListings(state.qualification, args.listings, 3);
-  const summary = buildSummary(
-    state.qualification,
-    [note, args.input.voice ? "Understood from a voice note." : ""].filter(Boolean).join(" "),
-  );
+  const summary = buildSummary(state.qualification);
+  const quote = [note, args.input.voice ? "Understood from a voice note." : ""].filter(Boolean).join(" ");
   if (!state.handoffSent) {
     agent.push(
       agentCard({
@@ -370,6 +369,7 @@ function pushHandoff(
         language: state.language,
         qualification: state.qualification,
         summary,
+        leadQuote: quote,
         listings: matches.map((row) => row.listing),
         alternativeRefs: matches.filter((row) => row.alternative).map((row) => row.listing.ref),
         viewingLabel: state.viewing?.labelEn ?? null,
@@ -382,7 +382,14 @@ function pushHandoff(
   }
   agent.push(
     agentFollowUp(
-      `Update — ${args.leadPhone}\n${summary}\n${state.viewing ? `Slot: ${state.viewing.labelEn} (${state.viewing.status})` : "No slot yet."}`,
+      [
+        `Update — ${args.leadPhone}`,
+        summary,
+        leadSaidLine(quote),
+        state.viewing ? `Slot: ${state.viewing.labelEn} (${state.viewing.status})` : "No slot yet.",
+      ]
+        .filter((line) => line != null)
+        .join("\n"),
     ),
   );
 }

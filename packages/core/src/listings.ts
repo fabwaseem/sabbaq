@@ -99,16 +99,16 @@ function formatArabicListingLine(listing: Listing, alternative: boolean): string
     listing.purpose === "rent"
       ? `${isolateLtr(formatAed(listing.priceAed))} سنوياً`
       : isolateLtr(formatAed(listing.priceAed));
-  const line = [
-    isolateLtr(listing.ref),
+  const details = [
+    embedLatin(`${listing.building}, ${community}`),
     arabicBeds(listing.bedrooms),
     arabicBaths(listing.bathrooms),
     arabicFurnishing(listing.furnishing),
-    embedLatin(`${listing.building}, ${community}`),
-    price,
     `${isolateLtr(listing.sizeSqft.toLocaleString("en-US"))} قدم مربع`,
-  ].join(" · ");
-  return alternative ? `بديل · ${line}` : line;
+    price,
+  ];
+  const head = `• ${isolateLtr(listing.ref)}`;
+  return alternative ? `${head} · بديل · ${details.join(" · ")}` : `${head} · ${details.join(" · ")}`;
 }
 
 function arabicBeds(count: number): string {
@@ -157,7 +157,8 @@ export function answerFromListings(
   const rows = (filtered.length ? filtered : mentioned).slice(0, 3);
   const intro =
     language === "ar" ? "من قائمة المكتب الحالية:" : "From the current listing list:";
-  return `${intro}\n${rows.map((listing) => formatListingLine(listing, language)).join("\n")}`;
+  const lines = rows.map((listing) => formatListingLine(listing, language));
+  return `${intro}\n${lines.join(language === "ar" ? "\n\n" : "\n")}`;
 }
 
 /** A listing id such as JVC-S-9-99, not a general area or bedroom count. */

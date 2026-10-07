@@ -112,12 +112,13 @@ describe("arabic listing lines and agent card", () => {
     expect(line).toContain(`${FSI}JVC-S-2-01${PDI}`);
     expect(line).toContain(`${FSI}Demo Tower, JVC${PDI}`);
     expect(line).toContain(`${FSI}AED 1,150,000${PDI}`);
+    expect(line.startsWith(`• ${FSI}JVC-S-2-01${PDI}`)).toBe(true);
     expect(line).toContain("غرفتين نوم");
     expect(line).toContain("حمامين");
     expect(line).toContain("مفروشة");
     expect(line).toContain("قدم مربع");
     expect(line).not.toMatch(/sqft|\bbath\b|Furnished/);
-    const order = ["JVC-S-2-01", "غرفتين", "حمامين", "مفروشة", "Demo Tower, JVC", "1,150,000", "قدم مربع"];
+    const order = ["•", "JVC-S-2-01", "Demo Tower, JVC", "غرفتين", "حمامين", "مفروشة", "قدم مربع", "1,150,000"];
     const indexes = order.map((part) => line.indexOf(part));
     expect(indexes.every((index) => index >= 0)).toBe(true);
     expect([...indexes].sort((a, b) => a - b)).toEqual(indexes);
@@ -134,27 +135,41 @@ describe("arabic listing lines and agent card", () => {
     expect(text).toContain(`و ${FSI}Layla Hassan${PDI}`);
     expect(text).not.toContain("وLayla");
     expect(text).toContain(`${FSI}Palm Crest Properties${PDI}`);
+    const listingLines = text.split("\n").filter((line) => line.startsWith("•"));
+    expect(listingLines.length).toBeGreaterThan(1);
+    expect(listingLines[0]).toContain("JVC-S-2-01");
+    expect(listingLines[1]).toContain("بديل");
+    const first = text.indexOf("•");
+    const second = text.indexOf("•", first + 1);
+    expect(text.slice(first, second)).toContain("\n\n");
   });
 
   it("keeps the English hand-off card LTR with a normalized Cash value", () => {
     const qualification = emptyQualification();
     qualification.intent = "buy";
     qualification.financing = "cash";
+    qualification.purpose = "live";
     qualification.area = "JVC";
-    const summary = buildSummary(qualification, "كاش");
+    const summary = buildSummary(qualification);
     expect(summary).toContain("Cash");
+    expect(summary).toContain("to live in");
     expect(summary).not.toMatch(/\bcash\b/);
-    expect(summary).toContain(`${FSI}كاش${PDI}`);
+    expect(summary).not.toMatch(/[\u0600-\u06FF]/);
     const card = agentCard({
       brokerageName: "Palm Crest Properties",
       leadPhone: "+971551000001",
       language: "ar",
       qualification,
       summary,
+      leadQuote: "للسكن",
       listings: [jvc],
       viewingLabel: null,
       reason: "qualified",
     });
+    const summaryLine = card.text.split("\n").find((line) => line.startsWith("Summary:"));
+    expect(summaryLine).toBe(`Summary: ${summary}`);
+    expect(summaryLine).not.toMatch(/[\u0600-\u06FF]/);
+    expect(card.text).toContain(`Lead said: ${FSI}للسكن${PDI}`);
     expect(card.text.startsWith("New lead")).toBe(true);
     expect(paragraphDirection(card.text)).toBe("ltr");
   });

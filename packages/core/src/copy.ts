@@ -234,9 +234,10 @@ export function matchesMessage(
   const lines = listings.map((row) => formatListingLine(row.listing, language, row.alternative));
   const name = ar ? embedLatin(agentName) : agentName;
   const office = ar ? embedLatin(brokerageName) : brokerageName;
+  const listed = joinListingLines(language, lines);
   const body = ar
-    ? `هذه أقرب العقارات من قائمة ${office}:\n${lines.join("\n")}\n\nما أقدر أؤكد المعاينة بنفسي. اختر وقتاً و ${name} يؤكده.`
-    : `These are the closest matches from ${office}'s list:\n${lines.join("\n")}\n\nI can't confirm a viewing myself. Pick a time and ${name} will confirm it.`;
+    ? `هذه أقرب العقارات من قائمة ${office}:\n${listed}\n\nما أقدر أؤكد المعاينة بنفسي. اختر وقتاً و ${name} يؤكده.`
+    : `These are the closest matches from ${office}'s list:\n${listed}\n\nI can't confirm a viewing myself. Pick a time and ${name} will confirm it.`;
   const intro = includeIntro ? identityLine(language, brokerageName) : "";
   return {
     text: [intro, body].filter(Boolean).join("\n\n"),
@@ -317,6 +318,8 @@ export function agentCard(input: {
   alternativeRefs?: string[];
   viewingLabel: string | null;
   reason: HandoffReason;
+  /** Raw lead words. Shown on their own line, never inside Summary. */
+  leadQuote?: string | null;
 }): Outbound {
   const q = input.qualification;
   const fields = [
@@ -351,10 +354,13 @@ export function agentCard(input: {
     `Reason: ${input.reason}`,
     fields,
     `Summary: ${input.summary}`,
+    leadSaidLine(input.leadQuote),
     "Matches:",
     matchLines,
     viewing,
-  ].join("\n");
+  ]
+    .filter((line) => line != null)
+    .join("\n");
   const buttons = [{ id: "agent:ack", title: "Acknowledge" }];
   if (input.viewingLabel) {
     buttons.push(
@@ -396,7 +402,8 @@ export function managerAlert(input: {
   };
 }
 
-export function buildSummary(q: Qualification, note: string): string {
+/** English qualification only. Raw lead words belong on `leadSaidLine`. */
+export function buildSummary(q: Qualification): string {
   const bits = [
     q.intent === "buy" ? "Wants to buy" : q.intent === "rent" ? "Wants to rent" : "Intent not stated",
     q.area ? `in ${q.area}` : null,
@@ -408,9 +415,18 @@ export function buildSummary(q: Qualification, note: string): string {
   ]
     .filter(Boolean)
     .join(", ");
-  const quote = note.trim();
-  const tail = quote ? isolateQuote(quote) : "";
-  return tail ? `${bits}. ${tail}` : `${bits}.`;
+  return `${bits}.`;
+}
+
+/** The lead's own words, isolated so they cannot flip an English card. */
+export function leadSaidLine(note: string | null | undefined): string | null {
+  const quote = note?.trim();
+  if (!quote) return null;
+  return `Lead said: ${isolateQuote(quote)}`;
+}
+
+function joinListingLines(language: Language, lines: string[]): string {
+  return lines.join(language === "ar" ? "\n\n" : "\n");
 }
 
 function labelTimeline(timeline: NonNullable<Qualification["timeline"]>): string {
