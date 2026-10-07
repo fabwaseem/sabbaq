@@ -16,6 +16,9 @@ export type Financing = "cash" | "mortgage";
 
 export type Purpose = "live" | "invest";
 
+/** Optional. Unknown agents use Arabic that avoids هو and هي. */
+export type AgentGender = "female" | "male";
+
 export type Timeline = "this_month" | "1_3_months" | "3_6_months" | "browsing";
 
 export type LeadStatus =
@@ -78,6 +81,7 @@ export interface RouteAgent {
   areas: string[];
   active: boolean;
   sortOrder: number;
+  gender?: AgentGender | null;
 }
 
 export interface ButtonOpt {
@@ -126,6 +130,8 @@ export interface DeskState {
   agentName: string | null;
   routeReason: string | null;
   agentAcknowledged: boolean;
+  /** Most informative recent free-text quote. Button taps are not stored. */
+  leadQuote: string | null;
 }
 
 export interface TurnInput {
@@ -171,5 +177,6 @@ export function emptyState(language: Language = "en"): DeskState {
     agentName: null,
     routeReason: null,
     agentAcknowledged: false,
+    leadQuote: null,
   };
 }
