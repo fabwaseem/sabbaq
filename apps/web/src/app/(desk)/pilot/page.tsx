@@ -1,36 +1,46 @@
+"use client";
+
+import { copy } from "@/lib/i18n";
+import { usePrefs } from "@/components/preferences";
+import { Seal } from "@/components/logo";
+
 export default function PilotPage() {
+  const { locale } = usePrefs();
+  const t = copy(locale);
   return (
-    <article className="rounded-3xl bg-navy text-white px-8 py-10 min-h-[640px] flex flex-col justify-between">
-      <div>
-        <p className="text-xs tracking-[0.22em] uppercase text-gold">30-day pilot</p>
-        <h1 className="font-display text-6xl mt-3 leading-none">AED 990.</h1>
-        <p className="text-2xl mt-4 max-w-3xl">
-          On your own WhatsApp number. If the median first reply on leads we handle is not under 5 minutes, you get it back.
-        </p>
-      </div>
-      <div className="grid md:grid-cols-3 gap-4 mt-10">
-        <Point title="Days 1–7" body="Shadow mode. Nothing goes out until your agent taps Approve." />
-        <Point title="Days 8–30" body="Live replies, qualification, routing, and viewings an agent confirms." />
-        <Point title="Your account" body="The number, the Meta bill, and the data stay yours. No lock-in." />
-      </div>
-      <div className="mt-10 flex items-end justify-between gap-6">
-        <p className="text-sm max-w-xl text-white/80">
-          Meta charges about AED 0.0576 per reply to a UAE number after 1,000 free service messages. That is roughly AED 0.46 per lead conversation, billed by Meta, with no markup.
-        </p>
-        <div className="text-right">
-          <div className="text-xs uppercase tracking-wide text-gold">Reply</div>
-          <div className="font-display text-5xl">PILOT</div>
+    <div className="h-full overflow-auto p-5 sm:p-6">
+      <article className="flex min-h-[640px] flex-col justify-between rounded-xl bg-inverse px-8 py-10 text-inverse-fg">
+        <div>
+          <p className="sb-label text-sb-signal">{t.pilotKicker}</p>
+          <h1 className="mt-3 text-[56px] font-semibold leading-none tracking-tight">{t.pilotPrice}</h1>
+          <p className="mt-4 max-w-3xl text-2xl leading-snug">{t.pilotLead}</p>
         </div>
-      </div>
-    </article>
+        <div className="mt-10 grid gap-4 md:grid-cols-3">
+          <Point title={t.pilot1} body={t.pilot1b} />
+          <Point title={t.pilot2} body={t.pilot2b} />
+          <Point title={t.pilot3} body={t.pilot3b} />
+        </div>
+        <div className="mt-10 flex items-end justify-between gap-6">
+          <p className="max-w-xl text-sm text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_80%,transparent)]">{t.pilotFoot}</p>
+          <div className="text-end">
+            <div className="sb-label text-sb-signal">{t.replyWord}</div>
+            <div className="font-mono text-5xl font-semibold tracking-tight">PILOT</div>
+            <div className="mt-3 flex items-center justify-end gap-2 text-[11px] text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_70%,transparent)]">
+              <Seal className="h-4 w-4" />
+              <span>{t.powered}</span>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
   );
 }
 
 function Point({ title, body }: { title: string; body: string }) {
   return (
-    <div className="rounded-2xl bg-white/10 p-4">
-      <h2 className="font-display text-2xl">{title}</h2>
-      <p className="text-sm mt-2 text-white/85">{body}</p>
+    <div className="rounded-lg bg-[color:color-mix(in_oklab,var(--sb-inverse-fg)_10%,transparent)] p-4">
+      <h2 className="text-2xl font-semibold">{title}</h2>
+      <p className="mt-2 text-sm text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_85%,transparent)]">{body}</p>
     </div>
   );
 }

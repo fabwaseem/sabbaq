@@ -3,46 +3,124 @@ import { FormattedText } from "./formatted-text";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/lib/types";
 
-/**
- * One message in the inbox or on a phone.
- *
- * Adapted from Banowi's message bubble: outbound text is formatted the way
- * WhatsApp formats it, a voice note has a waveform instead of a bare file,
- * and an echo from the WhatsApp Business app is labelled as the agent's reply.
- */
-export function ChatBubble({ message, mine }: { message: ChatMessage; mine: boolean }) {
-  const voice = message.kind === "voice" || message.meta?.voice;
-  const echo = Boolean(message.meta?.echo);
-  const history = Boolean(message.meta?.history);
+export type BubbleRole = "in" | "ai" | "agent";
+export type Tick = "none" | "sent" | "delivered" | "read";
+
+export function ChatBubble({
+  message,
+  role,
+  label,
+  tick = "none",
+  draft = false,
+  notSent = "not sent",
+  earlier = "Earlier chat",
+  outside = "Outside the 24-hour window",
+  voiceLabel = "Voice note",
+}: {
+  message: ChatMessage;
+  role: BubbleRole;
+  label?: string;
+  tick?: Tick;
+  draft?: boolean;
+  notSent?: string;
+  earlier?: string;
+  outside?: string;
+  voiceLabel?: string;
+}) {
+  const voice = message.kind === "voice" || Boolean(message.meta?.voice);
+  const dir = paragraphDirection(message.body || voiceLabel);
+  const time = new Date(message.createdAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   return (
     <div
-      className={cn("bubble", mine ? "out" : "in", message.status === "draft" && "draft")}
-      dir={paragraphDirection(message.body)}
+      className={cn(
+        "sb-bubble sb-rise",
+        role === "in" && "sb-bubble--in",
+        role === "ai" && "sb-bubble--ai",
+        role === "agent" && "sb-bubble--agent",
+        (draft || message.status === "draft") && "sb-bubble--draft",
+      )}
+      dir={dir}
+      lang={dir === "rtl" ? "ar" : "en"}
     >
-      {echo ? <div className="text-[11px] font-semibold text-navy">Agent · WhatsApp Business app</div> : null}
-      {history ? <div className="text-[11px] text-slate-500">Earlier chat</div> : null}
-      {voice ? <VoicePill /> : null}
-      <div className="whitespace-pre-wrap">
-        <FormattedText text={message.body} />
-      </div>
-      {message.status === "draft" ? <div className="text-[11px] text-clay">Draft · shadow mode</div> : null}
-      {message.status === "window_closed" ? (
-        <div className="text-[11px] text-clay">Outside the 24-hour window</div>
+      {label ? <div className="sb-bubble__label">{label}</div> : null}
+      {message.meta?.history ? <div className="mb-1 text-[11px] text-text-muted">{earlier}</div> : null}
+      {voice ? <VoiceNote label={voiceLabel} /> : null}
+      {message.body ? (
+        <div className="whitespace-pre-wrap">
+          <FormattedText text={message.body} />
+        </div>
       ) : null}
-      <time>{new Date(message.createdAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</time>
+      {message.status === "window_closed" ? <div className="mt-1 text-[11px] text-accent-text">{outside}</div> : null}
+      <div className="sb-bubble__meta">
+        {draft || message.status === "draft" ? (
+          <span>{notSent}</span>
+        ) : (
+          <>
+            <time className="sb-ltr" dateTime={message.createdAt}>
+              {time}
+            </time>
+            {tick === "sent" ? <span aria-hidden>✓</span> : null}
+            {tick === "delivered" ? <span aria-hidden>✓✓</span> : null}
+            {tick === "read" ? (
+              <span className="sb-tick--read" aria-hidden>
+                ✓✓
+              </span>
+            ) : null}
+          </>
+        )}
+      </div>
     </div>
   );
 }
 
-function VoicePill() {
+function VoiceNote({ label }: { label: string }) {
+  const heights = [8, 14, 18, 10, 16, 7, 12, 15, 9, 13, 6];
   return (
-    <div className="voice-pill">
-      <div className="voice-bars" aria-hidden>
-        {[8, 14, 18, 10, 16, 7, 12, 15, 9].map((height, index) => (
-          <span key={index} style={{ height }} />
+    <div className="sb-voice sb-ltr" dir="ltr">
+      <span className="sb-no-flip grid h-7 w-7 place-items-center rounded-full bg-inverse text-inverse-fg" aria-hidden>
+        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current">
+          <path d="M8 5v14l11-7z" />
+        </svg>
+      </span>
+      <span className="bars" aria-hidden>
+        {heights.map((height, index) => (
+          <i key={index} style={{ height }} />
         ))}
+      </span>
+      <span className="font-mono text-[11px] text-chat-meta">{label}</span>
+    </div>
+  );
+}
+
+export function QuickReplies({
+  labels,
+  onPick,
+}: {
+  labels: string[];
+  onPick?: (label: string, index: number) => void;
+}) {
+  const shown = labels.slice(0, 3);
+  if (shown.length === 0) return null;
+  return (
+    <div className="sb-quick sb-rise">
+      {shown.map((label, index) => (
+        <button key={`${label}-${index}`} type="button" onClick={onPick ? () => onPick(label, index) : undefined}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function TypingDots({ label }: { label?: string }) {
+  return (
+    <div className="sb-bubble sb-bubble--ai sb-rise" aria-live="polite">
+      {label ? <div className="sb-bubble__label">{label}</div> : null}
+      <div className="sb-typing" aria-hidden>
+        <span />
+        <span />
+        <span />
       </div>
-      <span>Voice note</span>
     </div>
   );
 }

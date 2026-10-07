@@ -115,16 +115,16 @@ function questionInteractive(
     const sale = q.intent !== "rent";
     const rows = sale
       ? [
-          { id: "budget:under_1m", title: ar ? "أقل من ١ مليون" : "Under AED 1m" },
-          { id: "budget:1_2m", title: ar ? "١–٢ مليون" : "AED 1–2m" },
-          { id: "budget:2_4m", title: ar ? "٢–٤ مليون" : "AED 2–4m" },
-          { id: "budget:4m_plus", title: ar ? "أكثر من ٤ مليون" : "AED 4m+" },
+          { id: "budget:under_1m", title: ar ? "أقل من 1 مليون" : "Under AED 1m" },
+          { id: "budget:1_2m", title: ar ? "1–2 مليون" : "AED 1–2m" },
+          { id: "budget:2_4m", title: ar ? "2–4 مليون" : "AED 2–4m" },
+          { id: "budget:4m_plus", title: ar ? "أكثر من 4 مليون" : "AED 4m+" },
         ]
       : [
-          { id: "budget:under_80k", title: ar ? "أقل من ٨٠ ألف" : "Under AED 80k" },
-          { id: "budget:80_120", title: ar ? "٨٠–١٢٠ ألف" : "AED 80–120k" },
-          { id: "budget:120_180", title: ar ? "١٢٠–١٨٠ ألف" : "AED 120–180k" },
-          { id: "budget:180_plus", title: ar ? "أكثر من ١٨٠ ألف" : "AED 180k+" },
+          { id: "budget:under_80k", title: ar ? "أقل من 80 ألف" : "Under AED 80k" },
+          { id: "budget:80_120", title: ar ? "80–120 ألف" : "AED 80–120k" },
+          { id: "budget:120_180", title: ar ? "120–180 ألف" : "AED 120–180k" },
+          { id: "budget:180_plus", title: ar ? "أكثر من 180 ألف" : "AED 180k+" },
         ];
     return {
       kind: "list",
@@ -161,8 +161,8 @@ function questionInteractive(
             { id: "beds:0", title: ar ? "استوديو" : "Studio" },
             { id: "beds:1", title: ar ? "غرفة" : "1 bedroom" },
             { id: "beds:2", title: ar ? "غرفتين" : "2 bedrooms" },
-            { id: "beds:3", title: ar ? "٣ غرف" : "3 bedrooms" },
-            { id: "beds:4", title: ar ? "٤ غرف +" : "4 bedrooms +" },
+            { id: "beds:3", title: ar ? "3 غرف" : "3 bedrooms" },
+            { id: "beds:4", title: ar ? "4 غرف +" : "4 bedrooms +" },
           ],
         },
       ],
@@ -179,14 +179,14 @@ function questionInteractive(
           rows: rent
             ? [
                 { id: "timeline:month", title: ar ? "هذا الشهر" : "This month" },
-                { id: "timeline:1_3", title: ar ? "خلال ١–٣ أشهر" : "In 1–3 months" },
-                { id: "timeline:3_6", title: ar ? "خلال ٣–٦ أشهر" : "In 3–6 months" },
+                { id: "timeline:1_3", title: ar ? "خلال 1–3 أشهر" : "In 1–3 months" },
+                { id: "timeline:3_6", title: ar ? "خلال 3–6 أشهر" : "In 3–6 months" },
                 { id: "timeline:browsing", title: ar ? "موعد مرن" : "Flexible" },
               ]
             : [
                 { id: "timeline:month", title: ar ? "هذا الشهر" : "This month" },
-                { id: "timeline:1_3", title: ar ? "١–٣ أشهر" : "1–3 months" },
-                { id: "timeline:3_6", title: ar ? "٣–٦ أشهر" : "3–6 months" },
+                { id: "timeline:1_3", title: ar ? "1–3 أشهر" : "1–3 months" },
+                { id: "timeline:3_6", title: ar ? "3–6 أشهر" : "3–6 months" },
                 { id: "timeline:browsing", title: ar ? "أطّلع فقط" : "Just looking" },
               ],
         },
@@ -450,18 +450,15 @@ export function agentCard(input: {
   return { text, interactive: { kind: "buttons", buttons } };
 }
 
-export function agentFollowUp(text: string): Outbound {
-  return {
-    text,
-    interactive: {
-      kind: "buttons",
-      buttons: [
-        { id: "agent:ack", title: "Acknowledge" },
-        { id: "agent:confirm", title: "Confirm viewing" },
-        { id: "agent:decline", title: "Decline slot" },
-      ],
-    },
-  };
+export function agentFollowUp(text: string, slot = false): Outbound {
+  const buttons = [{ id: "agent:ack", title: "Acknowledge" }];
+  if (slot) {
+    buttons.push(
+      { id: "agent:confirm", title: "Confirm viewing" },
+      { id: "agent:decline", title: "Decline slot" },
+    );
+  }
+  return { text, interactive: { kind: "buttons", buttons } };
 }
 
 export function managerAlert(input: {

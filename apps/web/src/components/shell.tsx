@@ -1,24 +1,83 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { usePoll, deskSend } from "@/lib/use-poll";
-import type { Settings } from "@/lib/types";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  Calendar,
+  Flag,
+  Inbox as InboxIcon,
+  LineChart,
+  MessageCircle,
+  Moon,
+  Plus,
+  Search,
+  Settings,
+  Smartphone,
+  Sun,
+  Users,
+} from "lucide-react";
+import { deskSend, usePoll } from "@/lib/use-poll";
+import type { Agent, ConversationSummary, Settings as DeskSettings } from "@/lib/types";
+import { agentsLine, copy } from "@/lib/i18n";
+import { slaOf } from "@/lib/sla";
 import { cn } from "@/lib/utils";
+import { workspaceInitials } from "@/lib/assistant";
+import { usePrefs } from "./preferences";
+import { Lockup } from "./logo";
+import { btnGhost, btnPrimary } from "./ui";
 
-const LINKS = [
-  { href: "/", label: "Inbox" },
-  { href: "/simulator", label: "Phones" },
-  { href: "/metrics", label: "Leak report" },
-  { href: "/settings", label: "Settings" },
-  { href: "/pilot", label: "Pilot terms" },
-];
+interface QueryValue {
+  q: string;
+  setQ: (value: string) => void;
+}
+
+const QueryContext = createContext<QueryValue>({ q: "", setQ: () => {} });
+export function useDeskQuery(): QueryValue {
+  return useContext(QueryContext);
+}
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const { data: settings } = usePoll<Settings>("/api/desk/settings", 4000);
+  const search = useSearchParams();
+  const { locale, theme, setLocale, toggleTheme } = usePrefs();
+  const t = copy(locale);
+  const { data: settings } = usePoll<DeskSettings>("/api/desk/settings", 4000);
+  const { data: leads } = usePoll<ConversationSummary[]>("/api/desk/conversations", 2500);
+  const { data: agents } = usePoll<Agent[]>("/api/desk/agents", 8000);
+  const [q, setQ] = useState("");
+  const tab = search.get("tab");
+
+  const counts = useMemo(() => {
+    const rows = leads ?? [];
+    const minutes = settings?.slaMinutes ?? 10;
+    const attention = rows.filter((lead) => {
+      const state = slaOf({ ...lead, slaMinutes: minutes, shadowMode: settings?.shadowMode }).state;
+      return state === "live" || state === "at-risk" || state === "breached";
+    }).length;
+    const booked = rows.filter((lead) => lead.status === "viewing_booked" || lead.viewing?.status === "confirmed").length;
+    return { attention, total: rows.length, booked };
+  }, [leads, settings]);
+
+  const name = settings?.brokerageName?.trim() ?? "";
+  const section = sectionLabel(path, tab, t);
+  const manager = settings?.managerName?.trim() || "—";
+
+  useEffect(() => {
+    document.title = name ? `${name} · ${section} — Sabbaq` : "Sabbaq";
+  }, [name, section]);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        document.getElementById("desk-search")?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   async function toggleShadow() {
     if (!settings) return;
@@ -31,54 +90,183 @@ export function Shell({ children }: { children: React.ReactNode }) {
     router.refresh();
   }
 
-  const title = settings ? `${settings.brokerageName} Leads` : "Lead desk";
+  const links = [
+    { href: "/", id: "inbox", label: t.inbox, icon: InboxIcon, count: counts.attention, live: counts.attention > 0 },
+    { href: "/conversations", id: "conversations", label: t.conversations, icon: MessageCircle, count: counts.total, live: false },
+    { href: "/simulator", id: "simulator", label: t.simulator, icon: Smartphone, count: 0, live: false },
+    { href: "/?tab=booked", id: "viewings", label: t.viewings, icon: Calendar, count: counts.booked, live: false },
+    { href: "/settings#agents", id: "agents", label: t.agents, icon: Users, count: 0, live: false },
+    { href: "/metrics", id: "leak", label: t.leak, icon: LineChart, count: 0, live: false },
+  ];
 
-  useEffect(() => {
-    document.title = title;
-  }, [title]);
+  function active(id: string) {
+    if (id === "inbox") return path === "/" && tab !== "booked";
+    if (id === "viewings") return path === "/" && tab === "booked";
+    if (id === "conversations") return path.startsWith("/conversations") || path.startsWith("/leads");
+    if (id === "simulator") return path.startsWith("/simulator");
+    if (id === "leak") return path.startsWith("/metrics");
+    return false;
+  }
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-20 border-b border-line bg-[#f7f4ee]/90 backdrop-blur">
-        <div className="mx-auto max-w-[1400px] px-4 py-3 flex items-center gap-4">
-          <Link href="/" className="leading-none">
-            <span className="font-display text-xl text-navy">{title}</span>
+    <QueryContext.Provider value={{ q, setQ }}>
+      <div className="flex h-screen flex-col bg-bg text-text lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
+        <aside className="hidden h-screen flex-col border-e border-border bg-surface px-3.5 py-[18px] lg:flex">
+          <Link href="/" className="flex items-center px-2 pb-[18px] pt-1" aria-label="Sabbaq">
+            <Lockup />
           </Link>
-          <nav className="flex flex-wrap gap-1 ml-2">
-            {LINKS.map((link) => {
-              const active = link.href === "/" ? path === "/" : path.startsWith(link.href);
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={cn(
-                    "rounded-full px-3 py-1.5 text-sm",
-                    active ? "bg-navy text-white" : "text-ink hover:bg-white",
-                  )}
-                >
+          <div className="mb-4 flex items-center gap-2.5 rounded-md border border-border p-2.5">
+            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-inverse text-[11px] font-semibold text-inverse-fg">
+              {name ? workspaceInitials(name) : "…"}
+            </div>
+            <div className="min-w-0">
+              {name ? (
+                <b lang={/[A-Za-z]/.test(name) ? "en" : undefined} className="block truncate text-[13px] font-semibold leading-4">
+                  {name}
+                </b>
+              ) : (
+                <span className="block h-3.5 w-28 animate-pulse rounded bg-surface-sunken" />
+              )}
+              <small className="text-[11px] text-text-muted">{agentsLine(agents?.length ?? 0, locale)}</small>
+            </div>
+          </div>
+          <nav className="flex flex-col gap-0.5">
+            {links.map((link) => (
+              <NavLink key={link.id} {...link} on={active(link.id)} />
+            ))}
+          </nav>
+          <div className="sb-label mb-1.5 ms-2.5 mt-[18px]">{t.workspace}</div>
+          <nav className="flex flex-col gap-0.5">
+            <NavLink href="/settings" id="settings" label={t.settings} icon={Settings} count={0} live={false} on={path.startsWith("/settings")} />
+            <NavLink href="/pilot" id="pilot" label={t.pilot} icon={Flag} count={0} live={false} on={path.startsWith("/pilot")} />
+          </nav>
+          <div className="mt-auto flex items-center gap-2.5 border-t border-border px-2.5 pt-3">
+            <div className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface-sunken text-[12px] font-semibold">
+              {workspaceInitials(manager)}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[13px] font-medium">{manager}</div>
+              <button type="button" onClick={() => void logout()} className="text-[11.5px] text-text-muted hover:text-text">
+                {t.signOut}
+              </button>
+            </div>
+          </div>
+        </aside>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="flex items-center gap-3 border-b border-border bg-surface px-4 py-3 lg:hidden">
+            <Lockup />
+            <nav className="flex gap-1 overflow-auto">
+              {links.map((link) => (
+                <Link key={link.id} href={link.href} className={cn("shrink-0 rounded-md px-2 py-1 text-sm", active(link.id) ? "bg-surface-sunken font-medium" : "text-text-muted")}>
                   {link.label}
                 </Link>
-              );
-            })}
-          </nav>
-          <div className="ml-auto flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => void toggleShadow()}
-              className={cn(
-                "rounded-full px-3 py-1.5 text-sm border",
-                settings?.shadowMode ? "bg-gold border-gold text-ink" : "bg-white border-line text-slate-600",
-              )}
-            >
-              Shadow mode {settings?.shadowMode ? "on" : "off"}
-            </button>
-            <button type="button" onClick={() => void logout()} className="text-sm text-slate-500">
-              Sign out
-            </button>
+              ))}
+            </nav>
           </div>
+          <header className="sb-app-header flex h-[60px] shrink-0 items-center gap-2 border-b border-border bg-bg px-4 sm:px-5">
+            <h1 className="shrink-0 whitespace-nowrap text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">
+              {name ? (
+                <>
+                  <span lang={/[A-Za-z]/.test(name) ? "en" : undefined}>{name}</span>{" "}
+                  <span className="font-medium text-text-muted">· {section}</span>
+                </>
+              ) : (
+                <span className="inline-block h-5 w-56 animate-pulse rounded bg-surface-sunken align-middle" />
+              )}
+            </h1>
+            <div className="flex-1" />
+            <label className="hidden h-9 min-w-[9.5rem] max-w-[200px] flex-1 items-center gap-2 rounded-md border border-border-strong bg-surface px-2.5 text-text-subtle xl:flex">
+              <Search className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+              <input
+                id="desk-search"
+                value={q}
+                onChange={(event) => {
+                  setQ(event.target.value);
+                  if (path !== "/") router.push(tab ? `/?tab=${tab}` : "/");
+                }}
+                placeholder={t.search}
+                className="w-full min-w-0 bg-transparent text-[13px] text-text outline-none placeholder:text-text-subtle"
+              />
+              <kbd className="ms-auto hidden shrink-0 rounded border border-border px-1 font-mono text-[10.5px] text-text-muted 2xl:inline">⌘K</kbd>
+            </label>
+            <div className="flex shrink-0 items-center rounded-md border border-border p-0.5 text-[12px] font-medium">
+              <button type="button" onClick={() => setLocale("en")} className={cn("rounded px-1.5 py-0.5", locale === "en" && "bg-surface-sunken")} lang="en">
+                EN
+              </button>
+              <button type="button" onClick={() => setLocale("ar")} className={cn("rounded px-1.5 py-0.5", locale === "ar" && "bg-surface-sunken")} lang="ar">
+                ع
+              </button>
+            </div>
+            <button type="button" onClick={toggleTheme} className={btnGhost + " h-9 w-9 shrink-0 px-0"} aria-label={theme === "dark" ? "light" : "dark"}>
+              {theme === "dark" ? <Sun className="h-4 w-4" strokeWidth={1.75} /> : <Moon className="h-4 w-4" strokeWidth={1.75} />}
+            </button>
+            <button type="button" onClick={() => void toggleShadow()} className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-text-muted">
+              <span className={cn("relative h-[18px] w-8 shrink-0 rounded-full transition duration-fast", settings?.shadowMode ? "bg-accent" : "bg-border-strong")}>
+                <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-surface transition duration-fast", settings?.shadowMode ? "start-4" : "start-0.5")} />
+              </span>
+              <span className="hidden md:inline">{t.shadow}</span>
+            </button>
+            {path === "/" ? (
+              <Link href="/simulator" className={cn(btnPrimary, "shrink-0 whitespace-nowrap px-3")}>
+                <Plus className="h-4 w-4" strokeWidth={1.75} />
+                {t.newLead}
+              </Link>
+            ) : null}
+          </header>
+          <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
         </div>
-      </header>
-      <div className="mx-auto max-w-[1400px] px-4 py-5">{children}</div>
-    </div>
+      </div>
+    </QueryContext.Provider>
   );
+}
+
+function NavLink({
+  href,
+  label,
+  icon: Icon,
+  count,
+  live,
+  on,
+}: {
+  href: string;
+  id: string;
+  label: string;
+  icon: typeof InboxIcon;
+  count: number;
+  live: boolean;
+  on: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-text-muted transition duration-fast ease-standard hover:bg-surface-sunken hover:text-text",
+        on && "bg-surface-sunken font-medium text-text",
+      )}
+    >
+      {on ? <span className="absolute inset-y-2 -start-3.5 w-[3px] rounded-e-[3px] bg-accent" /> : null}
+      <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+      <span className="truncate">{label}</span>
+      {count > 0 ? (
+        <span
+          className={cn(
+            "ms-auto rounded-full px-1.5 font-mono text-[11px] tabular-nums",
+            on || live ? "bg-accent font-semibold text-accent-fg" : "bg-surface-sunken text-text-muted",
+          )}
+        >
+          {count}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+function sectionLabel(path: string, tab: string | null, t: ReturnType<typeof copy>): string {
+  if (path.startsWith("/conversations") || path.startsWith("/leads")) return t.sectionConversations;
+  if (path.startsWith("/simulator")) return t.sectionSimulator;
+  if (path.startsWith("/metrics")) return t.sectionLeak;
+  if (path.startsWith("/settings")) return t.sectionSettings;
+  if (path.startsWith("/pilot")) return t.sectionPilot;
+  if (tab === "booked") return t.viewings;
+  return t.sectionLeads;
 }

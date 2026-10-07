@@ -3,7 +3,11 @@
 import { useEffect, useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, Listing, Settings } from "@/lib/types";
+import { copy } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { useEmbeddedSignup, type EmbeddedSignupConfig } from "@/lib/use-embedded-signup";
+import { usePrefs } from "./preferences";
+import { btnDanger, btnPrimary, btnSecondary, inputClass, labelClass } from "./ui";
 
 const AREAS = ["JVC", "Dubai Marina", "Downtown", "Business Bay", "Dubai Hills"];
 
@@ -19,6 +23,8 @@ interface ConnectionStatus {
 }
 
 function WhatsAppConnect({ onNotice }: { onNotice: (text: string) => void }) {
+  const { locale } = usePrefs();
+  const t = copy(locale);
   const configPoll = usePoll<EmbeddedSignupConfig>("/api/desk/whatsapp/signup", 15000);
   const connectionPoll = usePoll<ConnectionStatus>("/api/desk/whatsapp/connection", 8000);
   const { sdkReady, launching, launch } = useEmbeddedSignup(configPoll.data ?? undefined);
@@ -37,47 +43,36 @@ function WhatsAppConnect({ onNotice }: { onNotice: (text: string) => void }) {
   }
 
   return (
-    <div className="mt-4 rounded-2xl border border-line bg-sand p-4 flex flex-col gap-2">
-      <h2 className="font-display text-xl text-navy">Connect WhatsApp</h2>
-      <p className="text-sm text-slate-600">
-        Embedded Signup v4 on the existing Tech Provider app. One brokerage, one WhatsApp Business
-        Account. The phone simulator keeps working either way and never calls Meta.
-      </p>
-      {!configPoll.data?.available ? (
-        <p className="text-sm">
-          Signup is not configured. Set <code>META_APP_ID</code> and <code>META_ES_CONFIG_ID</code>. The
-          simulator does not need them.
-        </p>
-      ) : null}
+    <div className="mt-4 flex flex-col gap-2 rounded-lg border border-border bg-bg p-4">
+      <h2 className="text-xl font-semibold">{t.connectTitle}</h2>
+      <p className="text-sm text-text-muted">{t.connectHelp}</p>
+      {!configPoll.data?.available ? <p className="text-sm">{t.signupMissing}</p> : null}
       {connection?.connected ? (
         <p className="text-sm">
-          Connected {connection.displayNumber || "number"}
+          {connection.displayNumber || "number"}
           {connection.verifiedName ? ` · ${connection.verifiedName}` : ""}
-          {connection.daysLeft != null ? ` · token ${connection.daysLeft} days left` : ""}
+          {connection.daysLeft != null ? ` · ${connection.daysLeft}d` : ""}
         </p>
       ) : (
-        <p className="text-sm">No number connected yet.</p>
+        <p className="text-sm">{t.noNumber}</p>
       )}
       {warn ? (
-        <p className="text-sm text-bad">
+        <p className="text-sm text-danger">
           {connection?.tokenStatus === "expired"
             ? "The WhatsApp token has expired. Run Embedded Signup again for this brokerage. Meta does not refresh it."
             : `This token expires ${connection?.tokenExpiresAt ? new Date(connection.tokenExpiresAt).toLocaleDateString("en-GB") : "soon"}. Re-authorise before it lapses.`}
         </p>
       ) : null}
-      <button
-        type="button"
-        disabled={!configPoll.data?.available || !sdkReady || launching}
-        onClick={() => void connect()}
-        className="self-start rounded-full bg-clay text-white px-4 py-2 text-sm disabled:opacity-50"
-      >
-        {launching ? "Opening Meta…" : connection?.connected ? "Re-authorise WhatsApp" : "Connect WhatsApp"}
+      <button type="button" disabled={!configPoll.data?.available || !sdkReady || launching} onClick={() => void connect()} className={cn(btnPrimary, "self-start")}>
+        {launching ? t.openingMeta : connection?.connected ? t.reconnect : t.connect}
       </button>
     </div>
   );
 }
 
 export function SettingsForm() {
+  const { locale } = usePrefs();
+  const t = copy(locale);
   const settingsPoll = usePoll<Settings>("/api/desk/settings", 5000);
   const agentsPoll = usePoll<Agent[]>("/api/desk/agents", 5000);
   const listingsPoll = usePoll<Listing[]>("/api/desk/listings", 8000);
@@ -91,13 +86,13 @@ export function SettingsForm() {
   async function save() {
     if (!form) return;
     await deskSend("/api/desk/settings", "PUT", form);
-    setNotice("Saved.");
+    setNotice(t.saved);
   }
 
   async function reset() {
-    if (!window.confirm("Clear every conversation and restore the sample listings and agents? The brokerage name and SLA stay.")) return;
+    if (!window.confirm(t.resetConfirm)) return;
     await deskSend("/api/desk/admin/reset", "POST");
-    setNotice("Demo reset.");
+    setNotice(t.demoReset);
   }
 
   async function importFile(file: File | null) {
@@ -107,60 +102,73 @@ export function SettingsForm() {
     setNotice(`Imported ${result.imported} listings.`);
   }
 
-  if (!form) return <p className="text-sm">Loading settings…</p>;
+  if (!form) {
+    return (
+      <div className="p-6" aria-busy="true">
+        <div className="h-8 w-40 animate-pulse rounded bg-surface-sunken" />
+        <p className="sb-label mt-4">{t.loading}</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="grid lg:grid-cols-[1fr_1fr] gap-4">
-      <section className="rounded-3xl bg-white border border-line p-5 flex flex-col gap-3">
-        <h1 className="font-display text-3xl text-navy">Settings</h1>
-        <p className="text-sm text-slate-600">Rename the desk per prospect. The inbox title becomes “[name] Leads”.</p>
-        <label className="text-sm">
-          Brokerage name
-          <input className="mt-1 w-full rounded-xl border border-line px-3 py-2" value={form.brokerageName} onChange={(event) => setForm({ ...form, brokerageName: event.target.value })} />
+    <div className="grid h-full gap-4 overflow-auto p-5 sm:p-6 lg:grid-cols-2">
+      <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5">
+        <h1 className="text-[28px] font-semibold tracking-tight">{t.settingsTitle}</h1>
+        <p className="text-sm text-text-muted">{t.settingsHelp}</p>
+        <label className={labelClass}>
+          {t.brokerageName}
+          <input className={cn(inputClass, "mt-1")} value={form.brokerageName} onChange={(event) => setForm({ ...form, brokerageName: event.target.value })} />
         </label>
-        <label className="text-sm">
-          SLA minutes (0.25 is 15 seconds)
-          <input className="mt-1 w-full rounded-xl border border-line px-3 py-2" type="number" step="0.05" value={form.slaMinutes} onChange={(event) => setForm({ ...form, slaMinutes: Number(event.target.value) })} />
+        <label className={labelClass}>
+          {t.slaMinutes}
+          <input className={cn(inputClass, "mt-1 font-mono tabular-nums")} type="number" step="0.05" value={form.slaMinutes} onChange={(event) => setForm({ ...form, slaMinutes: Number(event.target.value) })} />
         </label>
-        <label className="text-sm flex items-center gap-2">
+        <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={form.shadowMode} onChange={(event) => setForm({ ...form, shadowMode: event.target.checked })} />
-          Shadow mode — drafts wait for Approve
+          {t.shadowHelp}
         </label>
-        <label className="text-sm">
-          Manager name
-          <input className="mt-1 w-full rounded-xl border border-line px-3 py-2" value={form.managerName} onChange={(event) => setForm({ ...form, managerName: event.target.value })} />
+        <label className={labelClass}>
+          {t.managerName}
+          <input className={cn(inputClass, "mt-1")} value={form.managerName} onChange={(event) => setForm({ ...form, managerName: event.target.value })} />
         </label>
-        <label className="text-sm">
-          Manager WhatsApp
-          <input className="mt-1 w-full rounded-xl border border-line px-3 py-2" value={form.managerPhone} onChange={(event) => setForm({ ...form, managerPhone: event.target.value })} />
+        <label className={labelClass}>
+          {t.managerPhone}
+          <input className={cn(inputClass, "mt-1 font-mono")} dir="ltr" value={form.managerPhone} onChange={(event) => setForm({ ...form, managerPhone: event.target.value })} />
         </label>
         <div className="flex gap-2">
-          <button type="button" onClick={() => void save()} className="rounded-full bg-navy text-white px-4 py-2 text-sm">
-            Save
+          <button type="button" onClick={() => void save()} className={btnPrimary}>
+            {t.save}
           </button>
-          <button type="button" onClick={() => void reset()} className="rounded-full border border-bad text-bad px-4 py-2 text-sm">
-            Reset demo
+          <button type="button" onClick={() => void reset()} className={btnDanger}>
+            {t.reset}
           </button>
         </div>
-        {notice ? <p className="text-sm text-good">{notice}</p> : null}
+        {notice ? <p className="text-sm text-success">{notice}</p> : null}
         <WhatsAppConnect onNotice={setNotice} />
       </section>
-      <section className="rounded-3xl bg-white border border-line p-5">
-        <h2 className="font-display text-2xl text-navy">Agents and routing</h2>
-        <p className="text-sm text-slate-600 mb-3">Area and language first, then round-robin inside that pool.</p>
+      <section id="agents" className="rounded-lg border border-border bg-surface p-5">
+        <h2 className="text-2xl font-semibold">{t.agentsTitle}</h2>
+        <p className="mb-3 text-sm text-text-muted">{t.agentsHelp}</p>
         <div className="flex flex-col gap-3">
           {(agentsPoll.data ?? []).map((agent) => (
-            <AgentRow key={agent.id} agent={agent} onChange={() => setNotice("Agent updated.")} />
+            <AgentRow key={agent.id} agent={agent} onChange={() => setNotice(t.agentUpdated)} />
           ))}
         </div>
-        <AddAgent onAdd={() => setNotice("Agent added.")} />
-        <h2 className="font-display text-2xl text-navy mt-6">Listings</h2>
-        <p className="text-sm text-slate-600">{listingsPoll.data?.length ?? 0} fictional listings. CSV columns: ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description.</p>
-        <input className="mt-2" type="file" accept=".csv,text/csv" onChange={(event) => void importFile(event.target.files?.[0] ?? null)} />
-        <ul className="mt-3 text-sm max-h-48 overflow-auto">
+        <AddAgent onAdd={() => setNotice(t.agentAdded)} />
+        <h2 className="mt-6 text-2xl font-semibold">{t.listings}</h2>
+        <p className="text-sm text-text-muted">
+          {listingsPoll.data?.length ?? 0} · ref, title, community, building, purpose, bedrooms, bathrooms, sizeSqft, priceAed, furnishing, description.
+        </p>
+        <input className="mt-2 text-sm" type="file" accept=".csv,text/csv" onChange={(event) => void importFile(event.target.files?.[0] ?? null)} />
+        <ul className="mt-3 max-h-48 overflow-auto text-sm">
           {(listingsPoll.data ?? []).map((listing) => (
-            <li key={listing.id} className="border-b border-line py-1">
-              {listing.ref} · {listing.building} · {listing.community} · {listing.purpose} · AED {listing.priceAed.toLocaleString("en-US")}
+            <li key={listing.id} className="border-b border-border py-1">
+              <span lang="en" className="sb-ltr font-mono">
+                {listing.ref}
+              </span>{" "}
+              · {listing.building} · {listing.community} · {listing.purpose} ·{" "}
+              <span className="sb-price font-mono tabular-nums">AED {listing.priceAed.toLocaleString("en-US")}</span>
             </li>
           ))}
         </ul>
@@ -170,6 +178,8 @@ export function SettingsForm() {
 }
 
 function AgentRow({ agent, onChange }: { agent: Agent; onChange: () => void }) {
+  const { locale } = usePrefs();
+  const t = copy(locale);
   const [name, setName] = useState(agent.name);
   const [phone, setPhone] = useState(agent.phone);
   const [languages, setLanguages] = useState(agent.languages);
@@ -181,12 +191,12 @@ function AgentRow({ agent, onChange }: { agent: Agent; onChange: () => void }) {
   }
 
   return (
-    <div className="rounded-2xl border border-line p-3 text-sm">
+    <div className="rounded-lg border border-border p-3 text-sm">
       <div className="grid grid-cols-2 gap-2">
-        <input className="rounded-lg border border-line px-2 py-1" value={name} onChange={(event) => setName(event.target.value)} />
-        <input className="rounded-lg border border-line px-2 py-1" value={phone} onChange={(event) => setPhone(event.target.value)} />
+        <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} />
+        <input className={cn(inputClass, "font-mono")} dir="ltr" value={phone} onChange={(event) => setPhone(event.target.value)} />
       </div>
-      <div className="flex flex-wrap gap-2 mt-2">
+      <div className="mt-2 flex flex-wrap gap-2">
         {["en", "ar"].map((lang) => (
           <label key={lang} className="flex items-center gap-1">
             <input type="checkbox" checked={languages.includes(lang)} onChange={() => toggle(languages, lang, setLanguages)} />
@@ -201,23 +211,15 @@ function AgentRow({ agent, onChange }: { agent: Agent; onChange: () => void }) {
         ))}
         <label className="flex items-center gap-1">
           <input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} />
-          active
+          {t.active}
         </label>
       </div>
-      <div className="flex gap-2 mt-2">
-        <button
-          type="button"
-          className="rounded-full bg-navy text-white px-3 py-1 text-xs"
-          onClick={() => void deskSend(`/api/desk/agents/${agent.id}`, "PATCH", { name, phone, languages, areas, active }).then(onChange)}
-        >
-          Save agent
+      <div className="mt-2 flex gap-2">
+        <button type="button" className={cn(btnPrimary, "h-[30px] px-3 text-xs")} onClick={() => void deskSend(`/api/desk/agents/${agent.id}`, "PATCH", { name, phone, languages, areas, active }).then(onChange)}>
+          {t.saveAgent}
         </button>
-        <button
-          type="button"
-          className="rounded-full border border-line px-3 py-1 text-xs"
-          onClick={() => void deskSend(`/api/desk/agents/${agent.id}`, "DELETE").then(onChange)}
-        >
-          Remove
+        <button type="button" className={cn(btnSecondary, "h-[30px] px-3 text-xs")} onClick={() => void deskSend(`/api/desk/agents/${agent.id}`, "DELETE").then(onChange)}>
+          {t.remove}
         </button>
       </div>
     </div>
@@ -225,6 +227,8 @@ function AgentRow({ agent, onChange }: { agent: Agent; onChange: () => void }) {
 }
 
 function AddAgent({ onAdd }: { onAdd: () => void }) {
+  const { locale } = usePrefs();
+  const t = copy(locale);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("+9715");
   return (
@@ -238,10 +242,10 @@ function AddAgent({ onAdd }: { onAdd: () => void }) {
         });
       }}
     >
-      <input className="rounded-lg border border-line px-2 py-1 text-sm flex-1" placeholder="New agent" value={name} onChange={(event) => setName(event.target.value)} />
-      <input className="rounded-lg border border-line px-2 py-1 text-sm w-40" value={phone} onChange={(event) => setPhone(event.target.value)} />
-      <button className="rounded-full border border-line px-3 text-sm" type="submit">
-        Add
+      <input className={cn(inputClass, "flex-1")} placeholder={t.newAgent} value={name} onChange={(event) => setName(event.target.value)} />
+      <input className={cn(inputClass, "w-40 font-mono")} dir="ltr" value={phone} onChange={(event) => setPhone(event.target.value)} />
+      <button className={btnSecondary} type="submit">
+        {t.add}
       </button>
     </form>
   );

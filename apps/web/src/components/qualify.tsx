@@ -1,31 +1,51 @@
+"use client";
+
+import type { ReactNode } from "react";
 import type { Qualification } from "@/lib/types";
-import { budgetLabel } from "@/lib/utils";
+import { areaParts, bedroomParts, budgetParts, TextParts } from "@/lib/display";
+import { copy } from "@/lib/i18n";
+import { usePrefs } from "./preferences";
 
-const TIMELINE: Record<string, string> = {
-  this_month: "This month",
-  "1_3_months": "1–3 months",
-  "3_6_months": "3–6 months",
-  browsing: "Just looking",
-};
+const TIMELINE_KEY = {
+  this_month: "thisMonth",
+  "1_3_months": "months1",
+  "3_6_months": "months3",
+  browsing: "justLooking",
+} as const;
 
-export function QualifyGrid({ q }: { q: Qualification }) {
-  const rows = [
-    ["Buy or rent", q.intent === "buy" ? "Buy" : q.intent === "rent" ? "Rent" : "—"],
-    ["Budget", budgetLabel(q.budgetMinAed, q.budgetMaxAed)],
-    ["Area", q.area ?? "—"],
-    ["Bedrooms", q.bedrooms === 0 ? "Studio" : q.bedrooms != null ? String(q.bedrooms) : "—"],
-    ["Timeline", q.timeline ? TIMELINE[q.timeline] ?? q.timeline : "—"],
-    ["Cash or mortgage", q.financing === "cash" ? "Cash" : q.financing === "mortgage" ? "Mortgage" : "—"],
-    ["Live or invest", q.purpose === "live" ? "To live in" : q.purpose === "invest" ? "Investment" : "—"],
+export function QualifyGrid({ q, language }: { q: Qualification; language?: string }) {
+  const { locale } = usePrefs();
+  const t = copy(locale);
+  const intent = [
+    q.intent === "buy" ? t.buy : q.intent === "rent" ? t.rent : null,
+    q.purpose === "live" ? t.liveIn : q.purpose === "invest" ? t.invest : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const timelineKey = q.timeline ? TIMELINE_KEY[q.timeline as keyof typeof TIMELINE_KEY] : undefined;
+  const timeline = timelineKey ? t[timelineKey] : q.timeline || t.none;
+  const budget =
+    q.budgetMinAed == null && q.budgetMaxAed == null ? null : budgetParts(q.budgetMinAed, q.budgetMaxAed, locale);
+  const area = q.area ? areaParts(q.area, locale) : null;
+  const beds = q.bedrooms == null ? null : bedroomParts(q.bedrooms, locale);
+  const rows: Array<[string, ReactNode]> = [
+    [t.intent, intent || t.none],
+    [t.budget, budget ? <TextParts parts={budget} /> : t.none],
+    [t.area, area ? <TextParts parts={area} /> : t.none],
+    [t.bedrooms, beds ? <TextParts parts={beds} /> : t.none],
+    [t.timeline, timeline],
+    [t.financing, q.financing === "cash" ? t.cash : q.financing === "mortgage" ? t.mortgage : t.none],
+    [t.language, language === "ar" ? t.arabic : language === "en" ? t.english : t.none],
   ];
   return (
-    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-2 text-[13px]">
       {rows.map(([label, value]) => (
-        <div key={label}>
-          <dt className="text-[11px] uppercase tracking-wide text-slate-500">{label}</dt>
-          <dd className="font-medium">{value}</dd>
+        <div key={label} className="contents">
+          <dt className="text-text-muted">{label}</dt>
+          <dd className="text-end font-medium">{value}</dd>
         </div>
       ))}
     </dl>
   );
 }
+
