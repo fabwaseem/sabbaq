@@ -136,6 +136,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
       lead.push({
         text: `${redirect.text}\n\n${again.text}`,
         interactive: again.interactive,
+        verbatim: true,
       });
     } else {
       lead.push(redirect);
@@ -158,7 +159,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
       agentName,
       assignedGender(state, args.agents),
     );
-    lead.push({ text: withIntro(state, args.brokerageName, reply) });
+    lead.push({ text: withIntro(state, args.brokerageName, reply), verbatim: true });
     state.greeted = true;
     pushHandoff(state, args, agent, events, reason);
     return done(state, lead, agent, events, rrCursor);
@@ -174,6 +175,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
         .filter(Boolean)
         .join("\n\n"),
       interactive: extra?.interactive,
+      verbatim: true,
     });
     state.greeted = true;
     state.pendingQuestion = next;
@@ -189,6 +191,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
         state.language === "ar"
           ? `طلبك عند ${embedLatin(agentName)}. أي شي عن السعر أو تأكيد المعاينة يرجعله.`
           : `${agentName} already has this. Anything on price or confirming the viewing goes to them.`,
+      verbatim: true,
     });
     agent.push(agentFollowUp(`Lead ${args.leadPhone} wrote: ${isolateQuote(text)}`));
     return done(state, lead, agent, events, rrCursor);
@@ -213,7 +216,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
       state.language === "ar"
         ? `عشان ما نطوّل عليك، حوّلت اللي وصلني إلى ${embedLatin(agentName)}.`
         : `So we don't keep you going in circles, I've handed what I have to ${agentName}.`;
-    lead.push({ text: withIntro(state, args.brokerageName, textOut) });
+    lead.push({ text: withIntro(state, args.brokerageName, textOut), verbatim: true });
     state.greeted = true;
     pushHandoff(state, args, agent, events, "unanswered");
     return done(state, lead, agent, events, rrCursor);

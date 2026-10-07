@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { FSI } from "../src/bidi";
+import { FSI, PDI } from "../src/bidi";
 import {
   agentCard,
   agentFollowUp,
@@ -14,13 +14,14 @@ import {
   matchesMessage,
   noMatchMessage,
   offTopicReply,
+  qualificationPrompt,
   questionMessage,
   slotPendingMessage,
   viewingConfirmedMessage,
   viewingDeclinedMessage,
 } from "../src/copy";
 import { handleAgentAction, handleTurn } from "../src/engine";
-import { correctArabicOrthography, finishModelReply, scrubProductName } from "../src/lead-text";
+import { attachWawBeforeIsolate, correctArabicOrthography, finishModelReply, keepsConfiguredNames, scrubProductName } from "../src/lead-text";
 import { SEED_LISTINGS } from "../src/seed";
 import { VIEWING_SLOTS } from "../src/slots";
 import { emptyQualification, emptyState, type HandoffReason, type Language, type Outbound, type QuestionId } from "../src/types";
@@ -157,6 +158,49 @@ describe("lead-facing copy", () => {
   });
 });
 
+describe("seed buildings", () => {
+  it("uses fictional names and keeps every ref", () => {
+    const refs = SEED_LISTINGS.map((listing) => listing.ref);
+    expect(new Set(refs).size).toBe(refs.length);
+    for (const listing of SEED_LISTINGS) {
+      expect(listing.building).not.toMatch(/demo/i);
+      expect(listing.description).not.toMatch(/demo/i);
+    }
+    expect(SEED_LISTINGS.find((listing) => listing.ref === "JVC-S-2-01")).toMatchObject({
+      building: "Palm Vista Tower",
+      community: "JVC",
+      bedrooms: 2,
+      priceAed: 1_150_000,
+    });
+    expect(SEED_LISTINGS.find((listing) => listing.ref === "MAR-S-2-05")).toMatchObject({
+      building: "Marina Crest Residences",
+      priceAed: 2_400_000,
+    });
+  });
+});
+
+describe("verbatim questions", () => {
+  it("keeps every qualification prompt exact for buy and rent, in English and Arabic", () => {
+    for (const language of ["en", "ar"] as const) {
+      for (const intent of ["buy", "rent"] as const) {
+        const qualification = { ...emptyQualification(), intent };
+        for (const id of QUESTIONS) {
+          const prompt = qualificationPrompt(id, language, qualification);
+          const message = questionMessage(id, language, qualification, BROKERAGE, false);
+          expect(message.verbatim).toBe(true);
+          expect(message.text.split("\n\n").at(-1)).toBe(prompt);
+        }
+      }
+    }
+    expect(qualificationPrompt("purpose", "ar", emptyQualification())).toBe("هل للسكن أم للاستثمار؟");
+    expect(matchesMessage("ar", [], AGENT, BROKERAGE, false, "female").verbatim).toBe(true);
+    expect(slotPendingMessage("ar", "غداً", AGENT, "female").verbatim).toBe(true);
+    expect(viewingConfirmedMessage("ar", "غداً", AGENT).verbatim).toBe(true);
+    expect(viewingDeclinedMessage("ar", AGENT, "female").verbatim).toBe(true);
+    expect(noMatchMessage("ar", AGENT, BROKERAGE).verbatim).toBe(true);
+  });
+});
+
 describe("Arabic orthography", () => {
   it("corrects common hamza mistakes and leaves correct spelling alone", () => {
     expect(correctArabicOrthography("هل السكن أم للاستثمار؟")).toBe("هل للسكن أم للاستثمار؟");
@@ -200,5 +244,18 @@ describe("Arabic orthography", () => {
     expect(finished).toContain("إذا");
     expect(finished).toContain(`${FSI}MAR-S-1-06`);
     expect(finishModelReply("Sabbaq booked tomorrow.", "en")).toBe("booked tomorrow.");
+  });
+
+  it("attaches waw directly to an isolated name and leaves وهو alone", () => {
+    const spaced = `اختر وقتاً و ${FSI}Layla Hassan${PDI} تؤكده.`;
+    const bound = attachWawBeforeIsolate(spaced, ["Layla Hassan"]);
+    expect(bound).toBe(`اختر وقتاً و${FSI}Layla Hassan${PDI} تؤكده.`);
+    expect(attachWawBeforeIsolate("اختر وقتاً و Layla Hassan تؤكده.", ["Layla Hassan"])).toBe(
+      `اختر وقتاً و${FSI}Layla Hassan${PDI} تؤكده.`,
+    );
+    expect(attachWawBeforeIsolate(bound, ["Layla Hassan"])).toBe(bound);
+    expect(attachWawBeforeIsolate("وهو وكيل مرخّص")).toBe("وهو وكيل مرخّص");
+    expect(keepsConfiguredNames("with Layla Hassan", "مع ليلى حسن", ["Layla Hassan"])).toBe(false);
+    expect(keepsConfiguredNames("with Layla Hassan", `مع ${FSI}Layla Hassan${PDI}`, ["Layla Hassan"])).toBe(true);
   });
 });

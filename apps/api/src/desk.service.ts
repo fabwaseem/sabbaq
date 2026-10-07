@@ -94,6 +94,25 @@ export class DeskService implements OnModuleInit {
     const listings = await this.prisma.listing.count();
     if (listings === 0) {
       await this.prisma.listing.createMany({ data: SEED_LISTINGS });
+      return;
+    }
+    await this.refreshSeedBuildings();
+  }
+
+  /** Rename leftover "Demo …" seed buildings without touching a customised row. */
+  private async refreshSeedBuildings() {
+    for (const listing of SEED_LISTINGS) {
+      const row = await this.prisma.listing.findUnique({ where: { ref: listing.ref } });
+      if (!row) {
+        await this.prisma.listing.create({ data: listing });
+        continue;
+      }
+      const legacy = row.building === "Demo Tower" || row.building.includes("Demo");
+      if (!legacy || row.building === listing.building) continue;
+      await this.prisma.listing.update({
+        where: { ref: listing.ref },
+        data: { building: listing.building, description: listing.description },
+      });
     }
   }
 
@@ -674,6 +693,7 @@ export class DeskService implements OnModuleInit {
       listings,
       routeAgents,
       clip,
+      settings.brokerageName,
     );
     const [extracted, speculativePolish] = await Promise.all([extractPromise, firstPolishPromise]);
     if (await this.dropped(conversation.id)) return null;
@@ -689,7 +709,7 @@ export class DeskService implements OnModuleInit {
       });
       if (leadChanged(speculative.result.lead, redo.result.lead)) {
         if (await this.dropped(conversation.id)) return null;
-        polished = await this.polishLead(redo.result.lead, redo.result.state, listings, routeAgents, clip);
+        polished = await this.polishLead(redo.result.lead, redo.result.state, listings, routeAgents, clip, settings.brokerageName);
         if (await this.dropped(conversation.id)) return null;
         for (const row of polished) if (row.usage) usages.push(row.usage);
       }
@@ -762,12 +782,14 @@ export class DeskService implements OnModuleInit {
     listings: Listing[],
     agents: RouteAgent[],
     clip: (capMs: number) => number,
+    brokerageName: string,
   ) {
     const amounts = allowedAmounts(listings, state.qualification);
     const gender = agentGender(agents.find((agent) => agent.id === state.agentId)?.gender);
+    const names = [...new Set([brokerageName, state.agentName, ...agents.map((agent) => agent.name)].filter((name): name is string => Boolean(name?.trim())))];
     return Promise.all(
       lead.map((outbound) =>
-        this.llm.polish(outbound, state.language, amounts, clip(this.llm.replyTimeoutMs), gender),
+        this.llm.polish(outbound, state.language, amounts, clip(this.llm.replyTimeoutMs), gender, names),
       ),
     );
   }
@@ -1119,7 +1141,7 @@ function parseCsv(csv: string) {
       ref: get("ref"),
       title: get("title") || "Apartment",
       community: (AREAS as readonly string[]).includes(community) ? community : "JVC",
-      building: get("building") || "Demo Tower",
+      building: get("building") || "Residence",
       purpose: get("purpose") === "rent" ? "rent" : "sale",
       bedrooms: Number(get("bedrooms") || 0),
       bathrooms: Number(get("bathrooms") || 1),

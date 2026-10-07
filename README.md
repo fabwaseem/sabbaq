@@ -127,7 +127,7 @@ The script below is the 90-second Loom. Every line goes through the real engine.
 | Script | Where | What to do |
 |---|---|---|
 | 0:00–0:12 Their leak report | **Leak report** | The before column starts at 78 min and 19% unanswered. Edit the inputs live if you have their numbers. |
-| 0:12–0:20 Their listing, your reply | **Phones** | Chip **1 · Enquiry**: “Hi, is the 2-bed in Demo Tower, JVC still available?” The reply names the assistant, quotes AED 1,150,000 from the fictional list, and asks buy or rent with buttons. |
+| 0:12–0:20 Their listing, your reply | **Phones** | Chip **1 · Enquiry**: “Hi, is the 2-bed in Palm Vista Tower, JVC still available?” The reply names the assistant, quotes AED 1,150,000 from the fictional list, and asks buy or rent with buttons. |
 | 0:20–0:45 Arabic and a voice note | Lead phone | Tap **Buy**. Chip **3 · Arabic** (`ميزانيتي حوالي مليون ونص`). The next question is Arabic. Chip **4 · Voice note** (cash, this month, to live in). You can also upload an audio file; without an OpenAI or Gemini key, fill the transcript box under the composer. |
 | Listings | Lead phone | Two or three JVC sale listings, then three viewing slots. Nothing outside the seed list is invented. |
 | 0:45–1:05 Routing and SLA | Agent phone and **Inbox** | Layla Hassan gets the card (JVC + Arabic). The inbox shows the first-reply timer, status, language, fields, and agent. Don't tap Acknowledge. After the SLA (or **Check SLA now** once the window has passed) the manager phone gets the alert. |
@@ -144,4 +144,6 @@ The script below is the 90-second Loom. Every line goes through the real engine.
 
 Sample agents: Layla Hassan (JVC, Dubai Hills, Arabic and English), Omar Farid (Marina, Downtown, both languages), Sara Quinn (Business Bay, Downtown, English only). Arabic plus Downtown routes to Omar. Arabic plus Business Bay falls back to Sara because she covers the area. Unknown area round-robins among agents who speak the lead's language.
 
-Listings are fictional (Demo Tower, Marina Gate Demo, Boulevard Demo, Bay Square Demo, Hills Park Demo). Do not replace them with scraped portal copy. CSV import is there for a prospect's own export of fields you are allowed to store.
+Listings are fictional (Palm Vista Tower, Marina Crest Residences, Cedar Court Residences, Bayfront Square, Hills Grove, and the other seed names). Do not replace them with scraped portal copy or real tower names. CSV import is there for a prospect's own export of fields you are allowed to store.
+
+A redeploy of the API renames any seed row whose building still contains "Demo" (same ref; prices and areas stay). To apply it from a machine that has `DATABASE_URL`, build core and run `pnpm --filter @awwal/api exec prisma db seed`, which upserts every seed listing by ref.

@@ -15,6 +15,6 @@ describe("guardrails", () => {
   });
 
   it("leaves a plain price question on the listing path", () => {
-    expect(classifyGuardrail("What's the price of the 2-bed in Demo Tower?")).toBe("ok");
+    expect(classifyGuardrail("What's the price of the 2-bed in Palm Vista Tower?")).toBe("ok");
   });
 });

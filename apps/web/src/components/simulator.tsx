@@ -42,7 +42,7 @@ interface ThreadPayload {
 }
 
 const LINES = [
-  { label: "1 · Enquiry", text: "Hi, is the 2-bed in Demo Tower, JVC still available?" },
+  { label: "1 · Enquiry", text: "Hi, is the 2-bed in Palm Vista Tower, JVC still available?" },
   { label: "2 · Arabic", text: "ميزانيتي حوالي مليون ونص" },
   { label: "3 · Voice note", voice: true, transcript: "كاش، وخلال هذا الشهر، وللسكن" },
   { label: "4 · Negotiate 1.1m", text: "Can you do 1.1m?" },

@@ -1,4 +1,4 @@
-import { isolateModelRuns } from "./bidi";
+import { isolateLtr, isolateModelRuns } from "./bidi";
 
 /**
  * Product name that must never appear in lead-facing or agent WhatsApp text.
@@ -54,5 +54,32 @@ export function finishModelReply(text: string, language: "en" | "ar"): string {
   const scrubbed = scrubProductName(text);
   if (!scrubbed) return "";
   if (language !== "ar") return scrubbed;
-  return isolateModelRuns(correctArabicOrthography(scrubbed));
+  return attachWawBeforeIsolate(isolateModelRuns(correctArabicOrthography(scrubbed)));
+}
+
+/** "و Layla" and "و ⁨Layla⁩" both become "و⁨Layla⁩". Words like وهو are left alone. */
+export function attachWawBeforeIsolate(text: string, names: string[] = []): string {
+  let next = text.replace(/و[^\S\n]+(?=\u2068)/g, "و");
+  for (const name of names) {
+    const trimmed = name.trim();
+    if (trimmed.length < 2) continue;
+    const isolated = isolateLtr(trimmed);
+    const pattern = new RegExp(`و[^\\S\\n]+(?:\\u2068)?${escapeRegExp(trimmed)}(?:\\u2069)?`, "g");
+    next = next.replace(pattern, `و${isolated}`);
+  }
+  return next;
+}
+
+/** True when every configured name that the template used is still spelled the same way. */
+export function keepsConfiguredNames(template: string, rewritten: string, names: string[]): boolean {
+  for (const name of names) {
+    const trimmed = name.trim();
+    if (trimmed.length < 2) continue;
+    if (template.includes(trimmed) && !rewritten.includes(trimmed)) return false;
+  }
+  return true;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

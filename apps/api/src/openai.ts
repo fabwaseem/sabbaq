@@ -1,6 +1,8 @@
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import {
+  attachWawBeforeIsolate,
   finishModelReply,
+  keepsConfiguredNames,
   openaiCostUsd,
   replyIsSafe,
   type AgentGender,
@@ -121,7 +123,9 @@ export class OpenAIService {
     allowedAmounts: number[],
     timeoutMs = this.config.openaiReplyTimeoutMs,
     agentGender: AgentGender | null = null,
+    protectedNames: string[] = [],
   ): Promise<{ text: string; usage: LlmUsage | null }> {
+    if (outbound.verbatim) return { text: outbound.text, usage: null };
     if (!this.configured) return { text: outbound.text, usage: null };
     if (this.circuit.blocking() || timeoutMs <= 0) return { text: outbound.text, usage: null };
     if (await this.capReached()) return { text: outbound.text, usage: null };
@@ -147,8 +151,10 @@ export class OpenAIService {
       this.log.warn(llmFailureLine("OpenAI", this.config.openaiReplyModel, "safety-rejected", result.elapsedMs));
       return { text: outbound.text, usage: { ...usage, outcome: llmOutcome("openai", "rejected") } };
     }
-    const finished = finishReply(result.text, language);
-    if (!finished) return { text: outbound.text, usage };
+    const finished = finishReply(result.text, language, protectedNames);
+    if (!finished || !keepsConfiguredNames(outbound.text, finished, protectedNames)) {
+      return { text: outbound.text, usage };
+    }
     return { text: finished, usage };
   }
 
@@ -306,8 +312,9 @@ export class OpenAIService {
   }
 }
 
-function finishReply(text: string, language: "en" | "ar"): string {
-  return finishModelReply(text, language);
+function finishReply(text: string, language: "en" | "ar", names: string[] = []): string {
+  const finished = finishModelReply(text, language);
+  return language === "ar" ? attachWawBeforeIsolate(finished, names) : finished;
 }
 
 function failureReason(error: unknown): Exclude<LlmFailureReason, "safety-rejected"> {

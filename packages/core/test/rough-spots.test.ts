@@ -162,17 +162,17 @@ describe("arabic listing lines and agent card", () => {
   it("keeps Latin runs in order and uses Arabic labels", () => {
     const line = formatListingLine(jvc, "ar");
     expect(line).toContain(`${FSI}JVC${PDI}`);
-    expect(line).toContain(`${FSI}Demo Tower${PDI}`);
+    expect(line).toContain(`${FSI}Palm Vista Tower${PDI}`);
     expect(line).toContain(`${FSI}JVC-S-2-01${PDI}`);
     expect(line).toContain(`${FSI}AED 1,150,000${PDI}`);
-    expect(line.startsWith(`• ${FSI}JVC${PDI} · ${FSI}Demo Tower${PDI} · ${FSI}JVC-S-2-01${PDI}`)).toBe(true);
-    expect(line).not.toContain("Demo Tower, JVC");
+    expect(line.startsWith(`• ${FSI}JVC${PDI} · ${FSI}Palm Vista Tower${PDI} · ${FSI}JVC-S-2-01${PDI}`)).toBe(true);
+    expect(line).not.toContain("Palm Vista Tower, JVC");
     expect(line).toContain("غرفتين نوم");
     expect(line).toContain("حمامين");
     expect(line).toContain("مفروشة");
     expect(line).toContain("قدم مربع");
     expect(line).not.toMatch(/sqft|\bbath\b|Furnished/);
-    const order = ["•", "JVC", "Demo Tower", "JVC-S-2-01", "غرفتين", "حمامين", "مفروشة", "قدم مربع", "1,150,000"];
+    const order = ["•", "JVC", "Palm Vista Tower", "JVC-S-2-01", "غرفتين", "حمامين", "مفروشة", "قدم مربع", "1,150,000"];
     const indexes = order.map((part) => line.indexOf(part));
     expect(indexes.every((index) => index >= 0)).toBe(true);
     expect([...indexes].sort((a, b) => a - b)).toEqual(indexes);
@@ -183,9 +183,9 @@ describe("arabic listing lines and agent card", () => {
     const marina = SEED_LISTINGS.find((listing) => listing.ref === "MAR-S-1-06");
     expect(marina).toBeTruthy();
     const line = formatListingLine(marina!, "ar");
-    expect(line.startsWith(`• دبي مارينا · ${FSI}Marina Gate Demo${PDI} · ${FSI}MAR-S-1-06${PDI}`)).toBe(true);
+    expect(line.startsWith(`• دبي مارينا · ${FSI}Marina Crest Residences${PDI} · ${FSI}MAR-S-1-06${PDI}`)).toBe(true);
     expect(line).toContain(`${FSI}AED 1,650,000${PDI}`);
-    expect(line).not.toContain("Marina Gate Demo,");
+    expect(line).not.toContain("Marina Crest Residences,");
     expect(line).not.toContain(" - ");
     expect(paragraphDirection(line)).toBe("rtl");
   });
@@ -197,7 +197,8 @@ describe("arabic listing lines and agent card", () => {
       3,
     );
     const text = matchesMessage("ar", ranked, "Layla Hassan", "Palm Crest Properties", false).text;
-    expect(text).toContain(`و ${FSI}Layla Hassan${PDI}`);
+    expect(text).toContain(`و${FSI}Layla Hassan${PDI}`);
+    expect(text).not.toContain(`و ${FSI}Layla Hassan${PDI}`);
     expect(text).not.toContain("وLayla");
     expect(text).toContain(`${FSI}Palm Crest Properties${PDI}`);
     const listingLines = text.split("\n").filter((line) => line.startsWith("•"));
