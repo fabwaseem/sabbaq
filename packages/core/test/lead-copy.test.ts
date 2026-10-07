@@ -159,6 +159,8 @@ describe("lead-facing copy", () => {
 
 describe("Arabic orthography", () => {
   it("corrects common hamza mistakes and leaves correct spelling alone", () => {
+    expect(correctArabicOrthography("هل السكن أم للاستثمار؟")).toBe("هل للسكن أم للاستثمار؟");
+    expect(correctArabicOrthography("هل للسكن أم للاستثمار؟")).toBe("هل للسكن أم للاستثمار؟");
     expect(correctArabicOrthography("أأكد")).toBe("أؤكد");
     expect(correctArabicOrthography("اأكد")).toBe("أؤكد");
     expect(correctArabicOrthography("للتاكيد")).toBe("للتأكيد");

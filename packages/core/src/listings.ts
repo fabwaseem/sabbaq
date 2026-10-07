@@ -105,23 +105,33 @@ export function formatListingLine(
   return alternative ? `Alternative · ${line}` : line;
 }
 
+const AREA_AR: Record<string, string> = {
+  "Dubai Marina": "دبي مارينا",
+  Downtown: "وسط المدينة",
+  "Business Bay": "الخليج التجاري",
+  "Dubai Hills": "دبي هيلز",
+};
+
+/** Arabic area first. Latin building and ref stay in their own isolates, separated by middots. */
 function formatArabicListingLine(listing: Listing, alternative: boolean, overBudget: boolean): string {
-  const community = listing.community === "Downtown" ? "Downtown Dubai" : listing.community;
   const price =
     listing.purpose === "rent"
       ? `${isolateLtr(formatAed(listing.priceAed))} سنوياً`
       : isolateLtr(formatAed(listing.priceAed));
-  const details = [
-    embedLatin(`${listing.building}, ${community}`),
+  const area = AREA_AR[listing.community];
+  const parts = [
+    area ?? embedLatin(listing.community),
+    embedLatin(listing.building),
+    isolateLtr(listing.ref),
     arabicBeds(listing.bedrooms),
     arabicBaths(listing.bathrooms),
     arabicFurnishing(listing.furnishing),
     `${isolateLtr(listing.sizeSqft.toLocaleString("en-US"))} قدم مربع`,
     price,
   ];
-  const head = `• ${isolateLtr(listing.ref)}`;
-  const tag = overBudget ? "أعلى من الميزانية قليلاً" : alternative ? "بديل" : "";
-  return tag ? `${head} · ${tag} · ${details.join(" · ")}` : `${head} · ${details.join(" · ")}`;
+  if (overBudget) parts.push("أعلى من الميزانية قليلاً");
+  else if (alternative) parts.push("بديل");
+  return `• ${parts.join(" · ")}`;
 }
 
 function arabicBeds(count: number): string {
