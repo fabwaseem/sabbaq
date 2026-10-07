@@ -1,0 +1,107 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Settings {
+  id                   Int      @id @default(1)
+  brokerageName        String
+  slaMinutes           Float    @default(10)
+  shadowMode           Boolean  @default(false)
+  managerName          String
+  managerPhone         String
+  rrCursor             Int      @default(0)
+  beforeMedianMinutes  Float    @default(78)
+  beforeUnansweredPct  Float    @default(19)
+  beforeSlowPct        Float    @default(30)
+  beforeLeadsPerMonth  Int      @default(600)
+  beforeCostPerLeadAed Float    @default(60)
+  updatedAt            DateTime @updatedAt
+}
+
+model Agent {
+  id            String         @id @default(cuid())
+  name          String
+  phone         String
+  languages     String[]
+  areas         String[]
+  active        Boolean        @default(true)
+  sortOrder     Int            @default(0)
+  conversations Conversation[]
+}
+
+model Listing {
+  id          String  @id @default(cuid())
+  ref         String  @unique
+  title       String
+  community   String
+  building    String
+  purpose     String
+  bedrooms    Int
+  bathrooms   Int
+  sizeSqft    Int
+  priceAed    Int
+  furnishing  String
+  description String
+  active      Boolean @default(true)
+}
+
+model Conversation {
+  id              String      @id @default(cuid())
+  leadPhone       String      @unique
+  leadName        String?
+  channel         String      @default("simulator")
+  state           Json
+  status          String      @default("new")
+  language        String      @default("en")
+  assignedAgentId String?
+  assignedAgent   Agent?      @relation(fields: [assignedAgentId], references: [id])
+  firstInboundAt  DateTime?
+  firstReplyAt    DateTime?
+  handedOffAt     DateTime?
+  agentAckAt      DateTime?
+  slaAlertedAt    DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  messages        Message[]
+  costs           CostEvent[]
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  audience       String
+  phone          String
+  direction      String
+  body           String
+  interactive    Json?
+  kind           String
+  status         String
+  waMessageId    String?      @unique
+  meta           Json?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([audience, phone])
+}
+
+model CostEvent {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  kind           String
+  model          String?
+  inputTokens    Int          @default(0)
+  outputTokens   Int          @default(0)
+  audioSeconds   Float        @default(0)
+  usd            Float
+  detail         String?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId])
+}

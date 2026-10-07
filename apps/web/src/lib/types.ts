@@ -1,0 +1,100 @@
+export interface Qualification {
+  intent: "buy" | "rent" | null;
+  budgetMinAed: number | null;
+  budgetMaxAed: number | null;
+  area: string | null;
+  bedrooms: number | null;
+  timeline: string | null;
+  financing: "cash" | "mortgage" | null;
+  purpose: "live" | "invest" | null;
+}
+
+export interface InteractiveButton {
+  id: string;
+  title: string;
+}
+
+export interface InteractiveList {
+  kind: "list";
+  button: string;
+  sections: Array<{ title: string; rows: Array<{ id: string; title: string; description?: string }> }>;
+}
+
+export interface InteractiveButtons {
+  kind: "buttons";
+  buttons: InteractiveButton[];
+}
+
+export type Interactive = InteractiveButtons | InteractiveList;
+
+export interface ChatMessage {
+  id: string;
+  audience: "lead" | "agent" | "manager";
+  phone: string;
+  direction: "in" | "out";
+  body: string;
+  interactive?: Interactive | null;
+  kind: string;
+  status: string;
+  meta?: { voice?: boolean; transcript?: string } | null;
+  createdAt: string;
+}
+
+export interface Agent {
+  id: string;
+  name: string;
+  phone: string;
+  languages: string[];
+  areas: string[];
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface Settings {
+  brokerageName: string;
+  slaMinutes: number;
+  shadowMode: boolean;
+  managerName: string;
+  managerPhone: string;
+  beforeMedianMinutes: number;
+  beforeUnansweredPct: number;
+  beforeSlowPct: number;
+  beforeLeadsPerMonth: number;
+  beforeCostPerLeadAed: number;
+}
+
+export interface ConversationSummary {
+  id: string;
+  leadPhone: string;
+  leadName: string | null;
+  channel: string;
+  status: string;
+  language: string;
+  agent: { id: string; name: string; phone: string } | null;
+  routeReason: string | null;
+  qualification: Qualification;
+  viewing: { slotId: string; labelEn: string; labelAr: string; status: string } | null;
+  handoffReason: string | null;
+  firstReplyMs: number | null;
+  waitingMs: number | null;
+  slaRemainingMs: number | null;
+  slaAlertedAt: string | null;
+  agentAckAt: string | null;
+  lastMessage: { body: string; direction: string; audience: string; createdAt: string } | null;
+  updatedAt: string;
+}
+
+export interface Listing {
+  id: string;
+  ref: string;
+  title: string;
+  community: string;
+  building: string;
+  purpose: string;
+  bedrooms: number;
+  bathrooms: number;
+  sizeSqft: number;
+  priceAed: number;
+  furnishing: string;
+  description: string;
+}

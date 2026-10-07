@@ -1,0 +1,175 @@
+export const AREAS = [
+  "JVC",
+  "Dubai Marina",
+  "Downtown",
+  "Business Bay",
+  "Dubai Hills",
+] as const;
+
+export type Area = (typeof AREAS)[number];
+
+export type Language = "en" | "ar";
+
+export type Intent = "buy" | "rent";
+
+export type Financing = "cash" | "mortgage";
+
+export type Purpose = "live" | "invest";
+
+export type Timeline = "this_month" | "1_3_months" | "3_6_months" | "browsing";
+
+export type LeadStatus =
+  | "new"
+  | "qualifying"
+  | "qualified"
+  | "handed_off"
+  | "viewing_booked"
+  | "lost";
+
+export type QuestionId =
+  | "intent"
+  | "budget"
+  | "area"
+  | "bedrooms"
+  | "timeline"
+  | "financing"
+  | "purpose";
+
+export type HandoffReason =
+  | "qualified"
+  | "negotiate"
+  | "legal"
+  | "mortgage_advice"
+  | "human"
+  | "viewing_confirm"
+  | "unanswered"
+  | "no_match";
+
+export interface Qualification {
+  intent: Intent | null;
+  budgetMinAed: number | null;
+  budgetMaxAed: number | null;
+  area: Area | null;
+  bedrooms: number | null;
+  timeline: Timeline | null;
+  financing: Financing | null;
+  purpose: Purpose | null;
+}
+
+export interface Listing {
+  ref: string;
+  title: string;
+  community: Area;
+  building: string;
+  purpose: "sale" | "rent";
+  bedrooms: number;
+  bathrooms: number;
+  sizeSqft: number;
+  priceAed: number;
+  furnishing: string;
+  description: string;
+}
+
+export interface RouteAgent {
+  id: string;
+  name: string;
+  phone: string;
+  languages: Language[];
+  areas: string[];
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface ButtonOpt {
+  id: string;
+  title: string;
+}
+
+export interface ListRow {
+  id: string;
+  title: string;
+  description?: string;
+}
+
+export interface ListSection {
+  title: string;
+  rows: ListRow[];
+}
+
+export type Interactive =
+  | { kind: "buttons"; buttons: ButtonOpt[] }
+  | { kind: "list"; button: string; sections: ListSection[] };
+
+export interface Outbound {
+  text: string;
+  interactive?: Interactive;
+}
+
+export interface DeskState {
+  language: Language;
+  qualification: Qualification;
+  status: LeadStatus;
+  pendingQuestion: QuestionId | null;
+  deflections: number;
+  greeted: boolean;
+  offeredListingRefs: string[];
+  slotsOffered: boolean;
+  viewing: {
+    slotId: string;
+    labelEn: string;
+    labelAr: string;
+    status: "pending" | "confirmed" | "declined";
+  } | null;
+  handoffReason: HandoffReason | null;
+  handoffSent: boolean;
+  agentId: string | null;
+  agentName: string | null;
+  routeReason: string | null;
+  agentAcknowledged: boolean;
+}
+
+export interface TurnInput {
+  text: string;
+  selectionId?: string | null;
+  voice?: boolean;
+}
+
+export interface TurnResult {
+  state: DeskState;
+  lead: Outbound[];
+  agent: Outbound[];
+  events: string[];
+}
+
+export function emptyQualification(): Qualification {
+  return {
+    intent: null,
+    budgetMinAed: null,
+    budgetMaxAed: null,
+    area: null,
+    bedrooms: null,
+    timeline: null,
+    financing: null,
+    purpose: null,
+  };
+}
+
+export function emptyState(language: Language = "en"): DeskState {
+  return {
+    language,
+    qualification: emptyQualification(),
+    status: "new",
+    pendingQuestion: null,
+    deflections: 0,
+    greeted: false,
+    offeredListingRefs: [],
+    slotsOffered: false,
+    viewing: null,
+    handoffReason: null,
+    handoffSent: false,
+    agentId: null,
+    agentName: null,
+    routeReason: null,
+    agentAcknowledged: false,
+  };
+}

@@ -1,0 +1,16 @@
+node_modules
+dist
+.next
+.turbo
+coverage
+.env
+.env.local
+*.log
+.DS_Store
+apps/api/prisma/*.db
+apps/web/tsconfig.tsbuildinfo
+apps/api/tsconfig.tsbuildinfo
+packages/core/tsconfig.tsbuildinfo
+.pnpm-store
+uploads
+*.tsbuildinfo
