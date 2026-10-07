@@ -1,0 +1,383 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { SEED_AGENTS, SEED_LISTINGS } from "@awwal/core";
+import { DeskService, isMissingRow } from "../src/desk.service";
+import { GeminiService, GEMINI_CIRCUIT_OPEN_MS } from "../src/gemini";
+import type { OnboardingService } from "../src/onboarding";
+import type { PrismaService } from "../src/prisma.service";
+import type { WhatsAppService } from "../src/whatsapp";
+
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_REPLY_MODEL;
+  delete process.env.GEMINI_REPLY_FALLBACK_MODEL;
+  delete process.env.GEMINI_REPLY_TIMEOUT_MS;
+  delete process.env.GEMINI_EXTRACT_TIMEOUT_MS;
+});
+
+function hang(_input: unknown, init?: RequestInit): Promise<Response> {
+  return new Promise((_resolve, reject) => {
+    const signal = init?.signal;
+    const abort = () => {
+      const error = new Error("The operation was aborted");
+      error.name = "AbortError";
+      reject(error);
+    };
+    if (!signal) return;
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort, { once: true });
+  });
+}
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function geminiText(text: string): Response {
+  return json(200, {
+    candidates: [{ content: { parts: [{ text }] } }],
+    usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 6 },
+  });
+}
+
+function notesOf(gemini: GeminiService): string[] {
+  const notes: string[] = [];
+  const log = (gemini as unknown as { log: { warn: (message: unknown) => void; log: (message: unknown) => void } }).log;
+  log.warn = (message) => notes.push(`warn:${String(message)}`);
+  log.log = (message) => notes.push(`log:${String(message)}`);
+  return notes;
+}
+
+function service(): GeminiService {
+  process.env.GEMINI_API_KEY = "test-key";
+  return new GeminiService();
+}
+
+describe("gemini timeouts and fallback", () => {
+  it("returns the deterministic reply when fetch hangs, inside the reply deadline", async () => {
+    process.env.GEMINI_REPLY_TIMEOUT_MS = "400";
+    process.env.GEMINI_REPLY_FALLBACK_MODEL = "gemini-3.5-flash-lite";
+    process.env.GEMINI_REPLY_MODEL = "gemini-3.7-flash";
+    const gemini = service();
+    let calls = 0;
+    globalThis.fetch = (input, init) => {
+      calls += 1;
+      return hang(input, init);
+    };
+    const notes = notesOf(gemini);
+    const started = Date.now();
+    const result = await gemini.polish({ text: "Are you looking to buy or rent?" }, "en", []);
+    const elapsed = Date.now() - started;
+    expect(result.text).toBe("Are you looking to buy or rent?");
+    expect(result.usage?.outcome).toBe("gemini_timeout");
+    expect(result.usage?.usd).toBe(0);
+    expect(notes[0]).toMatch(/^warn:Gemini gemini-3\.7-flash timeout \d+ms$/);
+    expect(notes.join("\n")).not.toContain("test-key");
+    expect(calls).toBe(1);
+    expect(elapsed).toBeLessThan(1_000);
+  });
+
+  it("falls back to the deterministic reply on 429 and 503 without retrying the same model", async () => {
+    const gemini = service();
+    const notes = notesOf(gemini);
+    for (const status of [429, 503]) {
+      let calls = 0;
+      globalThis.fetch = async () => {
+        calls += 1;
+        return json(status, { error: { message: status === 503 ? "high demand" : "rate limit" } });
+      };
+      const started = Date.now();
+      const result = await gemini.polish({ text: "Are you looking to buy or rent?" }, "en", []);
+      expect(result.text, String(status)).toBe("Are you looking to buy or rent?");
+      expect(calls, String(status)).toBe(1);
+      expect(Date.now() - started, String(status)).toBeLessThan(1_000);
+    }
+    expect(notes.some((line) => /Gemini gemini-3\.5-flash-lite 429 \d+ms/.test(line))).toBe(true);
+    expect(notes.some((line) => /Gemini gemini-3\.5-flash-lite 5xx \d+ms/.test(line))).toBe(true);
+    expect(notes.join("\n")).not.toContain("rate limit");
+    expect(notes.join("\n")).not.toContain("high demand");
+    expect(notes.join("\n")).not.toContain("test-key");
+  });
+
+  it("tries the fallback model once when the primary returns 503 with time left", async () => {
+    process.env.GEMINI_REPLY_MODEL = "gemini-3.7-flash";
+    process.env.GEMINI_REPLY_FALLBACK_MODEL = "gemini-3.5-flash-lite";
+    const gemini = service();
+    const models: string[] = [];
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      models.push(url);
+      if (url.includes("gemini-3.7-flash")) return json(503, { error: { message: "high demand" } });
+      return geminiText("Are you looking to buy or rent?");
+    };
+    const result = await gemini.polish({ text: "Are you looking to buy or rent?" }, "en", [1_150_000]);
+    expect(models).toHaveLength(2);
+    expect(models[0]).toContain("gemini-3.7-flash");
+    expect(models[1]).toContain("gemini-3.5-flash-lite");
+    expect(result.text).toBe("Are you looking to buy or rent?");
+    expect(result.usage?.model).toBe("gemini-3.5-flash-lite");
+  });
+
+  it("logs a safety rejection without the model text", async () => {
+    const gemini = service();
+    const notes = notesOf(gemini);
+    globalThis.fetch = async () => geminiText("I've confirmed the viewing for the secret lead");
+    const result = await gemini.polish({ text: "Are you looking to buy or rent?" }, "en", []);
+    expect(result.text).toBe("Are you looking to buy or rent?");
+    expect(result.usage?.outcome).toBe("gemini_rejected");
+    expect(notes).toEqual([expect.stringMatching(/^warn:Gemini gemini-3\.5-flash-lite safety-rejected \d+ms$/)]);
+    expect(notes.join("\n")).not.toContain("secret");
+  });
+
+  it("opens the circuit after three failures, skips Gemini, then tries again", async () => {
+    const gemini = service();
+    let now = 1_000_000;
+    gemini.setClock(() => now);
+    const notes = notesOf(gemini);
+    let calls = 0;
+    let succeed = false;
+    globalThis.fetch = async () => {
+      calls += 1;
+      if (!succeed) return json(503, { error: { message: "high demand" } });
+      return geminiText('{"intent":"buy"}');
+    };
+
+    for (let i = 0; i < 3; i += 1) {
+      await gemini.extract("budget about 1.2 million");
+    }
+    expect(notes.filter((line) => line.includes("circuit open"))).toEqual([
+      `warn:Gemini circuit open for ${GEMINI_CIRCUIT_OPEN_MS / 1000}s`,
+    ]);
+    expect(notes.filter((line) => line.startsWith("warn:")).length).toBe(4);
+    expect(notes.join("\n")).not.toContain("high demand");
+
+    const blocked = calls;
+    await gemini.extract("budget about 1.2 million");
+    await gemini.polish({ text: "Are you looking to buy or rent?" }, "en", []);
+    expect(calls).toBe(blocked);
+
+    now += GEMINI_CIRCUIT_OPEN_MS;
+    succeed = true;
+    const again = await gemini.extract("budget about 1.2 million");
+    expect(calls).toBe(blocked + 1);
+    expect(again.patch.intent).toBe("buy");
+    expect(notes.some((line) => line.includes("Gemini circuit closed"))).toBe(true);
+  });
+});
+
+describe("missing conversation rows", () => {
+  it("recognises prisma missing-row errors", () => {
+    expect(isMissingRow({ code: "P2025" })).toBe(true);
+    expect(isMissingRow({ code: "P2003" })).toBe(true);
+    expect(isMissingRow({ code: "P2002" })).toBe(false);
+    expect(isMissingRow(new Error("nope"))).toBe(false);
+  });
+});
+
+describe("webhook reply budget", () => {
+  it("sends the deterministic reply within 6s when Gemini hangs, and skips a reset conversation", async () => {
+    process.env.GEMINI_REPLY_TIMEOUT_MS = "4000";
+    process.env.GEMINI_EXTRACT_TIMEOUT_MS = "3000";
+    process.env.GEMINI_REPLY_FALLBACK_MODEL = "";
+    const gemini = service();
+    const db = memoryDb();
+    globalThis.fetch = (input, init) => hang(input, init);
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {} as WhatsAppService,
+      gemini,
+      {} as OnboardingService,
+    );
+
+    const started = Date.now();
+    const result = await desk.ingest({
+      phone: "+971551234567",
+      text: "Hi",
+      channel: "simulator",
+    });
+    const elapsed = Date.now() - started;
+    console.log(`WORST_CASE_REPLY_MS ${elapsed}`);
+    expect(elapsed).toBeLessThan(6_000);
+    expect(elapsed).toBeGreaterThan(3_000);
+    expect(result).not.toBeNull();
+    const reply = result?.messages.find((message) => message.direction === "out" && message.audience === "lead");
+    expect(reply?.body).toContain("buy or rent");
+
+    const resetDb = memoryDb();
+    const resetDesk = new DeskService(
+      resetDb as unknown as PrismaService,
+      {} as WhatsAppService,
+      service(),
+      {} as OnboardingService,
+    );
+    let sawFetch = false;
+    globalThis.fetch = (input, init) => {
+      sawFetch = true;
+      queueMicrotask(() => resetDb.drop());
+      return hang(input, init);
+    };
+    const dropped = await resetDesk.ingest({
+      phone: "+971551234568",
+      text: "Hi",
+      channel: "simulator",
+    });
+    expect(sawFetch).toBe(true);
+    expect(dropped).toBeNull();
+    expect(resetDb.outboundCount()).toBe(0);
+  });
+
+  it("overlaps a hung extract and reply so 2500/1500 timeouts stay under 3.5s", async () => {
+    process.env.GEMINI_REPLY_TIMEOUT_MS = "2500";
+    process.env.GEMINI_EXTRACT_TIMEOUT_MS = "1500";
+    process.env.GEMINI_REPLY_FALLBACK_MODEL = "";
+    const gemini = service();
+    const db = memoryDb();
+    globalThis.fetch = (input, init) => hang(input, init);
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {} as WhatsAppService,
+      gemini,
+      {} as OnboardingService,
+    );
+    const started = Date.now();
+    const result = await desk.ingest({
+      phone: "+971551234569",
+      text: "Hi",
+      channel: "simulator",
+    });
+    const elapsed = Date.now() - started;
+    console.log(`WORST_CASE_REPLY_MS_2500_1500 ${elapsed}`);
+    expect(elapsed).toBeGreaterThan(2_000);
+    expect(elapsed).toBeLessThan(3_500);
+    const reply = result?.messages.find((message) => message.direction === "out" && message.audience === "lead");
+    expect(reply?.body).toContain("buy or rent");
+  });
+});
+
+function memoryDb() {
+  const settings = {
+    id: 1,
+    brokerageName: "Meridian Properties",
+    slaMinutes: 10,
+    shadowMode: false,
+    managerName: "Hana",
+    managerPhone: "+971500000099",
+    rrCursor: 0,
+  };
+  const agents = SEED_AGENTS.map((agent) => ({ ...agent }));
+  const listings = SEED_LISTINGS.map((listing) => ({ ...listing, active: true }));
+  const conversations = new Map<string, Record<string, unknown>>();
+  const messages: Array<Record<string, unknown>> = [];
+  const costs: Array<Record<string, unknown>> = [];
+
+  function findConversation(where: { id?: string; leadPhone?: string }) {
+    if (where.leadPhone) return conversations.get(where.leadPhone) ?? null;
+    if (where.id) return [...conversations.values()].find((row) => row.id === where.id) ?? null;
+    return null;
+  }
+
+  function missing(code: string) {
+    const error = new Error(code) as Error & { code: string };
+    error.code = code;
+    return error;
+  }
+
+  return {
+    drop() {
+      conversations.clear();
+    },
+    outboundCount() {
+      return messages.filter((message) => message.direction === "out").length;
+    },
+    settings: {
+      findUnique: async () => settings,
+      findUniqueOrThrow: async () => settings,
+      update: async ({ data }: { data: Record<string, unknown> }) => Object.assign(settings, data),
+    },
+    agent: {
+      count: async () => agents.length,
+      findMany: async () => agents,
+      createMany: async () => ({ count: 0 }),
+    },
+    listing: {
+      count: async () => listings.length,
+      findMany: async () => listings,
+      createMany: async () => ({ count: 0 }),
+    },
+    conversation: {
+      findUnique: async ({
+        where,
+        include,
+        select,
+      }: {
+        where: { id?: string; leadPhone?: string };
+        include?: { messages?: boolean; costs?: boolean; assignedAgent?: boolean };
+        select?: Record<string, boolean>;
+      }) => {
+        const row = findConversation(where);
+        if (!row) return null;
+        if (select) {
+          const picked: Record<string, unknown> = {};
+          for (const [key, on] of Object.entries(select)) if (on) picked[key] = row[key];
+          return picked;
+        }
+        if (!include) return row;
+        return {
+          ...row,
+          assignedAgent: agents.find((agent) => agent.id === row.assignedAgentId) ?? null,
+          messages: messages.filter((message) => message.conversationId === row.id),
+          costs: costs.filter((cost) => cost.conversationId === row.id),
+        };
+      },
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row = {
+          id: `conv-${conversations.size + 1}`,
+          firstInboundAt: null,
+          firstReplyAt: null,
+          handedOffAt: null,
+          agentAckAt: null,
+          slaAlertedAt: null,
+          leadName: null,
+          assignedAgentId: null,
+          ...data,
+        };
+        conversations.set(String(data.leadPhone), row);
+        return row;
+      },
+      update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+        const row = findConversation(where);
+        if (!row) throw missing("P2025");
+        Object.assign(row, data);
+        return row;
+      },
+    },
+    message: {
+      findUnique: async () => null,
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        if (!findConversation({ id: String(data.conversationId) })) throw missing("P2003");
+        const row = { id: `msg-${messages.length + 1}`, createdAt: new Date(), ...data };
+        messages.push(row);
+        return row;
+      },
+    },
+    costEvent: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        if (!findConversation({ id: String(data.conversationId) })) throw missing("P2003");
+        const row = {
+          usd: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+          kind: "whatsapp",
+          ...data,
+        };
+        costs.push(row);
+        return row;
+      },
+    },
+  };
+}

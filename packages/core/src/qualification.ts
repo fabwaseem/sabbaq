@@ -132,12 +132,6 @@ const RENT_BANDS: BudgetBand[] = [
   { id: "180_plus", min: 180_000, max: null },
 ];
 
-function bandsFor(amount: number, intent: Qualification["intent"]): BudgetBand[] {
-  if (intent === "rent") return RENT_BANDS;
-  if (intent === "buy") return SALE_BANDS;
-  return amount >= 250_000 ? SALE_BANDS : RENT_BANDS;
-}
-
 export function budgetFromId(
   id: string | undefined,
   intent: Qualification["intent"],
@@ -148,43 +142,25 @@ export function budgetFromId(
   return { min: band.min, max: band.max };
 }
 
-/** Snap a spoken amount onto the same bands the tap options use. */
-export function snapSpokenBudget(
+/**
+ * A typed amount is stored around that amount. Tap-button bands stay on
+ * `budgetFromId` and are not passed through here.
+ * about/around/حوالي/تقريبا → X±10%. A bare amount or "up to X" → max X, min ~0.8X.
+ */
+export function spokenPointBudget(
   amount: number,
-  intent: Qualification["intent"],
-  mode: "point" | "under",
-): { min: number; max: number | null } {
-  const table = bandsFor(amount, intent);
-  if (mode === "under") {
-    const band = table.find((item) => item.max != null && amount <= item.max) ?? table[table.length - 1];
-    return { min: 0, max: band.max ?? amount };
+  mode: "point" | "under" | "around",
+): { min: number; max: number } {
+  const value = Math.round(amount);
+  if (mode === "around") {
+    return { min: Math.round(value * 0.9), max: Math.round(value * 1.1) };
   }
-  for (let i = 0; i < table.length; i++) {
-    const band = table[i];
-    if (band.max == null || amount <= band.max) {
-      if (band.min === 0 && band.max != null && amount === band.max && table[i + 1]) {
-        return { min: table[i + 1].min, max: table[i + 1].max };
-      }
-      return { min: band.min, max: band.max };
-    }
-  }
-  const last = table[table.length - 1];
-  return { min: last.min, max: last.max };
+  return { min: Math.round(value * 0.8), max: value };
 }
 
-export function snapSpokenRange(
-  low: number,
-  high: number,
-  intent: Qualification["intent"],
-): { min: number; max: number | null } {
-  const table = bandsFor(Math.max(low, high), intent);
-  const exact = table.find((band) => band.min === low && band.max === high);
-  if (exact) return { min: exact.min, max: exact.max };
-  const start = snapSpokenBudget(low, intent, "point");
-  const end = snapSpokenBudget(high, intent, "point");
-  const min = Math.min(start.min, end.min);
-  if (start.max == null || end.max == null) return { min, max: null };
-  return { min, max: Math.max(start.max, end.max) };
+/** A typed range keeps the ends the lead said. */
+export function spokenRangeBudget(low: number, high: number): { min: number; max: number } {
+  return { min: Math.round(Math.min(low, high)), max: Math.round(Math.max(low, high)) };
 }
 
 export function areaFromId(id: string | undefined) {

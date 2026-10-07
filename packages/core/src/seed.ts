@@ -209,6 +209,7 @@ export const SEED_AGENTS: RouteAgent[] = [
     areas: ["JVC", "Dubai Hills"],
     active: true,
     sortOrder: 1,
+    gender: "female",
   },
   {
     id: "agent_omar",
@@ -218,6 +219,7 @@ export const SEED_AGENTS: RouteAgent[] = [
     areas: ["Dubai Marina", "Downtown"],
     active: true,
     sortOrder: 2,
+    gender: "male",
   },
   {
     id: "agent_sara",
@@ -227,6 +229,7 @@ export const SEED_AGENTS: RouteAgent[] = [
     areas: ["Business Bay", "Downtown"],
     active: true,
     sortOrder: 3,
+    gender: "female",
   },
 ];
 

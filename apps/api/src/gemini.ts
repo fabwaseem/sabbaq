@@ -3,76 +3,139 @@ import {
   llmCostUsd,
   replyIsSafe,
   transcribeCostUsd,
+  type AgentGender,
   type Listing,
   type Outbound,
   type Qualification,
 } from "@awwal/core";
 import { loadConfig } from "./config";
+import { LLM_CIRCUIT_OPEN_MS, LlmCircuit } from "./llm-circuit";
+import { extractPrompt, replyPrompt, sanitizePatch } from "./llm-prompt";
+import { llmFailureLine, llmOutcome, type LlmFailureReason, type LlmUsage } from "./llm-types";
 
-export interface LlmUsage {
-  model: string;
-  lane: "reply" | "extract" | "transcribe";
-  inputTokens: number;
-  outputTokens: number;
-  audioSeconds: number;
-  usd: number;
+export type { LlmUsage } from "./llm-types";
+
+/** Consecutive Gemini failures before the breaker opens. */
+export const GEMINI_CIRCUIT_FAILURES = 3;
+/** How long the breaker stays open before one trial call. */
+export const GEMINI_CIRCUIT_OPEN_MS = LLM_CIRCUIT_OPEN_MS;
+/**
+ * Shared budget for every model call on one inbound turn.
+ * Reply and extraction run together, so a hang waits about max(extract, reply),
+ * and each call is still clipped so the pair stays under ~6s.
+ */
+export const GEMINI_TURN_BUDGET_MS = 5_400;
+const MIN_FALLBACK_MS = 200;
+
+type GeminiFailure = { ok: false; fast: boolean; reason: Exclude<LlmFailureReason, "safety-rejected">; elapsedMs: number };
+type GeminiSuccess = { ok: true; text: string; inputTokens: number; outputTokens: number; elapsedMs: number };
+type GeminiResult = GeminiFailure | GeminiSuccess;
+
+export function clipGeminiTimeout(startedAt: number, capMs: number, now = Date.now()): number {
+  if (capMs <= 0) return 0;
+  const left = GEMINI_TURN_BUDGET_MS - (now - startedAt);
+  return Math.max(0, Math.min(capMs, left));
 }
 
 @Injectable()
 export class GeminiService {
   private readonly log = new Logger(GeminiService.name);
   private readonly config = loadConfig();
+  private readonly circuit = new LlmCircuit(this.log, "Gemini");
+
+  readonly provider = "gemini" as const;
 
   get configured(): boolean {
     return Boolean(this.config.geminiApiKey);
   }
 
-  async extract(text: string): Promise<{ patch: Partial<Qualification>; usage: LlmUsage | null }> {
+  get replyTimeoutMs(): number {
+    return this.config.geminiReplyTimeoutMs;
+  }
+
+  get extractTimeoutMs(): number {
+    return this.config.geminiExtractTimeoutMs;
+  }
+
+  /** Tests advance the breaker without waiting out the cooldown. */
+  setClock(now: () => number) {
+    this.circuit.now = now;
+  }
+
+  async extract(
+    text: string,
+    timeoutMs = this.config.geminiExtractTimeoutMs,
+  ): Promise<{ patch: Partial<Qualification>; usage: LlmUsage | null }> {
     if (!this.configured || text.trim().length < 2) return { patch: {}, usage: null };
-    const prompt = [
-      "Extract only what the lead explicitly said about a property search.",
-      "Return JSON with keys: intent (buy|rent|null), budgetMinAed (number|null), budgetMaxAed (number|null),",
-      "area (JVC|Dubai Marina|Downtown|Business Bay|Dubai Hills|null), bedrooms (number|null, 0 for studio),",
-      "timeline (this_month|1_3_months|3_6_months|browsing|null), financing (cash|mortgage|null), purpose (live|invest|null).",
-      "Use null when the message does not say it. Do not guess. Message:",
-      text,
-    ].join("\n");
-    const result = await this.generate(this.config.geminiExtractModel, [{ text: prompt }], true);
-    if (!result) return { patch: {}, usage: null };
-    const usage = this.usage("extract", this.config.geminiExtractModel, result.inputTokens, result.outputTokens, 0);
+    if (this.circuit.blocking() || timeoutMs <= 0) return { patch: {}, usage: null };
+    const result = await this.generate(
+      this.config.geminiExtractModel,
+      [{ text: extractPrompt(text) }],
+      true,
+      timeoutMs,
+    );
+    if (!result.ok) {
+      this.note(this.config.geminiExtractModel, result);
+      return { patch: {}, usage: this.failed("extract", this.config.geminiExtractModel, result) };
+    }
+    this.circuit.success();
+    const usage = this.usage("extract", this.config.geminiExtractModel, result.inputTokens, result.outputTokens, 0, "ok");
     try {
       const parsed = JSON.parse(result.text) as Partial<Qualification>;
       return { patch: sanitizePatch(parsed), usage };
-    } catch (error) {
-      this.log.warn(`Extract JSON parse failed: ${String(error)}`);
-      return { patch: {}, usage };
+    } catch {
+      this.log.warn(llmFailureLine("Gemini", this.config.geminiExtractModel, "5xx", result.elapsedMs));
+      return {
+        patch: {},
+        usage: { ...usage, outcome: llmOutcome("gemini", "http_error"), usd: usage.usd },
+      };
     }
   }
 
-  async polish(outbound: Outbound, language: "en" | "ar", allowedAmounts: number[]): Promise<{ text: string; usage: LlmUsage | null }> {
+  async polish(
+    outbound: Outbound,
+    language: "en" | "ar",
+    allowedAmounts: number[],
+    timeoutMs = this.config.geminiReplyTimeoutMs,
+    agentGender: AgentGender | null = null,
+  ): Promise<{ text: string; usage: LlmUsage | null }> {
     if (!this.configured) return { text: outbound.text, usage: null };
-    const prompt = [
-      language === "ar"
-        ? "Rewrite the assistant message in Gulf-friendly Modern Standard Arabic. Keep it short and polite."
-        : "Rewrite the assistant message in clear, concise English.",
-      "Keep every number, listing reference, price, and name exactly as written.",
-      "Do not add listings, discounts, legal advice, or mortgage advice.",
-      "Do not say a viewing is confirmed unless the source text says it is confirmed.",
-      "Return only the rewritten message.",
-      outbound.text,
-    ].join("\n\n");
-    const result = await this.generate(this.config.geminiReplyModel, [{ text: prompt }], false);
-    if (!result) return { text: outbound.text, usage: null };
-    const usage = this.usage("reply", this.config.geminiReplyModel, result.inputTokens, result.outputTokens, 0);
+    if (this.circuit.blocking() || timeoutMs <= 0) return { text: outbound.text, usage: null };
+    const prompt = replyPrompt(outbound.text, language, agentGender);
+    const deadline = this.circuit.now() + timeoutMs;
+    const primary = await this.generate(this.config.geminiReplyModel, [{ text: prompt }], false, timeoutMs);
+    const chosen = primary.ok
+      ? { result: primary, model: this.config.geminiReplyModel }
+      : await this.fallbackReply(prompt, primary, deadline);
+    if (!chosen) {
+      if (!primary.ok) this.note(this.config.geminiReplyModel, primary);
+      return {
+        text: outbound.text,
+        usage: primary.ok ? null : this.failed("reply", this.config.geminiReplyModel, primary),
+      };
+    }
+    this.circuit.success();
+    const { result, model } = chosen;
+    if (!result.text.trim()) return { text: outbound.text, usage: null };
+    const usage = this.usage("reply", model, result.inputTokens, result.outputTokens, 0, "ok");
     const safe = replyIsSafe(result.text, {
       allowedAmounts: allowedAmounts.filter((amount) => amount > 0),
       viewingConfirmed: /confirmed|تم تأكيد/i.test(outbound.text),
     });
-    return { text: safe ? result.text.trim() : outbound.text, usage };
+    if (!safe) {
+      this.log.warn(llmFailureLine("Gemini", model, "safety-rejected", result.elapsedMs));
+      return { text: outbound.text, usage: { ...usage, outcome: llmOutcome("gemini", "rejected") } };
+    }
+    return { text: result.text.trim(), usage };
   }
 
-  async transcribe(buffer: Buffer, mimeType: string): Promise<{ text: string; usage: LlmUsage | null }> {
+  async transcribe(
+    buffer: Buffer,
+    mimeType: string,
+    timeoutMs = this.config.geminiReplyTimeoutMs,
+  ): Promise<{ text: string; usage: LlmUsage | null }> {
     if (!this.configured) return { text: "", usage: null };
+    if (this.circuit.blocking() || timeoutMs <= 0) return { text: "", usage: null };
     const result = await this.generate(
       this.config.geminiTranscribeModel,
       [
@@ -80,13 +143,53 @@ export class GeminiService {
         { inlineData: { mimeType: mimeType || "audio/ogg", data: buffer.toString("base64") } },
       ],
       false,
+      timeoutMs,
     );
-    if (!result) return { text: "", usage: null };
+    if (!result.ok) {
+      this.note(this.config.geminiTranscribeModel, result);
+      return { text: "", usage: this.failed("transcribe", this.config.geminiTranscribeModel, result) };
+    }
+    this.circuit.success();
     const seconds = Math.max(5, Math.round(buffer.length / 4000));
     return {
       text: result.text.trim(),
-      usage: this.usage("transcribe", this.config.geminiTranscribeModel, result.inputTokens, result.outputTokens, seconds),
+      usage: this.usage(
+        "transcribe",
+        this.config.geminiTranscribeModel,
+        result.inputTokens,
+        result.outputTokens,
+        seconds,
+        "ok",
+      ),
     };
+  }
+
+  private note(model: string, result: GeminiFailure) {
+    this.log.warn(llmFailureLine("Gemini", model, result.reason, result.elapsedMs));
+    this.circuit.failure();
+  }
+
+  private failed(lane: LlmUsage["lane"], model: string, result: GeminiFailure): LlmUsage {
+    return this.usage(lane, model, 0, 0, 0, result.reason === "timeout" ? "timeout" : "http_error");
+  }
+
+  private async fallbackReply(
+    prompt: string,
+    primary: GeminiResult,
+    deadline: number,
+  ): Promise<{ result: GeminiSuccess; model: string } | null> {
+    if (primary.ok) return { result: primary, model: this.config.geminiReplyModel };
+    const model = this.config.geminiReplyFallbackModel;
+    const remaining = deadline - this.circuit.now();
+    if (!model || model === this.config.geminiReplyModel || !primary.fast || remaining < MIN_FALLBACK_MS) {
+      return null;
+    }
+    const second = await this.generate(model, [{ text: prompt }], false, remaining);
+    if (!second.ok) {
+      this.log.warn(llmFailureLine("Gemini", model, second.reason, second.elapsedMs));
+      return null;
+    }
+    return { result: second, model };
   }
 
   private usage(
@@ -95,24 +198,32 @@ export class GeminiService {
     inputTokens: number,
     outputTokens: number,
     audioSeconds: number,
+    kind: "ok" | "timeout" | "http_error" | "rejected",
   ): LlmUsage {
     const usd =
-      lane === "transcribe"
-        ? transcribeCostUsd(audioSeconds) + llmCostUsd("extract", inputTokens, outputTokens)
-        : llmCostUsd(lane === "reply" ? "reply" : "extract", inputTokens, outputTokens);
-    return { lane, model, inputTokens, outputTokens, audioSeconds, usd };
+      kind === "ok" || kind === "rejected"
+        ? lane === "transcribe"
+          ? transcribeCostUsd(audioSeconds) + llmCostUsd("extract", inputTokens, outputTokens)
+          : llmCostUsd(lane === "reply" ? "reply" : "extract", inputTokens, outputTokens)
+        : 0;
+    return { lane, model, inputTokens, outputTokens, audioSeconds, usd, outcome: llmOutcome("gemini", kind) };
   }
 
   private async generate(
     model: string,
     parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }>,
     json: boolean,
-  ): Promise<{ text: string; inputTokens: number; outputTokens: number } | null> {
+    timeoutMs: number,
+  ): Promise<GeminiResult> {
+    const started = this.circuit.now();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${this.config.geminiApiKey}`;
       const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           contents: [{ role: "user", parts }],
           generationConfig: json
@@ -120,47 +231,29 @@ export class GeminiService {
             : { temperature: 0.4 },
         }),
       });
+      const elapsedMs = this.circuit.now() - started;
+      if (!response.ok) {
+        const reason = response.status === 429 ? "429" : "5xx";
+        return { ok: false, fast: response.status === 429 || response.status === 503, reason, elapsedMs };
+      }
       const body = (await response.json()) as {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
         usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
-        error?: { message?: string };
       };
-      if (!response.ok) {
-        this.log.warn(`Gemini ${model} failed: ${body.error?.message ?? response.status}`);
-        return null;
-      }
       const text = body.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("\n") ?? "";
       return {
+        ok: true,
         text,
         inputTokens: body.usageMetadata?.promptTokenCount ?? Math.ceil(JSON.stringify(parts).length / 4),
         outputTokens: body.usageMetadata?.candidatesTokenCount ?? Math.ceil(text.length / 4),
+        elapsedMs,
       };
-    } catch (error) {
-      this.log.warn(`Gemini request error: ${String(error)}`);
-      return null;
+    } catch {
+      return { ok: false, fast: false, reason: "timeout", elapsedMs: this.circuit.now() - started };
+    } finally {
+      clearTimeout(timer);
     }
   }
-}
-
-function sanitizePatch(patch: Partial<Qualification>): Partial<Qualification> {
-  const areas = ["JVC", "Dubai Marina", "Downtown", "Business Bay", "Dubai Hills"];
-  const next: Partial<Qualification> = {};
-  if (patch.intent === "buy" || patch.intent === "rent") next.intent = patch.intent;
-  if (typeof patch.budgetMinAed === "number") next.budgetMinAed = patch.budgetMinAed;
-  if (typeof patch.budgetMaxAed === "number") next.budgetMaxAed = patch.budgetMaxAed;
-  if (typeof patch.area === "string" && areas.includes(patch.area)) next.area = patch.area as Qualification["area"];
-  if (typeof patch.bedrooms === "number") next.bedrooms = patch.bedrooms;
-  if (
-    patch.timeline === "this_month" ||
-    patch.timeline === "1_3_months" ||
-    patch.timeline === "3_6_months" ||
-    patch.timeline === "browsing"
-  ) {
-    next.timeline = patch.timeline;
-  }
-  if (patch.financing === "cash" || patch.financing === "mortgage") next.financing = patch.financing;
-  if (patch.purpose === "live" || patch.purpose === "invest") next.purpose = patch.purpose;
-  return next;
 }
 
 export function allowedAmounts(listings: Listing[], qualification: Qualification): number[] {

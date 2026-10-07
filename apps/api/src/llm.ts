@@ -1,0 +1,77 @@
+import { Injectable } from "@nestjs/common";
+import type { AgentGender, Outbound, Qualification } from "@awwal/core";
+import { GeminiService } from "./gemini";
+import type { LlmUsage } from "./llm-types";
+import { OpenAIService } from "./openai";
+
+export type LlmProviderName = "openai" | "gemini" | "off";
+
+/** Explicit LLM_PROVIDER wins when that key exists. Otherwise OpenAI, then Gemini. */
+export function activeProvider(env: NodeJS.ProcessEnv = process.env): LlmProviderName {
+  const explicit = env.LLM_PROVIDER?.trim().toLowerCase();
+  const openai = Boolean(env.OPENAI_API_KEY);
+  const gemini = Boolean(env.GEMINI_API_KEY);
+  if (explicit === "openai") return openai ? "openai" : gemini ? "gemini" : "off";
+  if (explicit === "gemini") return gemini ? "gemini" : openai ? "openai" : "off";
+  if (openai) return "openai";
+  if (gemini) return "gemini";
+  return "off";
+}
+
+@Injectable()
+export class LlmService {
+  constructor(
+    private readonly gemini: GeminiService,
+    private readonly openai: OpenAIService,
+  ) {}
+
+  get provider(): LlmProviderName {
+    return activeProvider();
+  }
+
+  private get active(): GeminiService | OpenAIService | null {
+    if (this.provider === "openai" && this.openai.configured) return this.openai;
+    if (this.provider === "gemini" && this.gemini.configured) return this.gemini;
+    return null;
+  }
+
+  get configured(): boolean {
+    return this.active != null;
+  }
+
+  get replyTimeoutMs(): number {
+    return this.active?.replyTimeoutMs ?? 0;
+  }
+
+  get extractTimeoutMs(): number {
+    return this.active?.extractTimeoutMs ?? 0;
+  }
+
+  extract(text: string, timeoutMs?: number): Promise<{ patch: Partial<Qualification>; usage: LlmUsage | null }> {
+    const client = this.active;
+    if (!client) return Promise.resolve({ patch: {}, usage: null });
+    return client.extract(text, timeoutMs);
+  }
+
+  polish(
+    outbound: Outbound,
+    language: "en" | "ar",
+    allowedAmounts: number[],
+    timeoutMs?: number,
+    agentGender: AgentGender | null = null,
+  ): Promise<{ text: string; usage: LlmUsage | null }> {
+    const client = this.active;
+    if (!client) return Promise.resolve({ text: outbound.text, usage: null });
+    return client.polish(outbound, language, allowedAmounts, timeoutMs, agentGender);
+  }
+
+  transcribe(
+    buffer: Buffer,
+    mimeType: string,
+    timeoutMs?: number,
+  ): Promise<{ text: string; usage: LlmUsage | null }> {
+    const client = this.active;
+    if (!client) return Promise.resolve({ text: "", usage: null });
+    return client.transcribe(buffer, mimeType, timeoutMs);
+  }
+}

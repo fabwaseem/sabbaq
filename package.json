@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "pnpm --filter @awwal/core build && pnpm -r --parallel --filter @awwal/api --filter @awwal/web dev",
     "build": "pnpm --filter @awwal/core build && pnpm --filter @awwal/api build && pnpm --filter @awwal/web build",
-    "test": "pnpm --filter @awwal/core test",
+    "test": "pnpm --filter @awwal/core test && pnpm --filter @awwal/api test",
     "db:migrate": "pnpm --filter @awwal/api exec prisma migrate deploy",
     "db:seed": "pnpm --filter @awwal/api exec prisma db seed",
     "db:reset": "pnpm --filter @awwal/api exec prisma migrate reset --force"

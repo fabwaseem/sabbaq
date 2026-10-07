@@ -21,16 +21,19 @@ import {
   echoTimestamp,
   fabricatedLinkIssues,
   serviceWindowIsOpen,
+  type AgentGender,
   type DeskState,
   type EchoEvent,
   type HistoryEvent,
   type Language,
   type Listing,
   type Outbound,
+  type Qualification,
   type RouteAgent,
   type StateSyncEvent,
 } from "@awwal/core";
-import { allowedAmounts, GeminiService, type LlmUsage } from "./gemini";
+import { allowedAmounts, clipGeminiTimeout, type LlmUsage } from "./gemini";
+import { LlmService } from "./llm";
 import { OnboardingService } from "./onboarding";
 import { normalizePhone } from "./phone";
 import { PrismaService } from "./prisma.service";
@@ -62,7 +65,7 @@ export class DeskService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly whatsapp: WhatsAppService,
-    private readonly gemini: GeminiService,
+    private readonly llm: LlmService,
     private readonly onboarding: OnboardingService,
   ) {}
 
@@ -113,7 +116,8 @@ export class DeskService implements OnModuleInit {
     const line = await this.onboarding.context();
     return {
       ok: true,
-      gemini: this.gemini.configured,
+      llm: this.llm.provider,
+      gemini: this.llm.provider === "gemini" && this.llm.configured,
       whatsapp: Boolean(line),
       time: new Date().toISOString(),
     };
@@ -171,7 +175,13 @@ export class DeskService implements OnModuleInit {
     return this.prisma.agent.findMany({ orderBy: { sortOrder: "asc" } });
   }
 
-  async createAgent(input: { name: string; phone: string; languages: Language[]; areas: string[] }) {
+  async createAgent(input: {
+    name: string;
+    phone: string;
+    languages: Language[];
+    areas: string[];
+    gender?: string | null;
+  }) {
     const max = await this.prisma.agent.aggregate({ _max: { sortOrder: true } });
     return this.prisma.agent.create({
       data: {
@@ -180,6 +190,7 @@ export class DeskService implements OnModuleInit {
         languages: input.languages.filter((lang) => lang === "en" || lang === "ar"),
         areas: input.areas.filter((area) => (AREAS as readonly string[]).includes(area)),
         sortOrder: (max._max.sortOrder ?? 0) + 1,
+        gender: input.gender === "female" || input.gender === "male" ? input.gender : null,
       },
     });
   }
@@ -199,6 +210,8 @@ export class DeskService implements OnModuleInit {
           ? patch.areas.filter((area) => typeof area === "string" && (AREAS as readonly string[]).includes(area))
           : undefined,
         active: typeof patch.active === "boolean" ? patch.active : undefined,
+        gender:
+          patch.gender === "female" || patch.gender === "male" ? patch.gender : patch.gender === null ? null : undefined,
       },
     });
   }
@@ -417,6 +430,7 @@ export class DeskService implements OnModuleInit {
         state,
         action,
         agentName: conversation.assignedAgent?.name ?? state.agentName ?? "Agent",
+        agentGender: agentGender(conversation.assignedAgent?.gender),
       });
       if (result.error) return { error: result.error, conversation: await this.getConversation(conversationId) };
       await this.persistState(conversation.id, result.state, {
@@ -535,27 +549,8 @@ export class DeskService implements OnModuleInit {
     let text = input.text?.trim() ?? "";
     let voice = Boolean(input.voice || input.mediaId || input.audioBase64);
     const usages: LlmUsage[] = [];
-
-    if (input.mediaId && input.channel === "whatsapp") {
-      const ctx = await this.onboarding.context();
-      if (!ctx) {
-        text = input.transcriptHint || text;
-      } else {
-        const media = await this.whatsapp.download(ctx, input.mediaId);
-        const heard = await this.gemini.transcribe(media.buffer, media.mimeType);
-        if (heard.usage) usages.push(heard.usage);
-        text = heard.text || input.transcriptHint || text;
-        voice = true;
-      }
-    } else if (input.audioBase64) {
-      const buffer = Buffer.from(input.audioBase64, "base64");
-      const heard = await this.gemini.transcribe(buffer, input.mimeType || "audio/webm");
-      if (heard.usage) usages.push(heard.usage);
-      text = heard.text || input.transcriptHint || text;
-      voice = true;
-    } else if (voice && input.transcriptHint) {
-      text = input.transcriptHint;
-    }
+    const turnStarted = Date.now();
+    const clip = (capMs: number) => clipGeminiTimeout(turnStarted, capMs);
 
     let conversation = await this.prisma.conversation.findUnique({ where: { leadPhone: input.phone } });
     if (input.waMessageId) {
@@ -574,20 +569,53 @@ export class DeskService implements OnModuleInit {
       });
     }
 
+    if (input.mediaId && input.channel === "whatsapp") {
+      const ctx = await this.onboarding.context();
+      if (!ctx) {
+        text = input.transcriptHint || text;
+      } else {
+        const media = await this.whatsapp.download(ctx, input.mediaId);
+        if (await this.dropped(conversation.id)) return null;
+        const heard = await this.llm.transcribe(media.buffer, media.mimeType, clip(this.llm.replyTimeoutMs));
+        if (heard.usage) usages.push(heard.usage);
+        if (await this.dropped(conversation.id)) return null;
+        text = heard.text || input.transcriptHint || text;
+        voice = true;
+      }
+    } else if (input.audioBase64) {
+      const buffer = Buffer.from(input.audioBase64, "base64");
+      if (await this.dropped(conversation.id)) return null;
+      const heard = await this.llm.transcribe(
+        buffer,
+        input.mimeType || "audio/webm",
+        clip(this.llm.replyTimeoutMs),
+      );
+      if (heard.usage) usages.push(heard.usage);
+      if (await this.dropped(conversation.id)) return null;
+      text = heard.text || input.transcriptHint || text;
+      voice = true;
+    } else if (voice && input.transcriptHint) {
+      text = input.transcriptHint;
+    }
+
     if (!text) {
-      await this.prisma.message.create({
-        data: {
-          conversationId: conversation.id,
-          audience: "lead",
-          phone: input.phone,
-          direction: "in",
-          body: "Voice note",
-          kind: "voice",
-          status: "received",
-          waMessageId: input.waMessageId,
-          meta: { voice: true, unheard: true } as Prisma.InputJsonValue,
-        },
-      });
+      if (await this.dropped(conversation.id)) return null;
+      const stored = await this.writeRow(conversation.id, () =>
+        this.prisma.message.create({
+          data: {
+            conversationId: conversation.id,
+            audience: "lead",
+            phone: input.phone,
+            direction: "in",
+            body: "Voice note",
+            kind: "voice",
+            status: "received",
+            waMessageId: input.waMessageId,
+            meta: { voice: true, unheard: true } as Prisma.InputJsonValue,
+          },
+        }),
+      );
+      if (!stored) return null;
       await this.touchInbound(conversation.id, conversation.firstInboundAt);
       const ask = settings.brokerageName;
       await this.deliver({
@@ -600,62 +628,80 @@ export class DeskService implements OnModuleInit {
         channel: input.channel,
         shadow: settings.shadowMode,
       });
-      return this.getConversation(conversation.id);
+      return this.conversationOrNull(conversation.id);
     }
 
-    await this.prisma.message.create({
-      data: {
-        conversationId: conversation.id,
-        audience: "lead",
-        phone: input.phone,
-        direction: "in",
-        body: voice ? text : text,
-        kind: voice ? "voice" : "text",
-        status: "received",
-        waMessageId: input.waMessageId,
-        meta: voice ? ({ voice: true, transcript: text } as Prisma.InputJsonValue) : undefined,
-      },
-    });
+    if (await this.dropped(conversation.id)) return null;
+    const inboundStored = await this.writeRow(conversation.id, () =>
+      this.prisma.message.create({
+        data: {
+          conversationId: conversation.id,
+          audience: "lead",
+          phone: input.phone,
+          direction: "in",
+          body: voice ? text : text,
+          kind: voice ? "voice" : "text",
+          status: "received",
+          waMessageId: input.waMessageId,
+          meta: voice ? ({ voice: true, transcript: text } as Prisma.InputJsonValue) : undefined,
+        },
+      }),
+    );
+    if (!inboundStored) return null;
     await this.touchInbound(conversation.id, conversation.firstInboundAt);
 
-    let state = asState(conversation.state);
-    if (!input.selectionId && this.gemini.configured) {
-      const extracted = await this.gemini.extract(text);
-      if (extracted.usage) usages.push(extracted.usage);
-      state = { ...state, qualification: applyPatch(state.qualification, extracted.patch) };
-    }
-
-    const turned = handleTurn({
-      state,
+    const state = asState(conversation.state);
+    const routeAgents = agents.map(routeAgent);
+    const turnArgs = (next: DeskState) => ({
+      state: next,
       input: { text, selectionId: input.selectionId, voice },
       listings,
-      agents: agents.map((agent) => ({
-        ...agent,
-        languages: agent.languages as Language[],
-      })),
+      agents: routeAgents,
       rrCursor: settings.rrCursor,
       brokerageName: settings.brokerageName,
       leadPhone: input.phone,
     });
+    const extractPromise =
+      !input.selectionId && this.llm.configured
+        ? this.llm.extract(text, clip(this.llm.extractTimeoutMs))
+        : Promise.resolve({ patch: {} as Partial<Qualification>, usage: null as LlmUsage | null });
+    const speculative = handleTurn(turnArgs(state));
+    const firstPolish = this.polishLead(speculative.result.lead, speculative.result.state, listings, routeAgents, clip);
+    const [extracted, speculativePolish] = await Promise.all([extractPromise, firstPolish]);
+    if (await this.dropped(conversation.id)) return null;
+    if (extracted.usage) usages.push(extracted.usage);
+    for (const row of speculativePolish) if (row.usage) usages.push(row.usage);
+
+    let turned = speculative;
+    let polished = speculativePolish;
+    if (patchChangesReply(speculative.result.state.qualification, extracted.patch)) {
+      turned = handleTurn(
+        turnArgs({ ...state, qualification: applyPatch(state.qualification, extracted.patch) }),
+      );
+      if (await this.dropped(conversation.id)) return null;
+      polished = await this.polishLead(turned.result.lead, turned.result.state, listings, routeAgents, clip);
+      if (await this.dropped(conversation.id)) return null;
+      for (const row of polished) if (row.usage) usages.push(row.usage);
+    }
 
     if (turned.rrCursor !== settings.rrCursor) {
       await this.prisma.settings.update({ where: { id: 1 }, data: { rrCursor: turned.rrCursor } });
     }
 
-    const amounts = allowedAmounts(listings, turned.result.state.qualification);
-    for (const outbound of turned.result.lead) {
-      const polished = await this.gemini.polish(outbound, turned.result.state.language, amounts);
-      if (polished.usage) usages.push(polished.usage);
+    for (let i = 0; i < turned.result.lead.length; i += 1) {
+      const outbound = turned.result.lead[i];
+      if (await this.dropped(conversation.id)) return null;
       await this.deliver({
         conversationId: conversation.id,
         audience: "lead",
         phone: input.phone,
-        outbound: { ...outbound, text: polished.text },
+        outbound: { ...outbound, text: polished[i]?.text ?? outbound.text },
         channel: input.channel,
         shadow: settings.shadowMode,
       });
     }
 
+    if (await this.dropped(conversation.id)) return null;
     const agent = turned.result.state.agentId
       ? agents.find((item) => item.id === turned.result.state.agentId)
       : undefined;
@@ -672,26 +718,46 @@ export class DeskService implements OnModuleInit {
     }
 
     for (const usage of usages) {
-      await this.prisma.costEvent.create({
-        data: {
-          conversationId: conversation.id,
-          kind: usage.lane === "transcribe" ? "transcribe" : "llm",
-          model: usage.model,
-          inputTokens: usage.inputTokens,
-          outputTokens: usage.outputTokens,
-          audioSeconds: usage.audioSeconds,
-          usd: usage.usd,
-          detail: usage.lane,
-        },
-      });
+      const saved = await this.writeRow(conversation.id, () =>
+        this.prisma.costEvent.create({
+          data: {
+            conversationId: conversation.id,
+            kind: usage.lane === "transcribe" ? "transcribe" : "llm",
+            model: usage.model,
+            inputTokens: usage.inputTokens,
+            outputTokens: usage.outputTokens,
+            audioSeconds: usage.audioSeconds,
+            usd: usage.usd,
+            detail: `${usage.outcome}:${usage.lane}`,
+          },
+        }),
+      );
+      if (!saved) return null;
     }
 
-    await this.persistState(conversation.id, turned.result.state, {
+    const persisted = await this.persistState(conversation.id, turned.result.state, {
       handedOffAt:
         turned.result.state.handoffSent && !conversation.handedOffAt ? new Date() : conversation.handedOffAt,
       leadName: input.profileName ?? conversation.leadName,
     });
-    return this.getConversation(conversation.id);
+    if (!persisted) return null;
+    return this.conversationOrNull(conversation.id);
+  }
+
+  private polishLead(
+    lead: Outbound[],
+    state: DeskState,
+    listings: Listing[],
+    agents: RouteAgent[],
+    clip: (capMs: number) => number,
+  ) {
+    const amounts = allowedAmounts(listings, state.qualification);
+    const gender = agentGender(agents.find((agent) => agent.id === state.agentId)?.gender);
+    return Promise.all(
+      lead.map((outbound) =>
+        this.llm.polish(outbound, state.language, amounts, clip(this.llm.replyTimeoutMs), gender),
+      ),
+    );
   }
 
   private async deliver(input: {
@@ -730,28 +796,33 @@ export class DeskService implements OnModuleInit {
     } else if (!draft) {
       await this.logWhatsApp(input.conversationId, input.phone);
     }
-    await this.prisma.message.create({
-      data: {
-        conversationId: input.conversationId,
-        audience: input.audience,
-        phone: input.phone,
-        direction: "out",
-        body: outbound.text,
-        interactive: outbound.interactive
-          ? (outbound.interactive as unknown as Prisma.InputJsonValue)
-          : undefined,
-        kind: outbound.interactive?.kind ?? "text",
-        status,
-        waMessageId,
-      },
-    });
+    const saved = await this.writeRow(input.conversationId, () =>
+      this.prisma.message.create({
+        data: {
+          conversationId: input.conversationId,
+          audience: input.audience,
+          phone: input.phone,
+          direction: "out",
+          body: outbound.text,
+          interactive: outbound.interactive
+            ? (outbound.interactive as unknown as Prisma.InputJsonValue)
+            : undefined,
+          kind: outbound.interactive?.kind ?? "text",
+          status,
+          waMessageId,
+        },
+      }),
+    );
+    if (!saved) return;
     if (!draft && status === "sent" && input.audience === "lead") {
       const conversation = await this.prisma.conversation.findUnique({ where: { id: input.conversationId } });
       if (conversation && !conversation.firstReplyAt) {
-        await this.prisma.conversation.update({
-          where: { id: input.conversationId },
-          data: { firstReplyAt: new Date() },
-        });
+        await this.writeRow(input.conversationId, () =>
+          this.prisma.conversation.update({
+            where: { id: input.conversationId },
+            data: { firstReplyAt: new Date() },
+          }),
+        );
       }
     }
   }
@@ -863,41 +934,75 @@ export class DeskService implements OnModuleInit {
   }
 
   private async logWhatsApp(conversationId: string, phone: string) {
-    await this.prisma.costEvent.create({
-      data: {
-        conversationId,
-        kind: "whatsapp",
-        usd: whatsAppServiceUsd(phone),
-        detail: `service message to ${phone}`,
-      },
-    });
+    await this.writeRow(conversationId, () =>
+      this.prisma.costEvent.create({
+        data: {
+          conversationId,
+          kind: "whatsapp",
+          usd: whatsAppServiceUsd(phone),
+          detail: `service message to ${phone}`,
+        },
+      }),
+    );
   }
 
   private async persistState(
     id: string,
     state: DeskState,
     extra: { handedOffAt?: Date | null; agentAckAt?: Date | null; leadName?: string | null },
-  ) {
-    await this.prisma.conversation.update({
-      where: { id },
-      data: {
-        state: state as unknown as Prisma.InputJsonValue,
-        status: state.status,
-        language: state.language,
-        assignedAgentId: state.agentId,
-        handedOffAt: extra.handedOffAt ?? undefined,
-        agentAckAt: extra.agentAckAt ?? undefined,
-        leadName: extra.leadName ?? undefined,
-      },
-    });
+  ): Promise<boolean> {
+    const saved = await this.writeRow(id, () =>
+      this.prisma.conversation.update({
+        where: { id },
+        data: {
+          state: state as unknown as Prisma.InputJsonValue,
+          status: state.status,
+          language: state.language,
+          assignedAgentId: state.agentId,
+          handedOffAt: extra.handedOffAt ?? undefined,
+          agentAckAt: extra.agentAckAt ?? undefined,
+          leadName: extra.leadName ?? undefined,
+        },
+      }),
+    );
+    return saved != null;
   }
 
   private async touchInbound(id: string, existing: Date | null) {
     if (existing) return;
-    await this.prisma.conversation.update({
-      where: { id },
-      data: { firstInboundAt: new Date() },
-    });
+    await this.writeRow(id, () =>
+      this.prisma.conversation.update({
+        where: { id },
+        data: { firstInboundAt: new Date() },
+      }),
+    );
+  }
+
+  /** True when a reset deleted the row while Gemini was still in flight. */
+  private async dropped(id: string): Promise<boolean> {
+    const row = await this.prisma.conversation.findUnique({ where: { id }, select: { id: true } });
+    if (row) return false;
+    this.log.warn(`Conversation ${id} was reset; dropping the in-flight reply`);
+    return true;
+  }
+
+  private async conversationOrNull(id: string) {
+    try {
+      return await this.getConversation(id);
+    } catch (error) {
+      if (error instanceof NotFoundException) return null;
+      throw error;
+    }
+  }
+
+  private async writeRow<T>(conversationId: string, fn: () => Promise<T>): Promise<T | null> {
+    try {
+      return await fn();
+    } catch (error) {
+      if (!isMissingRow(error)) throw error;
+      this.log.warn(`Conversation ${conversationId} was reset; skipping a write`);
+      return null;
+    }
   }
 
   private async withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
@@ -917,6 +1022,57 @@ export class DeskService implements OnModuleInit {
       release();
     }
   }
+}
+
+export function isMissingRow(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = (error as { code?: string }).code;
+  return code === "P2025" || code === "P2003";
+}
+
+const QUALIFICATION_KEYS = [
+  "intent",
+  "budgetMinAed",
+  "budgetMaxAed",
+  "area",
+  "bedrooms",
+  "timeline",
+  "financing",
+  "purpose",
+] as const satisfies ReadonlyArray<keyof Qualification>;
+
+function patchChangesReply(qualification: Qualification, patch: Partial<Qualification>): boolean {
+  return QUALIFICATION_KEYS.some((key) => {
+    const value = patch[key];
+    return value != null && qualification[key] !== value;
+  });
+}
+
+function agentGender(value: string | null | undefined): AgentGender | null {
+  if (value === "female" || value === "male") return value;
+  return null;
+}
+
+function routeAgent(agent: {
+  id: string;
+  name: string;
+  phone: string;
+  languages: string[];
+  areas: string[];
+  active: boolean;
+  sortOrder: number;
+  gender?: string | null;
+}): RouteAgent {
+  return {
+    id: agent.id,
+    name: agent.name,
+    phone: agent.phone,
+    languages: agent.languages.filter((lang): lang is Language => lang === "en" || lang === "ar"),
+    areas: agent.areas,
+    active: agent.active,
+    sortOrder: agent.sortOrder,
+    gender: agentGender(agent.gender),
+  };
 }
 
 function asState(value: unknown): DeskState {

@@ -32,6 +32,19 @@ export function llmCostUsd(
   );
 }
 
+/** gpt-4.1-mini standard rates, USD per 1M tokens. */
+export const OPENAI_RATES = {
+  inputPerMillion: 0.4,
+  outputPerMillion: 1.6,
+} as const;
+
+export function openaiCostUsd(inputTokens: number, outputTokens: number): number {
+  return (
+    (inputTokens / 1_000_000) * OPENAI_RATES.inputPerMillion +
+    (outputTokens / 1_000_000) * OPENAI_RATES.outputPerMillion
+  );
+}
+
 export function transcribeCostUsd(audioSeconds: number): number {
   return (audioSeconds / 60) * MODEL_RATES.transcribePerMinute;
 }

@@ -1,5 +1,5 @@
 import { normalize } from "./language";
-import { snapSpokenBudget, snapSpokenRange } from "./qualification";
+import { spokenPointBudget, spokenRangeBudget } from "./qualification";
 import type { Area, Financing, Intent, Purpose, Qualification, Timeline } from "./types";
 import { AREAS } from "./types";
 
@@ -18,7 +18,7 @@ export interface Extraction {
 export function extractFromText(text: string): Extraction {
   const n = normalize(text);
   const intent = extractIntent(n);
-  const budget = extractBudget(n, intent);
+  const budget = extractBudget(n);
   const area = extractArea(n);
   const bedrooms = extractBedrooms(n);
   const timeline = extractTimeline(n);
@@ -224,16 +224,28 @@ const MONEY_WORDS: Record<string, MoneyTok> = {
   ninety: { kind: "num", v: 90 },
 };
 
-function extractBudget(
-  n: string,
-  intent: Intent | null,
-): { min: number; max: number | null } | null {
-  const cleaned = stripNonBudgetCounts(n);
+const APPROXIMATE = /(?:\babout\b|\baround\b|\bapprox(?:imately)?\b|\broughly\b|حوالي|تقريبا)/;
+
+/** "about 1.2 million" / حوالي / تقريبا names a point, not a ceiling. */
+export function isApproximateBudget(text: string): boolean {
+  return APPROXIMATE.test(normalize(text));
+}
+
+function extractBudget(n: string): { min: number; max: number | null } | null {
+  const cleaned = stripYearSuffix(stripNonBudgetCounts(n));
   const range = parseRange(cleaned);
-  if (range) return snapSpokenRange(range.low, range.high, intent);
+  if (range) return spokenRangeBudget(range.low, range.high);
   const amount = parseAmount(cleaned);
   if (amount == null) return null;
-  return snapSpokenBudget(amount, intent, isUnder(n) ? "under" : "point");
+  const mode = isUnder(n) ? "under" : APPROXIMATE.test(n) ? "around" : "point";
+  return spokenPointBudget(amount, mode);
+}
+
+function stripYearSuffix(n: string): string {
+  return n
+    .replace(/\/(?:yr|year|annum)\b/g, " ")
+    .replace(/\b(?:per|a)\s+(?:year|annum)\b/g, " ")
+    .replace(/(?:سنويا|بالسنه|في السنه)/g, " ");
 }
 
 function isUnder(n: string): boolean {
