@@ -224,6 +224,13 @@ const MONEY_WORDS: Record<string, MoneyTok> = {
   ninety: { kind: "num", v: 90 },
 };
 
+const APPROXIMATE = /(?:\babout\b|\baround\b|\bapprox(?:imately)?\b|\broughly\b|حوالي|تقريبا)/;
+
+/** "about 1.2 million" / حوالي / تقريبا names a point, not a ceiling. */
+export function isApproximateBudget(text: string): boolean {
+  return APPROXIMATE.test(normalize(text));
+}
+
 function extractBudget(
   n: string,
   intent: Intent | null,
@@ -233,7 +240,8 @@ function extractBudget(
   if (range) return snapSpokenRange(range.low, range.high, intent);
   const amount = parseAmount(cleaned);
   if (amount == null) return null;
-  return snapSpokenBudget(amount, intent, isUnder(n) ? "under" : "point");
+  const mode = isUnder(n) ? "under" : APPROXIMATE.test(n) ? "around" : "point";
+  return snapSpokenBudget(amount, intent, mode);
 }
 
 function isUnder(n: string): boolean {

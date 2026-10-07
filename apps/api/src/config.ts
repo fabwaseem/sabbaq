@@ -11,8 +11,11 @@ export interface AppConfig {
   whatsappGraphVersion: string;
   geminiApiKey: string;
   geminiReplyModel: string;
+  geminiReplyFallbackModel: string;
   geminiExtractModel: string;
   geminiTranscribeModel: string;
+  geminiReplyTimeoutMs: number;
+  geminiExtractTimeoutMs: number;
   metaAppId: string;
   metaEsConfigId: string;
   dataEncryptionKey: string;
@@ -31,11 +34,22 @@ export function loadConfig(): AppConfig {
     whatsappAppSecret: process.env.WHATSAPP_APP_SECRET ?? "",
     whatsappGraphVersion: process.env.WHATSAPP_GRAPH_VERSION || "v21.0",
     geminiApiKey: process.env.GEMINI_API_KEY ?? "",
-    geminiReplyModel: process.env.GEMINI_REPLY_MODEL || "gemini-3.7-flash",
+    geminiReplyModel: process.env.GEMINI_REPLY_MODEL || "gemini-3.5-flash-lite",
+    geminiReplyFallbackModel: process.env.GEMINI_REPLY_FALLBACK_MODEL ?? "",
     geminiExtractModel: process.env.GEMINI_EXTRACT_MODEL || "gemini-3.5-flash-lite",
     geminiTranscribeModel: process.env.GEMINI_TRANSCRIBE_MODEL || "gemini-3.5-flash",
+    geminiReplyTimeoutMs: envMs("GEMINI_REPLY_TIMEOUT_MS", 4_000),
+    geminiExtractTimeoutMs: envMs("GEMINI_EXTRACT_TIMEOUT_MS", 3_000),
     metaAppId: process.env.META_APP_ID ?? "",
     metaEsConfigId: process.env.META_ES_CONFIG_ID ?? "",
     dataEncryptionKey: process.env.DATA_ENCRYPTION_KEY ?? "",
   };
+}
+
+function envMs(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0) return fallback;
+  return value;
 }

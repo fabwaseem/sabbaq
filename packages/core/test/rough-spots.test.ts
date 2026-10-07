@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from "fs";
 import { join, resolve } from "path";
 import { describe, expect, it } from "vitest";
 import { FSI, PDI, paragraphDirection } from "../src/bidi";
-import { agentCard, buildSummary, matchesMessage, questionMessage } from "../src/copy";
+import { agentCard, buildSummary, leadSaidLine, matchesMessage, questionMessage } from "../src/copy";
 import { handleTurn } from "../src/engine";
 import { extractFromText } from "../src/extract";
 import { latestCustomerPreview } from "../src/inbox-preview";
@@ -80,6 +80,39 @@ describe("spoken budgets", () => {
     expect(turned.result.state.qualification.budgetMaxAed).toBe(2_000_000);
     expect(turned.result.state.pendingQuestion).not.toBe("budget");
     expect(turned.result.lead[0].text).not.toMatch(/كم ميزانية/);
+  });
+
+  it("maps about/around onto the band that contains the amount, not a ceiling at that amount", () => {
+    const seeded = () => {
+      const state = emptyState();
+      state.greeted = true;
+      state.status = "qualifying";
+      state.pendingQuestion = "budget";
+      state.qualification.intent = "buy";
+      state.qualification.budgetMinAed = 1_000_000;
+      state.qualification.budgetMaxAed = 1_200_000;
+      return state;
+    };
+
+    const english = turn("about 1.2 million", seeded());
+    expect(english.result.state.qualification.budgetMinAed).toBe(band12?.min);
+    expect(english.result.state.qualification.budgetMaxAed).toBe(band12?.max);
+    expect(english.result.state.qualification.budgetMaxAed).not.toBe(1_200_000);
+
+    const around = turn("budget around 1.2 million", seeded());
+    expect(around.result.state.qualification.budgetMaxAed).toBeGreaterThan(1_200_000);
+
+    const arabic = turn("ميزانيتي حوالي مليون ومئتين ألف", { ...seeded(), language: "ar" });
+    expect(arabic.result.state.qualification.budgetMinAed).toBe(1_000_000);
+    expect(arabic.result.state.qualification.budgetMaxAed).toBe(2_000_000);
+
+    const roughly = extractFromText("تقريبا مليون ومئتين ألف");
+    expect(roughly.budgetMinAed).toBeLessThan(1_200_000);
+    expect(roughly.budgetMaxAed).toBeGreaterThan(1_200_000);
+
+    const two = extractFromText("about 2 million");
+    expect(two.budgetMinAed).toBeLessThan(2_000_000);
+    expect(two.budgetMaxAed).toBeGreaterThan(2_000_000);
   });
 });
 
@@ -170,8 +203,48 @@ describe("arabic listing lines and agent card", () => {
     expect(summaryLine).toBe(`Summary: ${summary}`);
     expect(summaryLine).not.toMatch(/[\u0600-\u06FF]/);
     expect(card.text).toContain(`Lead said: ${FSI}للسكن${PDI}`);
+    expect(leadSaidLine("Viewing requested: tomorrow at 16:00 GST")).toBeNull();
+    expect(leadSaidLine("2 bed in JVC, cash")).toBe("Lead said: 2 bed in JVC, cash");
     expect(card.text.startsWith("New lead")).toBe(true);
     expect(paragraphDirection(card.text)).toBe("ltr");
+  });
+});
+
+describe("agent update card", () => {
+  it("omits Lead said when the only text is a system viewing request", () => {
+    const state = emptyState();
+    state.greeted = true;
+    state.status = "handed_off";
+    state.handoffSent = true;
+    state.handoffReason = "qualified";
+    state.agentId = "agent_layla";
+    state.agentName = "Layla Hassan";
+    state.qualification.intent = "buy";
+    state.qualification.budgetMinAed = 1_000_000;
+    state.qualification.budgetMaxAed = 2_000_000;
+    state.qualification.area = "JVC";
+    state.qualification.bedrooms = 2;
+    state.qualification.timeline = "this_month";
+    state.qualification.financing = "cash";
+    state.qualification.purpose = "live";
+
+    const booked = handleTurn({
+      state,
+      input: { text: "Tomorrow 16:00", selectionId: "slot:tomorrow_16" },
+      listings: SEED_LISTINGS,
+      agents: SEED_AGENTS,
+      rrCursor: 0,
+      brokerageName: "Palm Crest Properties",
+      leadPhone: "+971551000001",
+    });
+    const card = booked.result.agent.map((message) => message.text).join("\n");
+    expect(card).toContain("tomorrow at 16:00 GST");
+    expect(card.split("\n").some((line) => line.startsWith("Lead said:"))).toBe(false);
+    expect(card).not.toMatch(/Lead said:.*Viewing requested/i);
+
+    const spoken = leadSaidLine("Voice note: للسكن Understood from a voice note.");
+    expect(spoken).toContain("للسكن");
+    expect(spoken).not.toMatch(/Voice note:|Understood from a voice note/);
   });
 });
 

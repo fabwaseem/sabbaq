@@ -420,9 +420,24 @@ export function buildSummary(q: Qualification): string {
 
 /** The lead's own words, isolated so they cannot flip an English card. */
 export function leadSaidLine(note: string | null | undefined): string | null {
-  const quote = note?.trim();
+  const quote = leadWords(note);
   if (!quote) return null;
   return `Lead said: ${isolateQuote(quote)}`;
+}
+
+/**
+ * System lines such as "Viewing requested: …" are not something the lead typed.
+ * Drop them. If nothing of theirs remains, the card omits the line.
+ */
+function leadWords(note: string | null | undefined): string | null {
+  if (!note?.trim()) return null;
+  const quote = note
+    .replace(/viewing requested:\s*[^.]*/gi, " ")
+    .replace(/understood from a voice note\.?/gi, " ")
+    .replace(/voice note:\s*/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return quote || null;
 }
 
 function joinListingLines(language: Language, lines: string[]): string {

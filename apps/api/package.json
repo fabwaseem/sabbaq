@@ -6,6 +6,7 @@
     "dev": "nest start --watch",
     "build": "prisma generate && tsc -p tsconfig.json",
     "start": "node dist/main.js",
+    "test": "vitest run",
     "prisma": "prisma"
   },
   "prisma": {
@@ -27,6 +28,7 @@
     "@types/node": "^22.15.3",
     "prisma": "6.19.3",
     "ts-node": "^10.9.2",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
   }
 }
