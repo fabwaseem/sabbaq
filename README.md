@@ -71,6 +71,8 @@ See `.env.example`.
 | `WHATSAPP_VERIFY_TOKEN` | Any string you also type into the Meta webhook form |
 | `WHATSAPP_APP_SECRET` | App secret. Webhook posts are rejected without a valid `X-Hub-Signature-256` |
 | `WHATSAPP_GRAPH_VERSION` | Graph version, default `v21.0` |
+| `META_APP_ID` | Tech Provider app id for Embedded Signup. Not hardcoded |
+| `META_ES_CONFIG_ID` | Facebook Login for Business configuration id (Embedded Signup v4) |
 | `GEMINI_API_KEY` | Optional. Blank keeps the deterministic flow |
 | `GEMINI_REPLY_MODEL` | Default `gemini-3.7-flash` |
 | `GEMINI_EXTRACT_MODEL` | Default `gemini-3.5-flash-lite` |
@@ -88,6 +90,8 @@ See `.env.example`.
 8. For a prospect to text the demo from their own phone, register a SIM you own as a real business number. The free test number will not accept arbitrary senders.
 
 Signature checks use the raw body and `WHATSAPP_APP_SECRET`. A missing or wrong signature returns 401.
+
+The production connection is a different path from the test-number steps above. Waseem's Meta app, on a verified business portfolio, acts as a Tech Provider. Each brokerage connects its own number with Embedded Signup v4 and coexistence, so agents keep the WhatsApp Business app. That client, the 60-day token expiry handling, and the coexistence webhooks (`history`, `smb_app_state_sync`, `smb_message_echoes`) are meant to be ported from `fabwaseem/banowi-business-manager`, not rewritten. `META_APP_ID` and `META_ES_CONFIG_ID` are reserved for that flow. The simulator does not need them.
 
 ## Railway
 
