@@ -289,6 +289,9 @@ describe("visible product name", () => {
     const files = walk(root).filter((file) => !file.endsWith(".css"));
     const hits = files.filter((file) => /\bAwwal\b|\bAWWAL\b/.test(readFileSync(file, "utf8")));
     expect(hits).toEqual([]);
+    const card = readFileSync(join(root, "app/(desk)/leads/[id]/page.tsx"), "utf8");
+    expect(card).toContain("paragraphDirection(card.body)");
+    expect(card).not.toContain("hasArabic");
   });
 });
 

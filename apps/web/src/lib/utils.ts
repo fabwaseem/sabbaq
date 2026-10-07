@@ -37,10 +37,6 @@ export function budgetLabel(min: number | null, max: number | null): string {
   return `AED ${short(min ?? 0)}+`;
 }
 
-export function hasArabic(text: string): boolean {
-  return /[\u0600-\u06FF]/.test(text);
-}
-
 export function statusLabel(status: string): string {
   return leadStatusLabel(status);
 }
