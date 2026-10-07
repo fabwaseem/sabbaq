@@ -666,8 +666,14 @@ export class DeskService implements OnModuleInit {
         ? this.llm.extract(text, clip(this.llm.extractTimeoutMs))
         : Promise.resolve({ patch: {} as Partial<Qualification>, usage: null as LlmUsage | null });
     const speculative = handleTurn(turnArgs(state));
-    const firstPolish = this.polishLead(speculative.result.lead, speculative.result.state, listings, routeAgents, clip);
-    const [extracted, speculativePolish] = await Promise.all([extractPromise, firstPolish]);
+    const firstPolishPromise = this.polishLead(
+      speculative.result.lead,
+      speculative.result.state,
+      listings,
+      routeAgents,
+      clip,
+    );
+    const [extracted, speculativePolish] = await Promise.all([extractPromise, firstPolishPromise]);
     if (await this.dropped(conversation.id)) return null;
     if (extracted.usage) usages.push(extracted.usage);
     for (const row of speculativePolish) if (row.usage) usages.push(row.usage);
@@ -675,13 +681,17 @@ export class DeskService implements OnModuleInit {
     let turned = speculative;
     let polished = speculativePolish;
     if (patchChangesReply(speculative.result.state.qualification, extracted.patch)) {
-      turned = handleTurn(
-        turnArgs({ ...state, qualification: applyPatch(state.qualification, extracted.patch) }),
-      );
-      if (await this.dropped(conversation.id)) return null;
-      polished = await this.polishLead(turned.result.lead, turned.result.state, listings, routeAgents, clip);
-      if (await this.dropped(conversation.id)) return null;
-      for (const row of polished) if (row.usage) usages.push(row.usage);
+      const redo = handleTurn({
+        ...turnArgs({ ...state, qualification: applyPatch(state.qualification, extracted.patch) }),
+        modelBudget: modelBudget(extracted.patch),
+      });
+      if (leadChanged(speculative.result.lead, redo.result.lead)) {
+        if (await this.dropped(conversation.id)) return null;
+        polished = await this.polishLead(redo.result.lead, redo.result.state, listings, routeAgents, clip);
+        if (await this.dropped(conversation.id)) return null;
+        for (const row of polished) if (row.usage) usages.push(row.usage);
+      }
+      turned = redo;
     }
 
     if (turned.rrCursor !== settings.rrCursor) {
@@ -1040,6 +1050,15 @@ const QUALIFICATION_KEYS = [
   "financing",
   "purpose",
 ] as const satisfies ReadonlyArray<keyof Qualification>;
+
+function modelBudget(patch: Partial<Qualification>): { min: number | null; max: number | null } | null {
+  if (patch.budgetMinAed == null && patch.budgetMaxAed == null) return null;
+  return { min: patch.budgetMinAed ?? null, max: patch.budgetMaxAed ?? null };
+}
+
+function leadChanged(before: Outbound[], after: Outbound[]): boolean {
+  return JSON.stringify(before) !== JSON.stringify(after);
+}
 
 function patchChangesReply(qualification: Qualification, patch: Partial<Qualification>): boolean {
   return QUALIFICATION_KEYS.some((key) => {

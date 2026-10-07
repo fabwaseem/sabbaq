@@ -45,6 +45,8 @@ export interface TurnArgs {
   rrCursor: number;
   brokerageName: string;
   leadPhone: string;
+  /** Model extraction for this turn. Kept when the local parse is clearly lower. */
+  modelBudget?: { min: number | null; max: number | null } | null;
 }
 
 export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: number } {
@@ -95,8 +97,9 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     guard !== "negotiate" &&
     (extraction.budgetMinAed != null || extraction.budgetMaxAed != null)
   ) {
-    state.qualification.budgetMinAed = extraction.budgetMinAed;
-    state.qualification.budgetMaxAed = extraction.budgetMaxAed;
+    const kept = preferModelBudget(extraction, args.modelBudget);
+    state.qualification.budgetMinAed = kept.min;
+    state.qualification.budgetMaxAed = kept.max;
   }
   applyListingHints(state, text, args.listings);
 
@@ -409,6 +412,20 @@ function pushHandoff(
         .join("\n"),
     ),
   );
+}
+
+/** A local parse under 80% of the model max is a miss, not a new lower budget. */
+function preferModelBudget(
+  extraction: { budgetMinAed: number | null; budgetMaxAed: number | null },
+  model: { min: number | null; max: number | null } | null | undefined,
+): { min: number | null; max: number | null } {
+  const localMax = extraction.budgetMaxAed;
+  const modelMax = model?.max ?? null;
+  const modelMin = model?.min ?? null;
+  if (localMax != null && modelMax != null && modelMin != null && localMax < Math.round(modelMax * 0.8)) {
+    return { min: modelMin, max: modelMax };
+  }
+  return { min: extraction.budgetMinAed, max: extraction.budgetMaxAed };
 }
 
 function assignedGender(state: DeskState, agents: RouteAgent[]): AgentGender | null {

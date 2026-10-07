@@ -145,7 +145,8 @@ export function budgetFromId(
 /**
  * A typed amount is stored around that amount. Tap-button bands stay on
  * `budgetFromId` and are not passed through here.
- * about/around/حوالي/تقريبا → X±10%. A bare amount or "up to X" → max X, min ~0.8X.
+ * about/around/حوالي/تقريبا → X±10%. A plain rent budget, or "my budget is X"
+ * per year (بالسنة), is also X±10%. A bare amount or "up to X" → max X, min ~0.8X.
  */
 export function spokenPointBudget(
   amount: number,
