@@ -1,11 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Mic, Send } from "lucide-react";
 import { reconcileOptimistic } from "@awwal/core/pending";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, ChatMessage, Interactive, Qualification, Settings } from "@/lib/types";
-import { cn, formatDuration, formatMoney, statusLabel } from "@/lib/utils";
-import { ChatBubble } from "./chat/chat-bubble";
+import { agentLabel, assistantLabel, workspaceInitials } from "@/lib/assistant";
+import { copy } from "@/lib/i18n";
+import { formatMoney, cn } from "@/lib/utils";
+import { formatDuration } from "@/lib/utils";
+import { usePrefs } from "./preferences";
+import { ReplyBadge } from "./badges";
+import { ChatBubble, QuickReplies, TypingDots, type BubbleRole, type Tick } from "./chat/chat-bubble";
+import { btnPrimary, btnSecondary, btnSm } from "./ui";
 
 interface ThreadPayload {
   conversation: {
@@ -44,6 +51,9 @@ const LINES = [
 ];
 
 export function Simulator() {
+  const { locale } = usePrefs();
+  const t = copy(locale);
+  const arabic = locale === "ar";
   const [phone, setPhone] = useState("+971551000001");
   const [text, setText] = useState("");
   const [transcript, setTranscript] = useState("");
@@ -57,16 +67,13 @@ export function Simulator() {
   const messages = [...serverMessages, ...reconcileOptimistic(pending, serverMessages)];
   const leadMessages = messages.filter((message) => message.audience === "lead");
   const selectedAgent = data?.agents.find((agent) => agent.id === agentId) ?? data?.agents[0];
-  const agentMessages = messages.filter(
-    (message) => message.audience === "agent" && (!selectedAgent || message.phone === selectedAgent.phone),
-  );
+  const agentMessages = messages.filter((message) => message.audience === "agent" && (!selectedAgent || message.phone === selectedAgent.phone));
   const managerMessages = messages.filter((message) => message.audience === "manager");
-  const latestAction = [...leadMessages].reverse().find((message) => message.direction === "out" && message.interactive);
+  const latestAction = [...leadMessages].reverse().find((message) => message.direction === "out" && message.interactive && message.status !== "draft");
   const answeredAfter =
-    latestAction &&
-    leadMessages.some(
-      (message) => message.direction === "in" && new Date(message.createdAt) > new Date(latestAction.createdAt),
-    );
+    latestAction && leadMessages.some((message) => message.direction === "in" && new Date(message.createdAt) > new Date(latestAction.createdAt));
+  const brokerage = data?.settings.brokerageName?.trim() || "Brokerage";
+  const assistant = assistantLabel(brokerage, arabic || data?.conversation?.language === "ar");
 
   async function send(partial: { text?: string; selectionId?: string; voice?: boolean; transcript?: string; audioBase64?: string; mimeType?: string }) {
     const body = (partial.voice ? partial.transcript : partial.text)?.trim() ?? "";
@@ -135,18 +142,18 @@ export function Simulator() {
     return new Date(data.conversation.firstReplyAt).getTime() - new Date(data.conversation.firstInboundAt).getTime();
   }, [data]);
 
+  const quickLabels = latestAction && !answeredAfter && latestAction.interactive ? titles(latestAction.interactive) : [];
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex h-full flex-col gap-4 overflow-auto p-5 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl text-navy">Two phones, one desk</h1>
-          <p className="text-sm text-slate-600 max-w-2xl">
-            The lead phone, the agent phone, and the manager alert all run on the same engine as the WhatsApp Cloud API.
-            Buttons and lists are the real interactive messages.
-          </p>
+          <h1 className="text-[24px] font-semibold tracking-tight">{t.simulatorTitle}</h1>
+          <p className="max-w-2xl text-sm text-text-muted">{t.simulatorHelp}</p>
         </div>
-        <div className="flex flex-wrap gap-2 items-center">
-          <span className="text-xs uppercase tracking-wide text-slate-500">SLA</span>
+        <div className="flex flex-wrap items-center gap-2">
+          {replyMs != null ? <ReplyBadge ms={replyMs} label={t.repliedIn} large /> : null}
+          <span className="sb-label">{t.slaLabel}</span>
           {[
             [0.25, "15 sec"],
             [1, "1 min"],
@@ -156,30 +163,23 @@ export function Simulator() {
               key={label}
               type="button"
               onClick={() => void setSla(Number(minutes))}
-              className={cn(
-                "rounded-full border px-3 py-1 text-sm",
-                data?.settings.slaMinutes === Number(minutes) ? "bg-navy text-white border-navy" : "bg-white border-line",
-              )}
+              className={cn(btnSecondary, btnSm, data?.settings.slaMinutes === Number(minutes) && "border-accent bg-accent-tint text-accent-text")}
             >
               {label}
             </button>
           ))}
-          <button
-            type="button"
-            className="rounded-full bg-clay text-white px-3 py-1 text-sm"
-            onClick={() => void deskSend("/api/desk/admin/sla-check", "POST")}
-          >
-            Check SLA now
+          <button type="button" className={cn(btnPrimary, btnSm)} onClick={() => void deskSend("/api/desk/admin/sla-check", "POST")}>
+            {t.checkSla}
           </button>
           <button
             type="button"
-            className="rounded-full border border-line bg-white px-3 py-1 text-sm"
+            className={cn(btnSecondary, btnSm)}
             onClick={() => {
               const suffix = String(Math.floor(1000000 + Math.random() * 8999999));
               setPhone(`+97155${suffix.slice(0, 7)}`);
             }}
           >
-            New lead
+            {t.newLead}
           </button>
         </div>
       </div>
@@ -190,14 +190,8 @@ export function Simulator() {
             key={line.label}
             type="button"
             disabled={busy}
-            onClick={() =>
-              void send(
-                line.voice
-                  ? { voice: true, transcript: line.transcript, text: "" }
-                  : { text: line.text },
-              )
-            }
-            className="rounded-full bg-white border border-line px-3 py-1 text-sm hover:border-navy"
+            onClick={() => void send(line.voice ? { voice: true, transcript: line.transcript, text: "" } : { text: line.text })}
+            className={cn(btnSecondary, btnSm, "rounded-full")}
           >
             {line.label}
           </button>
@@ -205,26 +199,22 @@ export function Simulator() {
       </div>
 
       <div className="flex gap-4 overflow-x-auto pb-4">
-        <PhoneFrame
-          tone="lead"
-          title={data?.settings.brokerageName ?? "Brokerage"}
-          subtitle={data?.conversation ? `${statusLabel(data.conversation.status)} · ${data.conversation.language === "ar" ? "Arabic" : "English"}` : phone}
+        <Phone
+          wide
+          title={brokerage}
+          subtitle={phone}
+          initials={workspaceInitials(brokerage)}
           footer={
-            <div className="flex flex-col gap-2">
-              <div className="composer">
-                <label className="grid place-items-center w-10 h-10 rounded-full bg-white text-navy cursor-pointer" title="Upload a voice note">
-                  <span className="text-lg">🎤</span>
-                  <input
-                    type="file"
-                    accept="audio/*"
-                    className="hidden"
-                    onChange={(event) => void onFile(event.target.files?.[0] ?? null)}
-                  />
+            <div className="flex flex-col gap-2 border-t border-border bg-surface p-2">
+              <div className="flex items-end gap-2">
+                <label className="grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-border-strong bg-surface text-text" title={t.uploadVoice}>
+                  <Mic className="h-4 w-4" strokeWidth={1.75} />
+                  <input type="file" accept="audio/*" className="hidden" onChange={(event) => void onFile(event.target.files?.[0] ?? null)} />
                 </label>
                 <textarea
                   rows={2}
                   value={text}
-                  placeholder="Message"
+                  placeholder={t.message}
                   onChange={(event) => setText(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" && !event.shiftKey) {
@@ -232,48 +222,73 @@ export function Simulator() {
                       if (text.trim()) void send({ text });
                     }
                   }}
+                  className="min-h-10 flex-1 resize-none rounded-2xl border border-border-strong bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
                 />
-                <button className="send" type="button" onClick={() => text.trim() && void send({ text })}>
-                  ➤
+                <button type="button" className={cn(btnPrimary, "h-10 w-10 rounded-full px-0")} onClick={() => text.trim() && void send({ text })} aria-label={t.send}>
+                  <Send className="sb-flip h-4 w-4" strokeWidth={1.75} />
                 </button>
               </div>
               <input
                 value={transcript}
                 onChange={(event) => setTranscript(event.target.value)}
-                placeholder="Voice-note transcript, used when Gemini isn't connected"
-                className="mx-2 mb-2 rounded-xl border-0 px-3 py-2 text-xs"
+                placeholder={t.voiceHint}
+                className="rounded-xl border border-border bg-surface px-3 py-2 text-xs outline-none"
               />
             </div>
           }
         >
-          {leadMessages.length === 0 ? (
-            <p className="text-sm text-slate-500 m-auto text-center px-6">
-              Send the enquiry. The reply should land in a second or two.
-            </p>
-          ) : null}
-          {leadMessages.map((message) => (
-            <Bubble key={message.id} message={message} mine={message.direction === "out"} />
-          ))}
-          {latestAction && !answeredAfter && latestAction.status !== "draft" && latestAction.interactive ? (
-            <Actions
-              interactive={latestAction.interactive}
-              listOpen={listOpen}
-              onToggleList={() => setListOpen((open) => !open)}
-              onPick={(id, title) => void send({ selectionId: id, text: title })}
+          {leadMessages.length === 0 ? <p className="m-auto px-6 text-center text-sm text-text-muted">{t.leadPhoneEmpty}</p> : null}
+          {leadMessages.map((message) => {
+            const role = leadRole(message, messages);
+            const later = leadMessages.some((other) => other.direction === "in" && new Date(other.createdAt) > new Date(message.createdAt));
+            return (
+              <ChatBubble
+                key={message.id}
+                message={message}
+                role={role}
+                label={role === "ai" ? assistant : role === "agent" ? agentLabel(data?.conversation?.agent?.name || data?.conversation?.state.agentName || "Agent", arabic) : undefined}
+                tick={tickFor(message, later)}
+                draft={message.status === "draft"}
+                notSent={t.notSent}
+                earlier={t.earlier}
+                outside={t.outsideWindow}
+                voiceLabel={t.voiceNote}
+              />
+            );
+          })}
+          {quickLabels.length > 0 && !listOpen ? (
+            <QuickReplies
+              labels={quickLabels}
+              onPick={(_label, index) => {
+                const interactive = latestAction?.interactive;
+                if (!interactive) return;
+                if (interactive.kind === "buttons") {
+                  const button = interactive.buttons[index];
+                  if (button) void send({ selectionId: button.id, text: button.title });
+                  return;
+                }
+                setListOpen(true);
+              }}
             />
           ) : null}
-        </PhoneFrame>
+          {listOpen && latestAction?.interactive?.kind === "list" ? (
+            <QuickReplies
+              labels={latestAction.interactive.sections.flatMap((section) => section.rows.map((row) => row.title)).slice(0, 3)}
+              onPick={(label) => {
+                const row = latestAction.interactive?.kind === "list" ? latestAction.interactive.sections.flatMap((section) => section.rows).find((item) => item.title === label) : undefined;
+                if (row) void send({ selectionId: row.id, text: row.title });
+              }}
+            />
+          ) : null}
+          {busy ? <TypingDots label={assistant} /> : null}
+        </Phone>
 
-        <PhoneFrame
-          tone="agent"
-          title={selectedAgent ? selectedAgent.name : "Agent"}
-          subtitle={selectedAgent ? selectedAgent.phone : "No agent"}
+        <Phone
+          title={selectedAgent?.name ?? t.agents}
+          subtitle={selectedAgent?.phone ?? ""}
+          initials={workspaceInitials(selectedAgent?.name ?? "AG")}
           extra={
-            <select
-              className="mt-2 text-xs text-ink rounded-lg px-2 py-1"
-              value={selectedAgent?.id ?? ""}
-              onChange={(event) => setAgentId(event.target.value)}
-            >
+            <select className="mt-1 rounded-md border border-border bg-surface px-2 py-1 text-xs text-text" value={selectedAgent?.id ?? ""} onChange={(event) => setAgentId(event.target.value)}>
               {(data?.agents ?? []).map((agent) => (
                 <option key={agent.id} value={agent.id}>
                   {agent.name}
@@ -282,89 +297,115 @@ export function Simulator() {
             </select>
           }
           footer={
-            <div className="grid grid-cols-3 gap-2 p-2 bg-[#f0f2f5]">
-              <button className="rounded-xl bg-white py-2 text-xs font-semibold text-navy" type="button" onClick={() => void agentAct("ack")}>
-                Acknowledge
+            <div className="grid grid-cols-3 gap-2 border-t border-border bg-surface p-2">
+              <button className={cn(btnSecondary, btnSm)} type="button" onClick={() => void agentAct("ack")}>
+                {t.acknowledge}
               </button>
-              <button className="rounded-xl bg-good text-white py-2 text-xs font-semibold" type="button" onClick={() => void agentAct("confirm")}>
-                Confirm viewing
+              <button className={cn(btnPrimary, btnSm)} type="button" onClick={() => void agentAct("confirm")}>
+                {t.confirmViewing}
               </button>
-              <button className="rounded-xl bg-white py-2 text-xs font-semibold text-bad" type="button" onClick={() => void agentAct("decline")}>
-                Decline slot
+              <button className={cn(btnSecondary, btnSm, "text-danger")} type="button" onClick={() => void agentAct("decline")}>
+                {t.decline}
               </button>
             </div>
           }
         >
           {agentMessages.length === 0 ? (
-            <p className="text-sm text-slate-500 m-auto text-center px-6">
-              The hand-off card lands here when the lead is qualified, or immediately if a guardrail trips.
-            </p>
+            <p className="m-auto px-6 text-center text-sm text-text-muted">{t.agentPhoneEmpty}</p>
           ) : (
             agentMessages.map((message) => (
-              <div key={message.id} className="flex flex-col gap-1">
-                <Bubble message={message} mine={message.direction === "out"} />
+              <div key={message.id} className="contents">
+                <ChatBubble
+                  message={message}
+                  role={message.direction === "in" ? "agent" : "in"}
+                  label={message.direction === "in" ? agentLabel(selectedAgent?.name ?? "Agent", arabic) : undefined}
+                  tick={message.direction === "in" ? "read" : "none"}
+                  notSent={t.notSent}
+                  earlier={t.earlier}
+                  outside={t.outsideWindow}
+                  voiceLabel={t.voiceNote}
+                />
                 {message.direction === "out" && message.interactive?.kind === "buttons" && message.id === agentMessages.at(-1)?.id ? (
-                  <div className="wa-actions">
-                    {message.interactive.buttons.map((button) => (
-                      <button
-                        key={button.id}
-                        type="button"
-                        onClick={() => {
-                          if (button.id === "agent:ack") void agentAct("ack");
-                          if (button.id === "agent:confirm") void agentAct("confirm");
-                          if (button.id === "agent:decline") void agentAct("decline");
-                        }}
-                      >
-                        {button.title}
-                      </button>
-                    ))}
-                  </div>
+                  <QuickReplies
+                    labels={message.interactive.buttons.map((button) => button.title)}
+                    onPick={(_label, index) => {
+                      const button = message.interactive?.kind === "buttons" ? message.interactive.buttons[index] : undefined;
+                      if (!button) return;
+                      if (button.id === "agent:ack") void agentAct("ack");
+                      if (button.id === "agent:confirm") void agentAct("confirm");
+                      if (button.id === "agent:decline") void agentAct("decline");
+                    }}
+                  />
                 ) : null}
               </div>
             ))
           )}
           {data?.conversation?.handedOffAt && !data.conversation.agentAckAt ? (
-            <p className="text-xs bg-gold/40 rounded-lg px-2 py-1 self-center">
-              Manager alert if nobody picks this up. SLA is {data.settings.slaMinutes} min.
-            </p>
+            <div className="sb-system">{t.managerAlerted}</div>
           ) : null}
-        </PhoneFrame>
+        </Phone>
 
-        <PhoneFrame tone="manager" title={data?.settings.managerName ?? "Manager"} subtitle={data?.managerPhone ?? ""}>
+        <Phone title={data?.settings.managerName ?? t.manager} subtitle={data?.managerPhone ?? ""} initials={workspaceInitials(data?.settings.managerName ?? "MG")}>
           {managerMessages.length === 0 ? (
-            <p className="text-sm text-slate-500 m-auto text-center px-4">
-              Silent until the SLA passes with no acknowledgement. Set 15 seconds, hand the lead off, then wait or press Check SLA now.
-            </p>
+            <p className="m-auto px-4 text-center text-sm text-text-muted">{t.managerPhoneEmpty}</p>
           ) : (
-            managerMessages.map((message) => <Bubble key={message.id} message={message} mine={message.direction === "out"} />)
+            managerMessages.map((message) => (
+              <ChatBubble key={message.id} message={message} role="in" notSent={t.notSent} earlier={t.earlier} outside={t.outsideWindow} voiceLabel={t.voiceNote} />
+            ))
           )}
-        </PhoneFrame>
+        </Phone>
       </div>
 
-      <div className="flex flex-wrap gap-4 text-sm text-slate-600">
-        <span>Lead {phone}</span>
-        <span>First reply {replyMs == null ? "—" : formatDuration(replyMs)}</span>
-        <span>
-          This chat ≈ {formatMoney((data?.costUsd ?? 0) * 3.6725)} · USD {(data?.costUsd ?? 0).toFixed(4)}
+      <div className="flex flex-wrap gap-4 font-mono text-[12px] text-text-muted tabular-nums">
+        <span lang="en" className="sb-phone">
+          {phone}
         </span>
-        <span>Route {data?.conversation?.state.routeReason ?? "—"}</span>
-        {data?.conversation?.slaAlertedAt ? <span className="text-bad font-semibold">Manager alerted</span> : null}
+        <span>
+          {t.firstReply} {replyMs == null ? "—" : formatDuration(replyMs)}
+        </span>
+        <span>
+          {t.thisChat} ≈ {formatMoney((data?.costUsd ?? 0) * 3.6725)} · USD {(data?.costUsd ?? 0).toFixed(4)}
+        </span>
+        <span>
+          {t.route} {data?.conversation?.state.routeReason ?? "—"}
+        </span>
+        {data?.conversation?.slaAlertedAt ? <span className="font-semibold text-danger">{t.managerAlerted}</span> : null}
       </div>
     </div>
   );
 }
 
-function PhoneFrame({
-  tone,
+function leadRole(message: ChatMessage, all: ChatMessage[]): BubbleRole {
+  if (message.direction === "in") return "in";
+  if (message.meta?.echo) return "agent";
+  const agentOuts = all.filter((item) => item.audience === "agent" && item.direction === "out");
+  if (agentOuts.some((agent) => agent.body === message.body && Math.abs(+new Date(agent.createdAt) - +new Date(message.createdAt)) < 8000)) return "agent";
+  return "ai";
+}
+
+function tickFor(message: ChatMessage, laterInbound: boolean): Tick {
+  if (message.direction !== "out" || message.status === "draft" || message.status === "sending" || message.status === "failed") return "none";
+  return laterInbound ? "read" : "sent";
+}
+
+function titles(interactive: Interactive): string[] {
+  if (interactive.kind === "buttons") return interactive.buttons.map((button) => button.title);
+  return [interactive.button];
+}
+
+function Phone({
   title,
   subtitle,
+  initials,
+  wide,
   extra,
   footer,
   children,
 }: {
-  tone: "lead" | "agent" | "manager";
   title: string;
   subtitle: string;
+  initials: string;
+  wide?: boolean;
   extra?: React.ReactNode;
   footer?: React.ReactNode;
   children: React.ReactNode;
@@ -375,65 +416,23 @@ function PhoneFrame({
     if (node) node.scrollTop = node.scrollHeight;
   });
   return (
-    <div className={cn("phone", tone === "lead" && "lead")}>
+    <div className={cn("phone-bezel", wide && "lead")}>
       <div className="phone-screen">
-        <div className={cn("wa-head", tone)}>
-          <div className="wa-avatar">{title.slice(0, 1)}</div>
+        <div className="flex items-center gap-2.5 border-b border-border bg-surface px-3.5 py-3">
+          <div className="grid h-9 w-9 place-items-center rounded-full bg-inverse text-[12px] font-semibold text-inverse-fg">{initials}</div>
           <div className="min-w-0">
-            <div className="font-semibold truncate">{title}</div>
-            <div className="text-[11px] opacity-80 truncate">{subtitle}</div>
+            <div className="truncate text-sm font-semibold">{title}</div>
+            <div lang="en" className="sb-phone truncate font-mono text-[11px] text-text-muted">
+              {subtitle}
+            </div>
             {extra}
           </div>
         </div>
-        <div className="wa-thread" ref={scroller}>
+        <div className="sb-thread min-h-0 flex-1 overflow-auto" ref={scroller}>
           {children}
         </div>
         {footer}
       </div>
-    </div>
-  );
-}
-
-function Bubble({ message, mine }: { message: ChatMessage; mine: boolean }) {
-  return <ChatBubble message={message} mine={mine} />;
-}
-
-function Actions({
-  interactive,
-  listOpen,
-  onToggleList,
-  onPick,
-}: {
-  interactive: Interactive;
-  listOpen: boolean;
-  onToggleList: () => void;
-  onPick: (id: string, title: string) => void;
-}) {
-  if (interactive.kind === "buttons") {
-    return (
-      <div className="wa-actions">
-        {interactive.buttons.map((button) => (
-          <button key={button.id} type="button" onClick={() => onPick(button.id, button.title)}>
-            {button.title}
-          </button>
-        ))}
-      </div>
-    );
-  }
-  return (
-    <div className="wa-list">
-      <button type="button" onClick={onToggleList}>
-        {interactive.button}
-      </button>
-      {listOpen
-        ? interactive.sections.flatMap((section) =>
-            section.rows.map((row) => (
-              <button key={row.id} type="button" onClick={() => onPick(row.id, row.title)}>
-                {row.title}
-              </button>
-            )),
-          )
-        : null}
     </div>
   );
 }

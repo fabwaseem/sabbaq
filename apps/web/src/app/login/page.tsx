@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
-import { brokerageTitle } from "@/lib/brand";
+import { brokerageName, brokerageTitle } from "@/lib/brand";
 import { LoginForm } from "./login-form";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: await brokerageTitle() };
+  const title = await brokerageTitle("Sign in");
+  return title === "Sabbaq" ? { title: { absolute: "Sabbaq" } } : { title };
 }
 
 export default async function LoginPage() {
-  const brokerageName = await brokerageTitle();
-  return <LoginForm brokerageName={brokerageName} />;
+  const name = await brokerageName();
+  return <LoginForm brokerageName={name} />;
 }

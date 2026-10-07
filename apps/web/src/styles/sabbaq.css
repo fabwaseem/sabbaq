@@ -1,0 +1,270 @@
+/* Sabbaq design tokens: CSS custom properties. v1.0, 2026-10-07.
+   Usage: import once. Light is the default; dark via .dark or [data-theme="dark"] on <html>.
+   Fonts: no @font-face here (safe to import in Next.js). Families read the next/font variables
+   --font-geist-sans / --font-geist-mono / --font-readex-pro first, then the plain family names.
+   For static HTML without next/font, also load tokens/sabbaq-fonts.css (self-hosted /fonts, SIL OFL). */
+
+:root {
+  color-scheme: light;
+  /* primitives */
+  --sb-c-paper: #F5F5F2;
+  --sb-c-white: #FFFFFF;
+  --sb-c-graphite: #111315;
+  --sb-c-steel: #5E6266;
+  --sb-c-ember: #C2410C;
+  --sb-c-signal: #FF5B1F;
+  --sb-c-void: #0B0C0E;
+  --sb-c-carbon: #15171A;
+  --sb-c-chalk: #F2F2EE;
+  --sb-c-fog: #9BA0A6;
+  --sb-c-signal-dark: #FF6A33;
+  --sb-c-paper-2: #ECECE7;
+  --sb-c-line: #E4E4DF;
+  --sb-c-line-strong: #CFCFC8;
+  --sb-c-ash: #8A8E92;
+  --sb-c-carbon-2: #1D2024;
+  --sb-c-line-dark: #2A2D31;
+  --sb-c-line-dark-strong: #3A3E43;
+  --sb-c-slate: #6B7076;
+  --sb-c-ok: #0F7A55;
+  --sb-c-ok-dark: #3DD68C;
+  --sb-c-danger: #C8261B;
+  --sb-c-danger-dark: #FF6B5E;
+  --sb-c-signal-tint: #FFF0E9;
+  --sb-c-signal-tint-dark: #3A1E12;
+  --sb-c-ok-tint: #E8F5EF;
+  --sb-c-ok-tint-dark: #0F2A20;
+  --sb-c-danger-tint: #FCE9E7;
+  --sb-c-danger-tint-dark: #3A1614;
+  --sb-c-paper-3: #E9E9E3;
+  --sb-c-chat-wall-dot: #E4E4DF;
+  --sb-c-chat-wall-dot-dark: #17191C;
+  /* families */
+  --sb-font-sans: var(--font-geist-sans, 'Geist'), ui-sans-serif, system-ui, sans-serif;
+  --sb-font-mono: var(--font-geist-mono, 'Geist Mono'), ui-monospace, SFMono-Regular, monospace;
+  --sb-font-arabic: var(--font-readex-pro, 'Readex Pro'), var(--font-geist-sans, 'Geist'), ui-sans-serif, sans-serif;
+  /* type scale (size / leading latin / leading arabic / weight / tracking) */
+  --sb-text-display: 56px; --sb-leading-display: 60px; --sb-leading-display-ar: 72px; --sb-weight-display: 600; --sb-tracking-display: -0.02em;
+  --sb-text-h1: 40px; --sb-leading-h1: 44px; --sb-leading-h1-ar: 56px; --sb-weight-h1: 600; --sb-tracking-h1: -0.015em;
+  --sb-text-h2: 32px; --sb-leading-h2: 38px; --sb-leading-h2-ar: 48px; --sb-weight-h2: 600; --sb-tracking-h2: -0.01em;
+  --sb-text-h3: 24px; --sb-leading-h3: 30px; --sb-leading-h3-ar: 38px; --sb-weight-h3: 600; --sb-tracking-h3: -0.005em;
+  --sb-text-h4: 20px; --sb-leading-h4: 26px; --sb-leading-h4-ar: 32px; --sb-weight-h4: 600; --sb-tracking-h4: 0em;
+  --sb-text-body-lg: 17px; --sb-leading-body-lg: 26px; --sb-leading-body-lg-ar: 30px; --sb-weight-body-lg: 400; --sb-tracking-body-lg: 0em;
+  --sb-text-body: 15px; --sb-leading-body: 22px; --sb-leading-body-ar: 26px; --sb-weight-body: 400; --sb-tracking-body: 0em;
+  --sb-text-small: 13px; --sb-leading-small: 18px; --sb-leading-small-ar: 22px; --sb-weight-small: 400; --sb-tracking-small: 0em;
+  --sb-text-caption: 12px; --sb-leading-caption: 16px; --sb-leading-caption-ar: 20px; --sb-weight-caption: 500; --sb-tracking-caption: 0em;
+  --sb-text-label: 11px; --sb-leading-label: 14px; --sb-leading-label-ar: 18px; --sb-weight-label: 500; --sb-tracking-label: 0.08em;
+  /* spacing (4px base) */
+  --sb-space-0: 0px;
+  --sb-space-1: 4px;
+  --sb-space-2: 8px;
+  --sb-space-3: 12px;
+  --sb-space-4: 16px;
+  --sb-space-5: 20px;
+  --sb-space-6: 24px;
+  --sb-space-8: 32px;
+  --sb-space-10: 40px;
+  --sb-space-12: 48px;
+  --sb-space-16: 64px;
+  --sb-space-20: 80px;
+  /* radius */
+  --sb-radius-none: 0px;
+  --sb-radius-sm: 4px;
+  --sb-radius-md: 8px;
+  --sb-radius-lg: 12px;
+  --sb-radius-xl: 16px;
+  --sb-radius-full: 9999px;
+  /* motion */
+  --sb-duration-instant: 80ms;
+  --sb-duration-fast: 120ms;
+  --sb-duration-base: 200ms;
+  --sb-duration-slow: 320ms;
+  --sb-duration-sla-tick: 1000ms;
+  --sb-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --sb-ease-enter: cubic-bezier(0, 0, 0, 1);
+  --sb-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --sb-ease-linear: cubic-bezier(0, 0, 1, 1);
+  /* semantic: light */
+  --sb-bg: var(--sb-c-paper);
+  --sb-surface: var(--sb-c-white);
+  --sb-surface-raised: var(--sb-c-white);
+  --sb-surface-sunken: var(--sb-c-paper-2);
+  --sb-border: var(--sb-c-line);
+  --sb-border-strong: var(--sb-c-line-strong);
+  --sb-text: var(--sb-c-graphite);
+  --sb-text-muted: var(--sb-c-steel);
+  --sb-text-subtle: var(--sb-c-ash);
+  --sb-accent: var(--sb-c-signal);
+  --sb-accent-fg: var(--sb-c-graphite);
+  --sb-accent-text: var(--sb-c-ember);
+  --sb-accent-tint: var(--sb-c-signal-tint);
+  --sb-inverse: var(--sb-c-graphite);
+  --sb-inverse-fg: var(--sb-c-chalk);
+  --sb-success: var(--sb-c-ok);
+  --sb-success-tint: var(--sb-c-ok-tint);
+  --sb-danger: var(--sb-c-danger);
+  --sb-danger-tint: var(--sb-c-danger-tint);
+  --sb-focus: var(--sb-c-signal);
+  --sb-sla-on-track: var(--sb-c-ok);
+  --sb-sla-on-track-bg: var(--sb-c-ok-tint);
+  --sb-sla-at-risk: var(--sb-c-ember);
+  --sb-sla-at-risk-bg: var(--sb-c-signal-tint);
+  --sb-sla-breached: var(--sb-c-danger);
+  --sb-sla-breached-bg: var(--sb-c-danger-tint);
+  --sb-sla-met: var(--sb-c-graphite);
+  --sb-sla-met-bg: var(--sb-c-paper-2);
+  --sb-sla-paused: var(--sb-c-steel);
+  --sb-sla-paused-bg: var(--sb-c-paper-2);
+  --sb-chart-1: var(--sb-c-signal);
+  --sb-chart-2: var(--sb-c-graphite);
+  --sb-chart-3: var(--sb-c-steel);
+  --sb-chart-4: var(--sb-c-ok);
+  --sb-chart-5: var(--sb-c-line-strong);
+  --sb-shadow-sm: 0 1px 2px rgba(17,19,21,0.06);
+  --sb-shadow-md: 0 4px 12px rgba(17,19,21,0.08);
+  --sb-shadow-lg: 0 16px 40px rgba(17,19,21,0.14);
+  /* WhatsApp thread / simulator */
+  --sb-chat-wallpaper: var(--sb-c-paper);
+  --sb-chat-wallpaper-dot: var(--sb-c-chat-wall-dot);
+  --sb-chat-in-bg: var(--sb-c-white);
+  --sb-chat-in-fg: var(--sb-c-graphite);
+  --sb-chat-ai-bg: var(--sb-c-signal-tint);
+  --sb-chat-ai-fg: var(--sb-c-graphite);
+  --sb-chat-ai-label: var(--sb-c-ember);
+  --sb-chat-agent-bg: var(--sb-c-white);
+  --sb-chat-agent-border: var(--sb-c-line-strong);
+  --sb-chat-agent-fg: var(--sb-c-graphite);
+  --sb-chat-agent-label: var(--sb-c-steel);
+  --sb-chat-draft-border: var(--sb-c-signal);
+  --sb-chat-system-fg: var(--sb-c-steel);
+  --sb-chat-system-border: var(--sb-c-line-strong);
+  --sb-chat-meta: var(--sb-c-steel);
+  --sb-chat-tick-read: var(--sb-c-ember);
+  --sb-chat-quick-bg: var(--sb-c-white);
+  --sb-chat-quick-fg: var(--sb-c-ember);
+  --sb-chat-quick-border: var(--sb-c-line);
+}
+
+.dark, [data-theme="dark"] {
+  color-scheme: dark;
+  --sb-bg: var(--sb-c-void);
+  --sb-surface: var(--sb-c-carbon);
+  --sb-surface-raised: var(--sb-c-carbon-2);
+  --sb-surface-sunken: var(--sb-c-void);
+  --sb-border: var(--sb-c-line-dark);
+  --sb-border-strong: var(--sb-c-line-dark-strong);
+  --sb-text: var(--sb-c-chalk);
+  --sb-text-muted: var(--sb-c-fog);
+  --sb-text-subtle: var(--sb-c-slate);
+  --sb-accent: var(--sb-c-signal-dark);
+  --sb-accent-fg: var(--sb-c-void);
+  --sb-accent-text: var(--sb-c-signal-dark);
+  --sb-accent-tint: var(--sb-c-signal-tint-dark);
+  --sb-inverse: var(--sb-c-chalk);
+  --sb-inverse-fg: var(--sb-c-graphite);
+  --sb-success: var(--sb-c-ok-dark);
+  --sb-success-tint: var(--sb-c-ok-tint-dark);
+  --sb-danger: var(--sb-c-danger-dark);
+  --sb-danger-tint: var(--sb-c-danger-tint-dark);
+  --sb-focus: var(--sb-c-signal-dark);
+  --sb-sla-on-track: var(--sb-c-ok-dark);
+  --sb-sla-on-track-bg: var(--sb-c-ok-tint-dark);
+  --sb-sla-at-risk: var(--sb-c-signal-dark);
+  --sb-sla-at-risk-bg: var(--sb-c-signal-tint-dark);
+  --sb-sla-breached: var(--sb-c-danger-dark);
+  --sb-sla-breached-bg: var(--sb-c-danger-tint-dark);
+  --sb-sla-met: var(--sb-c-chalk);
+  --sb-sla-met-bg: var(--sb-c-carbon-2);
+  --sb-sla-paused: var(--sb-c-fog);
+  --sb-sla-paused-bg: var(--sb-c-carbon-2);
+  --sb-chart-1: var(--sb-c-signal-dark);
+  --sb-chart-2: var(--sb-c-chalk);
+  --sb-chart-3: var(--sb-c-fog);
+  --sb-chart-4: var(--sb-c-ok-dark);
+  --sb-chart-5: var(--sb-c-line-dark-strong);
+  --sb-shadow-sm: 0 1px 2px rgba(0,0,0,0.5);
+  --sb-shadow-md: 0 4px 12px rgba(0,0,0,0.5);
+  --sb-shadow-lg: 0 16px 40px rgba(0,0,0,0.6);
+  /* WhatsApp thread / simulator */
+  --sb-chat-wallpaper: var(--sb-c-void);
+  --sb-chat-wallpaper-dot: var(--sb-c-chat-wall-dot-dark);
+  --sb-chat-in-bg: var(--sb-c-carbon);
+  --sb-chat-in-fg: var(--sb-c-chalk);
+  --sb-chat-ai-bg: var(--sb-c-signal-tint-dark);
+  --sb-chat-ai-fg: var(--sb-c-chalk);
+  --sb-chat-ai-label: var(--sb-c-signal-dark);
+  --sb-chat-agent-bg: var(--sb-c-carbon-2);
+  --sb-chat-agent-border: var(--sb-c-line-dark-strong);
+  --sb-chat-agent-fg: var(--sb-c-chalk);
+  --sb-chat-agent-label: var(--sb-c-fog);
+  --sb-chat-draft-border: var(--sb-c-signal-dark);
+  --sb-chat-system-fg: var(--sb-c-fog);
+  --sb-chat-system-border: var(--sb-c-line-dark-strong);
+  --sb-chat-meta: var(--sb-c-fog);
+  --sb-chat-tick-read: var(--sb-c-signal-dark);
+  --sb-chat-quick-bg: var(--sb-c-carbon);
+  --sb-chat-quick-fg: var(--sb-c-signal-dark);
+  --sb-chat-quick-border: var(--sb-c-line-dark);
+}
+
+/* chat bubble geometry (both themes) */
+:root {
+  --sb-chat-radius: 12px;
+  --sb-chat-tail-radius: 3px;
+  --sb-chat-max-width: 78%;
+  --sb-chat-padding: 8px 12px 6px;
+  --sb-chat-gap: 8px;
+  --sb-chat-font-size: 14px;
+  --sb-chat-line-height: 20px;
+  --sb-chat-line-height-ar: 24px;
+  --sb-chat-meta-size: 11px;
+}
+
+/* ---------- WhatsApp thread / simulator components ----------
+   Customer-facing messages are sent AS THE BROKERAGE (label: "Palm Crest assistant"), never as Sabbaq. */
+.sb-thread { background-color: var(--sb-chat-wallpaper); background-image: radial-gradient(var(--sb-chat-wallpaper-dot) 1px, transparent 1px); background-size: 16px 16px; display: flex; flex-direction: column; gap: var(--sb-chat-gap); padding: 16px; }
+.sb-bubble { max-width: var(--sb-chat-max-width); padding: var(--sb-chat-padding); border-radius: var(--sb-chat-radius); font-size: var(--sb-chat-font-size); line-height: var(--sb-chat-line-height); box-shadow: var(--sb-shadow-sm); }
+:lang(ar) .sb-bubble { line-height: var(--sb-chat-line-height-ar); }
+.sb-bubble--in { align-self: flex-start; background: var(--sb-chat-in-bg); color: var(--sb-chat-in-fg); border-start-start-radius: var(--sb-chat-tail-radius); }
+.sb-bubble--ai { align-self: flex-end; background: var(--sb-chat-ai-bg); color: var(--sb-chat-ai-fg); border-start-end-radius: var(--sb-chat-tail-radius); }
+.sb-bubble--agent { align-self: flex-end; background: var(--sb-chat-agent-bg); color: var(--sb-chat-agent-fg); box-shadow: inset 0 0 0 1px var(--sb-chat-agent-border); border-start-end-radius: var(--sb-chat-tail-radius); }
+.sb-bubble--draft { outline: 1px dashed var(--sb-chat-draft-border); outline-offset: -1px; }
+.sb-bubble__label { font: 600 10.5px/1 var(--sb-font-mono); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 5px; }
+.sb-bubble--ai .sb-bubble__label { color: var(--sb-chat-ai-label); }
+.sb-bubble--agent .sb-bubble__label { color: var(--sb-chat-agent-label); }
+:lang(ar) .sb-bubble__label { font-family: var(--sb-font-arabic); letter-spacing: 0; text-transform: none; font-size: 11px; }
+.sb-bubble__meta { display: flex; justify-content: flex-end; gap: 4px; margin-top: 4px; font: var(--sb-chat-meta-size)/1 var(--sb-font-mono); color: var(--sb-chat-meta); direction: ltr; }
+.sb-tick--read { color: var(--sb-chat-tick-read); }
+.sb-system { align-self: center; font-size: 12px; color: var(--sb-chat-system-fg); border: 1px dashed var(--sb-chat-system-border); background: var(--sb-surface); border-radius: 999px; padding: 5px 12px; }
+.sb-quick { display: flex; flex-direction: column; gap: 4px; align-self: flex-end; width: var(--sb-chat-max-width); }
+.sb-quick button { background: var(--sb-chat-quick-bg); color: var(--sb-chat-quick-fg); border: 1px solid var(--sb-chat-quick-border); border-radius: 10px; padding: 8px 10px; font-weight: 600; font-size: 13.5px; }
+
+/* ---------- base ---------- */
+html { font-family: var(--sb-font-sans); background: var(--sb-bg); color: var(--sb-text); -webkit-font-smoothing: antialiased; }
+body { font-size: var(--sb-text-body); line-height: var(--sb-leading-body); }
+:focus-visible { outline: 2px solid var(--sb-focus); outline-offset: 2px; }
+::selection { background: var(--sb-accent-tint); color: var(--sb-text); }
+.tabular, time, [data-numeric] { font-variant-numeric: tabular-nums; }
+.sb-label { font-family: var(--sb-font-mono); font-size: var(--sb-text-label); letter-spacing: var(--sb-tracking-label); text-transform: uppercase; color: var(--sb-text-muted); }
+
+/* ---------- Arabic + RTL ---------- */
+/* 1. Switch family by language, not direction (an English snippet inside an RTL page stays Geist). */
+:lang(ar) { font-family: var(--sb-font-arabic); letter-spacing: 0 !important; text-transform: none !important; }
+:lang(ar) body, body:lang(ar) { line-height: var(--sb-leading-body-ar); }
+:lang(ar) h1 { line-height: var(--sb-leading-h1-ar); }
+:lang(ar) h2 { line-height: var(--sb-leading-h2-ar); }
+:lang(ar) h3 { line-height: var(--sb-leading-h3-ar); }
+/* Mono labels never go uppercase/tracked in Arabic; use Readex Pro 500 instead. */
+:lang(ar) .sb-label { font-family: var(--sb-font-arabic); font-size: 12px; }
+/* 2. Layout: use logical properties everywhere so [dir=rtl] mirrors for free:
+      margin-inline-start (not margin-left), padding-inline-end, inset-inline-start, border-inline-start,
+      text-align: start, float: inline-start. In Tailwind: ms-*, me-*, ps-*, pe-*, start-*, end-*, text-start, rtl:/ltr: variants. */
+[dir="rtl"] .sb-flip { transform: scaleX(-1); }      /* directional icons only: arrows, chevrons, send, reply */
+[dir="rtl"] .sb-no-flip { transform: none; }          /* never flip: logos, the seal, clocks/timers, checkmarks, play, media */
+/* 3. Numbers, phone numbers, prices, refs and timers stay LTR inside RTL text. */
+bdi, .sb-ltr { unicode-bidi: isolate; direction: ltr; }
+.sb-phone, .sb-price, .sb-timer { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}

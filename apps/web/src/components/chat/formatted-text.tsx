@@ -38,7 +38,7 @@ function linkify(value: string, keyPrefix: string): ReactNode[] {
     if (index % 2 === 0) return <Fragment key={`${keyPrefix}-${index}`}>{part}</Fragment>;
     const href = part.startsWith("www.") ? `https://${part}` : part;
     return (
-      <a key={`${keyPrefix}-${index}`} href={href} target="_blank" rel="noreferrer noopener" className="underline">
+      <a key={`${keyPrefix}-${index}`} href={href} target="_blank" rel="noreferrer noopener" className="text-accent-text underline">
         {part}
       </a>
     );

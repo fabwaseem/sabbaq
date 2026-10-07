@@ -1,214 +1,395 @@
 "use client";
 
 import { paragraphDirection } from "@awwal/core/bidi";
+import { Filter } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { deskSend, usePoll } from "@/lib/use-poll";
-import type { ChatMessage, ConversationSummary, Qualification } from "@/lib/types";
-import { cn, formatDuration, statusLabel } from "@/lib/utils";
-import { ChatBubble } from "./chat/chat-bubble";
-import { QualifyGrid } from "./qualify";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { usePoll } from "@/lib/use-poll";
+import type { ConversationSummary, Qualification } from "@/lib/types";
+import { copy, wasBefore } from "@/lib/i18n";
+import { formatClock, slaOf, slaRank } from "@/lib/sla";
+import { cn } from "@/lib/utils";
+import { leadInitials } from "@/lib/assistant";
+import { usePrefs } from "./preferences";
+import { useDeskQuery } from "./shell";
+import { LangChip, ReplyBadge, SlaBadge, SourceChip, StatusBadge } from "./badges";
+import { Seal } from "./logo";
+import { btnSecondary, btnSm } from "./ui";
 
-interface Detail {
-  id: string;
-  leadPhone: string;
-  leadName: string | null;
-  status: string;
-  language: string;
-  summary: string;
-  messages: ChatMessage[];
-  state: {
-    qualification: Qualification;
-    viewing: { labelEn: string; status: string } | null;
-    routeReason: string | null;
-    handoffReason: string | null;
-    agentName: string | null;
+interface Metrics {
+  before: { medianMinutes: number; unansweredPct: number };
+  after: {
+    leads: number;
+    medianFirstReplyMs: number | null;
+    noReplyPct: number;
+    answeredUnderFiveMinPct: number;
+    viewingsBooked: number;
   };
-  assignedAgent: { name: string; phone: string } | null;
-  cost: { usd: number; aed: number; whatsappMessages: number; inputTokens: number; outputTokens: number };
-  firstReplyAt: string | null;
-  firstInboundAt: string | null;
 }
 
+type Tab = "all" | "needs" | "risk" | "booked";
+
 export function Inbox() {
-  const { data } = usePoll<ConversationSummary[]>("/api/desk/conversations", 1500);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [now, setNow] = useState(Date.now());
-  const leads = data ?? [];
-  const current = selected ?? leads[0]?.id ?? null;
+  const { locale } = usePrefs();
+  const t = copy(locale);
+  const { q } = useDeskQuery();
+  const search = useSearchParams();
+  const router = useRouter();
+  const { data, error, fetchedAt } = usePoll<ConversationSummary[]>("/api/desk/conversations", 1500);
+  const metrics = usePoll<Metrics>("/api/desk/metrics", 4000);
+  const settings = usePoll<{ slaMinutes: number; shadowMode: boolean; brokerageName: string }>("/api/desk/settings", 4000);
+  const [tab, setTab] = useState<Tab>(search.get("tab") === "booked" ? "booked" : "all");
+  const [lang, setLang] = useState<"any" | "en" | "ar">("any");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    if (search.get("tab") === "booked") setTab("booked");
+  }, [search]);
+
+  const slaMinutes = settings.data?.slaMinutes ?? 10;
+  const shadow = settings.data?.shadowMode ?? false;
+  const rows = data ?? [];
+
+  const decorated = useMemo(() => {
+    return rows
+      .map((lead) => {
+        const sla = slaOf({ ...lead, slaMinutes, shadowMode: shadow });
+        if (sla.state === "live" || sla.state === "at-risk" || sla.state === "on-track" || sla.state === "breached") {
+          if (sla.state !== "breached" && sla.ms != null && (sla.state === "live" || sla.state === "at-risk" || sla.state === "on-track")) {
+            // keep ticking clocks stable by recomputing live/at-risk from waiting outside memo when now changes
+          }
+        }
+        return { lead, sla };
+      })
+      .sort((a, b) => slaRank(a.sla.state) - slaRank(b.sla.state) || +new Date(b.lead.updatedAt) - +new Date(a.lead.updatedAt));
+  }, [rows, slaMinutes, shadow]);
+
+  const ticking = decorated.map(({ lead }) => ({
+    lead,
+    sla: slaOf({ ...lead, slaMinutes, shadowMode: shadow }),
+  }));
+
+  const filtered = ticking.filter(({ lead, sla }) => {
+    if (tab === "needs" && !needsAgent(lead)) return false;
+    if (tab === "risk" && sla.state !== "at-risk" && sla.state !== "breached") return false;
+    if (tab === "booked" && lead.status !== "viewing_booked" && lead.viewing?.status !== "confirmed") return false;
+    if (lang !== "any" && lead.language !== lang) return false;
+    const blob = `${lead.leadName ?? ""} ${lead.leadPhone} ${lead.lastMessage?.body ?? ""} ${lead.qualification.area ?? ""}`.toLowerCase();
+    if (q.trim() && !blob.includes(q.trim().toLowerCase())) return false;
+    return true;
+  });
+
+  const counts = {
+    all: ticking.length,
+    needs: ticking.filter(({ lead }) => !lead.agent || (lead.status === "handed_off" && !lead.agentAckAt)).length,
+    risk: ticking.filter(({ sla }) => sla.state === "at-risk" || sla.state === "breached").length,
+    booked: ticking.filter(({ lead }) => lead.status === "viewing_booked" || lead.viewing?.status === "confirmed").length,
+  };
+
+  const channelMix = Object.entries(
+    ticking.reduce<Record<string, number>>((acc, { lead }) => {
+      const key = sourceOf(lead.channel);
+      acc[key] = (acc[key] ?? 0) + 1;
+      return acc;
+    }, {}),
+  )
+    .map(([key, count]) => `${key} ${count}`)
+    .join(" · ");
+
   return (
-    <div className="grid lg:grid-cols-[340px_1fr] gap-4 min-h-[720px]">
-      <section className="rounded-3xl bg-white border border-line overflow-hidden">
-        <header className="px-4 py-3 border-b border-line flex items-baseline justify-between">
-          <h1 className="font-display text-2xl text-navy">Inbox</h1>
-          <span className="text-xs text-slate-500">{leads.length} leads</span>
-        </header>
-        <div className="max-h-[680px] overflow-auto">
-          {leads.length === 0 ? (
-            <p className="p-4 text-sm text-slate-600">
-              No leads yet. Open Phones and send the Demo Tower enquiry.
-            </p>
-          ) : (
-            leads.map((lead) => (
+    <div className="flex h-full flex-col gap-4 overflow-auto p-5 sm:p-6">
+      <KpiRow metrics={metrics.data} channelMix={channelMix} locale={locale} t={t} />
+      <section className="overflow-hidden rounded-lg border border-border bg-surface">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
+          <h2 className="text-[15px] font-semibold">{t.leads}</h2>
+          <div className="ms-2 flex flex-wrap gap-0.5">
+            {(
+              [
+                ["all", t.all, counts.all],
+                ["needs", t.needsAgent, counts.needs],
+                ["risk", t.atRisk, counts.risk],
+                ["booked", t.booked, counts.booked],
+              ] as const
+            ).map(([id, label, count]) => (
               <button
-                key={lead.id}
+                key={id}
                 type="button"
-                onClick={() => setSelected(lead.id)}
+                onClick={() => {
+                  setTab(id);
+                  router.replace(id === "booked" ? "/?tab=booked" : "/");
+                }}
                 className={cn(
-                  "w-full text-left px-4 py-3 border-b border-line",
-                  current === lead.id ? "bg-[#eef4fa]" : "hover:bg-sand",
+                  "rounded-md px-2.5 py-1 text-[13px] text-text-muted transition duration-fast",
+                  tab === id && "bg-surface-sunken font-medium text-text",
                 )}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium">{lead.leadName || lead.leadPhone}</span>
-                  <Status status={lead.status} />
-                </div>
-                <div className="text-xs text-slate-500 mt-1 flex gap-2">
-                  <span>{lead.language === "ar" ? "Arabic" : "English"}</span>
-                  <span>{lead.agent?.name ?? "Unassigned"}</span>
-                </div>
-                <div
-                  className="text-sm mt-1 line-clamp-2 text-slate-700"
-                  dir={lead.lastMessage?.body ? paragraphDirection(lead.lastMessage.body) : "ltr"}
-                >
-                  {lead.lastMessage?.body}
-                </div>
-                <Timer lead={lead} now={now} />
+                {label}
+                <span className="ms-1.5 font-mono text-[11px] tabular-nums opacity-80">{count}</span>
               </button>
-            ))
-          )}
+            ))}
+          </div>
+          <div className="flex-1" />
+          <div className="relative">
+            <button type="button" className={cn(btnSecondary, btnSm)} onClick={() => setFilterOpen((open) => !open)}>
+              <Filter className="h-3.5 w-3.5" strokeWidth={1.75} />
+              {t.filter}
+            </button>
+            {filterOpen ? (
+              <div className="absolute end-0 z-10 mt-2 w-44 rounded-lg border border-border bg-surface-raised p-3 shadow-md">
+                <div className="sb-label mb-2">{t.filterLanguage}</div>
+                {(["any", "en", "ar"] as const).map((value) => (
+                  <label key={value} className="flex items-center gap-2 py-1 text-sm">
+                    <input type="radio" name="lang" checked={lang === value} onChange={() => setLang(value)} />
+                    {value === "any" ? t.any : value === "en" ? t.english : t.arabic}
+                  </label>
+                ))}
+              </div>
+            ) : null}
+          </div>
         </div>
+        {!data && !error ? <LoadingRows label={t.loading} /> : null}
+        {error ? <p className="p-6 text-sm text-danger">{t.failed}</p> : null}
+        {data && filtered.length === 0 ? (
+          <div className="flex flex-col items-center gap-2.5 px-6 py-10 text-center">
+            <Seal />
+            <h3 className="text-base font-semibold">{rows.length === 0 ? t.emptyTitle : t.noLeads}</h3>
+            <p className="max-w-xs text-[13.5px] text-text-muted">{t.emptyBody}</p>
+            <Link href="/simulator" className={cn(btnSecondary, "mt-1")}>
+              {t.openSimulator}
+            </Link>
+          </div>
+        ) : null}
+        {filtered.length > 0 ? (
+          <div className="overflow-auto">
+            <table className="w-full min-w-[980px] border-collapse text-[13.5px]">
+              <thead>
+                <tr>
+                  {[t.colLead, t.colSource, t.colNeed, t.colAgent, t.colStatus, t.colSla, t.colLast].map((heading) => (
+                    <th key={heading} className="sb-label bg-surface px-4 py-2.5 text-start font-medium">
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map(({ lead, sla }, index) => {
+                  const name = lead.leadName || lead.leadPhone;
+                  const dir = lead.lastMessage?.body ? paragraphDirection(lead.lastMessage.body) : "ltr";
+                  return (
+                    <tr
+                      key={lead.id}
+                      onClick={() => router.push(`/leads/${lead.id}`)}
+                      className={cn("cursor-pointer border-b border-border transition duration-fast", index === 0 ? "bg-accent-tint" : "hover:bg-surface-sunken")}
+                    >
+                      <td className={cn("px-4 py-2.5", sla.state === "breached" && "shadow-[inset_3px_0_0_var(--sb-danger)] rtl:shadow-[inset_-3px_0_0_var(--sb-danger)]")}>
+                        <div className="flex items-center gap-2.5">
+                          <div className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-surface-sunken text-[11px] font-semibold">
+                            {leadInitials(lead.leadName, lead.leadPhone)}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <b className="truncate font-medium leading-[17px]">{name}</b>
+                              {lead.firstReplyMs != null ? <ReplyBadge ms={lead.firstReplyMs} label={t.repliedIn} /> : null}
+                            </div>
+                            <small lang="en" className="sb-phone font-mono text-[12px] text-text-muted">
+                              {lead.leadPhone}
+                            </small>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <SourceChip source={sourceOf(lead.channel)} />
+                      </td>
+                      <td className="px-4 py-2.5 text-[13px] text-text-muted">{needLine(lead.qualification, t)}</td>
+                      <td className="px-4 py-2.5">{lead.agent?.name ?? t.none}</td>
+                      <td className="px-4 py-2.5">
+                        <StatusBadge status={lead.status} locale={locale} />
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <SlaBadge state={sla.state} ms={displayMs(sla, now, fetchedAt)} />
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <LangChip language={lead.language} />
+                          <span dir={dir} lang={dir === "rtl" ? "ar" : "en"} className="max-w-[230px] truncate text-[13px] text-text-muted">
+                            {lead.lastMessage?.body || t.none}
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
       </section>
-      {current ? <LeadPane id={current} /> : <div className="rounded-3xl bg-white border border-line" />}
     </div>
   );
 }
 
-function Timer({ lead, now }: { lead: ConversationSummary; now: number }) {
-  if (lead.firstReplyMs != null) {
-    const fast = lead.firstReplyMs < 5 * 60_000;
-    return <div className={cn("text-xs mt-1 font-semibold", fast ? "text-good" : "text-bad")}>Replied in {formatDuration(lead.firstReplyMs)}</div>;
-  }
-  if (lead.waitingMs == null) return null;
-  return <div className="text-xs mt-1 font-semibold text-bad">Waiting {formatDuration(lead.waitingMs + (now - Date.parse(lead.updatedAt) > 0 ? 0 : 0))}</div>;
+function displayMs(sla: { state: string; ms: number | null }, now: number, fetchedAt: number): number | null {
+  if (sla.ms == null) return null;
+  const age = Math.max(0, now - fetchedAt);
+  if (sla.state === "live" || sla.state === "breached") return sla.ms + age;
+  if (sla.state === "at-risk" || sla.state === "on-track") return sla.ms - age;
+  return sla.ms;
 }
 
-function Status({ status }: { status: string }) {
-  const tone =
-    status === "viewing_booked"
-      ? "bg-good text-white"
-      : status === "handed_off"
-        ? "bg-clay text-white"
-        : status === "lost"
-          ? "bg-slate-200 text-slate-600"
-          : "bg-navy text-white";
-  return <span className={cn("text-[10px] uppercase tracking-wide rounded-full px-2 py-0.5", tone)}>{statusLabel(status)}</span>;
+function needsAgent(lead: ConversationSummary): boolean {
+  if (lead.status === "lost" || lead.status === "viewing_booked") return false;
+  return !lead.agent || (lead.status === "handed_off" && !lead.agentAckAt);
 }
 
-function LeadPane({ id }: { id: string }) {
-  const { data } = usePoll<Detail>(`/api/desk/conversations/${id}`, 1500);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [reply, setReply] = useState("");
-  if (!data) return <section className="rounded-3xl bg-white border border-line" />;
-  const q = data.state.qualification;
+function sourceOf(channel: string): string {
+  if (channel === "whatsapp") return "WA";
+  if (channel === "simulator") return "SIM";
+  return channel.slice(0, 8).toUpperCase();
+}
+
+function needLine(q: Qualification, t: ReturnType<typeof copy>): string {
+  const intent = q.purpose === "invest" && q.intent !== "rent" ? t.invest : q.intent === "buy" ? t.buy : q.intent === "rent" ? t.rent : null;
+  const beds = q.bedrooms === 0 ? t.studio : q.bedrooms != null ? `${q.bedrooms}BR` : null;
+  const budget = moneyCompact(q.budgetMaxAed ?? q.budgetMinAed);
+  const parts = [intent, beds, q.area, budget].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "—";
+}
+
+function moneyCompact(value: number | null): string | null {
+  if (value == null) return null;
+  if (value >= 1_000_000) return `AED ${(value / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M`;
+  if (value >= 1000) return `AED ${Math.round(value / 1000)}K`;
+  return `AED ${value}`;
+}
+
+function KpiRow({
+  metrics,
+  channelMix,
+  locale,
+  t,
+}: {
+  metrics: Metrics | null;
+  channelMix: string;
+  locale: "en" | "ar";
+  t: ReturnType<typeof copy>;
+}) {
+  const afterMs = metrics?.after.medianFirstReplyMs ?? null;
+  const beforeMs = metrics ? metrics.before.medianMinutes * 60_000 : null;
+  const deltaMin = afterMs != null && beforeMs != null ? Math.round((beforeMs - afterMs) / 60_000) : null;
+  const answered = metrics?.after.answeredUnderFiveMinPct ?? null;
+  const answeredDelta = metrics ? Math.round(metrics.after.answeredUnderFiveMinPct - (100 - metrics.before.unansweredPct)) : null;
   return (
-    <section className="rounded-3xl bg-white border border-line grid lg:grid-cols-[1fr_300px] min-h-[680px]">
-      <div className="flex flex-col border-r border-line">
-        <header className="px-4 py-3 border-b border-line">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="font-display text-2xl text-navy">{data.leadName || data.leadPhone}</h2>
-              <p className="text-sm text-slate-500">
-                {data.language === "ar" ? "Arabic" : "English"} · {data.assignedAgent?.name ?? "Unassigned"}
-                {data.state.routeReason ? ` · ${data.state.routeReason}` : ""}
-              </p>
-            </div>
-            <Link href={`/leads/${data.id}`} className="text-sm text-navy underline">
-              Open hand-off
-            </Link>
-          </div>
-        </header>
-        <div className="flex-1 overflow-auto p-4 flex flex-col gap-2 bg-[#f7f4ee]">
-          {data.messages
-            .filter((message) => message.audience === "lead")
-            .map((message) => (
-              <div key={message.id} className={cn("max-w-[80%] self-start", message.direction === "out" && "self-end")}>
-                <ChatBubble message={message} mine={message.direction === "out"} />
-                {message.status === "draft" ? (
-                  <div className="mt-2 flex flex-col gap-2">
-                    <textarea
-                      className="w-full rounded-lg border border-line p-2 text-sm"
-                      value={drafts[message.id] ?? message.body}
-                      onChange={(event) => setDrafts((prev) => ({ ...prev, [message.id]: event.target.value }))}
-                    />
-                    <button
-                      type="button"
-                      className="self-end rounded-full bg-navy text-white px-3 py-1 text-xs"
-                      onClick={() =>
-                        void deskSend(`/api/desk/conversations/${data.id}/approve`, "POST", {
-                          messageId: message.id,
-                          body: drafts[message.id] ?? message.body,
-                        })
-                      }
-                    >
-                      Approve and send
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-            ))}
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <article className="relative overflow-hidden rounded-lg border border-inverse bg-inverse p-4 text-inverse-fg">
+        <div className="sb-label text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">{t.median}</div>
+        <div className="mt-1 font-sans text-[30px] font-semibold leading-[34px] tracking-tight tabular-nums" dir="ltr">
+          {afterMs == null ? "—" : formatClock(afterMs)}
+          <small className="ms-1 text-[15px] font-medium text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">{t.min}</small>
         </div>
-        <form
-          className="p-3 border-t border-line flex gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!reply.trim()) return;
-            void deskSend(`/api/desk/conversations/${data.id}/reply`, "POST", { body: reply }).then(() => setReply(""));
-          }}
-        >
-          <input
-            value={reply}
-            onChange={(event) => setReply(event.target.value)}
-            placeholder="Reply as the agent"
-            className="flex-1 rounded-xl border border-line px-3 py-2"
-          />
-          <button className="rounded-xl bg-navy text-white px-3" type="submit">
-            Send
-          </button>
-        </form>
+        <div className="mt-1.5 flex items-center gap-2 text-[12px] text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">
+          {deltaMin != null ? <Delta value={`${deltaMin > 0 ? "−" : "+"}${Math.abs(deltaMin)} ${t.min}`} up={deltaMin >= 0} /> : null}
+          <span>{beforeMs != null ? wasBefore(formatClock(beforeMs), locale) : ""}</span>
+        </div>
+        {beforeMs != null && afterMs != null ? <Spark from={beforeMs} to={Math.max(afterMs, 1)} className="text-sb-signal" down /> : null}
+      </article>
+      <Kpi
+        label={t.answered}
+        value={answered == null ? "—" : `${Math.round(answered)}`}
+        unit="%"
+        delta={answeredDelta == null ? null : `${answeredDelta >= 0 ? "▲" : "▼"} ${Math.abs(answeredDelta)} pts`}
+        up={answeredDelta == null ? true : answeredDelta >= 0}
+        hint={t.vsBefore}
+        spark={answered == null ? null : { from: Math.max(0, (answered ?? 0) - (answeredDelta ?? 0)), to: answered }}
+      />
+      <Kpi label={t.leads} value={metrics ? String(metrics.after.leads) : "—"} hint={channelMix || t.vsBefore} />
+      <Kpi label={t.viewingsBooked} value={metrics ? String(metrics.after.viewingsBooked) : "—"} hint={t.booked} />
+    </div>
+  );
+}
+
+function Kpi({
+  label,
+  value,
+  unit,
+  delta,
+  up = true,
+  hint,
+  spark,
+}: {
+  label: string;
+  value: string;
+  unit?: string;
+  delta?: string | null;
+  up?: boolean;
+  hint?: string;
+  spark?: { from: number; to: number } | null;
+}) {
+  return (
+    <article className="relative overflow-hidden rounded-lg border border-border bg-surface p-4">
+      <div className="sb-label">{label}</div>
+      <div className="mt-1 text-[30px] font-semibold leading-[34px] tracking-tight tabular-nums" dir="ltr">
+        {value}
+        {unit ? <small className="ms-1 text-[15px] font-medium text-text-muted">{unit}</small> : null}
       </div>
-      <aside className="p-4 flex flex-col gap-4">
-        <div>
-          <h3 className="text-xs uppercase tracking-wide text-slate-500">Qualification</h3>
-          <div className="mt-2">
-            <QualifyGrid q={q} />
-          </div>
-        </div>
-        <div>
-          <h3 className="text-xs uppercase tracking-wide text-slate-500">Hand-off</h3>
-          <p className="text-sm mt-1">{data.summary}</p>
-          <p className="text-sm mt-2">
-            Viewing: {data.state.viewing ? `${data.state.viewing.labelEn} (${data.state.viewing.status})` : "—"}
-          </p>
-        </div>
-        <div className="text-xs text-slate-500">
-          Est. cost AED {data.cost.aed.toFixed(2)} · {data.cost.whatsappMessages} WhatsApp msgs · {data.cost.inputTokens + data.cost.outputTokens} tokens
-        </div>
-        <div className="flex gap-2">
-          <button type="button" className="rounded-full border border-line px-3 py-1 text-xs" onClick={() => void deskSend(`/api/desk/conversations/${data.id}/agent`, "POST", { action: "ack" })}>
-            Acknowledge
-          </button>
-          <button type="button" className="rounded-full bg-good text-white px-3 py-1 text-xs" onClick={() => void deskSend(`/api/desk/conversations/${data.id}/agent`, "POST", { action: "confirm" })}>
-            Confirm viewing
-          </button>
-        </div>
-      </aside>
-    </section>
+      <div className="mt-1.5 flex items-center gap-2 text-[12px] text-text-muted">
+        {delta ? <Delta value={delta} up={up} /> : null}
+        {hint ? <span className="truncate">{hint}</span> : null}
+      </div>
+      {spark ? <Spark from={spark.from} to={spark.to} className="text-accent" /> : null}
+    </article>
+  );
+}
+
+function Delta({ value, up }: { value: string; up: boolean }) {
+  return (
+    <span className={cn("rounded-[5px] px-1.5 py-0.5 font-mono text-[11.5px] font-semibold tabular-nums", up ? "bg-success-tint text-success" : "bg-danger-tint text-danger")} dir="ltr">
+      {value}
+    </span>
+  );
+}
+
+function Spark({ from, to, className, down = false }: { from: number; to: number; className?: string; down?: boolean }) {
+  const start = down ? from : Math.min(from, to);
+  const end = down ? to : Math.max(from, to);
+  void start;
+  void end;
+  const points = Array.from({ length: 8 }, (_, index) => {
+    const t = index / 7;
+    const eased = t * t * (3 - 2 * t);
+    return down ? from + (to - from) * eased : from + (to - from) * eased;
+  });
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const span = max - min || 1;
+  const coords = points.map((value, index) => {
+    const x = (index / 7) * 96;
+    const y = 28 - ((value - min) / span) * 22;
+    return [x, y] as const;
+  });
+  const d = coords.map((point, index) => `${index === 0 ? "M" : "L"}${point[0].toFixed(1)} ${point[1].toFixed(1)}`).join(" ");
+  const last = coords[coords.length - 1];
+  return (
+    <svg viewBox="0 0 96 32" className={cn("pointer-events-none absolute end-3.5 top-3.5 h-7 w-[84px] rtl:-scale-x-100", className)} aria-hidden>
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      <circle cx={last[0]} cy={last[1]} r="3" fill="currentColor" />
+    </svg>
+  );
+}
+
+function LoadingRows({ label }: { label: string }) {
+  return (
+    <div className="flex flex-col gap-3 p-5" aria-busy="true">
+      <p className="sb-label">{label}</p>
+      {Array.from({ length: 5 }, (_, index) => (
+        <div key={index} className="h-12 animate-pulse rounded-md bg-surface-sunken" />
+      ))}
+    </div>
   );
 }

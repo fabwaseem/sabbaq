@@ -1,29 +1,61 @@
 import type { Metadata } from "next";
-import { Fraunces, IBM_Plex_Sans, IBM_Plex_Sans_Arabic } from "next/font/google";
+import { cookies } from "next/headers";
+import localFont from "next/font/local";
+import { PreferencesProvider, type Locale, type Theme } from "@/components/preferences";
 import "./globals.css";
 
-const display = Fraunces({ subsets: ["latin"], variable: "--font-display" });
-const sans = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-sans",
+const geistSans = localFont({
+  src: "../fonts/Geist-Variable.ttf",
+  variable: "--font-geist-sans",
+  weight: "100 900",
+  display: "swap",
 });
-const arabic = IBM_Plex_Sans_Arabic({
-  subsets: ["arabic"],
-  weight: ["400", "500", "600"],
-  variable: "--font-ar",
+
+const geistMono = localFont({
+  src: "../fonts/GeistMono-Variable.ttf",
+  variable: "--font-geist-mono",
+  weight: "100 900",
+  display: "swap",
+});
+
+const readex = localFont({
+  src: "../fonts/ReadexPro-Variable.ttf",
+  variable: "--font-readex-pro",
+  weight: "160 700",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Lead desk",
-  description: "WhatsApp-first lead response for Dubai brokerages.",
+  title: { default: "Sabbaq", template: "%s — Sabbaq" },
+  description: "Not one enquiry left unanswered.",
+  applicationName: "Sabbaq",
+  manifest: "/site.webmanifest",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180" }],
+  },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const jar = await cookies();
+  const theme: Theme = jar.get("sb-theme")?.value === "dark" ? "dark" : "light";
+  const locale: Locale = jar.get("sb-locale")?.value === "ar" ? "ar" : "en";
+
   return (
-    <html lang="en">
-      <body className={`${display.variable} ${sans.variable} ${arabic.variable} font-sans antialiased`}>
-        {children}
+    <html
+      lang={locale === "ar" ? "ar" : "en"}
+      dir={locale === "ar" ? "rtl" : "ltr"}
+      className={theme === "dark" ? "dark" : undefined}
+      data-theme={theme}
+      suppressHydrationWarning
+    >
+      <body className={`${geistSans.variable} ${geistMono.variable} ${readex.variable} font-sans antialiased`}>
+        <PreferencesProvider initialLocale={locale} initialTheme={theme}>
+          {children}
+        </PreferencesProvider>
       </body>
     </html>
   );
