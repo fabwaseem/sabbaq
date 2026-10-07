@@ -1,6 +1,11 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import { paragraphDirection } from "@awwal/core/bidi";
 import { ConversationDesk } from "@/components/conversation-desk";
 
-export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  return <ConversationDesk id={id} />;
+export default function LeadPage() {
+  const params = useParams<{ id: string }>();
+  const cardDirection = (card: { body: string } | null | undefined) => (card ? paragraphDirection(card.body) : "ltr");
+  return <ConversationDesk id={params.id} cardDirection={cardDirection} />;
 }

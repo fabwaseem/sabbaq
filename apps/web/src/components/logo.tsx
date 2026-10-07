@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 export function Lockup({ className }: { className?: string }) {
-  const frame = cn("sb-logo sb-no-flip h-7 w-auto", className);
+  const frame = cn("sb-logo sb-no-flip h-7 w-auto max-w-none", className);
   return (
     <span className="inline-flex items-center">
       <img src="/brand/sabbaq_primary_transparent.svg" alt="Sabbaq" className={cn(frame, "sb-logo--ltr-light")} />
@@ -13,7 +13,7 @@ export function Lockup({ className }: { className?: string }) {
 }
 
 export function StackedMark({ className }: { className?: string }) {
-  const frame = cn("sb-no-flip h-[88px] w-auto", className);
+  const frame = cn("sb-no-flip h-[88px] w-auto max-w-none", className);
   return (
     <span className="inline-flex">
       <img src="/brand/sabbaq_stacked_transparent.svg" alt="Sabbaq" className={cn(frame, "sb-theme-light")} />

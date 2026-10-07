@@ -235,11 +235,11 @@ export function Inbox() {
   );
 }
 
-function displayMs(sla: { state: string; ms: number | null }, now: number, fetchedAt: number): number | null {
+function displayMs(sla: { ms: number | null; mode: "up" | "down" | "still" }, now: number, fetchedAt: number): number | null {
   if (sla.ms == null) return null;
   const age = Math.max(0, now - fetchedAt);
-  if (sla.state === "live" || sla.state === "breached") return sla.ms + age;
-  if (sla.state === "at-risk" || sla.state === "on-track") return sla.ms - age;
+  if (sla.mode === "up") return sla.ms + age;
+  if (sla.mode === "down") return Math.max(0, sla.ms - age);
   return sla.ms;
 }
 

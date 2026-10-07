@@ -42,7 +42,13 @@ interface Detail {
   slaAlertedAt: string | null;
 }
 
-export function ConversationDesk({ id }: { id?: string }) {
+export function ConversationDesk({
+  id,
+  cardDirection = (card) => (card ? paragraphDirection(card.body) : "ltr"),
+}: {
+  id?: string;
+  cardDirection?: (card: { body: string } | null | undefined) => "rtl" | "ltr";
+}) {
   const { locale } = usePrefs();
   const t = copy(locale);
   const arabic = locale === "ar";
@@ -95,6 +101,7 @@ export function ConversationDesk({ id }: { id?: string }) {
       })
     : null;
 
+  const agentCard = (data?.messages ?? []).filter((message) => message.audience === "agent" && message.direction === "out").at(-1) ?? null;
   const last = leadMessages.at(-1);
   const waitingForBot = Boolean(last && last.direction === "in" && now - new Date(last.createdAt).getTime() < 20000 && last.status !== "draft");
 
@@ -315,6 +322,17 @@ export function ConversationDesk({ id }: { id?: string }) {
               </p>
             </div>
             <p className="text-[13px] text-text-muted">{data.summary}</p>
+            {agentCard ? (
+              <div>
+                <div className="sb-label mb-1">{t.agentCard}</div>
+                <pre
+                  dir={cardDirection(agentCard)}
+                  className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md bg-surface-sunken p-2.5 font-sans text-[12px] leading-relaxed text-text"
+                >
+                  {agentCard.body}
+                </pre>
+              </div>
+            ) : null}
             <div className="mt-auto flex flex-col gap-2">
               <button type="button" className={btnSecondary} onClick={() => void act("ack")}>
                 {t.acknowledge}
