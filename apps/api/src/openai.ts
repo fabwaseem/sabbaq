@@ -1,6 +1,6 @@
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import {
-  isolateModelRuns,
+  finishModelReply,
   openaiCostUsd,
   replyIsSafe,
   type AgentGender,
@@ -147,7 +147,9 @@ export class OpenAIService {
       this.log.warn(llmFailureLine("OpenAI", this.config.openaiReplyModel, "safety-rejected", result.elapsedMs));
       return { text: outbound.text, usage: { ...usage, outcome: llmOutcome("openai", "rejected") } };
     }
-    return { text: finishReply(result.text, language), usage };
+    const finished = finishReply(result.text, language);
+    if (!finished) return { text: outbound.text, usage };
+    return { text: finished, usage };
   }
 
   async transcribe(
@@ -305,8 +307,7 @@ export class OpenAIService {
 }
 
 function finishReply(text: string, language: "en" | "ar"): string {
-  const trimmed = text.trim();
-  return language === "ar" ? isolateModelRuns(trimmed) : trimmed;
+  return finishModelReply(text, language);
 }
 
 function failureReason(error: unknown): Exclude<LlmFailureReason, "safety-rejected"> {

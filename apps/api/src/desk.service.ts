@@ -517,6 +517,8 @@ export class DeskService implements OnModuleInit {
       ) {
         continue;
       }
+      const managerPhone = settings.managerPhone.trim();
+      if (!managerPhone) continue;
       const waited = Math.max(1, Math.round((now.getTime() - row.handedOffAt!.getTime()) / 60_000));
       const outbound = managerAlert({
         brokerageName: settings.brokerageName,
@@ -528,7 +530,7 @@ export class DeskService implements OnModuleInit {
       await this.deliver({
         conversationId: row.id,
         audience: "manager",
-        phone: settings.managerPhone,
+        phone: managerPhone,
         outbound,
         channel: row.channel as Channel,
         shadow: false,

@@ -122,6 +122,41 @@ describe("openai provider", () => {
     expect(wrapped.text).toContain(`${FSI}+971501112233`);
   });
 
+  it("corrects Arabic hamzas and drops the product name from a rewrite", async () => {
+    const openai = service();
+    let prompt = "";
+    openai.setClient(
+      chat(async (request) => {
+        prompt = (request.messages as Array<{ content: string }>)[0].content;
+        return {
+          choices: [
+            {
+              message: {
+                content: "Sabbaq أأكد الحجز للتاكيد انشاء الله اذا تبي MAR-S-1-06",
+              },
+            },
+          ],
+          usage: { prompt_tokens: 10, completion_tokens: 12 },
+        };
+      }),
+    );
+    const result = await openai.polish(
+      { text: "تم تأكيد المعاينة غداً الساعة 10:00 صباحاً مع Layla." },
+      "ar",
+      [],
+    );
+    expect(prompt).toContain("Use correct Arabic orthography, including hamzas.");
+    expect(prompt).toContain("Do not name any software product.");
+    expect(result.text).not.toMatch(/Sabbaq|سبّاق/);
+    expect(result.text).toContain("أؤكد");
+    expect(result.text).toContain("للتأكيد");
+    expect(result.text).toContain("إن شاء الله");
+    expect(result.text).toContain("إذا تبي");
+    expect(result.text).not.toContain("أأكد");
+    expect(result.text).not.toContain("للتاكيد");
+    expect(result.text).toContain(`${FSI}MAR-S-1-06`);
+  });
+
   it("returns the canned reply on timeout without logging the error text", async () => {
     const openai = service();
     const notes = notesOf(openai);

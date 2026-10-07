@@ -21,6 +21,7 @@ export * from "./token-expiry";
 export * from "./coexistence";
 export * from "./tools";
 export * from "./bidi";
+export * from "./lead-text";
 export * from "./labels";
 export * from "./inbox-preview";
 export * from "./pending";

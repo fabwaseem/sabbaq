@@ -1,3 +1,5 @@
+import { isProductName } from "@awwal/core";
+
 /** Short workspace name used in the assistant label. Messages stay the brokerage's. */
 export function shortBrokerage(name: string): string {
   const trimmed = name.trim();
@@ -7,6 +9,7 @@ export function shortBrokerage(name: string): string {
 
 export function assistantLabel(name: string, arabic: boolean): string {
   const short = shortBrokerage(name);
+  if (isProductName(short)) return arabic ? "المساعد" : "Assistant";
   return arabic ? `مساعد ${short}` : `${short} assistant`;
 }
 
