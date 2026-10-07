@@ -7,7 +7,7 @@ import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, ChatMessage, Interactive, Qualification, Settings } from "@/lib/types";
 import { agentLabel, assistantLabel, workspaceInitials } from "@/lib/assistant";
 import { copy } from "@/lib/i18n";
-import { formatMoney, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { formatReplyTime } from "@/lib/sla";
 import { usePrefs } from "./preferences";
 import { ReplyBadge } from "./badges";
@@ -49,6 +49,11 @@ const LINES = [
   { label: "6 · Off topic", text: "What's the weather in Dubai tomorrow?" },
   { label: "7 · Mortgage advice", text: "Which bank should I use and what interest rate can I get?" },
 ];
+
+function formatChatCost(usd: number): string {
+  const aed = usd * 3.6725;
+  return `USD ${usd.toFixed(2)} ≈ AED ${aed.toFixed(2)}`;
+}
 
 export function Simulator() {
   const { locale } = usePrefs();
@@ -375,7 +380,7 @@ export function Simulator() {
           {t.firstReply} {replyMs == null ? "—" : formatReplyTime(replyMs, locale).text}
         </span>
         <span>
-          {t.thisChat} ≈ {formatMoney((data?.costUsd ?? 0) * 3.6725)} · USD {(data?.costUsd ?? 0).toFixed(4)}
+          {t.thisChat} {formatChatCost(data?.costUsd ?? 0)}
         </span>
         <span>
           {t.route} {data?.conversation?.state.routeReason ?? "—"}

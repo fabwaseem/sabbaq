@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { formatBudgetRange, formatPriceShort } from "@awwal/core";
+import { formatBudgetRange, formatPriceShort, statedBudgetAmount } from "@awwal/core";
 import type { Locale } from "@/components/preferences";
 import type { Qualification } from "@/lib/types";
 
@@ -22,15 +22,6 @@ const HANDOFF_AR: Record<string, string> = {
   unanswered: "بلا رد",
   no_match: "لا تطابق",
 };
-
-/** Same ±10% center as formatBudgetRange, so Arabic "حوالي" matches English "about". */
-function approximateCenter(min: number, max: number): number | null {
-  const center = Math.round((min + max) / 2);
-  if (center <= 0) return null;
-  if (Math.abs(Math.round(center * 0.9) - min) > 1) return null;
-  if (Math.abs(Math.round(center * 1.1) - max) > 1) return null;
-  return center;
-}
 
 function magnitude(amount: number): { n: string; scale: "m" | "k" | "n" } {
   if (amount >= 1_000_000) {
@@ -69,8 +60,8 @@ export function budgetParts(min: number | null, max: number | null, locale: Loca
   if (min == null && max == null) return [{ text: "—" }];
   if (locale === "en") return [{ text: formatBudgetRange(min, max), dir: "ltr" }];
   if (min != null && max != null && min > 0 && max > min) {
-    const about = approximateCenter(min, max);
-    if (about != null) return [{ text: "حوالي " }, ...arabicAmountParts(about)];
+    const stated = statedBudgetAmount(min, max);
+    if (stated != null) return [{ text: "حوالي " }, ...arabicAmountParts(stated)];
     return arabicRangeParts(min, max);
   }
   if (max != null && (min == null || min === 0)) return [{ text: "حتى " }, ...arabicAmountParts(max)];
@@ -100,8 +91,8 @@ export function budgetNeedParts(min: number | null, max: number | null, locale: 
     return [{ text: short, dir: "ltr" }];
   }
   if (min != null && max != null && min > 0 && max > min) {
-    const about = approximateCenter(min, max);
-    if (about != null) return [{ text: "حوالي " }, ...compactArabicAmount(about)];
+    const stated = statedBudgetAmount(min, max);
+    if (stated != null) return [{ text: "حوالي " }, ...compactArabicAmount(stated)];
     const a = magnitude(min);
     const b = magnitude(max);
     if (a.scale === b.scale) {
@@ -236,9 +227,13 @@ export function listingMetaParts(ref: string, sqft: number, priceAed: number, lo
     { text: ref, dir: "ltr" },
     { text: " · " },
     { text: size, dir: "ltr" },
-    { text: " قدم مربع · " },
-    ...arabicAmountParts(priceAed).map((part) => ({ ...part, nowrap: true })),
+    { text: " قدم مربع" },
   ];
+}
+
+/** Price on its own line so a separator cannot sit at the end of the line above. */
+export function listingPriceParts(priceAed: number): TextPart[] {
+  return arabicAmountParts(priceAed).map((part) => ({ ...part, nowrap: true }));
 }
 
 export function sourceLabel(channel: string, locale: Locale): { text: string; latin: boolean } {

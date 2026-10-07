@@ -305,6 +305,7 @@ function stripNonBudgetCounts(n: string): string {
   return n
     .replace(/\b\d+\s*[- ]?(?:beds?|br|bhk|bedrooms?)\b/g, " ")
     .replace(/\b\d+\s*غرف\b/g, " ")
+    .replace(/(?:واحده|اثنين|اثنتين|ثلاث|ثلاثه|اربع|اربعه|خمس|خمسه)\s*غرف/g, " ")
     .replace(/غرفتين|غرفتان|غرفه واحده|استوديو/g, " ")
     .replace(/\b\d[\d,]*\s*(?:sq\.?\s*ft|sqft)\b/g, " ");
 }

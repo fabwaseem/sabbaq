@@ -1,6 +1,6 @@
 "use client";
 
-import { paragraphDirection } from "@awwal/core/bidi";
+import { MessagePreview } from "@/components/message-preview";
 import { Filter } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -172,10 +172,10 @@ export function Inbox() {
                 <col className="w-[21%]" />
                 <col className="w-[6%]" />
                 <col className="w-[25%]" />
-                <col className="w-[5%]" />
+                <col className="w-[12%]" />
                 <col className="w-[11%]" />
                 <col className="w-[6%]" />
-                <col className="w-[26%]" />
+                <col className="w-[19%]" />
               </colgroup>
               <thead>
                 <tr>
@@ -189,7 +189,6 @@ export function Inbox() {
               <tbody>
                 {filtered.map(({ lead, sla }, index) => {
                   const preview = lead.lastMessage?.body ? previewText(lead.lastMessage.body) : "";
-                  const dir = preview ? paragraphDirection(preview) : "ltr";
                   return (
                     <tr
                       key={lead.id}
@@ -224,7 +223,9 @@ export function Inbox() {
                       <td className="max-w-0 overflow-hidden px-1 text-[13px] text-text-muted">
                         <NeedLine q={lead.qualification} locale={locale} />
                       </td>
-                      <td className="truncate px-1">{lead.agent?.name ?? t.none}</td>
+                      <td className="px-1">
+                        <AgentName name={lead.agent?.name ?? t.none} />
+                      </td>
                       <td className="px-1">
                         <StatusBadge status={lead.status} locale={locale} />
                       </td>
@@ -234,9 +235,7 @@ export function Inbox() {
                       <td className="max-w-0 overflow-hidden px-1">
                         <div className="flex min-w-0 items-center gap-1.5">
                           <LangChip language={lead.language} />
-                          <span dir={dir} className="sb-preview min-w-0 flex-1 text-[12px] leading-[18px] text-text-muted">
-                            {preview || t.none}
-                          </span>
+                          <MessagePreview text={preview || t.none} className="min-w-0 flex-1 text-[12px] leading-[18px] text-text-muted" />
                         </div>
                       </td>
                     </tr>
@@ -254,6 +253,15 @@ export function Inbox() {
 function needsAgent(lead: ConversationSummary): boolean {
   if (lead.status === "lost" || lead.status === "viewing_booked") return false;
   return !lead.agent || (lead.status === "handed_off" && !lead.agentAckAt);
+}
+
+function AgentName({ name }: { name: string }) {
+  const latin = /[A-Za-z]/.test(name);
+  return (
+    <bdi dir={latin ? "ltr" : undefined} className="block max-w-full truncate">
+      {name}
+    </bdi>
+  );
 }
 
 function NeedLine({ q, locale }: { q: Qualification; locale: "en" | "ar" }) {

@@ -8,7 +8,8 @@ import { deskSend, usePoll } from "@/lib/use-poll";
 import type { ChatMessage, ConversationSummary, Interactive, Listing, Qualification, Settings } from "@/lib/types";
 import { agentLabel, assistantLabel } from "@/lib/assistant";
 import { previewText, westernDigits } from "@/lib/digits";
-import { listingMetaParts, listingTitleParts, summaryParts, TextParts } from "@/lib/display";
+import { MessagePreview } from "@/components/message-preview";
+import { listingMetaParts, listingPriceParts, listingTitleParts, summaryParts, TextParts } from "@/lib/display";
 import { copy, handedLine, replyAs } from "@/lib/i18n";
 import { formatClock, slaOf, tickSla } from "@/lib/sla";
 import { cn } from "@/lib/utils";
@@ -141,7 +142,6 @@ export function ConversationDesk({
       <aside className="hidden overflow-auto border-e border-border bg-surface lg:block">
         {(leads ?? []).map((lead) => {
           const preview = lead.lastMessage?.body ? previewText(lead.lastMessage.body) : "";
-          const dir = preview ? paragraphDirection(preview) : "ltr";
           const rowSla = slaOf({ ...lead, slaMinutes: settings?.slaMinutes ?? 10, shadowMode: settings?.shadowMode });
           return (
             <button
@@ -168,9 +168,7 @@ export function ConversationDesk({
                 <div className="mt-0.5 flex min-w-0 items-center gap-1">
                   {lead.leadName ? null : <SlaBadge state={rowSla.state} ms={tickSla(rowSla, now, fetchedAt)} locale={locale} />}
                   <LangChip language={lead.language} />
-                  <p dir={dir} className="sb-preview min-w-0 flex-1 text-[12px] text-text-muted">
-                    {preview || t.none}
-                  </p>
+                  <MessagePreview text={preview || t.none} className="min-w-0 flex-1 text-[12px] text-text-muted" />
                 </div>
               </div>
             </button>
@@ -312,7 +310,6 @@ export function ConversationDesk({
                 {sla.state === "paused" && sla.ms == null ? "—" : formatClock(sla.ms, sla.state === "breached", locale)}
               </div>
             </div>
-            <SlaBadge state={sla.state} ms={sla.ms} locale={locale} />
           </div>
         ) : null}
         {data ? (
@@ -330,6 +327,11 @@ export function ConversationDesk({
                 <p className="font-mono text-[12px] text-text-muted">
                   <TextParts parts={listingMetaParts(offered.ref, offered.sizeSqft, offered.priceAed, locale)} />
                 </p>
+                {locale === "ar" ? (
+                  <p className="whitespace-nowrap font-mono text-[12px] text-text-muted">
+                    <TextParts parts={listingPriceParts(offered.priceAed)} />
+                  </p>
+                ) : null}
               </div>
             ) : null}
             <div
