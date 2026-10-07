@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Mic, Send } from "lucide-react";
+import { Eye, EyeOff, Mic, Send } from "lucide-react";
 import { reconcileOptimistic } from "@awwal/core/pending";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, ChatMessage, Interactive, Qualification, Settings } from "@/lib/types";
@@ -71,7 +71,7 @@ export function Simulator() {
   const [listOpen, setListOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<ChatMessage[]>([]);
-  const { data } = usePoll<ThreadPayload>(`/api/desk/simulator/thread?phone=${encodeURIComponent(phone)}`, 1200);
+  const { data, boost } = usePoll<ThreadPayload>(`/api/desk/simulator/thread?phone=${encodeURIComponent(phone)}`, 1200);
 
   const serverMessages = data?.messages ?? [];
   const messages = [...serverMessages, ...reconcileOptimistic(pending, serverMessages)];
@@ -103,12 +103,14 @@ export function Simulator() {
     if (optimistic) setPending((current) => [...current, optimistic]);
     if (!partial.selectionId) setText("");
     setBusy(true);
+    boost();
     setListOpen(false);
     try {
       await deskSend("/api/desk/simulator/inbound", "POST", { from: phone, ...partial });
     } catch {
       if (optimistic) setPending((current) => current.filter((item) => item.id !== optimistic.id));
     } finally {
+      boost();
       setBusy(false);
     }
   }
@@ -132,7 +134,12 @@ export function Simulator() {
 
   async function agentAct(action: "ack" | "confirm" | "decline") {
     if (!data?.conversation) return;
-    await deskSend(`/api/desk/conversations/${data.conversation.id}/agent`, "POST", { action });
+    boost();
+    try {
+      await deskSend(`/api/desk/conversations/${data.conversation.id}/agent`, "POST", { action });
+    } finally {
+      boost();
+    }
   }
 
   async function setSla(minutes: number) {
@@ -166,7 +173,9 @@ export function Simulator() {
           {!clean && replyMs != null ? <ReplyBadge ms={replyMs} label={t.repliedIn} locale={locale} large /> : null}
           <button
             type="button"
-            className={cn(btnSecondary, btnSm, clean && "border-accent bg-accent-tint text-accent-text")}
+            aria-label={clean ? t.showDebug : t.cleanView}
+            title={clean ? t.showDebug : t.cleanView}
+            className="grid h-8 w-8 place-items-center rounded-full text-text-muted/60 hover:bg-surface-sunken hover:text-text"
             onClick={() => {
               const params = new URLSearchParams(search.toString());
               if (clean) params.delete("clean");
@@ -175,26 +184,30 @@ export function Simulator() {
               router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
             }}
           >
-            {clean ? t.showDebug : t.cleanView}
+            {clean ? <EyeOff className="h-4 w-4" strokeWidth={1.75} /> : <Eye className="h-4 w-4" strokeWidth={1.75} />}
           </button>
-          <span className="sb-label">{t.slaLabel}</span>
-          {[
-            [0.25, "15 sec"],
-            [1, "1 min"],
-            [10, "10 min"],
-          ].map(([minutes, label]) => (
-            <button
-              key={label}
-              type="button"
-              onClick={() => void setSla(Number(minutes))}
-              className={cn(btnSecondary, btnSm, data?.settings.slaMinutes === Number(minutes) && "border-accent bg-accent-tint text-accent-text")}
-            >
-              {label}
-            </button>
-          ))}
-          <button type="button" className={cn(btnPrimary, btnSm)} onClick={() => void deskSend("/api/desk/admin/sla-check", "POST")}>
-            {t.checkSla}
-          </button>
+          {clean ? null : (
+            <>
+              <span className="sb-label">{t.slaLabel}</span>
+              {[
+                [0.25, "15 sec"],
+                [1, "1 min"],
+                [10, "10 min"],
+              ].map(([minutes, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => void setSla(Number(minutes))}
+                  className={cn(btnSecondary, btnSm, data?.settings.slaMinutes === Number(minutes) && "border-accent bg-accent-tint text-accent-text")}
+                >
+                  {label}
+                </button>
+              ))}
+              <button type="button" className={cn(btnPrimary, btnSm)} onClick={() => void deskSend("/api/desk/admin/sla-check", "POST")}>
+                {t.checkSla}
+              </button>
+            </>
+          )}
           <button
             type="button"
             className={cn(btnSecondary, btnSm)}
@@ -342,7 +355,11 @@ export function Simulator() {
           }
         >
           {agentMessages.length === 0 ? (
-            <p className="m-auto px-6 text-center text-sm text-text-muted">{t.agentPhoneEmpty}</p>
+            clean ? (
+              <p className="m-auto px-6 text-center text-[13px] text-text-muted/80">{t.noNewMessages}</p>
+            ) : (
+              <p className="m-auto px-6 text-center text-sm text-text-muted">{t.agentPhoneEmpty}</p>
+            )
           ) : (
             agentMessages.map((message) => (
               <div key={message.id} className="contents">
@@ -383,7 +400,11 @@ export function Simulator() {
 
         <Phone title={data?.settings.managerName ?? t.manager} subtitle={data?.managerPhone ?? ""} initials={workspaceInitials(data?.settings.managerName ?? "MG")}>
           {managerMessages.length === 0 ? (
-            <p className="m-auto px-4 text-center text-sm text-text-muted">{t.managerPhoneEmpty}</p>
+            clean ? (
+              <p className="m-auto px-4 text-center text-[13px] text-text-muted/80">{t.noNewMessages}</p>
+            ) : (
+              <p className="m-auto px-4 text-center text-sm text-text-muted">{t.managerPhoneEmpty}</p>
+            )
           ) : (
             managerMessages.map((message) => (
               <ChatBubble key={message.id} message={message} role="in" notSent={t.notSent} earlier={t.earlier} outside={t.outsideWindow} voiceLabel={t.voiceNote} />

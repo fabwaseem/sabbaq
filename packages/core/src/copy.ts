@@ -74,7 +74,7 @@ function questionPrompt(id: QuestionId, language: Language, q: Qualification): s
     case "financing":
       return ar ? "الدفع كاش أم تمويل عقاري؟" : "Will you pay cash, or with a mortgage?";
     case "purpose":
-      return ar ? "للسكن أم للاستثمار؟" : "Is this to live in, or an investment?";
+      return ar ? "هل للسكن أم للاستثمار؟" : "Is this to live in, or an investment?";
   }
 }
 
@@ -107,7 +107,7 @@ function questionInteractive(
       kind: "buttons",
       buttons: [
         { id: "purpose:live", title: ar ? "للسكن" : "To live in" },
-        { id: "purpose:invest", title: ar ? "استثمار" : "Investment" },
+        { id: "purpose:invest", title: ar ? "للاستثمار" : "Investment" },
       ],
     };
   }

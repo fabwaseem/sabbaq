@@ -1,11 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { REPLY_BURST_FOR_MS, pollInterval } from "./poll-pace";
 
 export function usePoll<T>(path: string | null, intervalMs = 1500) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState("");
   const [fetchedAt, setFetchedAt] = useState(Date.now());
+  const [fastUntil, setFastUntil] = useState(0);
+  const every = pollInterval(Date.now(), fastUntil, intervalMs);
+
+  const boost = useCallback((forMs = REPLY_BURST_FOR_MS) => {
+    setFastUntil(Date.now() + forMs);
+  }, []);
+
+  useEffect(() => {
+    if (fastUntil <= Date.now()) return;
+    const timer = window.setTimeout(() => setFastUntil(0), fastUntil - Date.now());
+    return () => window.clearTimeout(timer);
+  }, [fastUntil]);
 
   useEffect(() => {
     if (!path) return;
@@ -25,14 +38,14 @@ export function usePoll<T>(path: string | null, intervalMs = 1500) {
       }
     };
     void load();
-    const timer = setInterval(load, intervalMs);
+    const timer = setInterval(load, every);
     return () => {
       stop = true;
       clearInterval(timer);
     };
-  }, [path, intervalMs]);
+  }, [path, every]);
 
-  return { data, error, fetchedAt, reload: () => setFetchedAt(Date.now()) };
+  return { data, error, fetchedAt, reload: () => setFetchedAt(Date.now()), boost };
 }
 
 export async function deskSend(path: string, method: string, body?: unknown) {
