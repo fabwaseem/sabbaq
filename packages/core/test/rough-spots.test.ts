@@ -200,8 +200,7 @@ describe("arabic listing lines and agent card", () => {
     expect(text).toContain(`و${FSI}Layla Hassan${PDI}`);
     expect(text).not.toContain(`و ${FSI}Layla Hassan${PDI}`);
     expect(text).not.toContain("وLayla");
-    expect(text).toContain(`${FSI}Palm Crest Properties:${PDI}`);
-    expect(text).not.toContain(`${FSI}Palm Crest Properties${PDI}:`);
+    expect(text).toContain(`${FSI}Palm Crest Properties${PDI}:`);
     const listingLines = text.split("\n").filter((line) => line.startsWith("•"));
     expect(listingLines.length).toBeGreaterThan(1);
     expect(listingLines[0]).toContain("JVC-S-2-01");

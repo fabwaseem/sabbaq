@@ -10,15 +10,10 @@ export function isolateLtr(value: string): string {
   return `${FSI}${value}${PDI}`;
 }
 
-/**
- * A Latin name or place inside an Arabic sentence. Arabic-only text is left alone.
- * Trailing punctuation stays inside the isolate, so a colon or period cannot jump
- * to the other side of the name.
- */
-export function embedLatin(value: string, trailing = ""): string {
-  if (!value) return trailing;
-  if (!/[A-Za-z0-9]/.test(value)) return `${value}${trailing}`;
-  return isolateLtr(`${value}${trailing}`);
+/** A Latin name or place inside an Arabic sentence. Arabic-only text is left alone. */
+export function embedLatin(value: string): string {
+  if (!value || !/[A-Za-z0-9]/.test(value)) return value;
+  return isolateLtr(value);
 }
 
 /**
