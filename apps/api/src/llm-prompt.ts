@@ -19,8 +19,10 @@ export function replyPrompt(text: string, language: "en" | "ar", gender: AgentGe
     "Keep every number, listing reference, price, and name unchanged.",
     "Do not add listings, discounts, legal advice, or mortgage advice.",
     "Do not say a viewing is confirmed unless the source says it is confirmed.",
+    "Do not name any software product. Speak only as this brokerage's assistant.",
   ];
   if (language === "ar") {
+    lines.push("Use correct Arabic orthography, including hamzas.");
     if (gender === "female") {
       lines.push("The agent is female. Use هي and وكيلة مرخّصة. Do not call her هو or وكيل مرخّص.");
     } else if (gender === "male") {

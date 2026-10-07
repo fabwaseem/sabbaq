@@ -1,7 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import {
   llmCostUsd,
-  isolateModelRuns,
+  finishModelReply,
   replyIsSafe,
   transcribeCostUsd,
   type AgentGender,
@@ -127,7 +127,9 @@ export class GeminiService {
       this.log.warn(llmFailureLine("Gemini", model, "safety-rejected", result.elapsedMs));
       return { text: outbound.text, usage: { ...usage, outcome: llmOutcome("gemini", "rejected") } };
     }
-    return { text: finishReply(result.text, language), usage };
+    const finished = finishReply(result.text, language);
+    if (!finished) return { text: outbound.text, usage };
+    return { text: finished, usage };
   }
 
   async transcribe(
@@ -258,8 +260,7 @@ export class GeminiService {
 }
 
 function finishReply(text: string, language: "en" | "ar"): string {
-  const trimmed = text.trim();
-  return language === "ar" ? isolateModelRuns(trimmed) : trimmed;
+  return finishModelReply(text, language);
 }
 
 export function allowedAmounts(listings: Listing[], qualification: Qualification): number[] {

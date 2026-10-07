@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Mic, Send } from "lucide-react";
 import { reconcileOptimistic } from "@awwal/core/pending";
 import { deskSend, usePoll } from "@/lib/use-poll";
@@ -58,6 +59,10 @@ function formatChatCost(usd: number): string {
 export function Simulator() {
   const { locale } = usePrefs();
   const t = copy(locale);
+  const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const clean = search.get("clean") === "1";
   const arabic = locale === "ar";
   const [phone, setPhone] = useState("+971551000001");
   const [text, setText] = useState("");
@@ -158,7 +163,20 @@ export function Simulator() {
           <p className="text-[13px] leading-5 text-text-muted">{t.simulatorHelp}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {replyMs != null ? <ReplyBadge ms={replyMs} label={t.repliedIn} locale={locale} large /> : null}
+          {!clean && replyMs != null ? <ReplyBadge ms={replyMs} label={t.repliedIn} locale={locale} large /> : null}
+          <button
+            type="button"
+            className={cn(btnSecondary, btnSm, clean && "border-accent bg-accent-tint text-accent-text")}
+            onClick={() => {
+              const params = new URLSearchParams(search.toString());
+              if (clean) params.delete("clean");
+              else params.set("clean", "1");
+              const query = params.toString();
+              router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+            }}
+          >
+            {clean ? t.showDebug : t.cleanView}
+          </button>
           <span className="sb-label">{t.slaLabel}</span>
           {[
             [0.25, "15 sec"],
@@ -234,13 +252,15 @@ export function Simulator() {
                   <Send className="sb-flip h-4 w-4" strokeWidth={1.75} />
                 </button>
               </div>
-              <textarea
-                rows={2}
-                value={transcript}
-                onChange={(event) => setTranscript(event.target.value)}
-                placeholder={t.voiceHint}
-                className="h-11 resize-none rounded-xl border border-border bg-surface px-2.5 py-1 text-[11px] leading-4 outline-none"
-              />
+              {clean ? null : (
+                <textarea
+                  rows={2}
+                  value={transcript}
+                  onChange={(event) => setTranscript(event.target.value)}
+                  placeholder={t.voiceHint}
+                  className="h-11 resize-none rounded-xl border border-border bg-surface px-2.5 py-1 text-[11px] leading-4 outline-none"
+                />
+              )}
             </div>
           }
         >
@@ -356,7 +376,7 @@ export function Simulator() {
               </div>
             ))
           )}
-          {data?.conversation?.handedOffAt && !data.conversation.agentAckAt ? (
+          {data?.conversation?.slaAlertedAt && data.managerPhone.trim() ? (
             <div className="sb-system">{t.managerAlerted}</div>
           ) : null}
         </Phone>
@@ -372,21 +392,23 @@ export function Simulator() {
         </Phone>
       </div>
 
-      <div className="flex shrink-0 flex-wrap gap-4 font-mono text-[12px] text-text-muted tabular-nums">
-        <bdi lang="en" dir="ltr" className="sb-phone">
-          {phone}
-        </bdi>
-        <span>
-          {t.firstReply} {replyMs == null ? "—" : formatReplyTime(replyMs, locale).text}
-        </span>
-        <span>
-          {t.thisChat} {formatChatCost(data?.costUsd ?? 0)}
-        </span>
-        <span>
-          {t.route} {data?.conversation?.state.routeReason ?? "—"}
-        </span>
-        {data?.conversation?.slaAlertedAt ? <span className="font-semibold text-danger">{t.managerAlerted}</span> : null}
-      </div>
+      {clean ? null : (
+        <div className="flex shrink-0 flex-wrap gap-4 font-mono text-[12px] text-text-muted tabular-nums">
+          <bdi lang="en" dir="ltr" className="sb-phone">
+            {phone}
+          </bdi>
+          <span>
+            {t.firstReply} {replyMs == null ? "—" : formatReplyTime(replyMs, locale).text}
+          </span>
+          <span>
+            {t.thisChat} {formatChatCost(data?.costUsd ?? 0)}
+          </span>
+          <span>
+            {t.route} {data?.conversation?.state.routeReason ?? "—"}
+          </span>
+          {data?.conversation?.slaAlertedAt ? <span className="font-semibold text-danger">{t.managerAlerted}</span> : null}
+        </div>
+      )}
     </div>
   );
 }
