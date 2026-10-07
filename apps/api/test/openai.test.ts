@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { FSI } from "@awwal/core";
 import { APIError, APIUserAbortError } from "openai";
+import { EXTRACTION_SCHEMA } from "../src/llm-prompt";
 import { DeskService } from "../src/desk.service";
 import { GeminiService } from "../src/gemini";
 import { activeProvider, LlmService } from "../src/llm";
@@ -41,7 +43,7 @@ function chat(create: (body: Record<string, unknown>) => Promise<unknown>) {
 }
 
 describe("openai provider", () => {
-  it("extracts with a strict json schema and a 400 token cap", async () => {
+  it("extracts with a strict json schema and a 160 token cap", async () => {
     const openai = service();
     let body: Record<string, unknown> = {};
     openai.setClient(
@@ -70,7 +72,11 @@ describe("openai provider", () => {
     );
     const result = await openai.extract("about 1.2 million in JVC");
     const format = body.response_format as { json_schema: { name: string; strict: boolean } };
-    expect(body.max_completion_tokens).toBe(400);
+    expect(body.max_completion_tokens).toBe(160);
+    const prompt = (body.messages as Array<{ content: string }>)[0].content;
+    expect(prompt.length).toBeLessThan(500);
+    const schemaChars = JSON.stringify(EXTRACTION_SCHEMA).length;
+    console.log(`EXTRACT_PROMPT_CHARS ${prompt.length} SCHEMA_CHARS ${schemaChars}`);
     expect(body.model).toBe("gpt-4.1-mini");
     expect(format.json_schema.strict).toBe(true);
     expect(format.json_schema.name).toBe("qualification");
@@ -100,6 +106,20 @@ describe("openai provider", () => {
     expect(prompt).toContain("وكيلة مرخّصة");
     expect(result.text).toBe("تبين تشتري ولا تستأجر؟");
     expect(result.usage?.outcome).toBe("openai_ok");
+  });
+
+  it("isolates listing refs, prices, and phones in Arabic replies", async () => {
+    const openai = service();
+    openai.setClient(
+      chat(async () => ({
+        choices: [{ message: { content: "شوف MAR-S-1-06 بسعر AED 1,650,000 أو كلم +971501112233" } }],
+        usage: { prompt_tokens: 10, completion_tokens: 8 },
+      })),
+    );
+    const wrapped = await openai.polish({ text: "شوف MAR-S-1-06 بسعر AED 1,650,000" }, "ar", [1_650_000]);
+    expect(wrapped.text).toContain(`${FSI}MAR-S-1-06`);
+    expect(wrapped.text).toContain(`${FSI}AED 1,650,000`);
+    expect(wrapped.text).toContain(`${FSI}+971501112233`);
   });
 
   it("returns the canned reply on timeout without logging the error text", async () => {

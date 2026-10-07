@@ -257,6 +257,17 @@ function viewingConfirmArabic(name: string, gender: AgentGender | null): string 
   return `ما أقدر أؤكد المعاينة بنفسي. تأكيد الموعد يتم عبر ${name}.`;
 }
 
+/** "Properties' list" when the name already ends in s, otherwise "Meridian's list". */
+export function englishPossessive(name: string): string {
+  const trimmed = name.trim();
+  return /s$/i.test(trimmed) ? `${trimmed}'` : `${trimmed}'s`;
+}
+
+export function bedroomLabel(count: number): string {
+  if (count === 0) return "Studio";
+  return count === 1 ? "1 bed" : `${count} beds`;
+}
+
 export function matchesMessage(
   language: Language,
   listings: RankedListing[],
@@ -274,7 +285,7 @@ export function matchesMessage(
   const listed = joinListingLines(language, lines);
   const body = ar
     ? `هذه أقرب العقارات من قائمة ${office}:\n${listed}\n\nما أقدر أؤكد المعاينة بنفسي. ${confirmLine(name, agentGender)}`
-    : `These are the closest matches from ${office}:\n${listed}\n\nI can't confirm a viewing myself. Pick a time and ${name} will confirm it.`;
+    : `These are the closest matches from ${englishPossessive(office)} list:\n${listed}\n\nI can't confirm a viewing myself. Pick a time and ${name} will confirm it.`;
   const intro = includeIntro ? identityLine(language, brokerageName) : "";
   return {
     text: [intro, body].filter(Boolean).join("\n\n"),
@@ -297,7 +308,7 @@ export function noMatchMessage(
     text:
       language === "ar"
         ? `ما لقيت عقاراً مطابقاً في قائمة ${embedLatin(brokerageName)}. حوّلت التفاصيل إلى ${embedLatin(agentName)} ليراجع الخيارات معك.`
-        : `Nothing from ${brokerageName} matches those filters. I've handed the details to ${agentName} to look further with you.`,
+        : `Nothing on ${englishPossessive(brokerageName)} list matches those filters. I've handed the details to ${agentName} to look further with you.`,
   };
 }
 
@@ -391,7 +402,7 @@ export function agentCard(input: {
       ? formatBudgetRange(q.budgetMinAed, q.budgetMaxAed)
       : null,
     q.area,
-    q.bedrooms === 0 ? "Studio" : q.bedrooms != null ? (q.bedrooms === 1 ? "1 bed" : `${q.bedrooms} beds`) : null,
+    q.bedrooms === 0 ? "Studio" : q.bedrooms != null ? bedroomLabel(q.bedrooms) : null,
     q.timeline ? labelTimeline(q.timeline) : null,
     q.financing === "cash" ? "Cash" : q.financing === "mortgage" ? "Mortgage" : null,
     q.purpose === "live" ? "Live" : q.purpose === "invest" ? "Invest" : null,
@@ -472,7 +483,7 @@ export function buildSummary(q: Qualification): string {
   const bits = [
     q.intent === "buy" ? "Wants to buy" : q.intent === "rent" ? "Wants to rent" : "Intent not stated",
     q.area ? `in ${q.area}` : null,
-    q.bedrooms === 0 ? "studio" : q.bedrooms === 1 ? "1 bed" : q.bedrooms != null ? `${q.bedrooms} beds` : null,
+    q.bedrooms === 0 ? "studio" : q.bedrooms != null ? bedroomLabel(q.bedrooms).toLowerCase() : null,
     q.budgetMaxAed != null ? `budget ${formatBudgetRange(q.budgetMinAed, q.budgetMaxAed)}` : null,
     q.timeline ? labelTimeline(q.timeline) : null,
     q.financing === "cash" ? "Cash" : q.financing === "mortgage" ? "Mortgage" : null,

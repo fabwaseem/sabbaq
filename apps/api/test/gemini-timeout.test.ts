@@ -257,6 +257,110 @@ describe("webhook reply budget", () => {
     const reply = result?.messages.find((message) => message.direction === "out" && message.audience === "lead");
     expect(reply?.body).toContain("buy or rent");
   });
+
+  it("does not call the reply model twice when extraction keeps the same question", async () => {
+    process.env.GEMINI_REPLY_TIMEOUT_MS = "4000";
+    process.env.GEMINI_EXTRACT_TIMEOUT_MS = "3000";
+    process.env.GEMINI_REPLY_FALLBACK_MODEL = "";
+    const gemini = service();
+    const db = memoryDb();
+    const calls: Array<{ json: boolean }> = [];
+    globalThis.fetch = async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as {
+        generationConfig?: { responseMimeType?: string };
+      };
+      const json = Boolean(body.generationConfig?.responseMimeType);
+      calls.push({ json });
+      if (json) {
+        return geminiText(
+          JSON.stringify({
+            intent: null,
+            budgetMinAed: 1_000_000,
+            budgetMaxAed: 1_400_000,
+            area: null,
+            bedrooms: null,
+            timeline: null,
+            financing: null,
+            purpose: null,
+          }),
+        );
+      }
+      return geminiText("Which area do you prefer?");
+    };
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {} as WhatsAppService,
+      gemini,
+      {} as OnboardingService,
+    );
+    await desk.ingest({
+      phone: "+971551239001",
+      text: "Buy",
+      selectionId: "intent:buy",
+      channel: "simulator",
+    });
+    calls.length = 0;
+    await desk.ingest({
+      phone: "+971551239001",
+      text: "about 1.2 million",
+      channel: "simulator",
+    });
+    expect(calls.filter((call) => !call.json)).toHaveLength(1);
+    expect(calls.filter((call) => call.json)).toHaveLength(1);
+  });
+
+  it("starts a second reply only after the first finishes when the question changes", async () => {
+    process.env.GEMINI_REPLY_TIMEOUT_MS = "4000";
+    process.env.GEMINI_EXTRACT_TIMEOUT_MS = "3000";
+    process.env.GEMINI_REPLY_FALLBACK_MODEL = "";
+    const gemini = service();
+    const db = memoryDb();
+    const spans: Array<{ start: number; end: number }> = [];
+    globalThis.fetch = async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as {
+        generationConfig?: { responseMimeType?: string };
+      };
+      const json = Boolean(body.generationConfig?.responseMimeType);
+      if (json) {
+        return geminiText(
+          JSON.stringify({
+            intent: null,
+            budgetMinAed: 1_080_000,
+            budgetMaxAed: 1_320_000,
+            area: "JVC",
+            bedrooms: null,
+            timeline: null,
+            financing: null,
+            purpose: null,
+          }),
+        );
+      }
+      const start = Date.now();
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      spans.push({ start, end: Date.now() });
+      return geminiText("Next question");
+    };
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {} as WhatsAppService,
+      gemini,
+      {} as OnboardingService,
+    );
+    await desk.ingest({
+      phone: "+971551239002",
+      text: "Buy",
+      selectionId: "intent:buy",
+      channel: "simulator",
+    });
+    spans.length = 0;
+    await desk.ingest({
+      phone: "+971551239002",
+      text: "about 1.2 million",
+      channel: "simulator",
+    });
+    expect(spans).toHaveLength(2);
+    expect(spans[1].start).toBeGreaterThanOrEqual(spans[0].end);
+  });
 });
 
 function memoryDb() {
