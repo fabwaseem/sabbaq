@@ -12,7 +12,7 @@ const en = {
   workspace: "Workspace",
   shadow: "Shadow mode",
   newLead: "New lead",
-  search: "Search leads, phone or listing ref",
+  search: "Search leads",
   filter: "Filter",
   all: "All",
   needsAgent: "Needs agent",
@@ -147,11 +147,10 @@ const en = {
   localDefault: "",
   powered: "Powered by Sabbaq",
   simulatorTitle: "Two phones, one desk",
-  simulatorHelp:
-    "The lead phone talks to the brokerage. The agent phone gets the hand-off. Both run on the same engine as the WhatsApp Cloud API.",
+  simulatorHelp: "Lead phone and agent phone share this desk.",
   checkSla: "Check SLA now",
   slaLabel: "SLA",
-  voiceHint: "Voice-note transcript, used when Gemini isn't connected",
+  voiceHint: "used when no AI model is connected",
   message: "Message",
   leadPhoneEmpty: "Send the enquiry. The reply should land in a second or two.",
   agentPhoneEmpty: "The hand-off card lands here when the lead is qualified, or immediately if a guardrail trips.",
@@ -210,7 +209,7 @@ const ar: typeof en = {
   workspace: "مساحة العمل",
   shadow: "وضع المراجعة",
   newLead: "عميل جديد",
-  search: "ابحث بالاسم أو الرقم أو مرجع العقار",
+  search: "ابحث",
   filter: "تصفية",
   all: "الكل",
   needsAgent: "بانتظار وكيل",
@@ -304,7 +303,7 @@ const ar: typeof en = {
   insteadOf: "بدل",
   unansweredFrom: "بلا رد من",
   to: "إلى",
-  min: "د",
+  min: "دقيقة",
   pts: "نقطة",
   noLeads: "لا عملاء بعد.",
   settingsTitle: "الإعدادات",
@@ -344,10 +343,10 @@ const ar: typeof en = {
   localDefault: "",
   powered: "بدعم سبّاق",
   simulatorTitle: "هاتفان، مكتب واحد",
-  simulatorHelp: "هاتف العميل يحدّث المكتب. هاتف الوكيل يستلم الإحالة. كلاهما على نفس المحرّك المستخدم مع واجهة واتساب.",
+  simulatorHelp: "هاتف العميل وهاتف الوكيل على هذا المكتب.",
   checkSla: "افحص المهلة الآن",
   slaLabel: "المهلة",
-  voiceHint: "تفريغ الرسالة الصوتية، يُستخدم عندما لا يكون Gemini متصلاً",
+  voiceHint: "يُستخدم عند عدم اتصال أي نموذج",
   message: "رسالة",
   leadPhoneEmpty: "أرسل الاستفسار. يفترض أن يصل الرد خلال ثانية أو اثنتين.",
   agentPhoneEmpty: "بطاقة الإحالة تصل هنا عند اكتمال التأهيل، أو فوراً إذا انطلق حاجز حماية.",
@@ -428,8 +427,7 @@ export function agentsLine(count: number, locale: Locale): string {
 }
 
 export function wasBefore(value: string, locale: Locale): string {
-  const isolated = `\u2066${value}\u2069`;
-  return locale === "ar" ? `كان ${isolated} قبل سبّاق` : `was ${isolated} before Sabbaq`;
+  return locale === "ar" ? `${value} قبل` : `${value} before`;
 }
 
 export function handedLine(name: string, sla: string, locale: Locale): string {

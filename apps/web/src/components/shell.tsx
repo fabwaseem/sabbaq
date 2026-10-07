@@ -175,7 +175,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               )}
             </h1>
             <div className="flex-1" />
-            <label className="hidden h-9 min-w-0 max-w-[200px] flex-1 items-center gap-2 rounded-md border border-border-strong bg-surface px-2.5 text-text-subtle xl:flex">
+            <label className="hidden h-9 min-w-[9.5rem] max-w-[200px] flex-1 items-center gap-2 rounded-md border border-border-strong bg-surface px-2.5 text-text-subtle xl:flex">
               <Search className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
               <input
                 id="desk-search"

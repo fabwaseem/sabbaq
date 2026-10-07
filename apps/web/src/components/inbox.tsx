@@ -3,13 +3,14 @@
 import { paragraphDirection } from "@awwal/core/bidi";
 import { Filter } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { usePoll } from "@/lib/use-poll";
 import type { ConversationSummary, Qualification } from "@/lib/types";
-import { copy, wasBefore } from "@/lib/i18n";
+import { needParts, sourceLabel, TextParts } from "@/lib/display";
+import { copy } from "@/lib/i18n";
 import { formatDurationShort, slaOf, slaRank, tickSla } from "@/lib/sla";
-import { budgetLabel, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { previewText } from "@/lib/digits";
 import { usePrefs } from "./preferences";
 import { useDeskQuery } from "./shell";
@@ -95,13 +96,11 @@ export function Inbox() {
 
   const channelMix = Object.entries(
     ticking.reduce<Record<string, number>>((acc, { lead }) => {
-      const key = sourceOf(lead.channel);
+      const key = lead.channel;
       acc[key] = (acc[key] ?? 0) + 1;
       return acc;
     }, {}),
-  )
-    .map(([key, count]) => `${key} ${count}`)
-    .join(" · ");
+  ).map(([channel, count]) => ({ ...sourceLabel(channel, locale), count }));
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-auto p-5 sm:p-6">
@@ -170,13 +169,13 @@ export function Inbox() {
           <div className="overflow-auto">
             <table className="w-full table-fixed border-collapse text-[13px]">
               <colgroup>
-                <col className="w-[22%]" />
-                <col className="w-[7%]" />
-                <col className="w-[20%]" />
-                <col className="w-[12%]" />
+                <col className="w-[21%]" />
+                <col className="w-[9%]" />
+                <col className="w-[25%]" />
+                <col className="w-[11%]" />
                 <col className="w-[12%]" />
                 <col className="w-[8%]" />
-                <col className="w-[19%]" />
+                <col className="w-[14%]" />
               </colgroup>
               <thead>
                 <tr>
@@ -220,10 +219,10 @@ export function Inbox() {
                         </div>
                       </td>
                       <td className="px-3">
-                        <SourceChip source={sourceOf(lead.channel)} />
+                        <SourceChip source={sourceLabel(lead.channel, locale).text} latin={sourceLabel(lead.channel, locale).latin} />
                       </td>
                       <td className="max-w-0 overflow-hidden px-3 text-[13px] text-text-muted">
-                        <NeedLine q={lead.qualification} t={t} />
+                        <NeedLine q={lead.qualification} locale={locale} />
                       </td>
                       <td className="truncate px-3">{lead.agent?.name ?? t.none}</td>
                       <td className="px-3">
@@ -257,30 +256,13 @@ function needsAgent(lead: ConversationSummary): boolean {
   return !lead.agent || (lead.status === "handed_off" && !lead.agentAckAt);
 }
 
-function sourceOf(channel: string): string {
-  if (channel === "whatsapp") return "WA";
-  if (channel === "simulator") return "SIM";
-  return channel.slice(0, 8).toUpperCase();
-}
-
-function NeedLine({ q, t }: { q: Qualification; t: ReturnType<typeof copy> }) {
-  const intent = q.purpose === "invest" && q.intent !== "rent" ? t.invest : q.intent === "buy" ? t.buy : q.intent === "rent" ? t.rent : null;
-  const beds = q.bedrooms === 0 ? t.studio : q.bedrooms != null ? `${q.bedrooms}BR` : null;
-  const budget = q.budgetMinAed == null && q.budgetMaxAed == null ? null : budgetLabel(q.budgetMinAed, q.budgetMaxAed);
-  const parts = [intent, beds, q.area, budget].filter((part): part is string => Boolean(part));
+function NeedLine({ q, locale }: { q: Qualification; locale: "en" | "ar" }) {
+  const parts = needParts(q, locale);
   if (!parts.length) return <span className="sb-preview block">—</span>;
-  return (
-    <span className="sb-preview block leading-[18px]">
-      {parts.map((part, index) => (
-        <span key={`${part}-${index}`}>
-          {index > 0 ? " · " : null}
-          <bdi dir="ltr" lang={/[A-Za-z]/.test(part) ? "en" : undefined}>
-            {part}
-          </bdi>
-        </span>
-      ))}
-    </span>
-  );
+  if (locale === "ar") {
+    return <TextParts parts={parts} className="line-clamp-2 block leading-[18px]" />;
+  }
+  return <TextParts parts={parts} dir="ltr" className="sb-preview block text-start leading-[18px]" />;
 }
 
 function KpiRow({
@@ -290,7 +272,7 @@ function KpiRow({
   t,
 }: {
   metrics: Metrics | null;
-  channelMix: string;
+  channelMix: Array<{ text: string; latin: boolean; count: number }>;
   locale: "en" | "ar";
   t: ReturnType<typeof copy>;
 }) {
@@ -315,9 +297,24 @@ function KpiRow({
             ) : null}
           </bdi>
         </div>
-        <div className="mt-1.5 flex items-center gap-2 text-[12px] text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">
-          {deltaMin != null ? <Delta value={`${deltaMin > 0 ? "−" : "+"}${Math.abs(deltaMin)} min`} up={deltaMin >= 0} /> : null}
-          <span className="truncate">{before ? wasBefore(`${before.value} ${before.unit}`, locale) : ""}</span>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">
+          {deltaMin != null ? (
+            <Delta value={`${deltaMin > 0 ? "−" : "+"}${Math.abs(deltaMin)} ${locale === "ar" ? "دقيقة" : "min"}`} up={deltaMin >= 0} />
+          ) : null}
+          {before ? (
+            <span className="whitespace-nowrap">
+              {locale === "ar" ? (
+                <>
+                  <bdi dir="ltr">{before.value}</bdi>
+                  {before.unit === "s" ? " ث" : " دقيقة"} قبل
+                </>
+              ) : (
+                <bdi dir="ltr">
+                  {before.value} {before.unit} before
+                </bdi>
+              )}
+            </span>
+          ) : null}
         </div>
         {beforeMs != null && afterMs != null ? <Spark from={beforeMs} to={Math.max(afterMs, 1)} className="text-sb-signal" down /> : null}
       </article>
@@ -330,7 +327,23 @@ function KpiRow({
         hint={t.vsBefore}
         spark={answered == null ? null : { from: Math.max(0, (answered ?? 0) - (answeredDelta ?? 0)), to: answered }}
       />
-      <Kpi label={t.leads} value={metrics ? String(metrics.after.leads) : "—"} hint={channelMix || t.vsBefore} hintLtr={Boolean(channelMix)} />
+      <Kpi
+        label={t.leads}
+        value={metrics ? String(metrics.after.leads) : "—"}
+        hint={channelMix.length ? undefined : t.vsBefore}
+        hintNode={
+          channelMix.length ? (
+            <span>
+              {channelMix.map((item, index) => (
+                <span key={item.text}>
+                  {index > 0 ? " · " : null}
+                  {item.latin ? <bdi dir="ltr">{item.text}</bdi> : item.text} <bdi dir="ltr">{item.count}</bdi>
+                </span>
+              ))}
+            </span>
+          ) : null
+        }
+      />
       <Kpi label={t.viewingsBooked} value={metrics ? String(metrics.after.viewingsBooked) : "—"} hint={t.booked} />
     </div>
   );
@@ -343,7 +356,7 @@ function Kpi({
   delta,
   up = true,
   hint,
-  hintLtr = false,
+  hintNode,
   spark,
 }: {
   label: string;
@@ -352,7 +365,7 @@ function Kpi({
   delta?: string | null;
   up?: boolean;
   hint?: string;
-  hintLtr?: boolean;
+  hintNode?: ReactNode;
   spark?: { from: number; to: number } | null;
 }) {
   return (
@@ -366,11 +379,8 @@ function Kpi({
       </div>
       <div className="mt-1.5 flex items-center gap-2 text-[12px] text-text-muted">
         {delta ? <Delta value={delta} up={up} /> : null}
-        {hint ? (
-          <span className="truncate" dir={hintLtr ? "ltr" : undefined} lang={hintLtr ? "en" : undefined}>
-            {hintLtr ? <bdi>{hint}</bdi> : hint}
-          </span>
-        ) : null}
+        {hintNode ? <span className="min-w-0">{hintNode}</span> : null}
+        {hint && !hintNode ? <span>{hint}</span> : null}
       </div>
       {spark ? <Spark from={spark.from} to={spark.to} className="text-accent" /> : null}
     </article>

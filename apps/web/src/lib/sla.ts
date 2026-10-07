@@ -67,6 +67,12 @@ export function formatClock(ms: number | null | undefined, breached = false): st
   return negative ? `+${body}` : body;
 }
 
+/** Under a minute reads as "1.1 s". Longer values read as "78 min". Shared by the inbox hero and the leak report. */
+export function formatSpeed(ms: number): string {
+  const part = formatDurationShort(ms);
+  return `${part.value} ${part.unit}`;
+}
+
 /** Under a minute reads as "1.6 s". Longer values read as "1.5 min". */
 export function formatDurationShort(ms: number): { value: string; unit: "s" | "min" } {
   const abs = Math.abs(ms);

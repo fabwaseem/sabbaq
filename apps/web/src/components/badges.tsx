@@ -90,10 +90,14 @@ export function LeadAvatar({ name, size = "md" }: { name: string | null; size?: 
   );
 }
 
-export function SourceChip({ source }: { source: string }) {
+export function SourceChip({ source, latin = true }: { source: string; latin?: boolean }) {
   return (
-    <span lang="en" className="inline-flex rounded-sm border border-border px-1.5 py-px font-mono text-[10.5px] tracking-[0.06em] text-text-muted">
-      {source}
+    <span
+      lang={latin ? "en" : undefined}
+      dir={latin ? "ltr" : undefined}
+      className="inline-flex max-w-full rounded-sm border border-border px-1.5 py-px font-mono text-[10.5px] tracking-[0.04em] text-text-muted"
+    >
+      {latin ? <bdi>{source}</bdi> : source}
     </span>
   );
 }

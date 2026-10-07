@@ -1,7 +1,6 @@
 "use client";
 
 import { paragraphDirection } from "@awwal/core/bidi";
-import { formatPriceShort } from "@awwal/core";
 import { Phone, Send } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -9,6 +8,7 @@ import { deskSend, usePoll } from "@/lib/use-poll";
 import type { ChatMessage, ConversationSummary, Interactive, Listing, Qualification, Settings } from "@/lib/types";
 import { agentLabel, assistantLabel } from "@/lib/assistant";
 import { previewText, westernDigits } from "@/lib/digits";
+import { listingMetaParts, listingTitleParts, summaryParts, TextParts } from "@/lib/display";
 import { copy, handedLine, replyAs } from "@/lib/i18n";
 import { formatClock, slaOf, tickSla } from "@/lib/sla";
 import { cn } from "@/lib/utils";
@@ -137,7 +137,7 @@ export function ConversationDesk({
   const quick = latestQuick(leadMessages);
 
   return (
-    <div className="grid h-full grid-cols-1 overflow-hidden lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_260px]">
+    <div className="grid h-full grid-cols-1 overflow-hidden lg:grid-cols-[252px_minmax(0,1fr)] xl:grid-cols-[252px_minmax(0,1fr)_260px]">
       <aside className="hidden overflow-auto border-e border-border bg-surface lg:block">
         {(leads ?? []).map((lead) => {
           const preview = lead.lastMessage?.body ? previewText(lead.lastMessage.body) : "";
@@ -155,17 +155,18 @@ export function ConversationDesk({
             >
               <LeadAvatar name={lead.leadName} size="sm" />
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  {lead.leadName ? (
+                {lead.leadName ? (
+                  <div className="flex items-center gap-1.5">
                     <b className="min-w-0 flex-1 truncate text-[13px] font-medium">{lead.leadName}</b>
-                  ) : (
-                    <b className="min-w-0 flex-1 truncate text-[13px] font-medium" dir="ltr">
-                      <bdi>{lead.leadPhone}</bdi>
-                    </b>
-                  )}
-                  <SlaBadge state={rowSla.state} ms={tickSla(rowSla, now, fetchedAt)} />
-                </div>
-                <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                    <SlaBadge state={rowSla.state} ms={tickSla(rowSla, now, fetchedAt)} />
+                  </div>
+                ) : (
+                  <b className="block whitespace-nowrap font-mono text-[12px] font-medium leading-4 tracking-tight" dir="ltr">
+                    <bdi>{lead.leadPhone}</bdi>
+                  </b>
+                )}
+                <div className="mt-0.5 flex min-w-0 items-center gap-1">
+                  {lead.leadName ? null : <SlaBadge state={rowSla.state} ms={tickSla(rowSla, now, fetchedAt)} />}
                   <LangChip language={lead.language} />
                   <p dir={dir} className="sb-preview min-w-0 flex-1 text-[12px] text-text-muted">
                     {preview || t.none}
@@ -324,12 +325,10 @@ export function ConversationDesk({
               <div className="rounded-lg border border-border p-3">
                 <div className="sb-label">{t.listing}</div>
                 <p className="mt-1 text-sm font-medium">
-                  {offered.bedrooms === 0 ? t.studio : `${offered.bedrooms}BR`}, {offered.building}
+                  <TextParts parts={listingTitleParts(offered.bedrooms, offered.building, locale)} />
                 </p>
-                <p lang="en" dir="ltr" className="sb-ltr font-mono text-[12px] text-text-muted">
-                  <bdi>
-                    {offered.ref} · {offered.sizeSqft.toLocaleString("en-US")} sq ft · {formatPriceShort(offered.priceAed)}
-                  </bdi>
+                <p className="font-mono text-[12px] text-text-muted">
+                  <TextParts parts={listingMetaParts(offered.ref, offered.sizeSqft, offered.priceAed, locale)} />
                 </p>
               </div>
             ) : null}
@@ -348,7 +347,13 @@ export function ConversationDesk({
                   : t.notRequested}
               </p>
             </div>
-            <p className="text-[13px] text-text-muted">{data.summary}</p>
+            <p className="text-[13px] leading-5 text-text-muted">
+              {locale === "ar" ? (
+                <TextParts parts={summaryParts(data.state.qualification, data.state.handoffReason)} />
+              ) : (
+                data.summary
+              )}
+            </p>
             {agentCard ? (
               <div>
                 <div className="sb-label mb-1">{t.agentCard}</div>

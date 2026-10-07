@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import { copy, statusText } from "@/lib/i18n";
-import { formatClock } from "@/lib/sla";
+import { formatSpeed } from "@/lib/sla";
 import { formatMoney } from "@/lib/utils";
 import { usePrefs } from "./preferences";
 import { inputClass, labelClass } from "./ui";
@@ -62,7 +62,7 @@ export function MetricsBoard() {
     );
   }
 
-  const afterMedian = data.after.medianFirstReplyMs == null ? "—" : formatClock(data.after.medianFirstReplyMs);
+  const afterMedian = data.after.medianFirstReplyMs == null ? "—" : formatSpeed(data.after.medianFirstReplyMs);
   const maxBar = Math.max(form.medianMinutes, 5, data.after.medianFirstReplyMs ? data.after.medianFirstReplyMs / 60000 : 0.2);
 
   return (

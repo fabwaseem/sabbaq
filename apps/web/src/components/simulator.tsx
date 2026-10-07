@@ -150,7 +150,7 @@ export function Simulator() {
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h1 className="!text-[18px] font-semibold !leading-6 tracking-tight">{t.simulatorTitle}</h1>
-          <p className="max-w-xl truncate !text-[13px] !leading-5 text-text-muted">{t.simulatorHelp}</p>
+          <p className="text-[13px] leading-5 text-text-muted">{t.simulatorHelp}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {replyMs != null ? <ReplyBadge ms={replyMs} label={t.repliedIn} large /> : null}
