@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { usePoll, deskSend } from "@/lib/use-poll";
 import type { Settings } from "@/lib/types";
@@ -32,12 +33,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const title = settings ? `${settings.brokerageName} Leads` : "Lead desk";
 
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-20 border-b border-line bg-[#f7f4ee]/90 backdrop-blur">
         <div className="mx-auto max-w-[1400px] px-4 py-3 flex items-center gap-4">
           <Link href="/" className="leading-none">
-            <span className="block text-[11px] tracking-[0.22em] uppercase text-clay font-semibold">Awwal</span>
             <span className="font-display text-xl text-navy">{title}</span>
           </Link>
           <nav className="flex flex-wrap gap-1 ml-2">

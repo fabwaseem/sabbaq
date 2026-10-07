@@ -1,3 +1,4 @@
+import { leadStatusLabel } from "@awwal/core/labels";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -36,25 +37,6 @@ export function budgetLabel(min: number | null, max: number | null): string {
   return `AED ${short(min ?? 0)}+`;
 }
 
-export function hasArabic(text: string): boolean {
-  return /[\u0600-\u06FF]/.test(text);
-}
-
 export function statusLabel(status: string): string {
-  switch (status) {
-    case "new":
-      return "New";
-    case "qualifying":
-      return "Qualifying";
-    case "qualified":
-      return "Qualified";
-    case "handed_off":
-      return "Handed off";
-    case "viewing_booked":
-      return "Viewing booked";
-    case "lost":
-      return "Lost";
-    default:
-      return status;
-  }
+  return leadStatusLabel(status);
 }

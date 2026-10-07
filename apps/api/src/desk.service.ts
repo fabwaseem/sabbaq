@@ -11,6 +11,7 @@ import {
   emptyState,
   handleAgentAction,
   handleTurn,
+  latestCustomerPreview,
   leakageAed,
   managerAlert,
   slaDue,
@@ -222,7 +223,7 @@ export class DeskService implements OnModuleInit {
   async listConversations() {
     const settings = await this.getSettings();
     const rows = await this.prisma.conversation.findMany({
-      include: { assignedAgent: true, messages: { orderBy: { createdAt: "desc" }, take: 1 } },
+      include: { assignedAgent: true, messages: { orderBy: { createdAt: "desc" }, take: 40 } },
       orderBy: { updatedAt: "desc" },
     });
     const now = new Date();
@@ -253,9 +254,12 @@ export class DeskService implements OnModuleInit {
             : null,
         slaAlertedAt: row.slaAlertedAt,
         agentAckAt: row.agentAckAt,
-        lastMessage: row.messages[0]
-          ? { body: row.messages[0].body, direction: row.messages[0].direction, audience: row.messages[0].audience, createdAt: row.messages[0].createdAt }
-          : null,
+        lastMessage: (() => {
+          const message = latestCustomerPreview(row.messages);
+          return message
+            ? { body: message.body, direction: message.direction, audience: message.audience, createdAt: message.createdAt }
+            : null;
+        })(),
         updatedAt: row.updatedAt,
       };
     });
@@ -276,7 +280,12 @@ export class DeskService implements OnModuleInit {
     return {
       ...row,
       state,
-      summary: buildSummary(state.qualification, state.handoffReason ? `Hand-off: ${state.handoffReason}` : ""),
+      summary: [
+        buildSummary(state.qualification),
+        state.handoffReason ? `Hand-off: ${state.handoffReason}` : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
       cost: {
         usd,
         aed: usdToAed(usd),
@@ -500,7 +509,7 @@ export class DeskService implements OnModuleInit {
         agentName: row.assignedAgent?.name ?? state.agentName ?? "The agent",
         leadPhone: row.leadPhone,
         waitedMinutes: waited,
-        summary: buildSummary(state.qualification, ""),
+        summary: buildSummary(state.qualification),
       });
       await this.deliver({
         conversationId: row.id,

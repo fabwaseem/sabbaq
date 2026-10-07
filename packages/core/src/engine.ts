@@ -2,6 +2,7 @@ import {
   agentCard,
   agentFollowUp,
   buildSummary,
+  leadSaidLine,
   guardrailReply,
   identityAnswer,
   lostReply,
@@ -13,7 +14,8 @@ import {
   viewingConfirmedMessage,
   viewingDeclinedMessage,
 } from "./copy";
-import { answerFromListings, findMentioned, matchListings, sharedFact } from "./listings";
+import { embedLatin, isolateQuote } from "./bidi";
+import { answerFromListings, findMentioned, rankListings, sharedFact } from "./listings";
 import { extractFromText, extractionPatch, isLostIntent, isIdentityQuestion } from "./extract";
 import { classifyGuardrail, type GuardrailKind } from "./guardrails";
 import { resolveReplyLanguage, shouldPersistLanguage } from "./conversation-language";
@@ -166,10 +168,10 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     lead.push({
       text:
         state.language === "ar"
-          ? `طلبك عند ${agentName}. أي شي عن السعر أو تأكيد المعاينة يرجعله.`
+          ? `طلبك عند ${embedLatin(agentName)}. أي شي عن السعر أو تأكيد المعاينة يرجعله.`
           : `${agentName} already has this. Anything on price or confirming the viewing goes to them.`,
     });
-    agent.push(agentFollowUp(`Lead ${args.leadPhone} wrote: ${text}`));
+    agent.push(agentFollowUp(`Lead ${args.leadPhone} wrote: ${isolateQuote(text)}`));
     return done(state, lead, agent, events, rrCursor);
   }
 
@@ -190,7 +192,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     const agentName = state.agentName ?? "an agent";
     const textOut =
       state.language === "ar"
-        ? `عشان ما نطوّل عليك، حوّلت اللي وصلني إلى ${agentName}.`
+        ? `عشان ما نطوّل عليك، حوّلت اللي وصلني إلى ${embedLatin(agentName)}.`
         : `So we don't keep you going in circles, I've handed what I have to ${agentName}.`;
     lead.push({ text: withIntro(state, args.brokerageName, textOut) });
     state.greeted = true;
@@ -218,8 +220,8 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     return done(state, lead, agent, events, rrCursor);
   }
 
-  const matches = matchListings(state.qualification, args.listings, 3);
-  state.offeredListingRefs = matches.map((listing) => listing.ref);
+  const matches = rankListings(state.qualification, args.listings, 3);
+  state.offeredListingRefs = matches.map((row) => row.listing.ref);
   const assigned = assignAgent(state, args, rrCursor);
   rrCursor = assigned.rrCursor;
   const agentName = state.agentName ?? "an agent";
@@ -356,11 +358,9 @@ function pushHandoff(
   reason: HandoffReason,
   note: string,
 ) {
-  const matches = matchListings(state.qualification, args.listings, 3);
-  const summary = buildSummary(
-    state.qualification,
-    [note, args.input.voice ? "Understood from a voice note." : ""].filter(Boolean).join(" "),
-  );
+  const matches = rankListings(state.qualification, args.listings, 3);
+  const summary = buildSummary(state.qualification);
+  const quote = [note, args.input.voice ? "Understood from a voice note." : ""].filter(Boolean).join(" ");
   if (!state.handoffSent) {
     agent.push(
       agentCard({
@@ -369,7 +369,9 @@ function pushHandoff(
         language: state.language,
         qualification: state.qualification,
         summary,
-        listings: matches,
+        leadQuote: quote,
+        listings: matches.map((row) => row.listing),
+        alternativeRefs: matches.filter((row) => row.alternative).map((row) => row.listing.ref),
         viewingLabel: state.viewing?.labelEn ?? null,
         reason,
       }),
@@ -380,7 +382,14 @@ function pushHandoff(
   }
   agent.push(
     agentFollowUp(
-      `Update — ${args.leadPhone}\n${summary}\n${state.viewing ? `Slot: ${state.viewing.labelEn} (${state.viewing.status})` : "No slot yet."}`,
+      [
+        `Update — ${args.leadPhone}`,
+        summary,
+        leadSaidLine(quote),
+        state.viewing ? `Slot: ${state.viewing.labelEn} (${state.viewing.status})` : "No slot yet.",
+      ]
+        .filter((line) => line != null)
+        .join("\n"),
     ),
   );
 }
@@ -397,7 +406,7 @@ function withIntro(state: DeskState, brokerageName: string, text: string): strin
   if (state.greeted) return text;
   const intro =
     state.language === "ar"
-      ? `أنا المساعد في ${brokerageName}.`
+      ? `أنا المساعد في ${embedLatin(brokerageName)}.`
       : `I'm the assistant for ${brokerageName}.`;
   return `${intro}\n\n${text}`;
 }

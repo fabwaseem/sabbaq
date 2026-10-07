@@ -1,5 +1,6 @@
 "use client";
 
+import { paragraphDirection } from "@awwal/core/bidi";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
@@ -72,7 +73,12 @@ export function Inbox() {
                   <span>{lead.language === "ar" ? "Arabic" : "English"}</span>
                   <span>{lead.agent?.name ?? "Unassigned"}</span>
                 </div>
-                <div className="text-sm mt-1 line-clamp-2 text-slate-700">{lead.lastMessage?.body}</div>
+                <div
+                  className="text-sm mt-1 line-clamp-2 text-slate-700"
+                  dir={lead.lastMessage?.body ? paragraphDirection(lead.lastMessage.body) : "ltr"}
+                >
+                  {lead.lastMessage?.body}
+                </div>
                 <Timer lead={lead} now={now} />
               </button>
             ))

@@ -1,3 +1,4 @@
+import { embedLatin, isolateQuote } from "./bidi";
 import { formatBudgetRange, formatPriceShort } from "./money";
 import { VIEWING_SLOTS } from "./slots";
 import type {
@@ -9,7 +10,7 @@ import type {
   Qualification,
   QuestionId,
 } from "./types";
-import { formatListingLine } from "./listings";
+import { formatListingLine, type RankedListing } from "./listings";
 import { fabricatedLinkIssues } from "./reply-guards";
 
 export function clampTitle(title: string, max: number): string {
@@ -34,14 +35,14 @@ export function questionMessage(
 
 export function identityLine(language: Language, brokerageName: string): string {
   if (language === "ar") {
-    return `أهلاً، أنا المساعد في ${brokerageName}. أساعد في الاستفسارات عن عقارات المكتب وحجز المعاينات. السعر والموعد يؤكدهما وكيل مرخّص من ريرا.`;
+    return `أهلاً، أنا المساعد في ${embedLatin(brokerageName)}. أساعد في الاستفسارات عن عقارات المكتب وحجز المعاينات. السعر والموعد يؤكدهما وكيل مرخّص من ريرا.`;
   }
   return `Hello, I'm the assistant for ${brokerageName}. I help with this brokerage's listings and with booking viewings. A RERA-registered agent confirms the price and the appointment.`;
 }
 
 export function identityAnswer(language: Language, brokerageName: string): string {
   if (language === "ar") {
-    return `أنا المساعد في ${brokerageName}، ولست وكيلاً. أقدر أحدد احتياجك وأحوّلك لوكيل مرخّص متى ما تبي.`;
+    return `أنا المساعد في ${embedLatin(brokerageName)}، ولست وكيلاً. أقدر أحدد احتياجك وأحوّلك لوكيل مرخّص متى ما تبي.`;
   }
   return `I'm the assistant for ${brokerageName}, not an agent. I can qualify what you need and hand you to a RERA-registered agent whenever you want.`;
 }
@@ -186,7 +187,7 @@ export function offTopicReply(language: Language, brokerageName: string): Outbou
   return {
     text:
       language === "ar"
-        ? `أساعد فقط في استفسارات العقارات لدى ${brokerageName}: الشراء والإيجار والمعاينات. كيف أقدر أساعدك في عقار؟`
+        ? `أساعد فقط في استفسارات العقارات لدى ${embedLatin(brokerageName)}: الشراء والإيجار والمعاينات. كيف أقدر أساعدك في عقار؟`
         : `I can only help with property enquiries for ${brokerageName}: buying, renting, and viewings. What listing can I help with?`,
   };
 }
@@ -197,42 +198,46 @@ export function guardrailReply(
   agentName: string,
 ): string {
   const ar = language === "ar";
+  const name = ar ? embedLatin(agentName) : agentName;
   switch (reason) {
     case "negotiate":
       return ar
-        ? `ما أقدر أتفاوض على السعر أو أعرض خصماً. حوّلت طلبك الآن إلى ${agentName}، وهو وكيل مرخّص، ليتابعه معك.`
-        : `I can't negotiate the price or offer a discount. I've handed this straight to ${agentName}, a RERA-registered agent.`;
+        ? `ما أقدر أتفاوض على السعر أو أعرض خصماً. حوّلت طلبك الآن إلى ${name}، وهو وكيل مرخّص، ليتابعه معك.`
+        : `I can't negotiate the price or offer a discount. I've handed this straight to ${name}, a RERA-registered agent.`;
     case "legal":
       return ar
-        ? `ما أقدر أقدّم مشورة قانونية. حوّلت المحادثة إلى ${agentName}.`
-        : `I can't give legal advice. I've handed this to ${agentName}.`;
+        ? `ما أقدر أقدّم مشورة قانونية. حوّلت المحادثة إلى ${name}.`
+        : `I can't give legal advice. I've handed this to ${name}.`;
     case "mortgage_advice":
       return ar
-        ? `نصيحة التمويل العقاري يعطيها الوكيل المرخّص، مو أنا. حوّلتك الآن إلى ${agentName}.`
-        : `Mortgage advice has to come from a licensed agent, not from me. I've handed you to ${agentName}.`;
+        ? `نصيحة التمويل العقاري يعطيها الوكيل المرخّص، مو أنا. حوّلتك الآن إلى ${name}.`
+        : `Mortgage advice has to come from a licensed agent, not from me. I've handed you to ${name}.`;
     case "human":
       return ar
-        ? `حاضر. حوّلتك الآن إلى ${agentName}.`
-        : `Of course. I've handed you to ${agentName} now.`;
+        ? `حاضر. حوّلتك الآن إلى ${name}.`
+        : `Of course. I've handed you to ${name} now.`;
     case "viewing_confirm":
       return ar
-        ? `ما أقدر أؤكد المعاينة بنفسي. ${agentName} وكيل مرخّص، وهو اللي يؤكد الموعد.`
-        : `I can't confirm a viewing myself. ${agentName}, a RERA-registered agent, has to confirm the slot.`;
+        ? `ما أقدر أؤكد المعاينة بنفسي. ${name} وكيل مرخّص، وهو اللي يؤكد الموعد.`
+        : `I can't confirm a viewing myself. ${name}, a RERA-registered agent, has to confirm the slot.`;
   }
 }
 
 export function matchesMessage(
   language: Language,
-  listings: Listing[],
+  listings: RankedListing[],
   agentName: string,
   brokerageName: string,
   includeIntro: boolean,
 ): Outbound {
   const ar = language === "ar";
-  const lines = listings.map((listing) => formatListingLine(listing, language));
+  const lines = listings.map((row) => formatListingLine(row.listing, language, row.alternative));
+  const name = ar ? embedLatin(agentName) : agentName;
+  const office = ar ? embedLatin(brokerageName) : brokerageName;
+  const listed = joinListingLines(language, lines);
   const body = ar
-    ? `هذه أقرب العقارات من قائمة ${brokerageName}:\n${lines.join("\n")}\n\nما أقدر أؤكد المعاينة بنفسي. اختر وقتاً و${agentName} يؤكده.`
-    : `These are the closest matches from ${brokerageName}'s list:\n${lines.join("\n")}\n\nI can't confirm a viewing myself. Pick a time and ${agentName} will confirm it.`;
+    ? `هذه أقرب العقارات من قائمة ${office}:\n${listed}\n\nما أقدر أؤكد المعاينة بنفسي. اختر وقتاً و ${name} يؤكده.`
+    : `These are the closest matches from ${office}'s list:\n${listed}\n\nI can't confirm a viewing myself. Pick a time and ${name} will confirm it.`;
   const intro = includeIntro ? identityLine(language, brokerageName) : "";
   return {
     text: [intro, body].filter(Boolean).join("\n\n"),
@@ -254,7 +259,7 @@ export function noMatchMessage(
   return {
     text:
       language === "ar"
-        ? `ما لقيت عقاراً مطابقاً في قائمة ${brokerageName}. حوّلت التفاصيل إلى ${agentName} ليراجع الخيارات معك.`
+        ? `ما لقيت عقاراً مطابقاً في قائمة ${embedLatin(brokerageName)}. حوّلت التفاصيل إلى ${embedLatin(agentName)} ليراجع الخيارات معك.`
         : `Nothing on ${brokerageName}'s list matches those filters. I've handed the details to ${agentName} to look further with you.`,
   };
 }
@@ -267,7 +272,7 @@ export function slotPendingMessage(
   return {
     text:
       language === "ar"
-        ? `سجّلت رغبتك في المعاينة ${slotLabel}. الموعد يبقى غير مؤكد إلى أن يوافق ${agentName}.`
+        ? `سجّلت رغبتك في المعاينة ${slotLabel}. الموعد يبقى غير مؤكد إلى أن يوافق ${embedLatin(agentName)}.`
         : `I've noted ${slotLabel} for a viewing. It stays unconfirmed until ${agentName} accepts it.`,
   };
 }
@@ -280,7 +285,7 @@ export function viewingConfirmedMessage(
   return {
     text:
       language === "ar"
-        ? `تم تأكيد المعاينة ${slotLabel} مع ${agentName}.`
+        ? `تم تأكيد المعاينة ${slotLabel} مع ${embedLatin(agentName)}.`
         : `Your viewing is confirmed for ${slotLabel} with ${agentName}.`,
   };
 }
@@ -289,7 +294,7 @@ export function viewingDeclinedMessage(language: Language, agentName: string): O
   return {
     text:
       language === "ar"
-        ? `${agentName} ما قدر يؤكد هذا الموعد، وبيتواصل معك بوقت ثاني.`
+        ? `${embedLatin(agentName)} ما قدر يؤكد هذا الموعد، وبيتواصل معك بوقت ثاني.`
         : `${agentName} can't make that slot and will propose another time.`,
   };
 }
@@ -298,7 +303,7 @@ export function lostReply(language: Language, brokerageName: string): Outbound {
   return {
     text:
       language === "ar"
-        ? `تمام، أوقفت المتابعة. إذا حبيت ترجع لاستفسار عقاري عند ${brokerageName}، راسلنا بأي وقت.`
+        ? `تمام، أوقفت المتابعة. إذا حبيت ترجع لاستفسار عقاري عند ${embedLatin(brokerageName)}، راسلنا بأي وقت.`
         : `Understood, I'll stop here. Message ${brokerageName} any time if a listing comes up again.`,
   };
 }
@@ -310,8 +315,11 @@ export function agentCard(input: {
   qualification: Qualification;
   summary: string;
   listings: Listing[];
+  alternativeRefs?: string[];
   viewingLabel: string | null;
   reason: HandoffReason;
+  /** Raw lead words. Shown on their own line, never inside Summary. */
+  leadQuote?: string | null;
 }): Outbound {
   const q = input.qualification;
   const fields = [
@@ -328,9 +336,13 @@ export function agentCard(input: {
   ]
     .filter(Boolean)
     .join(" · ");
+  const alternatives = new Set(input.alternativeRefs ?? []);
   const matchLines = input.listings.length
     ? input.listings
-        .map((listing) => `• ${listing.ref} ${listing.building} — ${formatPriceShort(listing.priceAed)}`)
+        .map((listing) => {
+          const mark = alternatives.has(listing.ref) ? " (alternative)" : "";
+          return `• ${listing.ref} ${listing.building} — ${formatPriceShort(listing.priceAed)}${mark}`;
+        })
         .join("\n")
     : "• No listing match in the seed list";
   const viewing = input.viewingLabel
@@ -342,10 +354,13 @@ export function agentCard(input: {
     `Reason: ${input.reason}`,
     fields,
     `Summary: ${input.summary}`,
+    leadSaidLine(input.leadQuote),
     "Matches:",
     matchLines,
     viewing,
-  ].join("\n");
+  ]
+    .filter((line) => line != null)
+    .join("\n");
   const buttons = [{ id: "agent:ack", title: "Acknowledge" }];
   if (input.viewingLabel) {
     buttons.push(
@@ -387,19 +402,31 @@ export function managerAlert(input: {
   };
 }
 
-export function buildSummary(q: Qualification, note: string): string {
+/** English qualification only. Raw lead words belong on `leadSaidLine`. */
+export function buildSummary(q: Qualification): string {
   const bits = [
     q.intent === "buy" ? "Wants to buy" : q.intent === "rent" ? "Wants to rent" : "Intent not stated",
     q.area ? `in ${q.area}` : null,
     q.bedrooms === 0 ? "studio" : q.bedrooms != null ? `${q.bedrooms} bed` : null,
     q.budgetMaxAed != null ? `budget ${formatBudgetRange(q.budgetMinAed, q.budgetMaxAed)}` : null,
     q.timeline ? labelTimeline(q.timeline) : null,
-    q.financing,
+    q.financing === "cash" ? "Cash" : q.financing === "mortgage" ? "Mortgage" : null,
     q.purpose === "live" ? "to live in" : q.purpose === "invest" ? "as an investment" : null,
   ]
     .filter(Boolean)
     .join(", ");
-  return note ? `${bits}. ${note}` : `${bits}.`;
+  return `${bits}.`;
+}
+
+/** The lead's own words, isolated so they cannot flip an English card. */
+export function leadSaidLine(note: string | null | undefined): string | null {
+  const quote = note?.trim();
+  if (!quote) return null;
+  return `Lead said: ${isolateQuote(quote)}`;
+}
+
+function joinListingLines(language: Language, lines: string[]): string {
+  return lines.join(language === "ar" ? "\n\n" : "\n");
 }
 
 function labelTimeline(timeline: NonNullable<Qualification["timeline"]>): string {

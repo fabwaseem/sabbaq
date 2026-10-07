@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { usePoll } from "@/lib/use-poll";
 import type { ChatMessage, Qualification } from "@/lib/types";
-import { formatDuration, hasArabic, statusLabel } from "@/lib/utils";
+import { paragraphDirection } from "@awwal/core/bidi";
+import { formatDuration, statusLabel } from "@/lib/utils";
 import { QualifyGrid } from "@/components/qualify";
 
 interface Detail {
@@ -68,7 +69,7 @@ export default function LeadPage() {
       <article className="rounded-3xl bg-[#075e54] text-white p-6">
         <p className="text-xs uppercase tracking-wide opacity-80">Agent WhatsApp card</p>
         <h2 className="font-display text-3xl mt-2">{data.assignedAgent?.name ?? "Waiting for a route"}</h2>
-        <pre className="mt-4 whitespace-pre-wrap font-sans text-sm leading-relaxed bg-black/15 rounded-2xl p-4" dir={card && hasArabic(card.body) ? "rtl" : "ltr"}>
+        <pre className="mt-4 whitespace-pre-wrap font-sans text-sm leading-relaxed bg-black/15 rounded-2xl p-4" dir={card ? paragraphDirection(card.body) : "ltr"}>
           {card?.body ?? "No hand-off card yet."}
         </pre>
       </article>
