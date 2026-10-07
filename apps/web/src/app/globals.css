@@ -121,6 +121,7 @@ html.dark .sb-theme-dark {
 
 .sb-preview {
   display: block;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

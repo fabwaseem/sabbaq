@@ -199,7 +199,7 @@ export function Simulator() {
         ))}
       </div>
 
-      <div className="grid h-0 min-h-0 w-full flex-1 grid-cols-3 grid-rows-1 gap-3">
+      <div className="grid h-0 min-h-0 w-full max-w-full flex-1 grid-cols-3 grid-rows-1 gap-3 overflow-hidden">
         <Phone
           wide
           title={brokerage}

@@ -222,8 +222,8 @@ export function Inbox() {
                       <td className="px-3">
                         <SourceChip source={sourceOf(lead.channel)} />
                       </td>
-                      <td className="overflow-hidden px-3 text-[13px] text-text-muted">
-                        <span className="sb-preview block">{needLine(lead.qualification, t)}</span>
+                      <td className="max-w-0 overflow-hidden px-3 text-[13px] text-text-muted">
+                        <NeedLine q={lead.qualification} t={t} />
                       </td>
                       <td className="truncate px-3">{lead.agent?.name ?? t.none}</td>
                       <td className="px-3">
@@ -263,16 +263,24 @@ function sourceOf(channel: string): string {
   return channel.slice(0, 8).toUpperCase();
 }
 
-function needLine(q: Qualification, t: ReturnType<typeof copy>): string {
+function NeedLine({ q, t }: { q: Qualification; t: ReturnType<typeof copy> }) {
   const intent = q.purpose === "invest" && q.intent !== "rent" ? t.invest : q.intent === "buy" ? t.buy : q.intent === "rent" ? t.rent : null;
   const beds = q.bedrooms === 0 ? t.studio : q.bedrooms != null ? `${q.bedrooms}BR` : null;
-  const budget = q.budgetMinAed == null && q.budgetMaxAed == null ? null : isolate(budgetLabel(q.budgetMinAed, q.budgetMaxAed));
-  const parts = [intent, beds ? isolate(beds) : null, q.area ? isolate(q.area) : null, budget].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "—";
-}
-
-function isolate(value: string): string {
-  return `\u2066${value}\u2069`;
+  const budget = q.budgetMinAed == null && q.budgetMaxAed == null ? null : budgetLabel(q.budgetMinAed, q.budgetMaxAed);
+  const parts = [intent, beds, q.area, budget].filter((part): part is string => Boolean(part));
+  if (!parts.length) return <span className="sb-preview block">—</span>;
+  return (
+    <span className="sb-preview block leading-[18px]">
+      {parts.map((part, index) => (
+        <span key={`${part}-${index}`}>
+          {index > 0 ? " · " : null}
+          <bdi dir="ltr" lang={/[A-Za-z]/.test(part) ? "en" : undefined}>
+            {part}
+          </bdi>
+        </span>
+      ))}
+    </span>
+  );
 }
 
 function KpiRow({
@@ -297,13 +305,15 @@ function KpiRow({
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
       <article className="relative overflow-hidden rounded-lg border border-inverse bg-inverse p-4 text-inverse-fg">
         <div className="sb-label pe-20 leading-4 text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">{t.median}</div>
-        <div className="mt-1 font-mono text-[30px] font-semibold leading-[34px] tracking-tight tabular-nums" dir="ltr">
-          {after ? after.value : "—"}
-          {after ? (
-            <small className="ms-1 font-sans text-[15px] font-medium text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">
-              {after.unit}
-            </small>
-          ) : null}
+        <div className="mt-1 font-mono text-[30px] font-semibold leading-[34px] tracking-tight tabular-nums">
+          <bdi dir="ltr">
+            {after ? after.value : "—"}
+            {after ? (
+              <small className="ms-1 font-sans text-[15px] font-medium text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">
+                {after.unit}
+              </small>
+            ) : null}
+          </bdi>
         </div>
         <div className="mt-1.5 flex items-center gap-2 text-[12px] text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">
           {deltaMin != null ? <Delta value={`${deltaMin > 0 ? "−" : "+"}${Math.abs(deltaMin)} min`} up={deltaMin >= 0} /> : null}
@@ -348,9 +358,11 @@ function Kpi({
   return (
     <article className="relative overflow-hidden rounded-lg border border-border bg-surface p-4">
       <div className="sb-label">{label}</div>
-      <div className="mt-1 text-[30px] font-semibold leading-[34px] tracking-tight tabular-nums" dir="ltr">
-        {value}
-        {unit ? <small className="ms-1 text-[15px] font-medium text-text-muted">{unit}</small> : null}
+      <div className="mt-1 text-[30px] font-semibold leading-[34px] tracking-tight tabular-nums">
+        <bdi dir="ltr">
+          {value}
+          {unit ? <small className="ms-1 text-[15px] font-medium text-text-muted">{unit}</small> : null}
+        </bdi>
       </div>
       <div className="mt-1.5 flex items-center gap-2 text-[12px] text-text-muted">
         {delta ? <Delta value={delta} up={up} /> : null}
@@ -394,7 +406,7 @@ function Spark({ from, to, className, down = false }: { from: number; to: number
   const d = coords.map((point, index) => `${index === 0 ? "M" : "L"}${point[0].toFixed(1)} ${point[1].toFixed(1)}`).join(" ");
   const last = coords[coords.length - 1];
   return (
-    <svg viewBox="0 0 96 32" className={cn("pointer-events-none absolute end-3 top-3.5 h-5 w-16 rtl:-scale-x-100", className)} aria-hidden>
+    <svg viewBox="0 0 96 32" className={cn("pointer-events-none absolute end-3 top-10 h-5 w-16 rtl:-scale-x-100", className)} aria-hidden>
       <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
       <circle cx={last[0]} cy={last[1]} r="3" fill="currentColor" />
     </svg>
