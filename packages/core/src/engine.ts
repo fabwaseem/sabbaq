@@ -189,7 +189,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     lead.push({
       text:
         state.language === "ar"
-          ? `طلبك عند ${embedLatin(agentName)}. أي شي عن السعر أو تأكيد المعاينة يرجعله.`
+          ? `طلبك عند ${embedLatin(agentName, ".")} أي شي عن السعر أو تأكيد المعاينة يرجعله.`
           : `${agentName} already has this. Anything on price or confirming the viewing goes to them.`,
       verbatim: true,
     });
@@ -214,7 +214,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     const agentName = state.agentName ?? "an agent";
     const textOut =
       state.language === "ar"
-        ? `عشان ما نطوّل عليك، حوّلت اللي وصلني إلى ${embedLatin(agentName)}.`
+        ? `عشان ما نطوّل عليك، حوّلت اللي وصلني إلى ${embedLatin(agentName, ".")}`
         : `So we don't keep you going in circles, I've handed what I have to ${agentName}.`;
     lead.push({ text: withIntro(state, args.brokerageName, textOut), verbatim: true });
     state.greeted = true;
@@ -450,7 +450,7 @@ function withIntro(state: DeskState, brokerageName: string, text: string): strin
   if (state.greeted) return text;
   const intro =
     state.language === "ar"
-      ? `أنا المساعد في ${embedLatin(brokerageName)}.`
+      ? `أنا المساعد في ${embedLatin(brokerageName, ".")}`
       : `I'm the assistant for ${brokerageName}.`;
   return `${intro}\n\n${text}`;
 }

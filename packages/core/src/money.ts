@@ -1,5 +1,8 @@
+/** Keeps the currency on the same line as the amount, including in WhatsApp. */
+const NBSP = "\u00A0";
+
 export function formatAed(amount: number): string {
-  return `AED ${Math.round(amount).toLocaleString("en-US")}`;
+  return `AED${NBSP}${Math.round(amount).toLocaleString("en-US")}`;
 }
 
 export function formatPriceShort(amount: number): string {
@@ -9,10 +12,10 @@ export function formatPriceShort(amount: number): string {
       millions % 1 === 0
         ? millions.toFixed(0)
         : millions.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
-    return `AED ${text}m`;
+    return `AED${NBSP}${text}m`;
   }
   if (amount >= 10_000) {
-    return `AED ${Math.round(amount / 1000)}k`;
+    return `AED${NBSP}${Math.round(amount / 1000)}k`;
   }
   return formatAed(amount);
 }

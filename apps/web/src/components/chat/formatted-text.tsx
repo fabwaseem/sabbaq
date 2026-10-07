@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { westernDigits } from "@/lib/digits";
+import { splitIsolates } from "@/lib/isolate-runs";
 
 /** Bare http(s) and www links. Customer text is rendered as React children, never as HTML. */
 const LINK = /(https?:\/\/[^\s<]+|www\.[^\s<]+)/gi;
@@ -19,7 +20,7 @@ function renderInline(value: string): ReactNode[] {
   let index = 0;
   for (const match of value.matchAll(pattern)) {
     const start = match.index ?? 0;
-    if (start > last) nodes.push(...linkify(value.slice(last, start), `t-${index}`));
+    if (start > last) nodes.push(...renderPlain(value.slice(last, start), `t-${index}`));
     const token = match[0];
     const inner = token.slice(1, -1);
     const key = `m-${index}`;
@@ -29,7 +30,26 @@ function renderInline(value: string): ReactNode[] {
     last = start + token.length;
     index += 1;
   }
-  if (last < value.length) nodes.push(...linkify(value.slice(last), `t-end-${index}`));
+  if (last < value.length) nodes.push(...renderPlain(value.slice(last), `t-end-${index}`));
+  return nodes;
+}
+
+function renderPlain(value: string, keyPrefix: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  splitIsolates(value).forEach((piece, index) => {
+    if (piece.kind === "text") {
+      nodes.push(...linkify(piece.text, `${keyPrefix}-t${index}`));
+      return;
+    }
+    nodes.push(
+      <bdi
+        key={`${keyPrefix}-b${index}`}
+        className={piece.nowrap ? "whitespace-nowrap" : "whitespace-pre-wrap [overflow-wrap:anywhere]"}
+      >
+        {piece.text}
+      </bdi>,
+    );
+  });
   return nodes;
 }
 

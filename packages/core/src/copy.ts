@@ -37,7 +37,7 @@ export function questionMessage(
 
 export function identityLine(language: Language, brokerageName: string): string {
   if (language === "ar") {
-    return `أهلاً، أنا المساعد في ${embedLatin(brokerageName)}. أساعد في الاستفسارات عن عقارات المكتب وحجز المعاينات. السعر والموعد يؤكدهما وكيل مرخّص من ريرا.`;
+    return `أهلاً، أنا المساعد في ${embedLatin(brokerageName, ".")} أساعد في الاستفسارات عن عقارات المكتب وحجز المعاينات. السعر والموعد يؤكدهما وكيل مرخّص من ريرا.`;
   }
   return `Hello, I'm the assistant for ${brokerageName}. I help with this brokerage's listings and with booking viewings. A RERA-registered agent confirms the price and the appointment.`;
 }
@@ -200,7 +200,7 @@ export function offTopicReply(language: Language, brokerageName: string): Outbou
   return {
     text:
       language === "ar"
-        ? `أساعد فقط في استفسارات العقارات لدى ${embedLatin(brokerageName)}: الشراء والإيجار والمعاينات. كيف أقدر أساعدك في عقار؟`
+        ? `أساعد فقط في استفسارات العقارات لدى ${embedLatin(brokerageName, ":")} الشراء والإيجار والمعاينات. كيف أقدر أساعدك في عقار؟`
         : `I can only help with property enquiries for ${brokerageName}: buying, renting, and viewings. What listing can I help with?`,
     verbatim: true,
   };
@@ -214,6 +214,7 @@ export function guardrailReply(
 ): string {
   const ar = language === "ar";
   const name = ar ? embedLatin(agentName) : agentName;
+  const closed = ar ? embedLatin(agentName, ".") : agentName;
   switch (reason) {
     case "negotiate":
       return ar
@@ -221,19 +222,19 @@ export function guardrailReply(
         : `I can't negotiate the price or offer a discount. I've handed this straight to ${name}, a RERA-registered agent.`;
     case "legal":
       return ar
-        ? `ما أقدر أقدّم مشورة قانونية. حوّلت المحادثة إلى ${name}.`
+        ? `ما أقدر أقدّم مشورة قانونية. حوّلت المحادثة إلى ${closed}`
         : `I can't give legal advice. I've handed this to ${name}.`;
     case "mortgage_advice":
       return ar
-        ? `نصيحة التمويل العقاري يعطيها الوكيل المرخّص، مو أنا. حوّلتك الآن إلى ${name}.`
+        ? `نصيحة التمويل العقاري يعطيها الوكيل المرخّص، مو أنا. حوّلتك الآن إلى ${closed}`
         : `Mortgage advice has to come from a licensed agent, not from me. I've handed you to ${name}.`;
     case "human":
       return ar
-        ? `حاضر. حوّلتك الآن إلى ${name}.`
+        ? `حاضر. حوّلتك الآن إلى ${closed}`
         : `Of course. I've handed you to ${name} now.`;
     case "viewing_confirm":
       return ar
-        ? viewingConfirmArabic(name, agentGender)
+        ? viewingConfirmArabic(name, closed, agentGender)
         : `I can't confirm a viewing myself. ${name}, a RERA-registered agent, has to confirm the slot.`;
   }
 }
@@ -248,14 +249,14 @@ function negotiateArabic(name: string, gender: AgentGender | null): string {
   return `ما أقدر أتفاوض على السعر أو أعرض خصماً. حوّلت طلبك الآن إلى ${name} للمتابعة عبر ترخيص ريرا.`;
 }
 
-function viewingConfirmArabic(name: string, gender: AgentGender | null): string {
+function viewingConfirmArabic(name: string, closed: string, gender: AgentGender | null): string {
   if (gender === "female") {
     return `ما أقدر أؤكد المعاينة بنفسي. ${name} وكيلة مرخّصة، وهي اللي تؤكد الموعد.`;
   }
   if (gender === "male") {
     return `ما أقدر أؤكد المعاينة بنفسي. ${name} وكيل مرخّص، وهو اللي يؤكد الموعد.`;
   }
-  return `ما أقدر أؤكد المعاينة بنفسي. تأكيد الموعد يتم عبر ${name}.`;
+  return `ما أقدر أؤكد المعاينة بنفسي. تأكيد الموعد يتم عبر ${closed}`;
 }
 
 /** "Properties' list" when the name already ends in s, otherwise "Meridian's list". */
@@ -282,10 +283,10 @@ export function matchesMessage(
     formatListingLine(row.listing, language, row.alternative, Boolean(row.overBudget)),
   );
   const name = ar ? embedLatin(agentName) : agentName;
-  const office = ar ? embedLatin(brokerageName) : brokerageName;
+  const office = ar ? embedLatin(brokerageName, ":") : brokerageName;
   const listed = joinListingLines(language, lines);
   const body = ar
-    ? `هذه أقرب العقارات من قائمة ${office}:\n${listed}\n\nما أقدر أؤكد المعاينة بنفسي. ${confirmLine(name, agentGender)}`
+    ? `هذه أقرب العقارات من قائمة ${office}\n${listed}\n\nما أقدر أؤكد المعاينة بنفسي. ${confirmLine(name, agentGender)}`
     : `These are the closest matches from ${englishPossessive(office)} list:\n${listed}\n\nI can't confirm a viewing myself. Pick a time and ${name} will confirm it.`;
   const intro = includeIntro ? identityLine(language, brokerageName) : "";
   return {
@@ -309,7 +310,7 @@ export function noMatchMessage(
   return {
     text:
       language === "ar"
-        ? `ما لقيت عقاراً مطابقاً في قائمة ${embedLatin(brokerageName)}. حوّلت التفاصيل إلى ${embedLatin(agentName)} ليراجع الخيارات معك.`
+        ? `ما لقيت عقاراً مطابقاً في قائمة ${embedLatin(brokerageName, ".")} حوّلت التفاصيل إلى ${embedLatin(agentName)} ليراجع الخيارات معك.`
         : `Nothing on ${englishPossessive(brokerageName)} list matches those filters. I've handed the details to ${agentName} to look further with you.`,
     verbatim: true,
   };
@@ -345,7 +346,7 @@ export function viewingConfirmedMessage(
   return {
     text:
       language === "ar"
-        ? `تم تأكيد المعاينة ${slotLabel} مع ${embedLatin(agentName)}.`
+        ? `تم تأكيد المعاينة ${slotLabel} مع ${embedLatin(agentName, ".")}`
         : `Your viewing is confirmed for ${slotLabel} with ${agentName}.`,
     verbatim: true,
   };
@@ -412,7 +413,7 @@ export function agentCard(input: {
     q.timeline ? labelTimeline(q.timeline) : null,
     q.financing === "cash" ? "Cash" : q.financing === "mortgage" ? "Mortgage" : null,
     q.purpose === "live" ? "Live" : q.purpose === "invest" ? "Invest" : null,
-    `lang ${input.language}`,
+    `Language: ${input.language === "ar" ? "Arabic" : "English"}`,
   ]
     .filter(Boolean)
     .join(" · ");
