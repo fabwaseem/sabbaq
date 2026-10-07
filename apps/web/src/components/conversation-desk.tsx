@@ -158,7 +158,7 @@ export function ConversationDesk({
                 {lead.leadName ? (
                   <div className="flex items-center gap-1.5">
                     <b className="min-w-0 flex-1 truncate text-[13px] font-medium">{lead.leadName}</b>
-                    <SlaBadge state={rowSla.state} ms={tickSla(rowSla, now, fetchedAt)} />
+                    <SlaBadge state={rowSla.state} ms={tickSla(rowSla, now, fetchedAt)} locale={locale} />
                   </div>
                 ) : (
                   <b className="block whitespace-nowrap font-mono text-[12px] font-medium leading-4 tracking-tight" dir="ltr">
@@ -166,7 +166,7 @@ export function ConversationDesk({
                   </b>
                 )}
                 <div className="mt-0.5 flex min-w-0 items-center gap-1">
-                  {lead.leadName ? null : <SlaBadge state={rowSla.state} ms={tickSla(rowSla, now, fetchedAt)} />}
+                  {lead.leadName ? null : <SlaBadge state={rowSla.state} ms={tickSla(rowSla, now, fetchedAt)} locale={locale} />}
                   <LangChip language={lead.language} />
                   <p dir={dir} className="sb-preview min-w-0 flex-1 text-[12px] text-text-muted">
                     {preview || t.none}
@@ -218,7 +218,7 @@ export function ConversationDesk({
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
-                {replyMs != null ? <ReplyBadge ms={replyMs} label={t.repliedIn} /> : null}
+                {replyMs != null ? <ReplyBadge ms={replyMs} label={t.repliedIn} locale={locale} /> : null}
                 <a href={`tel:${data.leadPhone}`} className={cn(btnSecondary, "h-8 whitespace-nowrap px-2.5 text-[13px]")}>
                   <Phone className="h-4 w-4" strokeWidth={1.75} />
                   {t.call}
@@ -229,7 +229,7 @@ export function ConversationDesk({
               </div>
             </header>
             <div ref={scroller} className="sb-thread sb-thread--desk min-h-0 flex-1 overflow-auto">
-              {threadItems(data, leadMessages, assistant, agentName, arabic, formatClock((settings?.slaMinutes ?? 10) * 60_000)).map((item) =>
+              {threadItems(data, leadMessages, assistant, agentName, arabic, formatClock((settings?.slaMinutes ?? 10) * 60_000, false, locale)).map((item) =>
                 item.kind === "system" ? (
                   <div key={item.key} className="sb-system">
                     {item.text}
@@ -309,10 +309,10 @@ export function ConversationDesk({
             <div>
               <div className="sb-label">{t.agentSla}</div>
               <div className="mt-1 font-mono text-[26px] font-semibold leading-none tabular-nums" dir="ltr">
-                {sla.state === "paused" && sla.ms == null ? "—" : formatClock(sla.ms, sla.state === "breached")}
+                {sla.state === "paused" && sla.ms == null ? "—" : formatClock(sla.ms, sla.state === "breached", locale)}
               </div>
             </div>
-            <SlaBadge state={sla.state} ms={sla.ms} />
+            <SlaBadge state={sla.state} ms={sla.ms} locale={locale} />
           </div>
         ) : null}
         {data ? (

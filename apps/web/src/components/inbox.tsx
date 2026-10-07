@@ -9,7 +9,7 @@ import { usePoll } from "@/lib/use-poll";
 import type { ConversationSummary, Qualification } from "@/lib/types";
 import { needParts, sourceLabel, TextParts } from "@/lib/display";
 import { copy } from "@/lib/i18n";
-import { formatDurationShort, slaOf, slaRank, tickSla } from "@/lib/sla";
+import { formatReplyTime, slaOf, slaRank, tickSla } from "@/lib/sla";
 import { cn } from "@/lib/utils";
 import { previewText } from "@/lib/digits";
 import { usePrefs } from "./preferences";
@@ -170,17 +170,17 @@ export function Inbox() {
             <table className="w-full table-fixed border-collapse text-[13px]">
               <colgroup>
                 <col className="w-[21%]" />
-                <col className="w-[9%]" />
+                <col className="w-[6%]" />
                 <col className="w-[25%]" />
+                <col className="w-[5%]" />
                 <col className="w-[11%]" />
-                <col className="w-[12%]" />
-                <col className="w-[8%]" />
-                <col className="w-[14%]" />
+                <col className="w-[6%]" />
+                <col className="w-[26%]" />
               </colgroup>
               <thead>
                 <tr>
                   {[t.colLead, t.colSource, t.colNeed, t.colAgent, t.colStatus, t.colSla, t.colLast].map((heading) => (
-                    <th key={heading} className="sb-label bg-surface px-3 py-2 text-start font-medium">
+                    <th key={heading} className="sb-label bg-surface px-1 py-2 text-start font-medium">
                       {heading}
                     </th>
                   ))}
@@ -196,7 +196,7 @@ export function Inbox() {
                       onClick={() => router.push(`/leads/${lead.id}`)}
                       className={cn("h-14 cursor-pointer border-b border-border transition duration-fast", index === 0 ? "bg-accent-tint" : "hover:bg-surface-sunken")}
                     >
-                      <td className={cn("h-14 px-3", sla.state === "breached" && "shadow-[inset_3px_0_0_var(--sb-danger)] rtl:shadow-[inset_-3px_0_0_var(--sb-danger)]")}>
+                      <td className={cn("h-14 px-1", sla.state === "breached" && "shadow-[inset_3px_0_0_var(--sb-danger)] rtl:shadow-[inset_-3px_0_0_var(--sb-danger)]")}>
                         <div className="flex items-center gap-2.5">
                           <LeadAvatar name={lead.leadName} />
                           <div className="min-w-0">
@@ -208,7 +208,7 @@ export function Inbox() {
                                   <bdi>{lead.leadPhone}</bdi>
                                 </b>
                               )}
-                              {lead.firstReplyMs != null ? <ReplyBadge ms={lead.firstReplyMs} label={t.repliedIn} /> : null}
+                              {lead.firstReplyMs != null ? <ReplyBadge ms={lead.firstReplyMs} label={t.repliedIn} locale={locale} /> : null}
                             </div>
                             {lead.leadName ? (
                               <small className="block truncate text-[12px] text-text-muted" dir="ltr">
@@ -218,23 +218,23 @@ export function Inbox() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-3">
+                      <td className="px-1">
                         <SourceChip source={sourceLabel(lead.channel, locale).text} latin={sourceLabel(lead.channel, locale).latin} />
                       </td>
-                      <td className="max-w-0 overflow-hidden px-3 text-[13px] text-text-muted">
+                      <td className="max-w-0 overflow-hidden px-1 text-[13px] text-text-muted">
                         <NeedLine q={lead.qualification} locale={locale} />
                       </td>
-                      <td className="truncate px-3">{lead.agent?.name ?? t.none}</td>
-                      <td className="px-3">
+                      <td className="truncate px-1">{lead.agent?.name ?? t.none}</td>
+                      <td className="px-1">
                         <StatusBadge status={lead.status} locale={locale} />
                       </td>
-                      <td className="px-3">
-                        <SlaBadge state={sla.state} ms={tickSla(sla, now, fetchedAt)} />
+                      <td className="px-0">
+                        <SlaBadge state={sla.state} ms={tickSla(sla, now, fetchedAt)} locale={locale} />
                       </td>
-                      <td className="max-w-0 overflow-hidden px-3">
+                      <td className="max-w-0 overflow-hidden px-1">
                         <div className="flex min-w-0 items-center gap-1.5">
                           <LangChip language={lead.language} />
-                          <span dir={dir} className="sb-preview min-w-0 flex-1 text-[13px] leading-[18px] text-text-muted">
+                          <span dir={dir} className="sb-preview min-w-0 flex-1 text-[12px] leading-[18px] text-text-muted">
                             {preview || t.none}
                           </span>
                         </div>
@@ -259,10 +259,7 @@ function needsAgent(lead: ConversationSummary): boolean {
 function NeedLine({ q, locale }: { q: Qualification; locale: "en" | "ar" }) {
   const parts = needParts(q, locale);
   if (!parts.length) return <span className="sb-preview block">—</span>;
-  if (locale === "ar") {
-    return <TextParts parts={parts} className="line-clamp-2 block leading-[18px]" />;
-  }
-  return <TextParts parts={parts} dir="ltr" className="sb-preview block text-start leading-[18px]" />;
+  return <TextParts parts={parts} dir={locale === "ar" ? "rtl" : "ltr"} className="sb-preview block text-start text-[12px] leading-[18px]" />;
 }
 
 function KpiRow({
@@ -278,8 +275,8 @@ function KpiRow({
 }) {
   const afterMs = metrics?.after.medianFirstReplyMs ?? null;
   const beforeMs = metrics ? metrics.before.medianMinutes * 60_000 : null;
-  const after = afterMs == null ? null : formatDurationShort(afterMs);
-  const before = beforeMs == null ? null : formatDurationShort(beforeMs);
+  const after = afterMs == null ? null : formatReplyTime(afterMs, locale);
+  const before = beforeMs == null ? null : formatReplyTime(beforeMs, locale);
   const deltaMin = afterMs != null && beforeMs != null ? Math.round((beforeMs - afterMs) / 60_000) : null;
   const answered = metrics?.after.answeredUnderFiveMinPct ?? null;
   const answeredDelta = metrics ? Math.round(metrics.after.answeredUnderFiveMinPct - (100 - metrics.before.unansweredPct)) : null;
@@ -290,8 +287,8 @@ function KpiRow({
         <div className="mt-1 font-mono text-[30px] font-semibold leading-[34px] tracking-tight tabular-nums">
           <bdi dir="ltr">
             {after ? after.value : "—"}
-            {after ? (
-              <small className="ms-1 font-sans text-[15px] font-medium text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">
+            {after?.unit ? (
+              <small className="ms-1 font-sans text-[15px] font-medium tracking-normal text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">
                 {after.unit}
               </small>
             ) : null}
@@ -299,19 +296,17 @@ function KpiRow({
         </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">
           {deltaMin != null ? (
-            <Delta value={`${deltaMin > 0 ? "−" : "+"}${Math.abs(deltaMin)} ${locale === "ar" ? "دقيقة" : "min"}`} up={deltaMin >= 0} />
+            <Delta value={`${deltaMin > 0 ? "−" : "+"}${Math.abs(deltaMin)} ${locale === "ar" ? "دقيقة" : "min"}`} up={deltaMin >= 0} arabic={locale === "ar"} />
           ) : null}
           {before ? (
-            <span className="whitespace-nowrap">
+            <span className="whitespace-nowrap tracking-normal">
               {locale === "ar" ? (
                 <>
                   <bdi dir="ltr">{before.value}</bdi>
-                  {before.unit === "s" ? " ث" : " دقيقة"} قبل
+                  {before.unit ? ` ${before.unit}` : ""} قبل
                 </>
               ) : (
-                <bdi dir="ltr">
-                  {before.value} {before.unit} before
-                </bdi>
+                <bdi dir="ltr">{before.text} before</bdi>
               )}
             </span>
           ) : null}
@@ -387,9 +382,9 @@ function Kpi({
   );
 }
 
-function Delta({ value, up }: { value: string; up: boolean }) {
+function Delta({ value, up, arabic = false }: { value: string; up: boolean; arabic?: boolean }) {
   return (
-    <span className={cn("shrink-0 whitespace-nowrap rounded-[5px] px-1.5 py-0.5 font-mono text-[11.5px] font-semibold tabular-nums", up ? "bg-success-tint text-success" : "bg-danger-tint text-danger")} dir="ltr">
+    <span className={cn("sb-chip shrink-0 whitespace-nowrap rounded-[5px] px-1.5 py-0.5 text-[11.5px] font-semibold tabular-nums tracking-normal", arabic ? "font-sans" : "font-mono", up ? "bg-success-tint text-success" : "bg-danger-tint text-danger")} dir="ltr">
       {value}
     </span>
   );

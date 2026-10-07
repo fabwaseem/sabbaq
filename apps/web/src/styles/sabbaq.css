@@ -256,7 +256,25 @@ body { font-size: var(--sb-text-body); line-height: var(--sb-leading-body); }
 :lang(ar) h2 { line-height: 1.3; }
 :lang(ar) h3 { line-height: 1.35; }
 /* Mono labels never go uppercase/tracked in Arabic; use Readex Pro 500 instead. */
-:lang(ar) .sb-label { font-family: var(--sb-font-arabic); font-size: 12px; }
+:lang(ar) .sb-label,
+[dir="rtl"] .sb-label,
+:lang(ar) .sb-chip,
+[dir="rtl"] .sb-chip,
+:lang(ar) .sb-bubble__label,
+[dir="rtl"] .sb-bubble__label,
+:lang(ar) .sb-reply small,
+[dir="rtl"] .sb-reply small {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+:lang(ar) .sb-label,
+[dir="rtl"] .sb-label,
+:lang(ar) .sb-chip,
+[dir="rtl"] .sb-chip {
+  font-family: var(--sb-font-arabic);
+}
+:lang(ar) .sb-label,
+[dir="rtl"] .sb-label { font-size: 12px; }
 /* 2. Layout: use logical properties everywhere so [dir=rtl] mirrors for free:
       margin-inline-start (not margin-left), padding-inline-end, inset-inline-start, border-inline-start,
       text-align: start, float: inline-start. In Tailwind: ms-*, me-*, ps-*, pe-*, start-*, end-*, text-start, rtl:/ltr: variants. */

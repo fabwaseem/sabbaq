@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
 import { formatBudgetRange, formatPriceShort } from "@awwal/core";
 import type { Locale } from "@/components/preferences";
 import type { Qualification } from "@/lib/types";
 
-export type TextPart = { text: string; dir?: "ltr" };
+export type TextPart = { text: string; dir?: "ltr"; nowrap?: boolean };
 
 const AREA_AR: Record<string, string> = {
   "Dubai Marina": "دبي مارينا",
@@ -78,16 +79,44 @@ export function budgetParts(min: number | null, max: number | null, locale: Loca
   return [{ text: "—" }];
 }
 
-/** Inbox need column: "~AED 1.2m" so the amount stays on the row. */
+function compactArabicAmount(amount: number): TextPart[] {
+  const { n, scale } = magnitude(amount);
+  const unit = scale === "m" ? " مليون" : scale === "k" ? " ألف" : " درهم";
+  return [
+    { text: n, dir: "ltr" },
+    { text: unit },
+  ];
+}
+
+/** Inbox need column stays on one line: "~AED 1.2m" / "حوالي 1.2 مليون". */
 export function budgetNeedParts(min: number | null, max: number | null, locale: Locale): TextPart[] {
-  if (locale === "ar") return budgetParts(min, max, "ar");
-  const full = formatBudgetRange(min, max);
-  const short = full.startsWith("about ")
-    ? `~${full.slice("about ".length)}`
-    : full.startsWith("up to ")
-      ? `≤${full.slice("up to ".length)}`
-      : full;
-  return [{ text: short, dir: "ltr" }];
+  if (locale === "en") {
+    const full = formatBudgetRange(min, max);
+    const short = full.startsWith("about ")
+      ? `~${full.slice("about ".length)}`
+      : full.startsWith("up to ")
+        ? `≤${full.slice("up to ".length)}`
+        : full;
+    return [{ text: short, dir: "ltr" }];
+  }
+  if (min != null && max != null && min > 0 && max > min) {
+    const about = approximateCenter(min, max);
+    if (about != null) return [{ text: "حوالي " }, ...compactArabicAmount(about)];
+    const a = magnitude(min);
+    const b = magnitude(max);
+    if (a.scale === b.scale) {
+      const unit = a.scale === "m" ? " مليون" : a.scale === "k" ? " ألف" : " درهم";
+      return [
+        { text: `${a.n}–${b.n}`, dir: "ltr" },
+        { text: unit },
+      ];
+    }
+    return [...compactArabicAmount(min), { text: "–", dir: "ltr" }, ...compactArabicAmount(max)];
+  }
+  if (max != null && (min == null || min === 0)) return [{ text: "حتى " }, ...compactArabicAmount(max)];
+  if (min != null && max == null) return [...compactArabicAmount(min), { text: "+" }];
+  if (max != null) return compactArabicAmount(max);
+  return [{ text: "—" }];
 }
 
 export function areaParts(area: string, locale: Locale): TextPart[] {
@@ -124,22 +153,23 @@ function intentWord(q: Qualification, locale: Locale): string | null {
   return null;
 }
 
-/** Short need: "2BR JVC · ~AED 1.2m" / "غرفتين · JVC · حوالي 1.2 مليون درهم". */
+/** "Rent · Studio Business Bay · ~AED 75k" / "إيجار · استوديو الخليج التجاري · حوالي 75 ألف". */
 export function needParts(q: Qualification, locale: Locale): TextPart[] {
   const beds = q.bedrooms == null ? [] : bedroomParts(q.bedrooms, locale);
   const area = q.area ? areaParts(q.area, locale) : [];
   const budget = q.budgetMinAed == null && q.budgetMaxAed == null ? [] : budgetNeedParts(q.budgetMinAed, q.budgetMaxAed, locale);
-  const intent = beds.length ? null : intentWord(q, locale);
+  const intent = intentWord(q, locale);
+  const place: TextPart[] = [];
+  if (beds.length) place.push(...beds);
+  if (beds.length && area.length) place.push({ text: " " });
+  if (area.length) place.push(...area);
   if (locale === "en") {
-    const head = [intent, beds[0]?.text, area[0]?.text].filter(Boolean).join(" ");
-    const money = budget[0]?.text ?? "";
-    const line = [head, money].filter(Boolean).join(" · ");
+    const line = [intent, place.map((part) => part.text).join(""), budget[0]?.text].filter(Boolean).join(" · ");
     return line ? [{ text: line, dir: "ltr" }] : [];
   }
   const chunks: TextPart[][] = [];
   if (intent) chunks.push([{ text: intent }]);
-  if (beds.length) chunks.push(beds);
-  if (area.length) chunks.push(area);
+  if (place.length) chunks.push(place);
   if (budget.length) chunks.push(budget);
   return chunks.flatMap((chunk, index) => (index === 0 ? chunk : [{ text: " · " }, ...chunk]));
 }
@@ -207,7 +237,7 @@ export function listingMetaParts(ref: string, sqft: number, priceAed: number, lo
     { text: " · " },
     { text: size, dir: "ltr" },
     { text: " قدم مربع · " },
-    ...arabicAmountParts(priceAed),
+    ...arabicAmountParts(priceAed).map((part) => ({ ...part, nowrap: true })),
   ];
 }
 
@@ -217,18 +247,37 @@ export function sourceLabel(channel: string, locale: Locale): { text: string; la
   return { text: channel.slice(0, 8).toUpperCase(), latin: true };
 }
 
+function renderPart(part: TextPart, key: number) {
+  return part.dir === "ltr" ? (
+    <bdi key={key} dir="ltr">
+      {part.text}
+    </bdi>
+  ) : (
+    <span key={key}>{part.text}</span>
+  );
+}
+
 export function TextParts({ parts, className, dir }: { parts: TextPart[]; className?: string; dir?: "ltr" | "rtl" }) {
+  const nodes: ReactNode[] = [];
+  let index = 0;
+  while (index < parts.length) {
+    if (!parts[index].nowrap) {
+      nodes.push(renderPart(parts[index], index));
+      index += 1;
+      continue;
+    }
+    const start = index;
+    const group: TextPart[] = [];
+    while (index < parts.length && parts[index].nowrap) group.push(parts[index++]);
+    nodes.push(
+      <span key={start} className="whitespace-nowrap">
+        {group.map((part, offset) => renderPart(part, start + offset))}
+      </span>,
+    );
+  }
   return (
     <span className={className} dir={dir}>
-      {parts.map((part, index) =>
-        part.dir === "ltr" ? (
-          <bdi key={index} dir="ltr">
-            {part.text}
-          </bdi>
-        ) : (
-          <span key={index}>{part.text}</span>
-        ),
-      )}
+      {nodes}
     </span>
   );
 }

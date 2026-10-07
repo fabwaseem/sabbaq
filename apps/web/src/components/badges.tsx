@@ -4,7 +4,7 @@ import { AlertTriangle, Check, Clock, Pause, User } from "lucide-react";
 import type { Locale } from "@/components/preferences";
 import { leadInitials } from "@/lib/assistant";
 import { statusText } from "@/lib/i18n";
-import { formatClock, formatReply, type SlaState } from "@/lib/sla";
+import { formatClock, formatReply, type DurationLocale, type SlaState } from "@/lib/sla";
 import { cn } from "@/lib/utils";
 
 const STATUS_CLASS: Record<string, string> = {
@@ -38,14 +38,14 @@ const SLA_CLASS: Record<SlaState, string> = {
   live: "bg-accent text-accent-fg",
 };
 
-export function SlaBadge({ state, ms, large = false }: { state: SlaState; ms: number | null; large?: boolean }) {
+export function SlaBadge({ state, ms, large = false, locale = "en" }: { state: SlaState; ms: number | null; large?: boolean; locale?: DurationLocale }) {
   const breached = state === "breached";
-  const label = state === "paused" && ms == null ? "—" : formatClock(ms, breached);
+  const label = state === "paused" && ms == null ? "—" : formatClock(ms, breached, locale);
   return (
     <span
       className={cn(
-        "sb-timer inline-flex items-center gap-1.5 rounded-md font-mono font-semibold tabular-nums",
-        large ? "h-8 px-2.5 text-sm" : "h-6 px-2 text-[12px]",
+        "sb-timer inline-flex items-center gap-1 rounded-md font-mono font-semibold tabular-nums",
+        large ? "h-8 px-2.5 text-sm" : "h-6 px-1 text-[12px]",
         SLA_CLASS[state],
       )}
       dir="ltr"
@@ -65,9 +65,9 @@ function SlaIcon({ state }: { state: SlaState }) {
   return <Clock className={className} strokeWidth={2} aria-hidden />;
 }
 
-export function ReplyBadge({ ms, large = false, label }: { ms: number; large?: boolean; label: string }) {
+export function ReplyBadge({ ms, large = false, label, locale = "en" }: { ms: number; large?: boolean; label: string; locale?: DurationLocale }) {
   const slow = ms >= 5 * 60_000;
-  const time = formatReply(ms);
+  const time = formatReply(ms, locale);
   return (
     <span className={cn("sb-reply", large && "sb-reply--lg", slow && "sb-reply--slow")} dir="ltr" title={`${label} ${time}`}>
       {large ? <small>{label}</small> : null}
@@ -95,7 +95,7 @@ export function SourceChip({ source, latin = true }: { source: string; latin?: b
     <span
       lang={latin ? "en" : undefined}
       dir={latin ? "ltr" : undefined}
-      className="inline-flex max-w-full rounded-sm border border-border px-1.5 py-px font-mono text-[10.5px] tracking-[0.04em] text-text-muted"
+      className="sb-chip inline-flex max-w-full rounded-sm border border-border px-1 py-px font-mono text-[10.5px] tracking-[0.04em] text-text-muted"
     >
       {latin ? <bdi>{source}</bdi> : source}
     </span>

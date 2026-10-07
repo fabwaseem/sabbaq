@@ -8,7 +8,7 @@ import type { Agent, ChatMessage, Interactive, Qualification, Settings } from "@
 import { agentLabel, assistantLabel, workspaceInitials } from "@/lib/assistant";
 import { copy } from "@/lib/i18n";
 import { formatMoney, cn } from "@/lib/utils";
-import { formatDuration } from "@/lib/utils";
+import { formatReplyTime } from "@/lib/sla";
 import { usePrefs } from "./preferences";
 import { ReplyBadge } from "./badges";
 import { ChatBubble, QuickReplies, TypingDots, type BubbleRole, type Tick } from "./chat/chat-bubble";
@@ -153,7 +153,7 @@ export function Simulator() {
           <p className="text-[13px] leading-5 text-text-muted">{t.simulatorHelp}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {replyMs != null ? <ReplyBadge ms={replyMs} label={t.repliedIn} large /> : null}
+          {replyMs != null ? <ReplyBadge ms={replyMs} label={t.repliedIn} locale={locale} large /> : null}
           <span className="sb-label">{t.slaLabel}</span>
           {[
             [0.25, "15 sec"],
@@ -229,11 +229,12 @@ export function Simulator() {
                   <Send className="sb-flip h-4 w-4" strokeWidth={1.75} />
                 </button>
               </div>
-              <input
+              <textarea
+                rows={2}
                 value={transcript}
                 onChange={(event) => setTranscript(event.target.value)}
                 placeholder={t.voiceHint}
-                className="rounded-xl border border-border bg-surface px-3 py-2 text-xs outline-none"
+                className="h-11 resize-none rounded-xl border border-border bg-surface px-2.5 py-1 text-[11px] leading-4 outline-none"
               />
             </div>
           }
@@ -371,7 +372,7 @@ export function Simulator() {
           {phone}
         </bdi>
         <span>
-          {t.firstReply} {replyMs == null ? "—" : formatDuration(replyMs)}
+          {t.firstReply} {replyMs == null ? "—" : formatReplyTime(replyMs, locale).text}
         </span>
         <span>
           {t.thisChat} ≈ {formatMoney((data?.costUsd ?? 0) * 3.6725)} · USD {(data?.costUsd ?? 0).toFixed(4)}

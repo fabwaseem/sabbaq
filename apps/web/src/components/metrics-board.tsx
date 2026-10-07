@@ -62,7 +62,7 @@ export function MetricsBoard() {
     );
   }
 
-  const afterMedian = data.after.medianFirstReplyMs == null ? "—" : formatSpeed(data.after.medianFirstReplyMs);
+  const afterMedian = data.after.medianFirstReplyMs == null ? "—" : formatSpeed(data.after.medianFirstReplyMs, locale);
   const maxBar = Math.max(form.medianMinutes, 5, data.after.medianFirstReplyMs ? data.after.medianFirstReplyMs / 60000 : 0.2);
 
   return (
@@ -73,7 +73,7 @@ export function MetricsBoard() {
             <h1 className="text-[32px] font-semibold tracking-tight">{t.leakTitle}</h1>
             <p className="text-sm text-text-muted">{t.leakageHelp}</p>
           </div>
-          <span className="rounded-md bg-accent px-2 py-1 font-mono text-[11px] font-semibold tracking-wide text-accent-fg">{t.liveComparison}</span>
+          <span className="sb-chip rounded-md bg-accent px-2 py-1 font-mono text-[11px] font-semibold tracking-wide text-accent-fg">{t.liveComparison}</span>
         </header>
         <div className="bg-inverse px-6 py-4 text-lg text-inverse-fg">
           {t.sameEnquiries} <b className="font-mono text-sb-signal tabular-nums">{afterMedian}</b> {t.insteadOf}{" "}

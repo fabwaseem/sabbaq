@@ -54,37 +54,56 @@ export function slaOf(lead: SlaInput): { state: SlaState; ms: number | null; mod
   return { state: "paused", ms: null, mode: "still" };
 }
 
-/** m:ss, Western digits, LTR. Breached values keep a leading +. */
-export function formatClock(ms: number | null | undefined, breached = false): string {
-  if (ms == null || Number.isNaN(ms)) return "—";
-  const negative = breached || ms < 0;
-  const abs = Math.abs(ms);
-  if (!negative && abs < 1000) return "<1s";
-  const total = Math.max(0, Math.floor(abs / 1000));
-  const minutes = Math.floor(total / 60);
-  const seconds = total % 60;
-  const body = `${minutes}:${seconds.toString().padStart(2, "0")}`;
-  return negative ? `+${body}` : body;
+export type DurationLocale = "en" | "ar";
+
+export interface DurationLabel {
+  value: string;
+  unit: string;
+  text: string;
 }
 
-/** Under a minute reads as "1.1 s". Longer values read as "78 min". Shared by the inbox hero and the leak report. */
-export function formatSpeed(ms: number): string {
-  const part = formatDurationShort(ms);
-  return `${part.value} ${part.unit}`;
-}
-
-/** Under a minute reads as "1.6 s". Longer values read as "1.5 min". */
-export function formatDurationShort(ms: number): { value: string; unit: "s" | "min" } {
+/**
+ * One reply-time format for the hero, leak report, row chips, and badges.
+ * Under 100ms is "<0.1 s". Under 10s keeps one decimal ("1.0 s" / "1.0 ث").
+ * 10–59s is whole seconds. Under an hour is m:ss. Longer is "N min".
+ */
+export function formatReplyTime(ms: number, locale: DurationLocale = "en"): DurationLabel {
   const abs = Math.abs(ms);
-  if (abs < 60_000) {
-    const seconds = abs / 1000;
-    if (seconds < 0.05) return { value: "<1", unit: "s" };
-    const value = seconds < 10 ? (Math.round(seconds * 10) / 10).toFixed(1).replace(/\.0$/, "") : String(Math.round(seconds));
-    return { value, unit: "s" };
+  const second = locale === "ar" ? "ث" : "s";
+  const minute = locale === "ar" ? "دقيقة" : "min";
+  if (abs < 100) return { value: "<0.1", unit: second, text: `<0.1 ${second}` };
+  if (abs < 10_000) {
+    const value = (Math.round(abs / 100) / 10).toFixed(1);
+    return { value, unit: second, text: `${value} ${second}` };
   }
-  const minutes = abs / 60_000;
-  const value = minutes < 10 ? (Math.round(minutes * 10) / 10).toFixed(1).replace(/\.0$/, "") : String(Math.round(minutes));
-  return { value, unit: "min" };
+  if (abs < 60_000) {
+    const value = String(Math.round(abs / 1000));
+    return { value, unit: second, text: `${value} ${second}` };
+  }
+  const totalSeconds = Math.round(abs / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes < 60) {
+    const value = `${minutes}:${seconds.toString().padStart(2, "0")}`;
+    return { value, unit: "", text: value };
+  }
+  const whole = String(Math.round(abs / 60_000));
+  return { value: whole, unit: minute, text: `${whole} ${minute}` };
+}
+
+/** m:ss above a minute. Shorter reply times use formatReplyTime. Breached values keep a leading +. */
+export function formatClock(ms: number | null | undefined, breached = false, locale: DurationLocale = "en"): string {
+  if (ms == null || Number.isNaN(ms)) return "—";
+  const text = formatReplyTime(Math.abs(ms), locale).text;
+  return breached || ms < 0 ? `+${text}` : text;
+}
+
+export function formatSpeed(ms: number, locale: DurationLocale = "en"): string {
+  return formatReplyTime(ms, locale).text;
+}
+
+export function formatDurationShort(ms: number, locale: DurationLocale = "en"): DurationLabel {
+  return formatReplyTime(ms, locale);
 }
 
 /** Advance a snapshot clock. Finished durations stay put. */
@@ -96,9 +115,6 @@ export function tickSla(sla: { ms: number | null; mode: SlaMode }, now: number, 
   return sla.ms;
 }
 
-export function formatReply(ms: number): string {
-  const seconds = Math.max(0, Math.round(ms / 1000));
-  if (seconds < 1) return "<1s";
-  if (seconds < 60) return `${seconds}s`;
-  return formatClock(ms);
+export function formatReply(ms: number, locale: DurationLocale = "en"): string {
+  return formatReplyTime(Math.abs(ms), locale).text;
 }
