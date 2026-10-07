@@ -1,3 +1,4 @@
+import { leadStatusLabel } from "@awwal/core/labels";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -41,20 +42,5 @@ export function hasArabic(text: string): boolean {
 }
 
 export function statusLabel(status: string): string {
-  switch (status) {
-    case "new":
-      return "New";
-    case "qualifying":
-      return "Qualifying";
-    case "qualified":
-      return "Qualified";
-    case "handed_off":
-      return "Handed off";
-    case "viewing_booked":
-      return "Viewing booked";
-    case "lost":
-      return "Lost";
-    default:
-      return status;
-  }
+  return leadStatusLabel(status);
 }

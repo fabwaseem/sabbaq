@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { reconcileOptimistic } from "@awwal/core/pending";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, ChatMessage, Interactive, Qualification, Settings } from "@/lib/types";
 import { cn, formatDuration, formatMoney, statusLabel } from "@/lib/utils";
@@ -49,9 +50,11 @@ export function Simulator() {
   const [agentId, setAgentId] = useState("agent_layla");
   const [listOpen, setListOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<ChatMessage[]>([]);
   const { data } = usePoll<ThreadPayload>(`/api/desk/simulator/thread?phone=${encodeURIComponent(phone)}`, 1200);
 
-  const messages = data?.messages ?? [];
+  const serverMessages = data?.messages ?? [];
+  const messages = [...serverMessages, ...reconcileOptimistic(pending, serverMessages)];
   const leadMessages = messages.filter((message) => message.audience === "lead");
   const selectedAgent = data?.agents.find((agent) => agent.id === agentId) ?? data?.agents[0];
   const agentMessages = messages.filter(
@@ -66,11 +69,28 @@ export function Simulator() {
     );
 
   async function send(partial: { text?: string; selectionId?: string; voice?: boolean; transcript?: string; audioBase64?: string; mimeType?: string }) {
+    const body = (partial.voice ? partial.transcript : partial.text)?.trim() ?? "";
+    const optimistic: ChatMessage | null = body
+      ? {
+          id: `pending-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          audience: "lead",
+          phone,
+          direction: "in",
+          body,
+          kind: partial.voice ? "voice" : "text",
+          status: "sending",
+          meta: partial.voice ? { voice: true, transcript: body } : null,
+          createdAt: new Date().toISOString(),
+        }
+      : null;
+    if (optimistic) setPending((current) => [...current, optimistic]);
+    if (!partial.selectionId) setText("");
     setBusy(true);
     setListOpen(false);
     try {
       await deskSend("/api/desk/simulator/inbound", "POST", { from: phone, ...partial });
-      setText("");
+    } catch {
+      if (optimistic) setPending((current) => current.filter((item) => item.id !== optimistic.id));
     } finally {
       setBusy(false);
     }
@@ -101,6 +121,14 @@ export function Simulator() {
   async function setSla(minutes: number) {
     await deskSend("/api/desk/settings", "PUT", { slaMinutes: minutes });
   }
+
+  useEffect(() => {
+    setPending([]);
+  }, [phone]);
+
+  useEffect(() => {
+    setPending((current) => reconcileOptimistic(current, data?.messages ?? []));
+  }, [data?.messages]);
 
   const replyMs = useMemo(() => {
     if (!data?.conversation?.firstInboundAt || !data.conversation.firstReplyAt) return null;

@@ -1,5 +1,6 @@
+import { paragraphDirection } from "@awwal/core/bidi";
 import { FormattedText } from "./formatted-text";
-import { cn, hasArabic } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/lib/types";
 
 /**
@@ -16,7 +17,7 @@ export function ChatBubble({ message, mine }: { message: ChatMessage; mine: bool
   return (
     <div
       className={cn("bubble", mine ? "out" : "in", message.status === "draft" && "draft")}
-      dir={hasArabic(message.body) ? "rtl" : "ltr"}
+      dir={paragraphDirection(message.body)}
     >
       {echo ? <div className="text-[11px] font-semibold text-navy">Agent · WhatsApp Business app</div> : null}
       {history ? <div className="text-[11px] text-slate-500">Earlier chat</div> : null}

@@ -3,7 +3,7 @@ import { nextQuestion } from "../src/qualification";
 import { emptyQualification } from "../src/types";
 
 describe("qualification state machine", () => {
-  it("asks at most six questions and skips ones already answered", () => {
+  it("asks buyers live or invest after financing, and skips fields already answered", () => {
     const q = emptyQualification();
     expect(nextQuestion(q)).toBe("intent");
     q.intent = "buy";
@@ -15,6 +15,8 @@ describe("qualification state machine", () => {
     q.timeline = "this_month";
     expect(nextQuestion(q)).toBe("financing");
     q.financing = "cash";
+    expect(nextQuestion(q)).toBe("purpose");
+    q.purpose = "live";
     expect(nextQuestion(q)).toBeNull();
   });
 

@@ -10,7 +10,7 @@
 
 import type { Qualification, Listing, RouteAgent, Language, HandoffReason } from "./types";
 import { applyPatch, nextQuestion } from "./qualification";
-import { matchListings } from "./listings";
+import { rankListings } from "./listings";
 import { pickAgent } from "./routing";
 import { VIEWING_SLOTS } from "./slots";
 
@@ -85,17 +85,18 @@ function qualify(args: Record<string, unknown>, ctx: ToolContext): ToolResult {
 }
 
 function searchListings(ctx: ToolContext): ToolResult {
-  const matches = matchListings(ctx.qualification, ctx.listings, 3);
+  const matches = rankListings(ctx.qualification, ctx.listings, 3);
   return {
     ok: true,
     data: {
-      listings: matches.map((listing) => ({
-        ref: listing.ref,
-        title: listing.title,
-        community: listing.community,
-        purpose: listing.purpose,
-        bedrooms: listing.bedrooms,
-        priceAed: listing.priceAed,
+      listings: matches.map((row) => ({
+        ref: row.listing.ref,
+        title: row.listing.title,
+        community: row.listing.community,
+        purpose: row.listing.purpose,
+        bedrooms: row.listing.bedrooms,
+        priceAed: row.listing.priceAed,
+        alternative: row.alternative,
       })),
     },
   };

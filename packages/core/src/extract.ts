@@ -1,4 +1,5 @@
 import { normalize } from "./language";
+import { snapSpokenBudget, snapSpokenRange } from "./qualification";
 import type { Area, Financing, Intent, Purpose, Qualification, Timeline } from "./types";
 import { AREAS } from "./types";
 
@@ -17,7 +18,7 @@ export interface Extraction {
 export function extractFromText(text: string): Extraction {
   const n = normalize(text);
   const intent = extractIntent(n);
-  const budget = extractBudget(n);
+  const budget = extractBudget(n, intent);
   const area = extractArea(n);
   const bedrooms = extractBedrooms(n);
   const timeline = extractTimeline(n);
@@ -134,31 +135,245 @@ function extractPurpose(n: string): Purpose | null {
   return null;
 }
 
-function extractBudget(n: string): { min: number; max: number | null } | null {
-  let amount: number | null = null;
-  if (/مليونين/.test(n)) amount = 2_000_000;
-  else if (/مليون و ?نص|مليون و ?نصف/.test(n)) amount = 1_500_000;
-  else if (/نص مليون|نصف مليون/.test(n)) amount = 500_000;
-  else if (/ثلاث ملايين/.test(n)) amount = 3_000_000;
+interface MoneyTok {
+  kind: "num" | "frac" | "scale" | "dual";
+  v: number;
+  scaled?: boolean;
+}
 
-  const million = n.match(/(\d+(?:\.\d+)?)\s*(m|million|mn|مليون)\b/);
-  if (amount == null && million) amount = Math.round(Number(million[1]) * 1_000_000);
+const MONEY_WORDS: Record<string, MoneyTok> = {
+  نص: { kind: "frac", v: 0.5 },
+  نصف: { kind: "frac", v: 0.5 },
+  ربع: { kind: "frac", v: 0.25 },
+  ثلث: { kind: "frac", v: 1 / 3 },
+  half: { kind: "frac", v: 0.5 },
+  quarter: { kind: "frac", v: 0.25 },
+  مليونين: { kind: "dual", v: 2_000_000 },
+  الفين: { kind: "dual", v: 2_000 },
+  ميتين: { kind: "dual", v: 200 },
+  مايتين: { kind: "dual", v: 200 },
+  ملايين: { kind: "scale", v: 1_000_000 },
+  مليون: { kind: "scale", v: 1_000_000 },
+  million: { kind: "scale", v: 1_000_000 },
+  mn: { kind: "scale", v: 1_000_000 },
+  m: { kind: "scale", v: 1_000_000 },
+  الاف: { kind: "scale", v: 1_000 },
+  الف: { kind: "scale", v: 1_000 },
+  thousand: { kind: "scale", v: 1_000 },
+  k: { kind: "scale", v: 1_000 },
+  ميه: { kind: "scale", v: 100 },
+  مايه: { kind: "scale", v: 100 },
+  مئه: { kind: "scale", v: 100 },
+  hundred: { kind: "scale", v: 100 },
+  واحد: { kind: "num", v: 1 },
+  واحده: { kind: "num", v: 1 },
+  one: { kind: "num", v: 1 },
+  اثنين: { kind: "num", v: 2 },
+  اثنان: { kind: "num", v: 2 },
+  اثنتين: { kind: "num", v: 2 },
+  two: { kind: "num", v: 2 },
+  ثلاث: { kind: "num", v: 3 },
+  ثلاثه: { kind: "num", v: 3 },
+  three: { kind: "num", v: 3 },
+  اربع: { kind: "num", v: 4 },
+  اربعه: { kind: "num", v: 4 },
+  four: { kind: "num", v: 4 },
+  خمس: { kind: "num", v: 5 },
+  خمسه: { kind: "num", v: 5 },
+  five: { kind: "num", v: 5 },
+  ست: { kind: "num", v: 6 },
+  سته: { kind: "num", v: 6 },
+  six: { kind: "num", v: 6 },
+  سبع: { kind: "num", v: 7 },
+  سبعه: { kind: "num", v: 7 },
+  seven: { kind: "num", v: 7 },
+  ثمان: { kind: "num", v: 8 },
+  ثماني: { kind: "num", v: 8 },
+  ثمانيه: { kind: "num", v: 8 },
+  eight: { kind: "num", v: 8 },
+  تسع: { kind: "num", v: 9 },
+  تسعه: { kind: "num", v: 9 },
+  nine: { kind: "num", v: 9 },
+  عشر: { kind: "num", v: 10 },
+  عشره: { kind: "num", v: 10 },
+  ten: { kind: "num", v: 10 },
+  eleven: { kind: "num", v: 11 },
+  twelve: { kind: "num", v: 12 },
+  thirteen: { kind: "num", v: 13 },
+  fourteen: { kind: "num", v: 14 },
+  fifteen: { kind: "num", v: 15 },
+  sixteen: { kind: "num", v: 16 },
+  seventeen: { kind: "num", v: 17 },
+  eighteen: { kind: "num", v: 18 },
+  nineteen: { kind: "num", v: 19 },
+  عشرين: { kind: "num", v: 20 },
+  twenty: { kind: "num", v: 20 },
+  ثلاثين: { kind: "num", v: 30 },
+  thirty: { kind: "num", v: 30 },
+  اربعين: { kind: "num", v: 40 },
+  forty: { kind: "num", v: 40 },
+  خمسين: { kind: "num", v: 50 },
+  fifty: { kind: "num", v: 50 },
+  ستين: { kind: "num", v: 60 },
+  sixty: { kind: "num", v: 60 },
+  سبعين: { kind: "num", v: 70 },
+  seventy: { kind: "num", v: 70 },
+  ثمانين: { kind: "num", v: 80 },
+  eighty: { kind: "num", v: 80 },
+  تسعين: { kind: "num", v: 90 },
+  ninety: { kind: "num", v: 90 },
+};
 
-  const thousands = n.match(/(\d+(?:\.\d+)?)\s*(k|الف)\b/);
-  if (amount == null && thousands) amount = Math.round(Number(thousands[1]) * 1_000);
+function extractBudget(
+  n: string,
+  intent: Intent | null,
+): { min: number; max: number | null } | null {
+  const cleaned = stripNonBudgetCounts(n);
+  const range = parseRange(cleaned);
+  if (range) return snapSpokenRange(range.low, range.high, intent);
+  const amount = parseAmount(cleaned);
+  if (amount == null) return null;
+  return snapSpokenBudget(amount, intent, isUnder(n) ? "under" : "point");
+}
 
-  const plain = n.match(/\b(\d{5,9})\b/);
-  if (amount == null && plain) amount = Number(plain[1]);
+function isUnder(n: string): boolean {
+  return /(\bunder\b|\bbelow\b|\bless than\b|\bup to\b|\bmax\b|اقل من|تحت|بحد اقصى|لا يتجاوز|لا يزيد)/.test(
+    n,
+  );
+}
 
-  if (amount == null || !Number.isFinite(amount) || amount <= 0) return null;
+function stripNonBudgetCounts(n: string): string {
+  return n
+    .replace(/\b\d+\s*[- ]?(?:beds?|br|bhk|bedrooms?)\b/g, " ")
+    .replace(/\b\d+\s*غرف\b/g, " ")
+    .replace(/غرفتين|غرفتان|غرفه واحده|استوديو/g, " ")
+    .replace(/\b\d[\d,]*\s*(?:sq\.?\s*ft|sqft)\b/g, " ");
+}
 
-  const under = /(under|below|less than|up to|max|اقل من|تحت|بحد اقصى)/.test(n);
-  const around = /(around|about|approx|roughly|حوالي|حول|تقريبا|نص)/.test(n);
-  if (under) return { min: 0, max: amount };
-  if (around || /مليون و ?نص|مليون و ?نصف/.test(n)) {
-    return { min: Math.round(amount * 0.9), max: Math.round(amount * 1.1) };
+function parseRange(n: string): { low: number; high: number } | null {
+  const fromTo = n.match(
+    /(?:من|بين|from|between)\s+(.+?)\s+(?:الى|الي|to|حتى|and|و)\s+(.+)/,
+  );
+  if (fromTo) {
+    const pair = pairAmounts(fromTo[1], fromTo[2]);
+    if (pair) return pair;
   }
-  return { min: Math.round(amount * 0.9), max: amount };
+  const andScale = n.match(
+    /(\d+(?:\.\d+)?|[a-z]+)\s+and\s+(\d+(?:\.\d+)?|[a-z]+)\s+(million|thousand|m|k|مليون|الف)\b/,
+  );
+  if (andScale) {
+    const pair = pairAmounts(`${andScale[1]} ${andScale[3]}`, `${andScale[2]} ${andScale[3]}`);
+    if (pair) return pair;
+  }
+  const hyphen = n.match(
+    /(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)(?:\s*(million|thousand|mn|مليون|الف|k|m))?(?=$|\s|[?.!,])/,
+  );
+  if (hyphen) {
+    const scale = suffixScale(hyphen[3]);
+    const low = Number(hyphen[1]) * (scale ?? 1);
+    const high = Number(hyphen[2]) * (scale ?? 1);
+    if ((!scale && (low < 10_000 || high < 10_000)) || !(high > low)) return null;
+    return { low, high };
+  }
+  const worded = n.match(
+    /(\d+(?:\.\d+)?|[a-z]+)\s+(?:to|-)\s+(\d+(?:\.\d+)?|[a-z]+)\s+(million|thousand|m|k)\b/,
+  );
+  if (worded) return pairAmounts(`${worded[1]} ${worded[3]}`, `${worded[2]} ${worded[3]}`);
+  return null;
+}
+
+function pairAmounts(left: string, right: string): { low: number; high: number } | null {
+  const low = parseAmount(left);
+  const high = parseAmount(right);
+  if (low == null || high == null || !(high > low)) return null;
+  if (low < 10_000 && high < 10_000) return null;
+  return { low, high };
+}
+
+function suffixScale(suffix: string | undefined): number | null {
+  if (!suffix) return null;
+  if (suffix === "k" || suffix === "الف" || suffix === "thousand") return 1_000;
+  if (suffix === "m" || suffix === "mn" || suffix === "million" || suffix === "مليون") return 1_000_000;
+  return null;
+}
+
+function parseAmount(n: string): number | null {
+  const tokens: MoneyTok[] = [];
+  for (const word of n.split(/\s+/)) {
+    const tok = tokenFor(word);
+    if (tok) tokens.push(tok);
+  }
+  if (tokens.length === 0) return null;
+  return evalTokens(tokens);
+}
+
+function tokenFor(word: string): MoneyTok | null {
+  const cleaned = word.replace(/^[^\w\u0600-\u06FF.]+|[^\w\u0600-\u06FF.]+$/g, "");
+  if (!cleaned || cleaned === "و") return null;
+  const direct = MONEY_WORDS[cleaned];
+  if (direct) return direct;
+  if (cleaned.startsWith("و")) {
+    const rest = MONEY_WORDS[cleaned.slice(1)];
+    if (rest) return rest;
+  }
+  const digit = cleaned.match(/^(\d+(?:\.\d+)?)(million|thousand|mn|مليون|الف|k|m)?$/);
+  if (!digit) return null;
+  const scale = suffixScale(digit[2]) ?? 1;
+  const value = Number(digit[1]) * scale;
+  if (!Number.isFinite(value)) return null;
+  return { kind: "num", v: value, scaled: scale !== 1 };
+}
+
+function evalTokens(tokens: MoneyTok[]): number | null {
+  let result = 0;
+  let current = 0;
+  let lastScale = 0;
+  let sawScale = false;
+  for (const tok of tokens) {
+    if (tok.kind === "num" && tok.scaled) {
+      result += tok.v;
+      current = 0;
+      sawScale = true;
+      lastScale = tok.v >= 1_000_000 ? 1_000_000 : 1_000;
+      continue;
+    }
+    if (tok.kind === "num") {
+      current = current === 0 ? tok.v : current + tok.v;
+      continue;
+    }
+    if (tok.kind === "frac") {
+      if (current === 0 && result > 0 && lastScale > 0) {
+        result += tok.v * lastScale;
+        sawScale = true;
+      } else {
+        current = current === 0 ? tok.v : current + tok.v;
+      }
+      continue;
+    }
+    if (tok.kind === "dual") {
+      if (tok.v >= 1000) {
+        result += tok.v;
+        current = 0;
+        sawScale = true;
+        lastScale = tok.v >= 1_000_000 ? 1_000_000 : 1_000;
+      } else {
+        current = current === 0 ? tok.v : current + tok.v;
+      }
+      continue;
+    }
+    const scale = tok.v;
+    current = (current === 0 ? 1 : current) * scale;
+    sawScale = true;
+    lastScale = scale;
+    if (scale >= 1000) {
+      result += current;
+      current = 0;
+    }
+  }
+  const total = result + current;
+  if (!Number.isFinite(total) || total <= 0) return null;
+  if (!sawScale && total < 10_000) return null;
+  return Math.round(total);
 }
 
 export function hasPropertySignal(text: string): boolean {

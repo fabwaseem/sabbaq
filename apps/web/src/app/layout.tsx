@@ -15,7 +15,7 @@ const arabic = IBM_Plex_Sans_Arabic({
 });
 
 export const metadata: Metadata = {
-  title: "Awwal — lead desk",
+  title: "Lead desk",
   description: "WhatsApp-first lead response for Dubai brokerages.",
 };
 

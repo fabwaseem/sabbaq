@@ -1,9 +1,9 @@
 import type { Qualification, QuestionId } from "./types";
 
 /**
- * At most six questions. Buyers are asked cash/mortgage; renters are asked
- * live/invest. Purpose on a purchase is captured if the lead says it, and is
- * not a seventh question.
+ * Buyers are asked cash or mortgage, then live or invest. Renters are asked
+ * live or invest instead of a mortgage. A field the lead already answered is
+ * skipped, so a buyer who already said "to live in" is not asked again.
  */
 export function nextQuestion(q: Qualification): QuestionId | null {
   if (!q.intent) return "intent";
@@ -12,7 +12,7 @@ export function nextQuestion(q: Qualification): QuestionId | null {
   if (q.bedrooms == null) return "bedrooms";
   if (!q.timeline) return "timeline";
   if (q.intent === "buy" && !q.financing) return "financing";
-  if (q.intent === "rent" && !q.purpose) return "purpose";
+  if (!q.purpose) return "purpose";
   return null;
 }
 
@@ -23,7 +23,7 @@ export function isQualified(q: Qualification): boolean {
 export function missingFields(q: Qualification): QuestionId[] {
   const fields: QuestionId[] = [];
   let cursor: Qualification = { ...q };
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     const next = nextQuestion(cursor);
     if (!next) break;
     fields.push(next);
@@ -112,25 +112,79 @@ export function applySelection(
   return { qualification, locked };
 }
 
+interface BudgetBand {
+  id: string;
+  min: number;
+  max: number | null;
+}
+
+const SALE_BANDS: BudgetBand[] = [
+  { id: "under_1m", min: 0, max: 1_000_000 },
+  { id: "1_2m", min: 1_000_000, max: 2_000_000 },
+  { id: "2_4m", min: 2_000_000, max: 4_000_000 },
+  { id: "4m_plus", min: 4_000_000, max: null },
+];
+
+const RENT_BANDS: BudgetBand[] = [
+  { id: "under_80k", min: 0, max: 80_000 },
+  { id: "80_120", min: 80_000, max: 120_000 },
+  { id: "120_180", min: 120_000, max: 180_000 },
+  { id: "180_plus", min: 180_000, max: null },
+];
+
+function bandsFor(amount: number, intent: Qualification["intent"]): BudgetBand[] {
+  if (intent === "rent") return RENT_BANDS;
+  if (intent === "buy") return SALE_BANDS;
+  return amount >= 250_000 ? SALE_BANDS : RENT_BANDS;
+}
+
 export function budgetFromId(
   id: string | undefined,
   intent: Qualification["intent"],
 ): { min: number; max: number | null } | null {
-  const sale: Record<string, { min: number; max: number | null }> = {
-    under_1m: { min: 0, max: 1_000_000 },
-    "1_2m": { min: 1_000_000, max: 2_000_000 },
-    "2_4m": { min: 2_000_000, max: 4_000_000 },
-    "4m_plus": { min: 4_000_000, max: null },
-  };
-  const rent: Record<string, { min: number; max: number | null }> = {
-    under_80k: { min: 0, max: 80_000 },
-    "80_120": { min: 80_000, max: 120_000 },
-    "120_180": { min: 120_000, max: 180_000 },
-    "180_plus": { min: 180_000, max: null },
-  };
-  const table = intent === "rent" ? rent : sale;
-  if (!id || !table[id]) return null;
-  return table[id];
+  const table = intent === "rent" ? RENT_BANDS : SALE_BANDS;
+  const band = table.find((item) => item.id === id);
+  if (!band) return null;
+  return { min: band.min, max: band.max };
+}
+
+/** Snap a spoken amount onto the same bands the tap options use. */
+export function snapSpokenBudget(
+  amount: number,
+  intent: Qualification["intent"],
+  mode: "point" | "under",
+): { min: number; max: number | null } {
+  const table = bandsFor(amount, intent);
+  if (mode === "under") {
+    const band = table.find((item) => item.max != null && amount <= item.max) ?? table[table.length - 1];
+    return { min: 0, max: band.max ?? amount };
+  }
+  for (let i = 0; i < table.length; i++) {
+    const band = table[i];
+    if (band.max == null || amount <= band.max) {
+      if (band.min === 0 && band.max != null && amount === band.max && table[i + 1]) {
+        return { min: table[i + 1].min, max: table[i + 1].max };
+      }
+      return { min: band.min, max: band.max };
+    }
+  }
+  const last = table[table.length - 1];
+  return { min: last.min, max: last.max };
+}
+
+export function snapSpokenRange(
+  low: number,
+  high: number,
+  intent: Qualification["intent"],
+): { min: number; max: number | null } {
+  const table = bandsFor(Math.max(low, high), intent);
+  const exact = table.find((band) => band.min === low && band.max === high);
+  if (exact) return { min: exact.min, max: exact.max };
+  const start = snapSpokenBudget(low, intent, "point");
+  const end = snapSpokenBudget(high, intent, "point");
+  const min = Math.min(start.min, end.min);
+  if (start.max == null || end.max == null) return { min, max: null };
+  return { min, max: Math.max(start.max, end.max) };
 }
 
 export function areaFromId(id: string | undefined) {

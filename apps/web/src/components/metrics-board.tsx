@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
-import { formatDuration, formatMoney } from "@/lib/utils";
+import { formatDuration, formatMoney, statusLabel } from "@/lib/utils";
 
 interface Metrics {
   before: {
@@ -87,9 +87,11 @@ export function MetricsBoard() {
           <Bar label="Before" detail={`${form.medianMinutes} min`} width={(form.medianMinutes / maxBar) * 100} color="#c0392b" />
           <h2 className="text-navy font-semibold border-b border-line pb-1 mt-4">Leads by status</h2>
           <ul className="mt-2 text-sm">
-            {Object.entries(data.after.byStatus).map(([status, count]) => (
+            {Object.entries(data.after.byStatus)
+              .sort(([a], [b]) => statusRank(a) - statusRank(b))
+              .map(([status, count]) => (
               <li key={status} className="flex justify-between border-b border-line py-1">
-                <span>{status}</span>
+                <span>{statusLabel(status)}</span>
                 <b>{count}</b>
               </li>
             ))}
@@ -131,6 +133,13 @@ export function MetricsBoard() {
       </div>
     </article>
   );
+}
+
+const STATUS_RANK = ["new", "qualifying", "qualified", "handed_off", "viewing_booked", "lost"];
+
+function statusRank(status: string): number {
+  const index = STATUS_RANK.indexOf(status);
+  return index === -1 ? STATUS_RANK.length : index;
 }
 
 function Kpi({ label, value, bad }: { label: string; value: string; bad?: boolean }) {
