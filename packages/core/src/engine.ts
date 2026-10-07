@@ -16,7 +16,7 @@ import {
 } from "./copy";
 import { embedLatin, isolateQuote } from "./bidi";
 import { answerFromListings, findMentioned, rankListings, sharedFact } from "./listings";
-import { extractFromText, extractionPatch, isLostIntent, isIdentityQuestion } from "./extract";
+import { extractFromText, extractionPatch, isApproximateBudget, isLostIntent, isIdentityQuestion } from "./extract";
 import { classifyGuardrail, type GuardrailKind } from "./guardrails";
 import { resolveReplyLanguage, shouldPersistLanguage } from "./conversation-language";
 import { assistantPaused, leadTurnReachesAssistant } from "./handoff-policy";
@@ -77,12 +77,23 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
   }
 
   const guard = classifyGuardrail(text, { selectionId: args.input.selectionId });
-  const patch = extractionPatch(extractFromText(text));
+  const extraction = extractFromText(text);
+  const patch = extractionPatch(extraction);
   if (guard === "negotiate") {
     patch.budgetMinAed = null;
     patch.budgetMaxAed = null;
   }
   state.qualification = applyPatch(state.qualification, patch, locked);
+  const budgetLocked = locked.includes("budgetMinAed") || locked.includes("budgetMaxAed");
+  if (
+    !budgetLocked &&
+    guard !== "negotiate" &&
+    isApproximateBudget(text) &&
+    (extraction.budgetMinAed != null || extraction.budgetMaxAed != null)
+  ) {
+    state.qualification.budgetMinAed = extraction.budgetMinAed;
+    state.qualification.budgetMaxAed = extraction.budgetMaxAed;
+  }
   applyListingHints(state, text, args.listings);
 
   if (args.input.selectionId?.startsWith("slot:")) {

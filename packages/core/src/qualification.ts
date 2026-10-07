@@ -148,12 +148,22 @@ export function budgetFromId(
   return { min: band.min, max: band.max };
 }
 
-/** Snap a spoken amount onto the same bands the tap options use. */
+/**
+ * Snap a spoken amount onto the same bands the tap options use.
+ * "around" keeps the band that surrounds X. A band that merely ends at X
+ * is widened by about 12% so "about 2 million" is not stored as a ceiling of 2 million.
+ */
 export function snapSpokenBudget(
   amount: number,
   intent: Qualification["intent"],
-  mode: "point" | "under",
+  mode: "point" | "under" | "around",
 ): { min: number; max: number | null } {
+  if (mode === "around") {
+    const band = snapSpokenBudget(amount, intent, "point");
+    const surrounds = band.min < amount && (band.max == null || band.max > amount);
+    if (surrounds) return band;
+    return { min: Math.round(amount * 0.875), max: Math.round(amount * 1.125) };
+  }
   const table = bandsFor(amount, intent);
   if (mode === "under") {
     const band = table.find((item) => item.max != null && amount <= item.max) ?? table[table.length - 1];
