@@ -1,21 +1,12 @@
 import type { AgentGender, Qualification } from "@awwal/core";
 
 export const REPLY_MAX_TOKENS = 300;
-export const EXTRACT_MAX_TOKENS = 400;
+export const EXTRACT_MAX_TOKENS = 160;
 
 export function extractPrompt(text: string): string {
   return [
-    "Extract only facts the lead stated about a property search.",
-    "intent: buy, rent, or null.",
-    "budgetMinAed and budgetMaxAed: numbers or null.",
-    "Single amount X: max=X, min=round(0.8*X).",
-    "about/around/حوالي/تقريبا X: min=round(0.9*X), max=round(1.1*X).",
-    "A stated range keeps both ends. Do not snap to coarse bands.",
-    "area: JVC, Dubai Marina, Downtown, Business Bay, Dubai Hills, or null.",
-    "bedrooms: number or null, 0 for studio.",
-    "timeline: this_month, 1_3_months, 3_6_months, browsing, or null.",
-    "financing: cash, mortgage, or null. purpose: live, invest, or null.",
-    "Use null when unsaid. Do not guess.",
+    "Extract only facts the lead stated. null if unsaid. Do not guess.",
+    "Budget AED: about/around/حوالي/تقريبا, or a rent or yearly \"my budget is X\", → min=round(0.9*X) max=round(1.1*X). Else max=X min=round(0.8*X). A range keeps both ends.",
     text,
   ].join("\n");
 }

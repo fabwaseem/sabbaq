@@ -16,6 +16,20 @@ export function embedLatin(value: string): string {
   return isolateLtr(value);
 }
 
+/**
+ * Listing refs, prices, and phone numbers inside Arabic model text.
+ * Template replies already isolate these. A rewrite often drops the marks.
+ */
+const MODEL_RUN = /[A-Z]{2,5}(?:-[A-Z0-9]+)+|AED\s*[\d,]+(?:\.\d+)?(?:\s?[mMkK])?|\+\d[\d\s()-]{6,}\d/g;
+
+export function isolateModelRuns(text: string): string {
+  if (!text || !/[\u0600-\u06FF]/.test(text)) return text;
+  return text.replace(MODEL_RUN, (match, offset, whole) => {
+    if (whole[offset - 1] === FSI) return match;
+    return isolateLtr(match);
+  });
+}
+
 /** A raw lead quote inside an otherwise LTR agent card. */
 export function isolateQuote(text: string): string {
   if (!/[\u0600-\u06FF]/.test(text)) return text;

@@ -224,6 +224,33 @@ const MONEY_WORDS: Record<string, MoneyTok> = {
   ninety: { kind: "num", v: 90 },
 };
 
+/**
+ * Hundreds after normalize (ة→ه, أ→ا, ئ→ي).
+ * Gulf: تلتمية، ربعمية، خمسمية، ستمية، سبعمية، تمنمية.
+ * MSA: ثلاثمئة / ثلاثمائة and the same pattern through 900.
+ */
+const HUNDREDS: Record<string, number> = {
+  تلتميه: 300,
+  ثلاثميه: 300,
+  ثلاثمايه: 300,
+  ربعميه: 400,
+  اربعميه: 400,
+  اربعمايه: 400,
+  خمسميه: 500,
+  خمسمايه: 500,
+  ستميه: 600,
+  ستمايه: 600,
+  سبعميه: 700,
+  سبعمايه: 700,
+  تمنميه: 800,
+  ثمانميه: 800,
+  ثمانمايه: 800,
+  تسعميه: 900,
+  تسعمايه: 900,
+  ميتان: 200,
+  مايتان: 200,
+};
+
 const APPROXIMATE = /(?:\babout\b|\baround\b|\bapprox(?:imately)?\b|\broughly\b|حوالي|تقريبا)/;
 
 /** "about 1.2 million" / حوالي / تقريبا names a point, not a ceiling. */
@@ -237,8 +264,28 @@ function extractBudget(n: string): { min: number; max: number | null } | null {
   if (range) return spokenRangeBudget(range.low, range.high);
   const amount = parseAmount(cleaned);
   if (amount == null) return null;
-  const mode = isUnder(n) ? "under" : APPROXIMATE.test(n) ? "around" : "point";
+  const mode = budgetMode(n);
   return spokenPointBudget(amount, mode);
+}
+
+/**
+ * A plain rent budget, or "my budget is X" said per year (بالسنة), is about X
+ * (±10%). "about/around/حوالي/تقريبا" is the same. Anything else, including
+ * "up to X", stays max X and min about 0.8X.
+ */
+function budgetMode(n: string): "point" | "under" | "around" {
+  if (isUnder(n)) return "under";
+  if (APPROXIMATE.test(n)) return "around";
+  if (isPlainBudget(n) && (extractIntent(n) === "rent" || isYearly(n))) return "around";
+  return "point";
+}
+
+function isPlainBudget(n: string): boolean {
+  return /(?:ميزانيتي|ميزانيه|\bmy budget\b|\bbudget is\b|\bbudget of\b)/.test(n);
+}
+
+function isYearly(n: string): boolean {
+  return /(?:سنويا|بالسنه|في السنه|\/(?:yr|year|annum)\b|\b(?:per|a)\s+(?:year|annum)\b)/.test(n);
 }
 
 function stripYearSuffix(n: string): string {
@@ -322,10 +369,10 @@ function parseAmount(n: string): number | null {
 function tokenFor(word: string): MoneyTok | null {
   const cleaned = word.replace(/^[^\w\u0600-\u06FF.]+|[^\w\u0600-\u06FF.]+$/g, "");
   if (!cleaned || cleaned === "و") return null;
-  const direct = MONEY_WORDS[cleaned];
+  const direct = lookupMoney(cleaned);
   if (direct) return direct;
   if (cleaned.startsWith("و")) {
-    const rest = MONEY_WORDS[cleaned.slice(1)];
+    const rest = lookupMoney(cleaned.slice(1));
     if (rest) return rest;
   }
   const digit = cleaned.match(/^(\d+(?:\.\d+)?)(million|thousand|mn|مليون|الف|k|m)?$/);
@@ -334,6 +381,14 @@ function tokenFor(word: string): MoneyTok | null {
   const value = Number(digit[1]) * scale;
   if (!Number.isFinite(value)) return null;
   return { kind: "num", v: value, scaled: scale !== 1 };
+}
+
+function lookupMoney(word: string): MoneyTok | null {
+  const direct = MONEY_WORDS[word];
+  if (direct) return direct;
+  const hundred = HUNDREDS[word];
+  if (hundred) return { kind: "num", v: hundred };
+  return null;
 }
 
 function evalTokens(tokens: MoneyTok[]): number | null {
