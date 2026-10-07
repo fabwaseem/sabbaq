@@ -1,0 +1,432 @@
+import {
+  agentCard,
+  agentFollowUp,
+  buildSummary,
+  guardrailReply,
+  identityAnswer,
+  lostReply,
+  matchesMessage,
+  noMatchMessage,
+  offTopicReply,
+  questionMessage,
+  slotPendingMessage,
+  viewingConfirmedMessage,
+  viewingDeclinedMessage,
+} from "./copy";
+import { answerFromListings, findMentioned, matchListings, sharedFact } from "./listings";
+import { extractFromText, extractionPatch, isLostIntent, isIdentityQuestion } from "./extract";
+import { classifyGuardrail, type GuardrailKind } from "./guardrails";
+import { resolveReplyLanguage, shouldPersistLanguage } from "./conversation-language";
+import { assistantPaused, leadTurnReachesAssistant } from "./handoff-policy";
+import { detectLanguage } from "./language";
+import { applyPatch, applySelection, isQualified, nextQuestion } from "./qualification";
+import { pickAgent } from "./routing";
+import { slotById } from "./slots";
+import type {
+  DeskState,
+  HandoffReason,
+  Listing,
+  Outbound,
+  Qualification,
+  RouteAgent,
+  TurnInput,
+  TurnResult,
+} from "./types";
+
+export interface TurnArgs {
+  state: DeskState;
+  input: TurnInput;
+  listings: Listing[];
+  agents: RouteAgent[];
+  rrCursor: number;
+  brokerageName: string;
+  leadPhone: string;
+}
+
+export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: number } {
+  let rrCursor = args.rrCursor;
+  const state: DeskState = clone(args.state);
+  const lead: Outbound[] = [];
+  const agent: Outbound[] = [];
+  const events: string[] = [];
+  const qualificationBefore = clone(state.qualification);
+  const text = args.input.text ?? "";
+
+  const detected = args.input.selectionId ? null : detectLanguage(text);
+  const resolved = resolveReplyLanguage({
+    established: state.language,
+    detected,
+    text: args.input.selectionId ? "" : text,
+  });
+  if (
+    !args.input.selectionId &&
+    (resolved === "en" || resolved === "ar") &&
+    shouldPersistLanguage(state.language, resolved)
+  ) {
+    state.language = resolved;
+    events.push(`language:${resolved}`);
+  }
+
+  let locked: Array<keyof Qualification> = [];
+  if (args.input.selectionId) {
+    const applied = applySelection(state.qualification, args.input.selectionId);
+    state.qualification = applied.qualification;
+    locked = applied.locked;
+  }
+
+  const guard = classifyGuardrail(text, { selectionId: args.input.selectionId });
+  const patch = extractionPatch(extractFromText(text));
+  if (guard === "negotiate") {
+    patch.budgetMinAed = null;
+    patch.budgetMaxAed = null;
+  }
+  state.qualification = applyPatch(state.qualification, patch, locked);
+  applyListingHints(state, text, args.listings);
+
+  if (args.input.selectionId?.startsWith("slot:")) {
+    const slotted = takeSlot(state, args, lead, agent, events);
+    if (slotted) {
+      rrCursor = slotted.rrCursor;
+      return done(state, lead, agent, events, rrCursor);
+    }
+  }
+
+  if (isLostIntent(text) && !args.input.selectionId) {
+    state.status = "lost";
+    state.pendingQuestion = null;
+    lead.push(lostReply(state.language, args.brokerageName));
+    if (state.handoffSent) {
+      agent.push(agentFollowUp(`Lead ${args.leadPhone} said they are not interested.`));
+    }
+    events.push("lost");
+    return done(state, lead, agent, events, rrCursor);
+  }
+
+  if (guard === "off_topic") {
+    state.qualification = qualificationBefore;
+    const redirect = offTopicReply(state.language, args.brokerageName);
+    if (state.pendingQuestion && state.status === "qualifying") {
+      const again = questionMessage(
+        state.pendingQuestion,
+        state.language,
+        state.qualification,
+        args.brokerageName,
+        false,
+      );
+      lead.push({
+        text: `${redirect.text}\n\n${again.text}`,
+        interactive: again.interactive,
+      });
+    } else {
+      lead.push(redirect);
+    }
+    events.push("off_topic");
+    return done(state, lead, agent, events, rrCursor);
+  }
+
+  if (isGuardrailHandoff(guard)) {
+    const assigned = assignAgent(state, args, rrCursor);
+    rrCursor = assigned.rrCursor;
+    const reason = guard as HandoffReason;
+    const agentName = state.agentName ?? "a RERA-registered agent";
+    state.handoffReason = reason;
+    state.status = "handed_off";
+    state.pendingQuestion = null;
+    const reply = guardrailReply(
+      reason as Exclude<HandoffReason, "qualified" | "unanswered" | "no_match">,
+      state.language,
+      agentName,
+    );
+    lead.push({ text: withIntro(state, args.brokerageName, reply) });
+    state.greeted = true;
+    pushHandoff(state, args, agent, events, reason, text);
+    return done(state, lead, agent, events, rrCursor);
+  }
+
+  if (isIdentityQuestion(text) && !args.input.selectionId) {
+    const next = nextQuestion(state.qualification);
+    const extra = next
+      ? questionMessage(next, state.language, state.qualification, args.brokerageName, false)
+      : null;
+    lead.push({
+      text: [identityAnswer(state.language, args.brokerageName), extra?.text]
+        .filter(Boolean)
+        .join("\n\n"),
+      interactive: extra?.interactive,
+    });
+    state.greeted = true;
+    state.pendingQuestion = next;
+    if (state.status === "new") state.status = "qualifying";
+    events.push("identity");
+    return done(state, lead, agent, events, rrCursor);
+  }
+
+  if (assistantPaused(state.handoffSent) && !leadTurnReachesAssistant(state.handoffSent, args.input.selectionId)) {
+    const agentName = state.agentName ?? "Your agent";
+    lead.push({
+      text:
+        state.language === "ar"
+          ? `طلبك عند ${agentName}. أي شي عن السعر أو تأكيد المعاينة يرجعله.`
+          : `${agentName} already has this. Anything on price or confirming the viewing goes to them.`,
+    });
+    agent.push(agentFollowUp(`Lead ${args.leadPhone} wrote: ${text}`));
+    return done(state, lead, agent, events, rrCursor);
+  }
+
+  const pendingBefore = args.state.pendingQuestion;
+  const upcoming = nextQuestion(state.qualification);
+  if (pendingBefore && upcoming === pendingBefore && !args.input.selectionId) {
+    state.deflections += 1;
+  } else {
+    state.deflections = 0;
+  }
+
+  if (state.deflections >= 3) {
+    const assigned = assignAgent(state, args, rrCursor);
+    rrCursor = assigned.rrCursor;
+    state.handoffReason = "unanswered";
+    state.status = "handed_off";
+    state.pendingQuestion = null;
+    const agentName = state.agentName ?? "an agent";
+    const textOut =
+      state.language === "ar"
+        ? `عشان ما نطوّل عليك، حوّلت اللي وصلني إلى ${agentName}.`
+        : `So we don't keep you going in circles, I've handed what I have to ${agentName}.`;
+    lead.push({ text: withIntro(state, args.brokerageName, textOut) });
+    state.greeted = true;
+    pushHandoff(state, args, agent, events, "unanswered", text);
+    return done(state, lead, agent, events, rrCursor);
+  }
+
+  if (upcoming) {
+    const fact = answerFromListings(text, args.listings, state.language) ?? undefined;
+    lead.push(
+      questionMessage(
+        upcoming,
+        state.language,
+        state.qualification,
+        args.brokerageName,
+        !state.greeted,
+        fact,
+      ),
+    );
+    state.greeted = true;
+    state.pendingQuestion = upcoming;
+    state.status = state.status === "new" ? "qualifying" : state.status;
+    if (state.status === "handed_off") state.status = "qualifying";
+    events.push(`ask:${upcoming}`);
+    return done(state, lead, agent, events, rrCursor);
+  }
+
+  const matches = matchListings(state.qualification, args.listings, 3);
+  state.offeredListingRefs = matches.map((listing) => listing.ref);
+  const assigned = assignAgent(state, args, rrCursor);
+  rrCursor = assigned.rrCursor;
+  const agentName = state.agentName ?? "an agent";
+  state.pendingQuestion = null;
+  state.handoffReason = matches.length ? "qualified" : "no_match";
+  state.status = "handed_off";
+  if (matches.length) {
+    lead.push(
+      matchesMessage(state.language, matches, agentName, args.brokerageName, !state.greeted),
+    );
+    state.slotsOffered = true;
+    events.push("listings");
+  } else {
+    lead.push(noMatchMessage(state.language, agentName, args.brokerageName));
+    events.push("no_match");
+  }
+  state.greeted = true;
+  events.push("qualified");
+  pushHandoff(state, args, agent, events, state.handoffReason, summaryNote(args.input, text));
+  return done(state, lead, agent, events, rrCursor);
+}
+
+export function handleAgentAction(args: {
+  state: DeskState;
+  action: "ack" | "confirm" | "decline";
+  agentName: string;
+}): { state: DeskState; lead: Outbound[]; error?: string } {
+  const state: DeskState = clone(args.state);
+  if (args.action === "ack") {
+    state.agentAcknowledged = true;
+    return { state, lead: [] };
+  }
+  if (args.action === "confirm") {
+    if (!state.viewing) {
+      return { state, lead: [], error: "The lead has not picked a slot yet." };
+    }
+    if (state.viewing.status === "declined") {
+      return { state, lead: [], error: "This slot was declined." };
+    }
+    state.viewing = { ...state.viewing, status: "confirmed" };
+    state.status = "viewing_booked";
+    state.agentAcknowledged = true;
+    const label = state.language === "ar" ? state.viewing.labelAr : state.viewing.labelEn;
+    return {
+      state,
+      lead: [viewingConfirmedMessage(state.language, label, args.agentName)],
+    };
+  }
+  if (!state.viewing || state.viewing.status === "confirmed") {
+    return { state, lead: [], error: "There is no open slot to decline." };
+  }
+  state.viewing = { ...state.viewing, status: "declined" };
+  state.agentAcknowledged = true;
+  return { state, lead: [viewingDeclinedMessage(state.language, args.agentName)] };
+}
+
+function takeSlot(
+  state: DeskState,
+  args: TurnArgs,
+  lead: Outbound[],
+  agent: Outbound[],
+  events: string[],
+): { rrCursor: number } | null {
+  const slot = slotById(args.input.selectionId ?? "");
+  if (!slot) return null;
+  if (state.viewing?.status === "confirmed") {
+    lead.push(
+      viewingConfirmedMessage(
+        state.language,
+        state.language === "ar" ? state.viewing.labelAr : state.viewing.labelEn,
+        state.agentName ?? "the agent",
+      ),
+    );
+    return { rrCursor: args.rrCursor };
+  }
+  state.viewing = {
+    slotId: slot.id,
+    labelEn: slot.labelEn,
+    labelAr: slot.labelAr,
+    status: "pending",
+  };
+  const assigned = assignAgent(state, args, args.rrCursor);
+  const agentName = state.agentName ?? "the agent";
+  const label = state.language === "ar" ? slot.labelAr : slot.labelEn;
+  lead.push(slotPendingMessage(state.language, label, agentName));
+  state.slotsOffered = true;
+  if (!state.handoffSent) {
+    state.status = isQualified(state.qualification) ? "handed_off" : state.status;
+    state.handoffReason = state.handoffReason ?? "qualified";
+  }
+  pushHandoff(
+    state,
+    args,
+    agent,
+    events,
+    state.handoffReason ?? "qualified",
+    `Viewing requested: ${slot.labelEn}`,
+  );
+  events.push("viewing_requested");
+  return { rrCursor: assigned.rrCursor };
+}
+
+function assignAgent(
+  state: DeskState,
+  args: TurnArgs,
+  rrCursor: number,
+): { rrCursor: number } {
+  if (state.agentId) {
+    const existing = args.agents.find((agent) => agent.id === state.agentId && agent.active);
+    if (existing) {
+      state.agentName = existing.name;
+      return { rrCursor };
+    }
+  }
+  const decision = pickAgent({
+    agents: args.agents,
+    area: state.qualification.area,
+    language: state.language,
+    cursor: rrCursor,
+  });
+  if (decision.agent) {
+    state.agentId = decision.agent.id;
+    state.agentName = decision.agent.name;
+    state.routeReason = decision.reason;
+  }
+  return { rrCursor: decision.nextCursor };
+}
+
+function pushHandoff(
+  state: DeskState,
+  args: TurnArgs,
+  agent: Outbound[],
+  events: string[],
+  reason: HandoffReason,
+  note: string,
+) {
+  const matches = matchListings(state.qualification, args.listings, 3);
+  const summary = buildSummary(
+    state.qualification,
+    [note, args.input.voice ? "Understood from a voice note." : ""].filter(Boolean).join(" "),
+  );
+  if (!state.handoffSent) {
+    agent.push(
+      agentCard({
+        brokerageName: args.brokerageName,
+        leadPhone: args.leadPhone,
+        language: state.language,
+        qualification: state.qualification,
+        summary,
+        listings: matches,
+        viewingLabel: state.viewing?.labelEn ?? null,
+        reason,
+      }),
+    );
+    state.handoffSent = true;
+    events.push(`handoff:${reason}`);
+    return;
+  }
+  agent.push(
+    agentFollowUp(
+      `Update — ${args.leadPhone}\n${summary}\n${state.viewing ? `Slot: ${state.viewing.labelEn} (${state.viewing.status})` : "No slot yet."}`,
+    ),
+  );
+}
+
+function applyListingHints(state: DeskState, text: string, listings: Listing[]) {
+  const mentioned = findMentioned(text, listings);
+  const area = sharedFact(mentioned, (listing) => listing.community);
+  if (area && !state.qualification.area) state.qualification.area = area;
+  const beds = sharedFact(mentioned, (listing) => listing.bedrooms);
+  if (beds != null && state.qualification.bedrooms == null) state.qualification.bedrooms = beds;
+}
+
+function withIntro(state: DeskState, brokerageName: string, text: string): string {
+  if (state.greeted) return text;
+  const intro =
+    state.language === "ar"
+      ? `أنا المساعد في ${brokerageName}.`
+      : `I'm the assistant for ${brokerageName}.`;
+  return `${intro}\n\n${text}`;
+}
+
+function summaryNote(input: TurnInput, text: string): string {
+  if (input.voice) return `Voice note: ${text}`;
+  return text.slice(0, 180);
+}
+
+function isGuardrailHandoff(guard: GuardrailKind): boolean {
+  return (
+    guard === "negotiate" ||
+    guard === "legal" ||
+    guard === "mortgage_advice" ||
+    guard === "human" ||
+    guard === "viewing_confirm"
+  );
+}
+
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function done(
+  state: DeskState,
+  lead: Outbound[],
+  agent: Outbound[],
+  events: string[],
+  rrCursor: number,
+): { result: TurnResult; rrCursor: number } {
+  return { result: { state, lead, agent, events }, rrCursor };
+}

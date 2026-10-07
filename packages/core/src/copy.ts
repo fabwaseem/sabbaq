@@ -1,0 +1,441 @@
+import { formatBudgetRange, formatPriceShort } from "./money";
+import { VIEWING_SLOTS } from "./slots";
+import type {
+  HandoffReason,
+  Interactive,
+  Language,
+  Listing,
+  Outbound,
+  Qualification,
+  QuestionId,
+} from "./types";
+import { formatListingLine } from "./listings";
+import { fabricatedLinkIssues } from "./reply-guards";
+
+export function clampTitle(title: string, max: number): string {
+  const chars = Array.from(title);
+  if (chars.length <= max) return title;
+  return `${chars.slice(0, max - 1).join("")}…`;
+}
+
+export function questionMessage(
+  id: QuestionId,
+  language: Language,
+  q: Qualification,
+  brokerageName: string,
+  includeIntro: boolean,
+  preface?: string,
+): Outbound {
+  const intro = includeIntro ? identityLine(language, brokerageName) : "";
+  const prompt = questionPrompt(id, language, q);
+  const text = [intro, preface, prompt].filter(Boolean).join("\n\n");
+  return { text, interactive: questionInteractive(id, language, q) };
+}
+
+export function identityLine(language: Language, brokerageName: string): string {
+  if (language === "ar") {
+    return `أهلاً، أنا المساعد في ${brokerageName}. أساعد في الاستفسارات عن عقارات المكتب وحجز المعاينات. السعر والموعد يؤكدهما وكيل مرخّص من ريرا.`;
+  }
+  return `Hello, I'm the assistant for ${brokerageName}. I help with this brokerage's listings and with booking viewings. A RERA-registered agent confirms the price and the appointment.`;
+}
+
+export function identityAnswer(language: Language, brokerageName: string): string {
+  if (language === "ar") {
+    return `أنا المساعد في ${brokerageName}، ولست وكيلاً. أقدر أحدد احتياجك وأحوّلك لوكيل مرخّص متى ما تبي.`;
+  }
+  return `I'm the assistant for ${brokerageName}, not an agent. I can qualify what you need and hand you to a RERA-registered agent whenever you want.`;
+}
+
+function questionPrompt(id: QuestionId, language: Language, q: Qualification): string {
+  const ar = language === "ar";
+  switch (id) {
+    case "intent":
+      return ar ? "هل تبحث عن شراء أم إيجار؟" : "Are you looking to buy or rent?";
+    case "budget":
+      return q.intent === "rent"
+        ? ar
+          ? "كم ميزانية الإيجار السنوية تقريباً؟"
+          : "What is your yearly rent budget, roughly?"
+        : ar
+          ? "كم ميزانية الشراء تقريباً؟"
+          : "What is your purchase budget, roughly?";
+    case "area":
+      return ar ? "أي منطقة تفضّل؟" : "Which area do you prefer?";
+    case "bedrooms":
+      return ar ? "كم غرفة نوم تحتاج؟" : "How many bedrooms do you need?";
+    case "timeline":
+      return ar ? "متى تبي تنتقل أو تشتري؟" : "When do you want to move or buy?";
+    case "financing":
+      return ar ? "الدفع كاش أم تمويل عقاري؟" : "Will you pay cash, or with a mortgage?";
+    case "purpose":
+      return ar ? "للسكن أم للاستثمار؟" : "Is this to live in, or an investment?";
+  }
+}
+
+function questionInteractive(
+  id: QuestionId,
+  language: Language,
+  q: Qualification,
+): Interactive | undefined {
+  const ar = language === "ar";
+  if (id === "intent") {
+    return {
+      kind: "buttons",
+      buttons: [
+        { id: "intent:buy", title: ar ? "شراء" : "Buy" },
+        { id: "intent:rent", title: ar ? "إيجار" : "Rent" },
+      ],
+    };
+  }
+  if (id === "financing") {
+    return {
+      kind: "buttons",
+      buttons: [
+        { id: "finance:cash", title: ar ? "كاش" : "Cash" },
+        { id: "finance:mortgage", title: ar ? "تمويل" : "Mortgage" },
+      ],
+    };
+  }
+  if (id === "purpose") {
+    return {
+      kind: "buttons",
+      buttons: [
+        { id: "purpose:live", title: ar ? "للسكن" : "To live in" },
+        { id: "purpose:invest", title: ar ? "استثمار" : "Investment" },
+      ],
+    };
+  }
+  if (id === "budget") {
+    const sale = q.intent !== "rent";
+    const rows = sale
+      ? [
+          { id: "budget:under_1m", title: ar ? "أقل من ١ مليون" : "Under AED 1m" },
+          { id: "budget:1_2m", title: ar ? "١–٢ مليون" : "AED 1–2m" },
+          { id: "budget:2_4m", title: ar ? "٢–٤ مليون" : "AED 2–4m" },
+          { id: "budget:4m_plus", title: ar ? "أكثر من ٤ مليون" : "AED 4m+" },
+        ]
+      : [
+          { id: "budget:under_80k", title: ar ? "أقل من ٨٠ ألف" : "Under AED 80k" },
+          { id: "budget:80_120", title: ar ? "٨٠–١٢٠ ألف" : "AED 80–120k" },
+          { id: "budget:120_180", title: ar ? "١٢٠–١٨٠ ألف" : "AED 120–180k" },
+          { id: "budget:180_plus", title: ar ? "أكثر من ١٨٠ ألف" : "AED 180k+" },
+        ];
+    return {
+      kind: "list",
+      button: clampTitle(ar ? "الميزانية" : "Budget", 20),
+      sections: [{ title: ar ? "الميزانية" : "Budget", rows }],
+    };
+  }
+  if (id === "area") {
+    return {
+      kind: "list",
+      button: clampTitle(ar ? "المنطقة" : "Area", 20),
+      sections: [
+        {
+          title: ar ? "المنطقة" : "Area",
+          rows: [
+            { id: "area:jvc", title: "JVC" },
+            { id: "area:marina", title: ar ? "دبي مارينا" : "Dubai Marina" },
+            { id: "area:downtown", title: ar ? "وسط المدينة" : "Downtown" },
+            { id: "area:business_bay", title: ar ? "الخليج التجاري" : "Business Bay" },
+            { id: "area:dubai_hills", title: ar ? "دبي هيلز" : "Dubai Hills" },
+          ],
+        },
+      ],
+    };
+  }
+  if (id === "bedrooms") {
+    return {
+      kind: "list",
+      button: clampTitle(ar ? "الغرف" : "Bedrooms", 20),
+      sections: [
+        {
+          title: ar ? "غرف النوم" : "Bedrooms",
+          rows: [
+            { id: "beds:0", title: ar ? "استوديو" : "Studio" },
+            { id: "beds:1", title: ar ? "غرفة" : "1 bedroom" },
+            { id: "beds:2", title: ar ? "غرفتين" : "2 bedrooms" },
+            { id: "beds:3", title: ar ? "٣ غرف" : "3 bedrooms" },
+            { id: "beds:4", title: ar ? "٤ غرف +" : "4 bedrooms +" },
+          ],
+        },
+      ],
+    };
+  }
+  if (id === "timeline") {
+    return {
+      kind: "list",
+      button: clampTitle(ar ? "الوقت" : "Timeline", 20),
+      sections: [
+        {
+          title: ar ? "الوقت" : "Timeline",
+          rows: [
+            { id: "timeline:month", title: ar ? "هذا الشهر" : "This month" },
+            { id: "timeline:1_3", title: ar ? "١–٣ أشهر" : "1–3 months" },
+            { id: "timeline:3_6", title: ar ? "٣–٦ أشهر" : "3–6 months" },
+            { id: "timeline:browsing", title: ar ? "أطّلع فقط" : "Just looking" },
+          ],
+        },
+      ],
+    };
+  }
+  return undefined;
+}
+
+export function offTopicReply(language: Language, brokerageName: string): Outbound {
+  return {
+    text:
+      language === "ar"
+        ? `أساعد فقط في استفسارات العقارات لدى ${brokerageName}: الشراء والإيجار والمعاينات. كيف أقدر أساعدك في عقار؟`
+        : `I can only help with property enquiries for ${brokerageName}: buying, renting, and viewings. What listing can I help with?`,
+  };
+}
+
+export function guardrailReply(
+  reason: Exclude<HandoffReason, "qualified" | "unanswered" | "no_match">,
+  language: Language,
+  agentName: string,
+): string {
+  const ar = language === "ar";
+  switch (reason) {
+    case "negotiate":
+      return ar
+        ? `ما أقدر أتفاوض على السعر أو أعرض خصماً. حوّلت طلبك الآن إلى ${agentName}، وهو وكيل مرخّص، ليتابعه معك.`
+        : `I can't negotiate the price or offer a discount. I've handed this straight to ${agentName}, a RERA-registered agent.`;
+    case "legal":
+      return ar
+        ? `ما أقدر أقدّم مشورة قانونية. حوّلت المحادثة إلى ${agentName}.`
+        : `I can't give legal advice. I've handed this to ${agentName}.`;
+    case "mortgage_advice":
+      return ar
+        ? `نصيحة التمويل العقاري يعطيها الوكيل المرخّص، مو أنا. حوّلتك الآن إلى ${agentName}.`
+        : `Mortgage advice has to come from a licensed agent, not from me. I've handed you to ${agentName}.`;
+    case "human":
+      return ar
+        ? `حاضر. حوّلتك الآن إلى ${agentName}.`
+        : `Of course. I've handed you to ${agentName} now.`;
+    case "viewing_confirm":
+      return ar
+        ? `ما أقدر أؤكد المعاينة بنفسي. ${agentName} وكيل مرخّص، وهو اللي يؤكد الموعد.`
+        : `I can't confirm a viewing myself. ${agentName}, a RERA-registered agent, has to confirm the slot.`;
+  }
+}
+
+export function matchesMessage(
+  language: Language,
+  listings: Listing[],
+  agentName: string,
+  brokerageName: string,
+  includeIntro: boolean,
+): Outbound {
+  const ar = language === "ar";
+  const lines = listings.map((listing) => formatListingLine(listing, language));
+  const body = ar
+    ? `هذه أقرب العقارات من قائمة ${brokerageName}:\n${lines.join("\n")}\n\nما أقدر أؤكد المعاينة بنفسي. اختر وقتاً و${agentName} يؤكده.`
+    : `These are the closest matches from ${brokerageName}'s list:\n${lines.join("\n")}\n\nI can't confirm a viewing myself. Pick a time and ${agentName} will confirm it.`;
+  const intro = includeIntro ? identityLine(language, brokerageName) : "";
+  return {
+    text: [intro, body].filter(Boolean).join("\n\n"),
+    interactive: {
+      kind: "buttons",
+      buttons: VIEWING_SLOTS.map((slot) => ({
+        id: slot.id,
+        title: clampTitle(ar ? slot.titleAr : slot.titleEn, 20),
+      })),
+    },
+  };
+}
+
+export function noMatchMessage(
+  language: Language,
+  agentName: string,
+  brokerageName: string,
+): Outbound {
+  return {
+    text:
+      language === "ar"
+        ? `ما لقيت عقاراً مطابقاً في قائمة ${brokerageName}. حوّلت التفاصيل إلى ${agentName} ليراجع الخيارات معك.`
+        : `Nothing on ${brokerageName}'s list matches those filters. I've handed the details to ${agentName} to look further with you.`,
+  };
+}
+
+export function slotPendingMessage(
+  language: Language,
+  slotLabel: string,
+  agentName: string,
+): Outbound {
+  return {
+    text:
+      language === "ar"
+        ? `سجّلت رغبتك في المعاينة ${slotLabel}. الموعد يبقى غير مؤكد إلى أن يوافق ${agentName}.`
+        : `I've noted ${slotLabel} for a viewing. It stays unconfirmed until ${agentName} accepts it.`,
+  };
+}
+
+export function viewingConfirmedMessage(
+  language: Language,
+  slotLabel: string,
+  agentName: string,
+): Outbound {
+  return {
+    text:
+      language === "ar"
+        ? `تم تأكيد المعاينة ${slotLabel} مع ${agentName}.`
+        : `Your viewing is confirmed for ${slotLabel} with ${agentName}.`,
+  };
+}
+
+export function viewingDeclinedMessage(language: Language, agentName: string): Outbound {
+  return {
+    text:
+      language === "ar"
+        ? `${agentName} ما قدر يؤكد هذا الموعد، وبيتواصل معك بوقت ثاني.`
+        : `${agentName} can't make that slot and will propose another time.`,
+  };
+}
+
+export function lostReply(language: Language, brokerageName: string): Outbound {
+  return {
+    text:
+      language === "ar"
+        ? `تمام، أوقفت المتابعة. إذا حبيت ترجع لاستفسار عقاري عند ${brokerageName}، راسلنا بأي وقت.`
+        : `Understood, I'll stop here. Message ${brokerageName} any time if a listing comes up again.`,
+  };
+}
+
+export function agentCard(input: {
+  brokerageName: string;
+  leadPhone: string;
+  language: Language;
+  qualification: Qualification;
+  summary: string;
+  listings: Listing[];
+  viewingLabel: string | null;
+  reason: HandoffReason;
+}): Outbound {
+  const q = input.qualification;
+  const fields = [
+    q.intent === "buy" ? "Buy" : q.intent === "rent" ? "Rent" : "Intent unknown",
+    q.budgetMinAed != null || q.budgetMaxAed != null
+      ? formatBudgetRange(q.budgetMinAed, q.budgetMaxAed)
+      : null,
+    q.area,
+    q.bedrooms === 0 ? "Studio" : q.bedrooms != null ? `${q.bedrooms} beds` : null,
+    q.timeline ? labelTimeline(q.timeline) : null,
+    q.financing === "cash" ? "Cash" : q.financing === "mortgage" ? "Mortgage" : null,
+    q.purpose === "live" ? "Live" : q.purpose === "invest" ? "Invest" : null,
+    `lang ${input.language}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const matchLines = input.listings.length
+    ? input.listings
+        .map((listing) => `• ${listing.ref} ${listing.building} — ${formatPriceShort(listing.priceAed)}`)
+        .join("\n")
+    : "• No listing match in the seed list";
+  const viewing = input.viewingLabel
+    ? `Viewing requested: ${input.viewingLabel} (not confirmed)`
+    : "Viewing: not requested";
+  const text = [
+    `New lead — ${input.brokerageName}`,
+    `From: ${input.leadPhone}`,
+    `Reason: ${input.reason}`,
+    fields,
+    `Summary: ${input.summary}`,
+    "Matches:",
+    matchLines,
+    viewing,
+  ].join("\n");
+  const buttons = [{ id: "agent:ack", title: "Acknowledge" }];
+  if (input.viewingLabel) {
+    buttons.push(
+      { id: "agent:confirm", title: "Confirm viewing" },
+      { id: "agent:decline", title: "Decline slot" },
+    );
+  }
+  return { text, interactive: { kind: "buttons", buttons } };
+}
+
+export function agentFollowUp(text: string): Outbound {
+  return {
+    text,
+    interactive: {
+      kind: "buttons",
+      buttons: [
+        { id: "agent:ack", title: "Acknowledge" },
+        { id: "agent:confirm", title: "Confirm viewing" },
+        { id: "agent:decline", title: "Decline slot" },
+      ],
+    },
+  };
+}
+
+export function managerAlert(input: {
+  brokerageName: string;
+  agentName: string;
+  leadPhone: string;
+  waitedMinutes: number;
+  summary: string;
+}): Outbound {
+  return {
+    text: [
+      `SLA alert — ${input.brokerageName}`,
+      `${input.agentName} has not picked up ${input.leadPhone} for ${input.waitedMinutes} min.`,
+      input.summary,
+      "Open the desk inbox to take it.",
+    ].join("\n"),
+  };
+}
+
+export function buildSummary(q: Qualification, note: string): string {
+  const bits = [
+    q.intent === "buy" ? "Wants to buy" : q.intent === "rent" ? "Wants to rent" : "Intent not stated",
+    q.area ? `in ${q.area}` : null,
+    q.bedrooms === 0 ? "studio" : q.bedrooms != null ? `${q.bedrooms} bed` : null,
+    q.budgetMaxAed != null ? `budget ${formatBudgetRange(q.budgetMinAed, q.budgetMaxAed)}` : null,
+    q.timeline ? labelTimeline(q.timeline) : null,
+    q.financing,
+    q.purpose === "live" ? "to live in" : q.purpose === "invest" ? "as an investment" : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return note ? `${bits}. ${note}` : `${bits}.`;
+}
+
+function labelTimeline(timeline: NonNullable<Qualification["timeline"]>): string {
+  switch (timeline) {
+    case "this_month":
+      return "this month";
+    case "1_3_months":
+      return "1–3 months";
+    case "3_6_months":
+      return "3–6 months";
+    case "browsing":
+      return "just looking";
+  }
+}
+
+const CONFIRM_LANGUAGE = /تم تأكيد|viewing is confirmed|i('ve| have) confirmed the viewing/i;
+
+export function replyIsSafe(
+  text: string,
+  ctx: { allowedAmounts: number[]; viewingConfirmed: boolean },
+): boolean {
+  if (fabricatedLinkIssues(text).length > 0) return false;
+  if (!ctx.viewingConfirmed && CONFIRM_LANGUAGE.test(text)) return false;
+  const amounts = amountsInText(text);
+  return amounts.every((amount) =>
+    ctx.allowedAmounts.some((allowed) => Math.abs(allowed - amount) / allowed < 0.02 || allowed === amount),
+  );
+}
+
+function amountsInText(text: string): number[] {
+  const found: number[] = [];
+  const millions = text.matchAll(/(\d+(?:\.\d+)?)\s*m\b/gi);
+  for (const match of millions) found.push(Math.round(Number(match[1]) * 1_000_000));
+  const grouped = text.matchAll(/\b(\d{1,3}(?:,\d{3})+)\b/g);
+  for (const match of grouped) found.push(Number(match[1].replace(/,/g, "")));
+  const plain = text.matchAll(/\b(\d{5,9})\b/g);
+  for (const match of plain) found.push(Number(match[1]));
+  return found;
+}

@@ -1,0 +1,19 @@
+import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
+import { DeskService } from "./desk.service";
+
+@Injectable()
+export class SlaScheduler implements OnModuleInit, OnModuleDestroy {
+  private timer: NodeJS.Timeout | null = null;
+
+  constructor(private readonly desk: DeskService) {}
+
+  onModuleInit() {
+    this.timer = setInterval(() => {
+      void this.desk.runSlaCheck().catch(() => undefined);
+    }, 5_000);
+  }
+
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+}

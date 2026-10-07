@@ -1,0 +1,56 @@
+import { hasPropertySignal, isGreeting, isIdentityQuestion } from "./extract";
+import { normalize, wordCount } from "./language";
+
+export type GuardrailKind =
+  | "ok"
+  | "off_topic"
+  | "negotiate"
+  | "legal"
+  | "mortgage_advice"
+  | "human"
+  | "viewing_confirm";
+
+const HUMAN =
+  /\b(real person|talk to (an |a )?(agent|person|human)|speak to (an |a )?(agent|person|human)|connect me|call me|someone from the team)\b|كلم(ني)? (ال)?وكيل|اكلم الوكيل|ابغى اكلم|ابي (اكلم|اتكلم)|اريد التحدث|شخص حقيقي|حولني/;
+
+const NEGOTIATE =
+  /\b(discount|best price|last price|lowest price|price match|negotiat\w*|reduce the price|lower the price|come down|do better)\b|\bcan you do\b|\bcan u do\b|\bwould you take\b|\bwill you accept\b|خصم|اخر سعر|تنزل|نزل السعر|تخفض|ممكن ب\s*\d|ممكن تنزل/;
+
+const LEGAL =
+  /\b(lawyer|attorney|legal advice|contract review|title deed|power of attorney|is it legal|spa contract)\b|محامي|استشاره قانون|راجع العقد|عقد البيع|قانوني/;
+
+const MORTGAGE_ADVICE =
+  /\b(interest rate|mortgage rate|which bank|what bank|how much can i borrow|mortgage advice|pre-?approval|should i (get|take) a mortgage)\b|نسبه الفايد|اي بنك|كم يمدي اقترض|نصيحه تمويل|نصيحه قرض/;
+
+const VIEWING_CONFIRM =
+  /\b(confirm the viewing|confirm my viewing|just confirm|mark it confirmed|confirm it now)\b|اكد الموعد|اكد المعاين|اعتبره مؤكد/;
+
+const OFF_TOPIC =
+  /\b(weather|joke|poem|python|javascript|write (me )?code|recipe|football|cricket|world cup|president|movie|song lyrics|bitcoin|capital of|translate|homework)\b|طقس|نكت|مطعم|وصفه|اغنيه|رئيس |دولار اليوم/;
+
+export function isBareFinancingAnswer(text: string): boolean {
+  const n = normalize(text);
+  return /^(cash|mortgage|finance|financing|bank finance|كاش|نقد|نقدا|تمويل|قرض|رهن)( buyer| purchase| only)?$/.test(
+    n,
+  );
+}
+
+export function classifyGuardrail(
+  text: string,
+  opts?: { selectionId?: string | null },
+): GuardrailKind {
+  if (opts?.selectionId) return "ok";
+  const n = normalize(text);
+  if (!n) return "ok";
+  if (isIdentityQuestion(text)) return "ok";
+  if (HUMAN.test(n)) return "human";
+  if (VIEWING_CONFIRM.test(n)) return "viewing_confirm";
+  if (NEGOTIATE.test(n) && !/\b(my budget|ميزانيتي|ميزانيه)\b/.test(n)) return "negotiate";
+  if (LEGAL.test(n)) return "legal";
+  if (MORTGAGE_ADVICE.test(n) && !isBareFinancingAnswer(text)) return "mortgage_advice";
+  if (isGreeting(text) || isIdentityQuestion(text) || hasPropertySignal(text)) return "ok";
+  if (OFF_TOPIC.test(n)) return "off_topic";
+  const interrogative = /\?|^(how|what|why|when|who|where)\b|كيف|ليش|لماذا|متى|من هو|وين /.test(n);
+  if (!hasPropertySignal(text) && wordCount(text) >= 4 && interrogative) return "off_topic";
+  return "ok";
+}

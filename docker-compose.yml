@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: awwal
+      POSTGRES_PASSWORD: awwal
+      POSTGRES_DB: awwal
+    ports:
+      - "5432:5432"
+    volumes:
+      - awwal_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U awwal -d awwal"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://awwal:awwal@postgres:5432/awwal
+      PORT: "3001"
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      API_URL: http://api:3001
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-demo}
+      SESSION_SECRET: ${SESSION_SECRET:-dev-session-secret}
+      DESK_INTERNAL_KEY: ${DESK_INTERNAL_KEY:-dev-internal}
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  awwal_pg:

@@ -1,0 +1,28 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+  const { path } = await context.params;
+  const target = new URL(`${process.env.API_URL || "http://127.0.0.1:3001"}/v1/${path.join("/")}`);
+  target.search = request.nextUrl.search;
+  const headers = new Headers();
+  const contentType = request.headers.get("content-type");
+  if (contentType) headers.set("content-type", contentType);
+  headers.set("x-desk-key", process.env.DESK_INTERNAL_KEY || "dev-internal");
+  const response = await fetch(target, {
+    method: request.method,
+    headers,
+    body: request.method === "GET" || request.method === "HEAD" ? undefined : await request.text(),
+    cache: "no-store",
+  });
+  const text = await response.text();
+  return new NextResponse(text, {
+    status: response.status,
+    headers: { "content-type": response.headers.get("content-type") ?? "application/json" },
+  });
+}
+
+export const GET = proxy;
+export const POST = proxy;
+export const PUT = proxy;
+export const PATCH = proxy;
+export const DELETE = proxy;
