@@ -17,6 +17,7 @@ export function replyPrompt(text: string, language: "en" | "ar", gender: AgentGe
       ? "Rewrite in short polite Gulf Arabic. Return only the message."
       : "Rewrite in short clear English. Return only the message.",
     "Keep every number, listing reference, price, and name unchanged.",
+    "Keep every person and brokerage name exactly as written. Do not translate or transliterate names.",
     "Do not add listings, discounts, legal advice, or mortgage advice.",
     "Do not say a viewing is confirmed unless the source says it is confirmed.",
     "Do not name any software product. Speak only as this brokerage's assistant.",

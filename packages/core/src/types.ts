@@ -107,6 +107,8 @@ export type Interactive =
 export interface Outbound {
   text: string;
   interactive?: Interactive;
+  /** Structured copy. Sent as written; the model must not rewrite it. */
+  verbatim?: boolean;
 }
 
 export interface DeskState {

@@ -170,6 +170,29 @@ describe("gemini timeouts and fallback", () => {
   });
 });
 
+describe("seed building names", () => {
+  it("renames leftover Demo buildings and leaves a customised name and the price", async () => {
+    const db = memoryDb();
+    db.setBuilding("MAR-S-2-05", "Marina Gate Demo");
+    db.setBuilding("JVC-S-2-01", "Custom Tower");
+    const price = db.price("MAR-S-2-05");
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {} as WhatsAppService,
+      service() as never,
+      {} as OnboardingService,
+    );
+    await desk.ensureSeed();
+    expect(db.building("MAR-S-2-05")).toBe("Marina Crest Residences");
+    expect(db.description("MAR-S-2-05")).toContain("Marina Crest Residences");
+    expect(db.price("MAR-S-2-05")).toBe(price);
+    expect(db.building("JVC-S-2-01")).toBe("Custom Tower");
+    await desk.ensureSeed();
+    expect(db.building("MAR-S-2-05")).toBe("Marina Crest Residences");
+    expect(db.price("MAR-S-2-05")).toBe(price);
+  });
+});
+
 describe("missing conversation rows", () => {
   it("recognises prisma missing-row errors", () => {
     expect(isMissingRow({ code: "P2025" })).toBe(true);
@@ -202,11 +225,11 @@ describe("webhook reply budget", () => {
     });
     const elapsed = Date.now() - started;
     console.log(`WORST_CASE_REPLY_MS ${elapsed}`);
-    expect(elapsed).toBeLessThan(6_000);
-    expect(elapsed).toBeGreaterThan(3_000);
+    expect(elapsed).toBeLessThan(4_500);
+    expect(elapsed).toBeGreaterThan(2_500);
     expect(result).not.toBeNull();
     const reply = result?.messages.find((message) => message.direction === "out" && message.audience === "lead");
-    expect(reply?.body).toContain("buy or rent");
+    expect(reply?.body.endsWith("Are you looking to buy or rent?")).toBe(true);
 
     const resetDb = memoryDb();
     const resetDesk = new DeskService(
@@ -247,7 +270,7 @@ describe("webhook reply budget", () => {
     const started = Date.now();
     const result = await desk.ingest({
       phone: "+971551234569",
-      text: "Hi",
+      text: "not interested",
       channel: "simulator",
     });
     const elapsed = Date.now() - started;
@@ -255,7 +278,9 @@ describe("webhook reply budget", () => {
     expect(elapsed).toBeGreaterThan(2_000);
     expect(elapsed).toBeLessThan(3_500);
     const reply = result?.messages.find((message) => message.direction === "out" && message.audience === "lead");
-    expect(reply?.body).toContain("buy or rent");
+    expect(reply?.body).toBe(
+      "Understood, I'll stop here. Message Meridian Properties any time if a listing comes up again.",
+    );
   });
 
   it("does not call the reply model twice when extraction keeps the same question", async () => {
@@ -300,13 +325,15 @@ describe("webhook reply budget", () => {
       channel: "simulator",
     });
     calls.length = 0;
-    await desk.ingest({
+    const result = await desk.ingest({
       phone: "+971551239001",
       text: "about 1.2 million",
       channel: "simulator",
     });
-    expect(calls.filter((call) => !call.json)).toHaveLength(1);
+    expect(calls.filter((call) => !call.json)).toHaveLength(0);
     expect(calls.filter((call) => call.json)).toHaveLength(1);
+    const reply = result?.messages.filter((message) => message.direction === "out").at(-1);
+    expect(reply?.body).toBe("Which area do you prefer?");
   });
 
   it("starts a second reply only after the first finishes when the question changes", async () => {
@@ -353,13 +380,15 @@ describe("webhook reply budget", () => {
       channel: "simulator",
     });
     spans.length = 0;
-    await desk.ingest({
+    const result = await desk.ingest({
       phone: "+971551239002",
       text: "about 1.2 million",
       channel: "simulator",
     });
-    expect(spans).toHaveLength(2);
-    expect(spans[1].start).toBeGreaterThanOrEqual(spans[0].end);
+    expect(spans).toHaveLength(0);
+    const reply = result?.messages.filter((message) => message.direction === "out").at(-1);
+    expect(reply?.body).toBe("How many bedrooms do you need?");
+    expect(reply?.body).not.toContain("Next question");
   });
 });
 
@@ -398,6 +427,19 @@ function memoryDb() {
     outboundCount() {
       return messages.filter((message) => message.direction === "out").length;
     },
+    building(ref: string) {
+      return listings.find((row) => row.ref === ref)?.building;
+    },
+    setBuilding(ref: string, building: string) {
+      const row = listings.find((item) => item.ref === ref);
+      if (row) row.building = building;
+    },
+    price(ref: string) {
+      return listings.find((row) => row.ref === ref)?.priceAed;
+    },
+    description(ref: string) {
+      return listings.find((row) => row.ref === ref)?.description;
+    },
     settings: {
       findUnique: async () => settings,
       findUniqueOrThrow: async () => settings,
@@ -411,7 +453,19 @@ function memoryDb() {
     listing: {
       count: async () => listings.length,
       findMany: async () => listings,
+      findUnique: async ({ where }: { where: { ref: string } }) =>
+        listings.find((row) => row.ref === where.ref) ?? null,
       createMany: async () => ({ count: 0 }),
+      create: async ({ data }: { data: (typeof listings)[number] }) => {
+        listings.push({ ...data, active: true });
+        return data;
+      },
+      update: async ({ where, data }: { where: { ref: string }; data: Record<string, unknown> }) => {
+        const row = listings.find((item) => item.ref === where.ref);
+        if (!row) throw new Error("missing listing");
+        Object.assign(row, data);
+        return row;
+      },
     },
     conversation: {
       findUnique: async ({

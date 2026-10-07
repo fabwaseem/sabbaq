@@ -22,7 +22,7 @@ describe("loom conversation", () => {
     let state = emptyState("en");
 
     const enquiry = turn(state, {
-      text: "Hi, is the 2-bed in Demo Tower, JVC still available?",
+      text: "Hi, is the 2-bed in Palm Vista Tower, JVC still available?",
     });
     state = enquiry.result.state;
     cursor = enquiry.rrCursor;

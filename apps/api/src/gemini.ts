@@ -1,7 +1,9 @@
 import { Injectable, Logger } from "@nestjs/common";
 import {
   llmCostUsd,
+  attachWawBeforeIsolate,
   finishModelReply,
+  keepsConfiguredNames,
   replyIsSafe,
   transcribeCostUsd,
   type AgentGender,
@@ -99,7 +101,9 @@ export class GeminiService {
     allowedAmounts: number[],
     timeoutMs = this.config.geminiReplyTimeoutMs,
     agentGender: AgentGender | null = null,
+    protectedNames: string[] = [],
   ): Promise<{ text: string; usage: LlmUsage | null }> {
+    if (outbound.verbatim) return { text: outbound.text, usage: null };
     if (!this.configured) return { text: outbound.text, usage: null };
     if (this.circuit.blocking() || timeoutMs <= 0) return { text: outbound.text, usage: null };
     const prompt = replyPrompt(outbound.text, language, agentGender);
@@ -127,8 +131,10 @@ export class GeminiService {
       this.log.warn(llmFailureLine("Gemini", model, "safety-rejected", result.elapsedMs));
       return { text: outbound.text, usage: { ...usage, outcome: llmOutcome("gemini", "rejected") } };
     }
-    const finished = finishReply(result.text, language);
-    if (!finished) return { text: outbound.text, usage };
+    const finished = finishReply(result.text, language, protectedNames);
+    if (!finished || !keepsConfiguredNames(outbound.text, finished, protectedNames)) {
+      return { text: outbound.text, usage };
+    }
     return { text: finished, usage };
   }
 
@@ -259,8 +265,9 @@ export class GeminiService {
   }
 }
 
-function finishReply(text: string, language: "en" | "ar"): string {
-  return finishModelReply(text, language);
+function finishReply(text: string, language: "en" | "ar", names: string[] = []): string {
+  const finished = finishModelReply(text, language);
+  return language === "ar" ? attachWawBeforeIsolate(finished, names) : finished;
 }
 
 export function allowedAmounts(listings: Listing[], qualification: Qualification): number[] {

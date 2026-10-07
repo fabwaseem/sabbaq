@@ -30,9 +30,9 @@ export function questionMessage(
   preface?: string,
 ): Outbound {
   const intro = includeIntro ? identityLine(language, brokerageName) : "";
-  const prompt = questionPrompt(id, language, q);
+  const prompt = qualificationPrompt(id, language, q);
   const text = [intro, preface, prompt].filter(Boolean).join("\n\n");
-  return { text, interactive: questionInteractive(id, language, q) };
+  return { text, interactive: questionInteractive(id, language, q), verbatim: true };
 }
 
 export function identityLine(language: Language, brokerageName: string): string {
@@ -49,7 +49,7 @@ export function identityAnswer(language: Language, brokerageName: string): strin
   return `I'm the assistant for ${brokerageName}, not an agent. I can qualify what you need and hand you to a RERA-registered agent whenever you want.`;
 }
 
-function questionPrompt(id: QuestionId, language: Language, q: Qualification): string {
+export function qualificationPrompt(id: QuestionId, language: Language, q: Qualification): string {
   const ar = language === "ar";
   switch (id) {
     case "intent":
@@ -202,6 +202,7 @@ export function offTopicReply(language: Language, brokerageName: string): Outbou
       language === "ar"
         ? `أساعد فقط في استفسارات العقارات لدى ${embedLatin(brokerageName)}: الشراء والإيجار والمعاينات. كيف أقدر أساعدك في عقار؟`
         : `I can only help with property enquiries for ${brokerageName}: buying, renting, and viewings. What listing can I help with?`,
+    verbatim: true,
   };
 }
 
@@ -289,6 +290,7 @@ export function matchesMessage(
   const intro = includeIntro ? identityLine(language, brokerageName) : "";
   return {
     text: [intro, body].filter(Boolean).join("\n\n"),
+    verbatim: true,
     interactive: {
       kind: "buttons",
       buttons: VIEWING_SLOTS.map((slot) => ({
@@ -309,6 +311,7 @@ export function noMatchMessage(
       language === "ar"
         ? `ما لقيت عقاراً مطابقاً في قائمة ${embedLatin(brokerageName)}. حوّلت التفاصيل إلى ${embedLatin(agentName)} ليراجع الخيارات معك.`
         : `Nothing on ${englishPossessive(brokerageName)} list matches those filters. I've handed the details to ${agentName} to look further with you.`,
+    verbatim: true,
   };
 }
 
@@ -330,6 +333,7 @@ export function slotPendingMessage(
       language === "ar"
         ? `سجّلت رغبتك في المعاينة ${slotLabel}. الموعد يبقى غير مؤكد ${until}.`
         : `I've noted ${slotLabel} for a viewing. It stays unconfirmed until ${agentName} accepts it.`,
+    verbatim: true,
   };
 }
 
@@ -343,6 +347,7 @@ export function viewingConfirmedMessage(
       language === "ar"
         ? `تم تأكيد المعاينة ${slotLabel} مع ${embedLatin(agentName)}.`
         : `Your viewing is confirmed for ${slotLabel} with ${agentName}.`,
+    verbatim: true,
   };
 }
 
@@ -363,13 +368,14 @@ export function viewingDeclinedMessage(
       language === "ar"
         ? arabic
         : `${agentName} can't make that slot and will propose another time.`,
+    verbatim: true,
   };
 }
 
 function confirmLine(name: string, gender: AgentGender | null): string {
-  if (gender === "female") return `اختر وقتاً و ${name} تؤكده.`;
-  if (gender === "male") return `اختر وقتاً و ${name} يؤكده.`;
-  return `اختر وقتاً و ${name} لتأكيد الموعد.`;
+  if (gender === "female") return `اختر وقتاً و${name} تؤكده.`;
+  if (gender === "male") return `اختر وقتاً و${name} يؤكده.`;
+  return `اختر وقتاً و${name} لتأكيد الموعد.`;
 }
 
 export function lostReply(language: Language, brokerageName: string): Outbound {

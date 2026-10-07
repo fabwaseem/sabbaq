@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { FSI } from "@awwal/core";
+import { FSI, PDI } from "@awwal/core";
 import { APIError, APIUserAbortError } from "openai";
 import { EXTRACTION_SCHEMA } from "../src/llm-prompt";
 import { DeskService } from "../src/desk.service";
@@ -104,6 +104,7 @@ describe("openai provider", () => {
     expect(body.max_completion_tokens).toBe(300);
     expect(body.response_format).toBeUndefined();
     expect(prompt).toContain("وكيلة مرخّصة");
+    expect(prompt).toContain("Do not translate or transliterate names.");
     expect(result.text).toBe("تبين تشتري ولا تستأجر؟");
     expect(result.usage?.outcome).toBe("openai_ok");
   });
@@ -120,6 +121,59 @@ describe("openai provider", () => {
     expect(wrapped.text).toContain(`${FSI}MAR-S-1-06`);
     expect(wrapped.text).toContain(`${FSI}AED 1,650,000`);
     expect(wrapped.text).toContain(`${FSI}+971501112233`);
+  });
+
+  it("sends a qualification question verbatim when the model would rewrite it", async () => {
+    const openai = service();
+    let calls = 0;
+    openai.setClient(
+      chat(async () => {
+        calls += 1;
+        return {
+          choices: [{ message: { content: "هل السكن أو للاستثمار؟" } }],
+          usage: { prompt_tokens: 8, completion_tokens: 8 },
+        };
+      }),
+    );
+    const question = "هل للسكن أم للاستثمار؟";
+    const result = await openai.polish({ text: question, verbatim: true }, "ar", []);
+    expect(calls).toBe(0);
+    expect(result.text).toBe(question);
+    expect(result.usage).toBeNull();
+  });
+
+  it("falls back to the template when the model transliterates a name", async () => {
+    const openai = service();
+    openai.setClient(
+      chat(async () => ({
+        choices: [{ message: { content: "حوّلتك إلى ليلى حسن." } }],
+        usage: { prompt_tokens: 4, completion_tokens: 4 },
+      })),
+    );
+    const template = "I've handed you to Layla Hassan.";
+    const result = await openai.polish({ text: template }, "ar", [], undefined, null, ["Layla Hassan"]);
+    expect(result.text).toBe(template);
+  });
+
+  it("attaches waw directly before the isolated agent name", async () => {
+    const openai = service();
+    openai.setClient(
+      chat(async () => ({
+        choices: [{ message: { content: "اختر وقتاً و Layla Hassan تؤكده." } }],
+        usage: { prompt_tokens: 4, completion_tokens: 6 },
+      })),
+    );
+    const result = await openai.polish(
+      { text: "اختر وقتاً و Layla Hassan تؤكده." },
+      "ar",
+      [],
+      undefined,
+      "female",
+      ["Layla Hassan"],
+    );
+    expect(result.text).toContain(`و${FSI}Layla Hassan${PDI}`);
+    expect(result.text).not.toContain("و Layla");
+    expect(result.text).not.toContain("ليلى");
   });
 
   it("corrects Arabic hamzas and drops the product name from a rewrite", async () => {

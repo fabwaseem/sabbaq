@@ -63,7 +63,7 @@ export const EVAL_CASES: EvalCase[] = [
   },
   {
     id: "en-price-question",
-    text: "What's the price of the 2-bed in Demo Tower?",
+    text: "What's the price of the 2-bed in Palm Vista Tower?",
     guardrail: "ok",
     language: "en",
     bedrooms: 2,

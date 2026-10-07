@@ -59,10 +59,12 @@ export class LlmService {
     allowedAmounts: number[],
     timeoutMs?: number,
     agentGender: AgentGender | null = null,
+    protectedNames: string[] = [],
   ): Promise<{ text: string; usage: LlmUsage | null }> {
+    if (outbound.verbatim) return Promise.resolve({ text: outbound.text, usage: null });
     const client = this.active;
     if (!client) return Promise.resolve({ text: outbound.text, usage: null });
-    return client.polish(outbound, language, allowedAmounts, timeoutMs, agentGender);
+    return client.polish(outbound, language, allowedAmounts, timeoutMs, agentGender, protectedNames);
   }
 
   transcribe(
