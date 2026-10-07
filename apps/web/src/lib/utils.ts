@@ -1,3 +1,4 @@
+import { formatBudgetRange } from "@awwal/core";
 import { leadStatusLabel } from "@awwal/core/labels";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -25,16 +26,7 @@ export function formatMoney(amount: number | null | undefined): string {
 }
 
 export function budgetLabel(min: number | null, max: number | null): string {
-  if (min == null && max == null) return "—";
-  const short = (value: number) => {
-    if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}m`;
-    if (value >= 1000) return `${Math.round(value / 1000)}k`;
-    return String(value);
-  };
-  if (min && max && min !== max) return `AED ${short(min)}–${short(max)}`;
-  if (max != null && !min) return `up to AED ${short(max)}`;
-  if (max != null) return `AED ${short(max)}`;
-  return `AED ${short(min ?? 0)}+`;
+  return formatBudgetRange(min, max);
 }
 
 export function statusLabel(status: string): string {

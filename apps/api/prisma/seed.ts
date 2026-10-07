@@ -27,6 +27,7 @@ async function main() {
         areas: agent.areas,
         active: agent.active,
         sortOrder: agent.sortOrder,
+        gender: agent.gender ?? null,
       },
       create: agent,
     });

@@ -53,6 +53,7 @@ model Agent {
   areas         String[]
   active        Boolean        @default(true)
   sortOrder     Int            @default(0)
+  gender        String?
   conversations Conversation[]
 }
 

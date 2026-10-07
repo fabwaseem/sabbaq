@@ -6,6 +6,8 @@ import type { Language, Listing, Qualification } from "./types";
 export interface RankedListing {
   listing: Listing;
   alternative: boolean;
+  /** Same area, at most about 10% above budgetMax. Never a different area over budget. */
+  overBudget?: boolean;
 }
 
 const REF_LIKE = /\b[a-z]{2,6}(?:-[a-z0-9]+){2,}\b/;
@@ -24,76 +26,86 @@ export function matchListings(q: Qualification, listings: Listing[], limit = 3):
   return rankListings(q, listings, limit).map((row) => row.listing);
 }
 
+const BUDGET_SLACK = 1.1;
+
 /**
- * Exact bedroom matches come first. Nearby sizes are labelled alternatives,
- * and only when fewer than `limit` listings match the requested count.
+ * Same area and beds within budget, then nearby beds within budget, then the
+ * same area at most ~10% over budget (labelled). A different area is offered
+ * only when it is inside budgetMax.
  */
 export function rankListings(q: Qualification, listings: Listing[], limit = 3): RankedListing[] {
-  const scored = listings
-    .map((listing) => ({ listing, score: scoreListing(q, listing) }))
-    .filter((row) => row.score >= 20);
-  const byFit = (a: { listing: Listing; score: number }, b: { listing: Listing; score: number }) =>
-    b.score - a.score || a.listing.priceAed - b.listing.priceAed;
-  if (q.bedrooms == null) {
-    return scored
-      .sort(byFit)
-      .slice(0, limit)
-      .map((row) => ({ listing: row.listing, alternative: false }));
-  }
-  const exact = scored.filter((row) => row.listing.bedrooms === q.bedrooms).sort(byFit);
-  if (exact.length >= limit) {
-    return exact.slice(0, limit).map((row) => ({ listing: row.listing, alternative: false }));
-  }
-  const nearby = scored
-    .filter((row) => row.listing.bedrooms !== q.bedrooms)
-    .sort((a, b) => {
-      const delta = Math.abs(a.listing.bedrooms - q.bedrooms!) - Math.abs(b.listing.bedrooms - q.bedrooms!);
-      if (delta !== 0) return delta;
-      return byFit(a, b);
-    });
-  return [
-    ...exact.map((row) => ({ listing: row.listing, alternative: false })),
-    ...nearby.slice(0, limit - exact.length).map((row) => ({ listing: row.listing, alternative: true })),
-  ];
+  const pool = listings.filter((listing) => fitsPurpose(q, listing));
+  const same = pool.filter((listing) => inArea(q, listing));
+  const other = q.area ? pool.filter((listing) => listing.community !== q.area) : [];
+  const rows: RankedListing[] = [];
+  const take = (list: Listing[], alternative: boolean, overBudget: boolean) => {
+    for (const listing of list) {
+      if (rows.length >= limit) return;
+      if (rows.some((row) => row.listing.ref === listing.ref)) continue;
+      rows.push({ listing, alternative, overBudget });
+    }
+  };
+  take(same.filter((listing) => withinBudget(q, listing.priceAed) && bedDelta(q, listing) === 0).sort(byPrice), false, false);
+  take(
+    same.filter((listing) => withinBudget(q, listing.priceAed) && bedDelta(q, listing) > 0).sort(byBedsThenPrice(q)),
+    true,
+    false,
+  );
+  take(same.filter((listing) => slightlyOver(q, listing.priceAed)).sort(byBedsThenPrice(q)), true, true);
+  take(other.filter((listing) => withinBudget(q, listing.priceAed)).sort(byBedsThenPrice(q)), true, false);
+  return rows;
 }
 
-function scoreListing(q: Qualification, listing: Listing): number {
-  if (q.intent === "buy" && listing.purpose !== "sale") return -1;
-  if (q.intent === "rent" && listing.purpose !== "rent") return -1;
-  let score = 0;
-  if (q.area) score += listing.community === q.area ? 50 : -15;
-  if (q.bedrooms != null) {
-    const delta = Math.abs(listing.bedrooms - q.bedrooms);
-    if (delta === 0) score += 30;
-    else if (delta === 1) score += 12;
-    else score -= 8;
-  }
-  if (q.budgetMaxAed != null) {
-    const floor = q.budgetMinAed ?? 0;
-    if (listing.priceAed <= q.budgetMaxAed && listing.priceAed >= floor * 0.7) score += 30;
-    else if (listing.priceAed <= q.budgetMaxAed * 1.08) score += 8;
-    else score -= 25;
-  } else if (q.budgetMinAed != null && listing.priceAed >= q.budgetMinAed) {
-    score += 10;
-  }
-  return score;
+function fitsPurpose(q: Qualification, listing: Listing): boolean {
+  if (q.intent === "buy" && listing.purpose !== "sale") return false;
+  if (q.intent === "rent" && listing.purpose !== "rent") return false;
+  return true;
+}
+
+function inArea(q: Qualification, listing: Listing): boolean {
+  return !q.area || listing.community === q.area;
+}
+
+function withinBudget(q: Qualification, price: number): boolean {
+  if (q.budgetMaxAed == null) return true;
+  return price <= q.budgetMaxAed;
+}
+
+function slightlyOver(q: Qualification, price: number): boolean {
+  if (q.budgetMaxAed == null) return false;
+  return price > q.budgetMaxAed && price <= Math.round(q.budgetMaxAed * BUDGET_SLACK);
+}
+
+function bedDelta(q: Qualification, listing: Listing): number {
+  if (q.bedrooms == null) return 0;
+  return Math.abs(listing.bedrooms - q.bedrooms);
+}
+
+function byPrice(a: Listing, b: Listing): number {
+  return a.priceAed - b.priceAed;
+}
+
+function byBedsThenPrice(q: Qualification): (a: Listing, b: Listing) => number {
+  return (a, b) => bedDelta(q, a) - bedDelta(q, b) || a.priceAed - b.priceAed;
 }
 
 export function formatListingLine(
   listing: Listing,
   language: Language,
   alternative = false,
+  overBudget = false,
 ): string {
-  if (language === "ar") return formatArabicListingLine(listing, alternative);
+  if (language === "ar") return formatArabicListingLine(listing, alternative, overBudget);
   const beds = listing.bedrooms === 0 ? "Studio" : `${listing.bedrooms}BR`;
   const price =
     listing.purpose === "rent" ? `${formatAed(listing.priceAed)} / year` : formatAed(listing.priceAed);
   const community = listing.community === "Downtown" ? "Downtown Dubai" : listing.community;
   const line = `${listing.ref} — ${beds} · ${listing.building}, ${community} · ${price} · ${listing.sizeSqft} sqft · ${listing.bathrooms} bath · ${listing.furnishing}`;
+  if (overBudget) return `Slightly over budget · ${line}`;
   return alternative ? `Alternative · ${line}` : line;
 }
 
-function formatArabicListingLine(listing: Listing, alternative: boolean): string {
+function formatArabicListingLine(listing: Listing, alternative: boolean, overBudget: boolean): string {
   const community = listing.community === "Downtown" ? "Downtown Dubai" : listing.community;
   const price =
     listing.purpose === "rent"
@@ -108,7 +120,8 @@ function formatArabicListingLine(listing: Listing, alternative: boolean): string
     price,
   ];
   const head = `• ${isolateLtr(listing.ref)}`;
-  return alternative ? `${head} · بديل · ${details.join(" · ")}` : `${head} · ${details.join(" · ")}`;
+  const tag = overBudget ? "أعلى من الميزانية قليلاً" : alternative ? "بديل" : "";
+  return tag ? `${head} · ${tag} · ${details.join(" · ")}` : `${head} · ${details.join(" · ")}`;
 }
 
 function arabicBeds(count: number): string {

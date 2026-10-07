@@ -21,16 +21,19 @@ import {
   echoTimestamp,
   fabricatedLinkIssues,
   serviceWindowIsOpen,
+  type AgentGender,
   type DeskState,
   type EchoEvent,
   type HistoryEvent,
   type Language,
   type Listing,
   type Outbound,
+  type Qualification,
   type RouteAgent,
   type StateSyncEvent,
 } from "@awwal/core";
-import { allowedAmounts, clipGeminiTimeout, GeminiService, type LlmUsage } from "./gemini";
+import { allowedAmounts, clipGeminiTimeout, type LlmUsage } from "./gemini";
+import { LlmService } from "./llm";
 import { OnboardingService } from "./onboarding";
 import { normalizePhone } from "./phone";
 import { PrismaService } from "./prisma.service";
@@ -62,7 +65,7 @@ export class DeskService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly whatsapp: WhatsAppService,
-    private readonly gemini: GeminiService,
+    private readonly llm: LlmService,
     private readonly onboarding: OnboardingService,
   ) {}
 
@@ -113,7 +116,8 @@ export class DeskService implements OnModuleInit {
     const line = await this.onboarding.context();
     return {
       ok: true,
-      gemini: this.gemini.configured,
+      llm: this.llm.provider,
+      gemini: this.llm.provider === "gemini" && this.llm.configured,
       whatsapp: Boolean(line),
       time: new Date().toISOString(),
     };
@@ -171,7 +175,13 @@ export class DeskService implements OnModuleInit {
     return this.prisma.agent.findMany({ orderBy: { sortOrder: "asc" } });
   }
 
-  async createAgent(input: { name: string; phone: string; languages: Language[]; areas: string[] }) {
+  async createAgent(input: {
+    name: string;
+    phone: string;
+    languages: Language[];
+    areas: string[];
+    gender?: string | null;
+  }) {
     const max = await this.prisma.agent.aggregate({ _max: { sortOrder: true } });
     return this.prisma.agent.create({
       data: {
@@ -180,6 +190,7 @@ export class DeskService implements OnModuleInit {
         languages: input.languages.filter((lang) => lang === "en" || lang === "ar"),
         areas: input.areas.filter((area) => (AREAS as readonly string[]).includes(area)),
         sortOrder: (max._max.sortOrder ?? 0) + 1,
+        gender: input.gender === "female" || input.gender === "male" ? input.gender : null,
       },
     });
   }
@@ -199,6 +210,8 @@ export class DeskService implements OnModuleInit {
           ? patch.areas.filter((area) => typeof area === "string" && (AREAS as readonly string[]).includes(area))
           : undefined,
         active: typeof patch.active === "boolean" ? patch.active : undefined,
+        gender:
+          patch.gender === "female" || patch.gender === "male" ? patch.gender : patch.gender === null ? null : undefined,
       },
     });
   }
@@ -417,6 +430,7 @@ export class DeskService implements OnModuleInit {
         state,
         action,
         agentName: conversation.assignedAgent?.name ?? state.agentName ?? "Agent",
+        agentGender: agentGender(conversation.assignedAgent?.gender),
       });
       if (result.error) return { error: result.error, conversation: await this.getConversation(conversationId) };
       await this.persistState(conversation.id, result.state, {
@@ -562,7 +576,7 @@ export class DeskService implements OnModuleInit {
       } else {
         const media = await this.whatsapp.download(ctx, input.mediaId);
         if (await this.dropped(conversation.id)) return null;
-        const heard = await this.gemini.transcribe(media.buffer, media.mimeType, clip(this.gemini.replyTimeoutMs));
+        const heard = await this.llm.transcribe(media.buffer, media.mimeType, clip(this.llm.replyTimeoutMs));
         if (heard.usage) usages.push(heard.usage);
         if (await this.dropped(conversation.id)) return null;
         text = heard.text || input.transcriptHint || text;
@@ -571,10 +585,10 @@ export class DeskService implements OnModuleInit {
     } else if (input.audioBase64) {
       const buffer = Buffer.from(input.audioBase64, "base64");
       if (await this.dropped(conversation.id)) return null;
-      const heard = await this.gemini.transcribe(
+      const heard = await this.llm.transcribe(
         buffer,
         input.mimeType || "audio/webm",
-        clip(this.gemini.replyTimeoutMs),
+        clip(this.llm.replyTimeoutMs),
       );
       if (heard.usage) usages.push(heard.usage);
       if (await this.dropped(conversation.id)) return null;
@@ -636,46 +650,52 @@ export class DeskService implements OnModuleInit {
     if (!inboundStored) return null;
     await this.touchInbound(conversation.id, conversation.firstInboundAt);
 
-    let state = asState(conversation.state);
-    if (!input.selectionId && this.gemini.configured) {
-      const extracted = await this.gemini.extract(text, clip(this.gemini.extractTimeoutMs));
-      if (await this.dropped(conversation.id)) return null;
-      if (extracted.usage) usages.push(extracted.usage);
-      state = { ...state, qualification: applyPatch(state.qualification, extracted.patch) };
-    }
-
-    const turned = handleTurn({
-      state,
+    const state = asState(conversation.state);
+    const routeAgents = agents.map(routeAgent);
+    const turnArgs = (next: DeskState) => ({
+      state: next,
       input: { text, selectionId: input.selectionId, voice },
       listings,
-      agents: agents.map((agent) => ({
-        ...agent,
-        languages: agent.languages as Language[],
-      })),
+      agents: routeAgents,
       rrCursor: settings.rrCursor,
       brokerageName: settings.brokerageName,
       leadPhone: input.phone,
     });
+    const extractPromise =
+      !input.selectionId && this.llm.configured
+        ? this.llm.extract(text, clip(this.llm.extractTimeoutMs))
+        : Promise.resolve({ patch: {} as Partial<Qualification>, usage: null as LlmUsage | null });
+    const speculative = handleTurn(turnArgs(state));
+    const firstPolish = this.polishLead(speculative.result.lead, speculative.result.state, listings, routeAgents, clip);
+    const [extracted, speculativePolish] = await Promise.all([extractPromise, firstPolish]);
+    if (await this.dropped(conversation.id)) return null;
+    if (extracted.usage) usages.push(extracted.usage);
+    for (const row of speculativePolish) if (row.usage) usages.push(row.usage);
+
+    let turned = speculative;
+    let polished = speculativePolish;
+    if (patchChangesReply(speculative.result.state.qualification, extracted.patch)) {
+      turned = handleTurn(
+        turnArgs({ ...state, qualification: applyPatch(state.qualification, extracted.patch) }),
+      );
+      if (await this.dropped(conversation.id)) return null;
+      polished = await this.polishLead(turned.result.lead, turned.result.state, listings, routeAgents, clip);
+      if (await this.dropped(conversation.id)) return null;
+      for (const row of polished) if (row.usage) usages.push(row.usage);
+    }
 
     if (turned.rrCursor !== settings.rrCursor) {
       await this.prisma.settings.update({ where: { id: 1 }, data: { rrCursor: turned.rrCursor } });
     }
 
-    const amounts = allowedAmounts(listings, turned.result.state.qualification);
-    for (const outbound of turned.result.lead) {
-      const polished = await this.gemini.polish(
-        outbound,
-        turned.result.state.language,
-        amounts,
-        clip(this.gemini.replyTimeoutMs),
-      );
+    for (let i = 0; i < turned.result.lead.length; i += 1) {
+      const outbound = turned.result.lead[i];
       if (await this.dropped(conversation.id)) return null;
-      if (polished.usage) usages.push(polished.usage);
       await this.deliver({
         conversationId: conversation.id,
         audience: "lead",
         phone: input.phone,
-        outbound: { ...outbound, text: polished.text },
+        outbound: { ...outbound, text: polished[i]?.text ?? outbound.text },
         channel: input.channel,
         shadow: settings.shadowMode,
       });
@@ -708,7 +728,7 @@ export class DeskService implements OnModuleInit {
             outputTokens: usage.outputTokens,
             audioSeconds: usage.audioSeconds,
             usd: usage.usd,
-            detail: usage.lane,
+            detail: `${usage.outcome}:${usage.lane}`,
           },
         }),
       );
@@ -722,6 +742,22 @@ export class DeskService implements OnModuleInit {
     });
     if (!persisted) return null;
     return this.conversationOrNull(conversation.id);
+  }
+
+  private polishLead(
+    lead: Outbound[],
+    state: DeskState,
+    listings: Listing[],
+    agents: RouteAgent[],
+    clip: (capMs: number) => number,
+  ) {
+    const amounts = allowedAmounts(listings, state.qualification);
+    const gender = agentGender(agents.find((agent) => agent.id === state.agentId)?.gender);
+    return Promise.all(
+      lead.map((outbound) =>
+        this.llm.polish(outbound, state.language, amounts, clip(this.llm.replyTimeoutMs), gender),
+      ),
+    );
   }
 
   private async deliver(input: {
@@ -992,6 +1028,51 @@ export function isMissingRow(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const code = (error as { code?: string }).code;
   return code === "P2025" || code === "P2003";
+}
+
+const QUALIFICATION_KEYS = [
+  "intent",
+  "budgetMinAed",
+  "budgetMaxAed",
+  "area",
+  "bedrooms",
+  "timeline",
+  "financing",
+  "purpose",
+] as const satisfies ReadonlyArray<keyof Qualification>;
+
+function patchChangesReply(qualification: Qualification, patch: Partial<Qualification>): boolean {
+  return QUALIFICATION_KEYS.some((key) => {
+    const value = patch[key];
+    return value != null && qualification[key] !== value;
+  });
+}
+
+function agentGender(value: string | null | undefined): AgentGender | null {
+  if (value === "female" || value === "male") return value;
+  return null;
+}
+
+function routeAgent(agent: {
+  id: string;
+  name: string;
+  phone: string;
+  languages: string[];
+  areas: string[];
+  active: boolean;
+  sortOrder: number;
+  gender?: string | null;
+}): RouteAgent {
+  return {
+    id: agent.id,
+    name: agent.name,
+    phone: agent.phone,
+    languages: agent.languages.filter((lang): lang is Language => lang === "en" || lang === "ar"),
+    areas: agent.areas,
+    active: agent.active,
+    sortOrder: agent.sortOrder,
+    gender: agentGender(agent.gender),
+  };
 }
 
 function asState(value: unknown): DeskState {

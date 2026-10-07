@@ -8,12 +8,10 @@ import { extractFromText } from "../src/extract";
 import { latestCustomerPreview } from "../src/inbox-preview";
 import { leadStatusLabel } from "../src/labels";
 import { formatListingLine, rankListings } from "../src/listings";
+import { formatBudgetRange } from "../src/money";
 import { reconcileOptimistic } from "../src/pending";
-import { budgetFromId } from "../src/qualification";
 import { SEED_AGENTS, SEED_LISTINGS } from "../src/seed";
 import { emptyQualification, emptyState } from "../src/types";
-
-const band12 = budgetFromId("1_2m", "buy");
 
 function turn(text: string, state = emptyState()) {
   return handleTurn({
@@ -28,16 +26,18 @@ function turn(text: string, state = emptyState()) {
 }
 
 describe("spoken budgets", () => {
-  it("maps Arabic 1.2 million, ranges, suffixes, and English words onto budget bands", () => {
+  it("stores the amount the lead said instead of a coarse band", () => {
     const arabic = extractFromText("ميزانيتي حوالي مليون ومئتين ألف");
-    expect(arabic.budgetMinAed).toBe(band12?.min);
-    expect(arabic.budgetMaxAed).toBe(band12?.max);
+    expect(arabic.budgetMinAed).toBe(1_080_000);
+    expect(arabic.budgetMaxAed).toBe(1_320_000);
 
     const digits = extractFromText("ميزانيتي ١.٢ مليون");
-    expect(digits.budgetMaxAed).toBe(2_000_000);
+    expect(digits.budgetMaxAed).toBe(1_200_000);
+    expect(digits.budgetMinAed).toBe(960_000);
 
     const arabicDecimal = extractFromText("ميزانيتي ١٫٢ مليون");
-    expect(arabicDecimal.budgetMinAed).toBe(1_000_000);
+    expect(arabicDecimal.budgetMinAed).toBe(960_000);
+    expect(arabicDecimal.budgetMaxAed).toBe(1_200_000);
 
     const rangeAr = extractFromText("من مليون إلى مليونين");
     expect(rangeAr.budgetMinAed).toBe(1_000_000);
@@ -48,22 +48,24 @@ describe("spoken budgets", () => {
     expect(rangeEn.budgetMaxAed).toBe(2_000_000);
 
     const words = extractFromText("two million");
-    expect(words.budgetMinAed).toBe(1_000_000);
+    expect(words.budgetMinAed).toBe(1_600_000);
     expect(words.budgetMaxAed).toBe(2_000_000);
 
     const decimal = extractFromText("1.2 million");
-    expect(decimal.budgetMaxAed).toBe(2_000_000);
+    expect(decimal.budgetMaxAed).toBe(1_200_000);
+    expect(decimal.budgetMinAed).toBe(960_000);
 
     const half = extractFromText("مليون ونص");
+    expect(half.budgetMaxAed).toBe(1_500_000);
     expect(half.budgetMaxAed).toBeGreaterThan(1_400_000);
 
     const suffix = extractFromText("rent under 80k");
     expect(suffix.intent).toBe("rent");
-    expect(suffix.budgetMinAed).toBe(0);
+    expect(suffix.budgetMinAed).toBe(64_000);
     expect(suffix.budgetMaxAed).toBe(80_000);
 
     const mn = extractFromText("1.2mn");
-    expect(mn.budgetMaxAed).toBe(2_000_000);
+    expect(mn.budgetMaxAed).toBe(1_200_000);
 
     expect(extractFromText("2 bed in JVC").budgetMaxAed).toBeNull();
     expect(extractFromText("2 bed in JVC").bedrooms).toBe(2);
@@ -76,13 +78,13 @@ describe("spoken budgets", () => {
     state.pendingQuestion = "budget";
     state.qualification.intent = "buy";
     const turned = turn("ميزانيتي حوالي مليون ومئتين ألف", state);
-    expect(turned.result.state.qualification.budgetMinAed).toBe(1_000_000);
-    expect(turned.result.state.qualification.budgetMaxAed).toBe(2_000_000);
+    expect(turned.result.state.qualification.budgetMinAed).toBe(1_080_000);
+    expect(turned.result.state.qualification.budgetMaxAed).toBe(1_320_000);
     expect(turned.result.state.pendingQuestion).not.toBe("budget");
     expect(turned.result.lead[0].text).not.toMatch(/كم ميزانية/);
   });
 
-  it("maps about/around onto the band that contains the amount, not a ceiling at that amount", () => {
+  it("keeps about/around within 10 percent and shows it in human form", () => {
     const seeded = () => {
       const state = emptyState();
       state.greeted = true;
@@ -90,29 +92,46 @@ describe("spoken budgets", () => {
       state.pendingQuestion = "budget";
       state.qualification.intent = "buy";
       state.qualification.budgetMinAed = 1_000_000;
-      state.qualification.budgetMaxAed = 1_200_000;
+      state.qualification.budgetMaxAed = 2_000_000;
       return state;
     };
 
     const english = turn("about 1.2 million", seeded());
-    expect(english.result.state.qualification.budgetMinAed).toBe(band12?.min);
-    expect(english.result.state.qualification.budgetMaxAed).toBe(band12?.max);
-    expect(english.result.state.qualification.budgetMaxAed).not.toBe(1_200_000);
+    expect(english.result.state.qualification.budgetMinAed).toBe(1_080_000);
+    expect(english.result.state.qualification.budgetMaxAed).toBe(1_320_000);
+    expect(formatBudgetRange(1_080_000, 1_320_000)).toBe("about AED 1.2m");
 
-    const around = turn("budget around 1.2 million", seeded());
-    expect(around.result.state.qualification.budgetMaxAed).toBeGreaterThan(1_200_000);
+    const around = extractFromText("around 1.2m AED");
+    expect(around.budgetMinAed).toBe(1_080_000);
+    expect(around.budgetMaxAed).toBe(1_320_000);
 
     const arabic = turn("ميزانيتي حوالي مليون ومئتين ألف", { ...seeded(), language: "ar" });
-    expect(arabic.result.state.qualification.budgetMinAed).toBe(1_000_000);
-    expect(arabic.result.state.qualification.budgetMaxAed).toBe(2_000_000);
+    expect(arabic.result.state.qualification.budgetMinAed).toBe(1_080_000);
+    expect(arabic.result.state.qualification.budgetMaxAed).toBe(1_320_000);
 
     const roughly = extractFromText("تقريبا مليون ومئتين ألف");
-    expect(roughly.budgetMinAed).toBeLessThan(1_200_000);
-    expect(roughly.budgetMaxAed).toBeGreaterThan(1_200_000);
+    expect(roughly.budgetMinAed).toBe(1_080_000);
+    expect(roughly.budgetMaxAed).toBe(1_320_000);
 
-    const two = extractFromText("about 2 million");
-    expect(two.budgetMinAed).toBeLessThan(2_000_000);
-    expect(two.budgetMaxAed).toBeGreaterThan(2_000_000);
+    expect(extractFromText("1.7M").budgetMaxAed).toBe(1_700_000);
+    expect(extractFromText("1.7M").budgetMinAed).toBe(1_360_000);
+    expect(extractFromText("3.5M").budgetMaxAed).toBe(3_500_000);
+    expect(extractFromText("3.5M").budgetMinAed).toBe(2_800_000);
+    expect(extractFromText("75k")).toMatchObject({ budgetMinAed: 60_000, budgetMaxAed: 75_000 });
+    expect(extractFromText("160k/yr")).toMatchObject({ budgetMinAed: 128_000, budgetMaxAed: 160_000 });
+    expect(formatBudgetRange(1_000_000, 1_500_000)).toBe("AED 1m–1.5m");
+
+    const tapped = handleTurn({
+      state: emptyState(),
+      input: { text: "AED 1–2m", selectionId: "budget:1_2m" },
+      listings: SEED_LISTINGS,
+      agents: SEED_AGENTS,
+      rrCursor: 0,
+      brokerageName: "Palm Crest Properties",
+      leadPhone: "+971551000001",
+    });
+    expect(tapped.result.state.qualification.budgetMinAed).toBe(1_000_000);
+    expect(tapped.result.state.qualification.budgetMaxAed).toBe(2_000_000);
   });
 });
 
@@ -194,7 +213,7 @@ describe("arabic listing lines and agent card", () => {
       language: "ar",
       qualification,
       summary,
-      leadQuote: "للسكن",
+      leadQuote: "أبي شقة للسكن في جميرا",
       listings: [jvc],
       viewingLabel: null,
       reason: "qualified",
@@ -202,7 +221,8 @@ describe("arabic listing lines and agent card", () => {
     const summaryLine = card.text.split("\n").find((line) => line.startsWith("Summary:"));
     expect(summaryLine).toBe(`Summary: ${summary}`);
     expect(summaryLine).not.toMatch(/[\u0600-\u06FF]/);
-    expect(card.text).toContain(`Lead said: ${FSI}للسكن${PDI}`);
+    expect(card.text).toContain(`Lead said: ${FSI}أبي شقة للسكن في جميرا${PDI}`);
+    expect(leadSaidLine("للسكن")).toBeNull();
     expect(leadSaidLine("Viewing requested: tomorrow at 16:00 GST")).toBeNull();
     expect(leadSaidLine("2 bed in JVC, cash")).toBe("Lead said: 2 bed in JVC, cash");
     expect(card.text.startsWith("New lead")).toBe(true);
@@ -242,8 +262,9 @@ describe("agent update card", () => {
     expect(card.split("\n").some((line) => line.startsWith("Lead said:"))).toBe(false);
     expect(card).not.toMatch(/Lead said:.*Viewing requested/i);
 
-    const spoken = leadSaidLine("Voice note: للسكن Understood from a voice note.");
-    expect(spoken).toContain("للسكن");
+    expect(leadSaidLine("Voice note: للسكن Understood from a voice note.")).toBeNull();
+    const spoken = leadSaidLine("Voice note: أبي شقة غرفتين في جميرا Understood from a voice note.");
+    expect(spoken).toContain("أبي شقة غرفتين في جميرا");
     expect(spoken).not.toMatch(/Voice note:|Understood from a voice note/);
   });
 });

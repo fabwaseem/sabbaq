@@ -69,17 +69,22 @@ describe("gemini timeouts and fallback", () => {
       calls += 1;
       return hang(input, init);
     };
+    const notes = notesOf(gemini);
     const started = Date.now();
     const result = await gemini.polish({ text: "Are you looking to buy or rent?" }, "en", []);
     const elapsed = Date.now() - started;
     expect(result.text).toBe("Are you looking to buy or rent?");
-    expect(result.usage).toBeNull();
+    expect(result.usage?.outcome).toBe("gemini_timeout");
+    expect(result.usage?.usd).toBe(0);
+    expect(notes[0]).toMatch(/^warn:Gemini gemini-3\.7-flash timeout \d+ms$/);
+    expect(notes.join("\n")).not.toContain("test-key");
     expect(calls).toBe(1);
     expect(elapsed).toBeLessThan(1_000);
   });
 
   it("falls back to the deterministic reply on 429 and 503 without retrying the same model", async () => {
     const gemini = service();
+    const notes = notesOf(gemini);
     for (const status of [429, 503]) {
       let calls = 0;
       globalThis.fetch = async () => {
@@ -92,6 +97,11 @@ describe("gemini timeouts and fallback", () => {
       expect(calls, String(status)).toBe(1);
       expect(Date.now() - started, String(status)).toBeLessThan(1_000);
     }
+    expect(notes.some((line) => /Gemini gemini-3\.5-flash-lite 429 \d+ms/.test(line))).toBe(true);
+    expect(notes.some((line) => /Gemini gemini-3\.5-flash-lite 5xx \d+ms/.test(line))).toBe(true);
+    expect(notes.join("\n")).not.toContain("rate limit");
+    expect(notes.join("\n")).not.toContain("high demand");
+    expect(notes.join("\n")).not.toContain("test-key");
   });
 
   it("tries the fallback model once when the primary returns 503 with time left", async () => {
@@ -113,6 +123,17 @@ describe("gemini timeouts and fallback", () => {
     expect(result.usage?.model).toBe("gemini-3.5-flash-lite");
   });
 
+  it("logs a safety rejection without the model text", async () => {
+    const gemini = service();
+    const notes = notesOf(gemini);
+    globalThis.fetch = async () => geminiText("I've confirmed the viewing for the secret lead");
+    const result = await gemini.polish({ text: "Are you looking to buy or rent?" }, "en", []);
+    expect(result.text).toBe("Are you looking to buy or rent?");
+    expect(result.usage?.outcome).toBe("gemini_rejected");
+    expect(notes).toEqual([expect.stringMatching(/^warn:Gemini gemini-3\.5-flash-lite safety-rejected \d+ms$/)]);
+    expect(notes.join("\n")).not.toContain("secret");
+  });
+
   it("opens the circuit after three failures, skips Gemini, then tries again", async () => {
     const gemini = service();
     let now = 1_000_000;
@@ -132,7 +153,8 @@ describe("gemini timeouts and fallback", () => {
     expect(notes.filter((line) => line.includes("circuit open"))).toEqual([
       `warn:Gemini circuit open for ${GEMINI_CIRCUIT_OPEN_MS / 1000}s`,
     ]);
-    expect(notes.filter((line) => line.startsWith("warn:")).length).toBe(1);
+    expect(notes.filter((line) => line.startsWith("warn:")).length).toBe(4);
+    expect(notes.join("\n")).not.toContain("high demand");
 
     const blocked = calls;
     await gemini.extract("budget about 1.2 million");
@@ -207,6 +229,33 @@ describe("webhook reply budget", () => {
     expect(sawFetch).toBe(true);
     expect(dropped).toBeNull();
     expect(resetDb.outboundCount()).toBe(0);
+  });
+
+  it("overlaps a hung extract and reply so 2500/1500 timeouts stay under 3.5s", async () => {
+    process.env.GEMINI_REPLY_TIMEOUT_MS = "2500";
+    process.env.GEMINI_EXTRACT_TIMEOUT_MS = "1500";
+    process.env.GEMINI_REPLY_FALLBACK_MODEL = "";
+    const gemini = service();
+    const db = memoryDb();
+    globalThis.fetch = (input, init) => hang(input, init);
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {} as WhatsAppService,
+      gemini,
+      {} as OnboardingService,
+    );
+    const started = Date.now();
+    const result = await desk.ingest({
+      phone: "+971551234569",
+      text: "Hi",
+      channel: "simulator",
+    });
+    const elapsed = Date.now() - started;
+    console.log(`WORST_CASE_REPLY_MS_2500_1500 ${elapsed}`);
+    expect(elapsed).toBeGreaterThan(2_000);
+    expect(elapsed).toBeLessThan(3_500);
+    const reply = result?.messages.find((message) => message.direction === "out" && message.audience === "lead");
+    expect(reply?.body).toContain("buy or rent");
   });
 });
 

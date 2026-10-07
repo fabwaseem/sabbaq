@@ -1,7 +1,9 @@
 import { embedLatin, isolateQuote } from "./bidi";
+import { wordCount } from "./language";
 import { formatBudgetRange, formatPriceShort } from "./money";
 import { VIEWING_SLOTS } from "./slots";
 import type {
+  AgentGender,
   HandoffReason,
   Interactive,
   Language,
@@ -65,6 +67,9 @@ function questionPrompt(id: QuestionId, language: Language, q: Qualification): s
     case "bedrooms":
       return ar ? "كم غرفة نوم تحتاج؟" : "How many bedrooms do you need?";
     case "timeline":
+      if (q.intent === "rent") {
+        return ar ? "متى تبي تنتقل؟" : "When do you want to move in?";
+      }
       return ar ? "متى تبي تنتقل أو تشتري؟" : "When do you want to move or buy?";
     case "financing":
       return ar ? "الدفع كاش أم تمويل عقاري؟" : "Will you pay cash, or with a mortgage?";
@@ -164,18 +169,26 @@ function questionInteractive(
     };
   }
   if (id === "timeline") {
+    const rent = q.intent === "rent";
     return {
       kind: "list",
-      button: clampTitle(ar ? "الوقت" : "Timeline", 20),
+      button: clampTitle(ar ? (rent ? "الانتقال" : "الوقت") : rent ? "Move-in" : "Timeline", 20),
       sections: [
         {
-          title: ar ? "الوقت" : "Timeline",
-          rows: [
-            { id: "timeline:month", title: ar ? "هذا الشهر" : "This month" },
-            { id: "timeline:1_3", title: ar ? "١–٣ أشهر" : "1–3 months" },
-            { id: "timeline:3_6", title: ar ? "٣–٦ أشهر" : "3–6 months" },
-            { id: "timeline:browsing", title: ar ? "أطّلع فقط" : "Just looking" },
-          ],
+          title: ar ? (rent ? "الانتقال" : "الوقت") : rent ? "Move-in" : "Timeline",
+          rows: rent
+            ? [
+                { id: "timeline:month", title: ar ? "هذا الشهر" : "This month" },
+                { id: "timeline:1_3", title: ar ? "خلال ١–٣ أشهر" : "In 1–3 months" },
+                { id: "timeline:3_6", title: ar ? "خلال ٣–٦ أشهر" : "In 3–6 months" },
+                { id: "timeline:browsing", title: ar ? "موعد مرن" : "Flexible" },
+              ]
+            : [
+                { id: "timeline:month", title: ar ? "هذا الشهر" : "This month" },
+                { id: "timeline:1_3", title: ar ? "١–٣ أشهر" : "1–3 months" },
+                { id: "timeline:3_6", title: ar ? "٣–٦ أشهر" : "3–6 months" },
+                { id: "timeline:browsing", title: ar ? "أطّلع فقط" : "Just looking" },
+              ],
         },
       ],
     };
@@ -196,13 +209,14 @@ export function guardrailReply(
   reason: Exclude<HandoffReason, "qualified" | "unanswered" | "no_match">,
   language: Language,
   agentName: string,
+  agentGender: AgentGender | null = null,
 ): string {
   const ar = language === "ar";
   const name = ar ? embedLatin(agentName) : agentName;
   switch (reason) {
     case "negotiate":
       return ar
-        ? `ما أقدر أتفاوض على السعر أو أعرض خصماً. حوّلت طلبك الآن إلى ${name}، وهو وكيل مرخّص، ليتابعه معك.`
+        ? negotiateArabic(name, agentGender)
         : `I can't negotiate the price or offer a discount. I've handed this straight to ${name}, a RERA-registered agent.`;
     case "legal":
       return ar
@@ -218,9 +232,29 @@ export function guardrailReply(
         : `Of course. I've handed you to ${name} now.`;
     case "viewing_confirm":
       return ar
-        ? `ما أقدر أؤكد المعاينة بنفسي. ${name} وكيل مرخّص، وهو اللي يؤكد الموعد.`
+        ? viewingConfirmArabic(name, agentGender)
         : `I can't confirm a viewing myself. ${name}, a RERA-registered agent, has to confirm the slot.`;
   }
+}
+
+function negotiateArabic(name: string, gender: AgentGender | null): string {
+  if (gender === "female") {
+    return `ما أقدر أتفاوض على السعر أو أعرض خصماً. حوّلت طلبك الآن إلى ${name}، وهي وكيلة مرخّصة، لتتبعه معك.`;
+  }
+  if (gender === "male") {
+    return `ما أقدر أتفاوض على السعر أو أعرض خصماً. حوّلت طلبك الآن إلى ${name}، وهو وكيل مرخّص، ليتابعه معك.`;
+  }
+  return `ما أقدر أتفاوض على السعر أو أعرض خصماً. حوّلت طلبك الآن إلى ${name} للمتابعة عبر ترخيص ريرا.`;
+}
+
+function viewingConfirmArabic(name: string, gender: AgentGender | null): string {
+  if (gender === "female") {
+    return `ما أقدر أؤكد المعاينة بنفسي. ${name} وكيلة مرخّصة، وهي اللي تؤكد الموعد.`;
+  }
+  if (gender === "male") {
+    return `ما أقدر أؤكد المعاينة بنفسي. ${name} وكيل مرخّص، وهو اللي يؤكد الموعد.`;
+  }
+  return `ما أقدر أؤكد المعاينة بنفسي. تأكيد الموعد يتم عبر ${name}.`;
 }
 
 export function matchesMessage(
@@ -229,14 +263,17 @@ export function matchesMessage(
   agentName: string,
   brokerageName: string,
   includeIntro: boolean,
+  agentGender: AgentGender | null = null,
 ): Outbound {
   const ar = language === "ar";
-  const lines = listings.map((row) => formatListingLine(row.listing, language, row.alternative));
+  const lines = listings.map((row) =>
+    formatListingLine(row.listing, language, row.alternative, Boolean(row.overBudget)),
+  );
   const name = ar ? embedLatin(agentName) : agentName;
   const office = ar ? embedLatin(brokerageName) : brokerageName;
   const listed = joinListingLines(language, lines);
   const body = ar
-    ? `هذه أقرب العقارات من قائمة ${office}:\n${listed}\n\nما أقدر أؤكد المعاينة بنفسي. اختر وقتاً و ${name} يؤكده.`
+    ? `هذه أقرب العقارات من قائمة ${office}:\n${listed}\n\nما أقدر أؤكد المعاينة بنفسي. ${confirmLine(name, agentGender)}`
     : `These are the closest matches from ${office}'s list:\n${listed}\n\nI can't confirm a viewing myself. Pick a time and ${name} will confirm it.`;
   const intro = includeIntro ? identityLine(language, brokerageName) : "";
   return {
@@ -268,11 +305,19 @@ export function slotPendingMessage(
   language: Language,
   slotLabel: string,
   agentName: string,
+  agentGender: AgentGender | null = null,
 ): Outbound {
+  const name = language === "ar" ? embedLatin(agentName) : agentName;
+  const until =
+    agentGender === "female"
+      ? `إلى أن توافق ${name}`
+      : agentGender === "male"
+        ? `إلى أن يوافق ${name}`
+        : `إلى أن يتم التأكيد من ${name}`;
   return {
     text:
       language === "ar"
-        ? `سجّلت رغبتك في المعاينة ${slotLabel}. الموعد يبقى غير مؤكد إلى أن يوافق ${embedLatin(agentName)}.`
+        ? `سجّلت رغبتك في المعاينة ${slotLabel}. الموعد يبقى غير مؤكد ${until}.`
         : `I've noted ${slotLabel} for a viewing. It stays unconfirmed until ${agentName} accepts it.`,
   };
 }
@@ -290,13 +335,30 @@ export function viewingConfirmedMessage(
   };
 }
 
-export function viewingDeclinedMessage(language: Language, agentName: string): Outbound {
+export function viewingDeclinedMessage(
+  language: Language,
+  agentName: string,
+  agentGender: AgentGender | null = null,
+): Outbound {
+  const name = language === "ar" ? embedLatin(agentName) : agentName;
+  const arabic =
+    agentGender === "female"
+      ? `${name} ما قدرت تؤكد هذا الموعد، وبتتواصل معك بوقت ثاني.`
+      : agentGender === "male"
+        ? `${name} ما قدر يؤكد هذا الموعد، وبيتواصل معك بوقت ثاني.`
+        : `تعذّر تأكيد هذا الموعد من طرف ${name}، والتواصل بيكون معك بوقت ثاني.`;
   return {
     text:
       language === "ar"
-        ? `${embedLatin(agentName)} ما قدر يؤكد هذا الموعد، وبيتواصل معك بوقت ثاني.`
+        ? arabic
         : `${agentName} can't make that slot and will propose another time.`,
   };
+}
+
+function confirmLine(name: string, gender: AgentGender | null): string {
+  if (gender === "female") return `اختر وقتاً و ${name} تؤكده.`;
+  if (gender === "male") return `اختر وقتاً و ${name} يؤكده.`;
+  return `اختر وقتاً و ${name} لتأكيد الموعد.`;
 }
 
 export function lostReply(language: Language, brokerageName: string): Outbound {
@@ -320,6 +382,7 @@ export function agentCard(input: {
   reason: HandoffReason;
   /** Raw lead words. Shown on their own line, never inside Summary. */
   leadQuote?: string | null;
+  overBudgetRefs?: string[];
 }): Outbound {
   const q = input.qualification;
   const fields = [
@@ -337,10 +400,15 @@ export function agentCard(input: {
     .filter(Boolean)
     .join(" · ");
   const alternatives = new Set(input.alternativeRefs ?? []);
+  const overBudget = new Set(input.overBudgetRefs ?? []);
   const matchLines = input.listings.length
     ? input.listings
         .map((listing) => {
-          const mark = alternatives.has(listing.ref) ? " (alternative)" : "";
+          const mark = overBudget.has(listing.ref)
+            ? " (slightly over budget)"
+            : alternatives.has(listing.ref)
+              ? " (alternative)"
+              : "";
           return `• ${listing.ref} ${listing.building} — ${formatPriceShort(listing.priceAed)}${mark}`;
         })
         .join("\n")
@@ -418,11 +486,35 @@ export function buildSummary(q: Qualification): string {
   return `${bits}.`;
 }
 
+/** A free-text line needs a few words. A one-word tap such as "للسكن" is omitted. */
+export const LEAD_QUOTE_MIN_WORDS = 3;
+
 /** The lead's own words, isolated so they cannot flip an English card. */
 export function leadSaidLine(note: string | null | undefined): string | null {
-  const quote = leadWords(note);
+  const quote = informativeLeadQuote(note);
   if (!quote) return null;
   return `Lead said: ${isolateQuote(quote)}`;
+}
+
+/**
+ * Keep the longer recent free-text quote. A shorter later line does not replace it,
+ * and a tie keeps the newer one.
+ */
+export function rememberLeadQuote(
+  current: string | null | undefined,
+  text: string | null | undefined,
+): string | null {
+  const next = informativeLeadQuote(text);
+  if (!next) return current?.trim() ? current.trim() : null;
+  const prev = informativeLeadQuote(current);
+  if (!prev || wordCount(next) >= wordCount(prev)) return next.slice(0, 180);
+  return prev;
+}
+
+export function informativeLeadQuote(note: string | null | undefined): string | null {
+  const quote = leadWords(note);
+  if (!quote || wordCount(quote) < LEAD_QUOTE_MIN_WORDS) return null;
+  return quote;
 }
 
 /**

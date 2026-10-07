@@ -4,6 +4,8 @@ import { DeskController } from "./desk.controller";
 import { DeskGuard } from "./desk.guard";
 import { DeskService } from "./desk.service";
 import { GeminiService } from "./gemini";
+import { LlmService } from "./llm";
+import { OpenAIService } from "./openai";
 import { CryptoService } from "./crypto.service";
 import { OnboardingService } from "./onboarding";
 import { PrismaService } from "./prisma.service";
@@ -18,6 +20,8 @@ import { WhatsAppService } from "./whatsapp";
     WhatsAppService,
     OnboardingService,
     GeminiService,
+    OpenAIService,
+    LlmService,
     DeskService,
     SlaScheduler,
     { provide: APP_GUARD, useClass: DeskGuard },

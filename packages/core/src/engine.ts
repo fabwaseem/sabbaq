@@ -3,6 +3,7 @@ import {
   agentFollowUp,
   buildSummary,
   leadSaidLine,
+  rememberLeadQuote,
   guardrailReply,
   identityAnswer,
   lostReply,
@@ -16,7 +17,7 @@ import {
 } from "./copy";
 import { embedLatin, isolateQuote } from "./bidi";
 import { answerFromListings, findMentioned, rankListings, sharedFact } from "./listings";
-import { extractFromText, extractionPatch, isApproximateBudget, isLostIntent, isIdentityQuestion } from "./extract";
+import { extractFromText, extractionPatch, isLostIntent, isIdentityQuestion } from "./extract";
 import { classifyGuardrail, type GuardrailKind } from "./guardrails";
 import { resolveReplyLanguage, shouldPersistLanguage } from "./conversation-language";
 import { assistantPaused, leadTurnReachesAssistant } from "./handoff-policy";
@@ -25,6 +26,7 @@ import { applyPatch, applySelection, isQualified, nextQuestion } from "./qualifi
 import { pickAgent } from "./routing";
 import { slotById } from "./slots";
 import type {
+  AgentGender,
   DeskState,
   HandoffReason,
   Listing,
@@ -53,6 +55,9 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
   const events: string[] = [];
   const qualificationBefore = clone(state.qualification);
   const text = args.input.text ?? "";
+  if (!args.input.selectionId) {
+    state.leadQuote = rememberLeadQuote(state.leadQuote, text);
+  }
 
   const detected = args.input.selectionId ? null : detectLanguage(text);
   const resolved = resolveReplyLanguage({
@@ -88,7 +93,6 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
   if (
     !budgetLocked &&
     guard !== "negotiate" &&
-    isApproximateBudget(text) &&
     (extraction.budgetMinAed != null || extraction.budgetMaxAed != null)
   ) {
     state.qualification.budgetMinAed = extraction.budgetMinAed;
@@ -149,10 +153,11 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
       reason as Exclude<HandoffReason, "qualified" | "unanswered" | "no_match">,
       state.language,
       agentName,
+      assignedGender(state, args.agents),
     );
     lead.push({ text: withIntro(state, args.brokerageName, reply) });
     state.greeted = true;
-    pushHandoff(state, args, agent, events, reason, text);
+    pushHandoff(state, args, agent, events, reason);
     return done(state, lead, agent, events, rrCursor);
   }
 
@@ -207,7 +212,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
         : `So we don't keep you going in circles, I've handed what I have to ${agentName}.`;
     lead.push({ text: withIntro(state, args.brokerageName, textOut) });
     state.greeted = true;
-    pushHandoff(state, args, agent, events, "unanswered", text);
+    pushHandoff(state, args, agent, events, "unanswered");
     return done(state, lead, agent, events, rrCursor);
   }
 
@@ -241,7 +246,14 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
   state.status = "handed_off";
   if (matches.length) {
     lead.push(
-      matchesMessage(state.language, matches, agentName, args.brokerageName, !state.greeted),
+      matchesMessage(
+        state.language,
+        matches,
+        agentName,
+        args.brokerageName,
+        !state.greeted,
+        assignedGender(state, args.agents),
+      ),
     );
     state.slotsOffered = true;
     events.push("listings");
@@ -251,7 +263,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
   }
   state.greeted = true;
   events.push("qualified");
-  pushHandoff(state, args, agent, events, state.handoffReason, summaryNote(args.input, text));
+  pushHandoff(state, args, agent, events, state.handoffReason);
   return done(state, lead, agent, events, rrCursor);
 }
 
@@ -259,6 +271,7 @@ export function handleAgentAction(args: {
   state: DeskState;
   action: "ack" | "confirm" | "decline";
   agentName: string;
+  agentGender?: AgentGender | null;
 }): { state: DeskState; lead: Outbound[]; error?: string } {
   const state: DeskState = clone(args.state);
   if (args.action === "ack") {
@@ -286,7 +299,7 @@ export function handleAgentAction(args: {
   }
   state.viewing = { ...state.viewing, status: "declined" };
   state.agentAcknowledged = true;
-  return { state, lead: [viewingDeclinedMessage(state.language, args.agentName)] };
+  return { state, lead: [viewingDeclinedMessage(state.language, args.agentName, args.agentGender ?? null)] };
 }
 
 function takeSlot(
@@ -317,20 +330,13 @@ function takeSlot(
   const assigned = assignAgent(state, args, args.rrCursor);
   const agentName = state.agentName ?? "the agent";
   const label = state.language === "ar" ? slot.labelAr : slot.labelEn;
-  lead.push(slotPendingMessage(state.language, label, agentName));
+  lead.push(slotPendingMessage(state.language, label, agentName, assignedGender(state, args.agents)));
   state.slotsOffered = true;
   if (!state.handoffSent) {
     state.status = isQualified(state.qualification) ? "handed_off" : state.status;
     state.handoffReason = state.handoffReason ?? "qualified";
   }
-  pushHandoff(
-    state,
-    args,
-    agent,
-    events,
-    state.handoffReason ?? "qualified",
-    `Viewing requested: ${slot.labelEn}`,
-  );
+  pushHandoff(state, args, agent, events, state.handoffReason ?? "qualified");
   events.push("viewing_requested");
   return { rrCursor: assigned.rrCursor };
 }
@@ -367,11 +373,10 @@ function pushHandoff(
   agent: Outbound[],
   events: string[],
   reason: HandoffReason,
-  note: string,
 ) {
   const matches = rankListings(state.qualification, args.listings, 3);
   const summary = buildSummary(state.qualification);
-  const quote = [note, args.input.voice ? "Understood from a voice note." : ""].filter(Boolean).join(" ");
+  const quote = state.leadQuote;
   if (!state.handoffSent) {
     agent.push(
       agentCard({
@@ -382,7 +387,8 @@ function pushHandoff(
         summary,
         leadQuote: quote,
         listings: matches.map((row) => row.listing),
-        alternativeRefs: matches.filter((row) => row.alternative).map((row) => row.listing.ref),
+        alternativeRefs: matches.filter((row) => row.alternative && !row.overBudget).map((row) => row.listing.ref),
+        overBudgetRefs: matches.filter((row) => row.overBudget).map((row) => row.listing.ref),
         viewingLabel: state.viewing?.labelEn ?? null,
         reason,
       }),
@@ -405,6 +411,12 @@ function pushHandoff(
   );
 }
 
+function assignedGender(state: DeskState, agents: RouteAgent[]): AgentGender | null {
+  const agent = agents.find((item) => item.id === state.agentId);
+  if (agent?.gender === "female" || agent?.gender === "male") return agent.gender;
+  return null;
+}
+
 function applyListingHints(state: DeskState, text: string, listings: Listing[]) {
   const mentioned = findMentioned(text, listings);
   const area = sharedFact(mentioned, (listing) => listing.community);
@@ -420,11 +432,6 @@ function withIntro(state: DeskState, brokerageName: string, text: string): strin
       ? `أنا المساعد في ${embedLatin(brokerageName)}.`
       : `I'm the assistant for ${brokerageName}.`;
   return `${intro}\n\n${text}`;
-}
-
-function summaryNote(input: TurnInput, text: string): string {
-  if (input.voice) return `Voice note: ${text}`;
-  return text.slice(0, 180);
 }
 
 function isGuardrailHandoff(guard: GuardrailKind): boolean {
