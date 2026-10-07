@@ -13,6 +13,9 @@ export interface AppConfig {
   geminiReplyModel: string;
   geminiExtractModel: string;
   geminiTranscribeModel: string;
+  metaAppId: string;
+  metaEsConfigId: string;
+  dataEncryptionKey: string;
 }
 
 export function loadConfig(): AppConfig {
@@ -31,5 +34,8 @@ export function loadConfig(): AppConfig {
     geminiReplyModel: process.env.GEMINI_REPLY_MODEL || "gemini-3.7-flash",
     geminiExtractModel: process.env.GEMINI_EXTRACT_MODEL || "gemini-3.5-flash-lite",
     geminiTranscribeModel: process.env.GEMINI_TRANSCRIBE_MODEL || "gemini-3.5-flash",
+    metaAppId: process.env.META_APP_ID ?? "",
+    metaEsConfigId: process.env.META_ES_CONFIG_ID ?? "",
+    dataEncryptionKey: process.env.DATA_ENCRYPTION_KEY ?? "",
   };
 }

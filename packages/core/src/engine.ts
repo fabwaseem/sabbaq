@@ -16,6 +16,8 @@ import {
 import { answerFromListings, findMentioned, matchListings, sharedFact } from "./listings";
 import { extractFromText, extractionPatch, isLostIntent, isIdentityQuestion } from "./extract";
 import { classifyGuardrail, type GuardrailKind } from "./guardrails";
+import { resolveReplyLanguage, shouldPersistLanguage } from "./conversation-language";
+import { assistantPaused, leadTurnReachesAssistant } from "./handoff-policy";
 import { detectLanguage } from "./language";
 import { applyPatch, applySelection, isQualified, nextQuestion } from "./qualification";
 import { pickAgent } from "./routing";
@@ -50,10 +52,19 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
   const qualificationBefore = clone(state.qualification);
   const text = args.input.text ?? "";
 
-  const detected = detectLanguage(text);
-  if (detected && detected !== state.language) {
-    state.language = detected;
-    events.push(`language:${detected}`);
+  const detected = args.input.selectionId ? null : detectLanguage(text);
+  const resolved = resolveReplyLanguage({
+    established: state.language,
+    detected,
+    text: args.input.selectionId ? "" : text,
+  });
+  if (
+    !args.input.selectionId &&
+    (resolved === "en" || resolved === "ar") &&
+    shouldPersistLanguage(state.language, resolved)
+  ) {
+    state.language = resolved;
+    events.push(`language:${resolved}`);
   }
 
   let locked: Array<keyof Qualification> = [];
@@ -150,7 +161,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     return done(state, lead, agent, events, rrCursor);
   }
 
-  if (state.handoffSent && !args.input.selectionId) {
+  if (assistantPaused(state.handoffSent) && !leadTurnReachesAssistant(state.handoffSent, args.input.selectionId)) {
     const agentName = state.agentName ?? "Your agent";
     lead.push({
       text:

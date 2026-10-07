@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, ChatMessage, Interactive, Qualification, Settings } from "@/lib/types";
-import { cn, formatDuration, formatMoney, hasArabic, statusLabel } from "@/lib/utils";
+import { cn, formatDuration, formatMoney, statusLabel } from "@/lib/utils";
+import { ChatBubble } from "./chat/chat-bubble";
 
 interface ThreadPayload {
   conversation: {
@@ -366,24 +367,7 @@ function PhoneFrame({
 }
 
 function Bubble({ message, mine }: { message: ChatMessage; mine: boolean }) {
-  const voice = message.kind === "voice" || message.meta?.voice;
-  return (
-    <div className={cn("bubble", mine ? "out" : "in", message.status === "draft" && "draft")} dir={hasArabic(message.body) ? "rtl" : "ltr"}>
-      {voice ? (
-        <div className="voice-pill">
-          <div className="voice-bars" aria-hidden>
-            {[8, 14, 18, 10, 16, 7, 12].map((height, index) => (
-              <span key={index} style={{ height }} />
-            ))}
-          </div>
-          <span>Voice note</span>
-        </div>
-      ) : null}
-      <div>{message.body}</div>
-      {message.status === "draft" ? <div className="text-[11px] text-clay">Draft · shadow mode</div> : null}
-      <time>{new Date(message.createdAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</time>
-    </div>
-  );
+  return <ChatBubble message={message} mine={mine} />;
 }
 
 function Actions({

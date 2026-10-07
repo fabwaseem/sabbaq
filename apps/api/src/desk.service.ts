@@ -16,15 +16,26 @@ import {
   slaDue,
   usdToAed,
   whatsAppServiceUsd,
+  applyAgentEcho,
+  echoTimestamp,
+  fabricatedLinkIssues,
+  serviceWindowIsOpen,
   type DeskState,
+  type EchoEvent,
+  type HistoryEvent,
   type Language,
   type Listing,
   type Outbound,
   type RouteAgent,
+  type StateSyncEvent,
 } from "@awwal/core";
 import { allowedAmounts, GeminiService, type LlmUsage } from "./gemini";
+import { OnboardingService } from "./onboarding";
+import { normalizePhone } from "./phone";
 import { PrismaService } from "./prisma.service";
 import { WhatsAppService } from "./whatsapp";
+
+export { normalizePhone };
 
 type Channel = "simulator" | "whatsapp";
 
@@ -51,6 +62,7 @@ export class DeskService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly whatsapp: WhatsAppService,
     private readonly gemini: GeminiService,
+    private readonly onboarding: OnboardingService,
   ) {}
 
   async onModuleInit() {
@@ -97,12 +109,33 @@ export class DeskService implements OnModuleInit {
   }
 
   async health() {
+    const line = await this.onboarding.context();
     return {
       ok: true,
       gemini: this.gemini.configured,
-      whatsapp: this.whatsapp.configured,
+      whatsapp: Boolean(line),
       time: new Date().toISOString(),
     };
+  }
+
+  signupConfig() {
+    return this.onboarding.publicConfig();
+  }
+
+  connectionStatus() {
+    return this.onboarding.status();
+  }
+
+  completeSignup(input: { code: string; phoneNumberId: string; wabaId: string; businessId?: string }) {
+    return this.onboarding.complete(input);
+  }
+
+  disconnectWhatsapp() {
+    return this.onboarding.disconnect();
+  }
+
+  acceptsWebhookPhone(phoneNumberId: string) {
+    return this.onboarding.acceptsPhoneNumber(phoneNumberId);
   }
 
   async getSettings() {
@@ -339,11 +372,14 @@ export class DeskService implements OnModuleInit {
     const conversation = await this.prisma.conversation.findUniqueOrThrow({ where: { id: conversationId } });
     const text = body?.trim() || message.body;
     let waMessageId: string | null = null;
-    if (conversation.channel === "whatsapp" && this.whatsapp.configured) {
-      waMessageId = await this.whatsapp.send(message.phone, {
-        text,
-        interactive: (message.interactive as unknown as Outbound["interactive"]) ?? undefined,
-      });
+    if (conversation.channel === "whatsapp") {
+      const ctx = await this.onboarding.context();
+      if (ctx) {
+        waMessageId = await this.whatsapp.sendOutbound(ctx, message.phone, {
+          text,
+          interactive: (message.interactive as unknown as Outbound["interactive"]) ?? undefined,
+        });
+      }
       await this.logWhatsApp(conversation.id, message.phone);
     }
     await this.prisma.message.update({
@@ -491,12 +527,17 @@ export class DeskService implements OnModuleInit {
     let voice = Boolean(input.voice || input.mediaId || input.audioBase64);
     const usages: LlmUsage[] = [];
 
-    if (input.mediaId && this.whatsapp.configured) {
-      const media = await this.whatsapp.download(input.mediaId);
-      const heard = await this.gemini.transcribe(media.buffer, media.mimeType);
-      if (heard.usage) usages.push(heard.usage);
-      text = heard.text || input.transcriptHint || text;
-      voice = true;
+    if (input.mediaId && input.channel === "whatsapp") {
+      const ctx = await this.onboarding.context();
+      if (!ctx) {
+        text = input.transcriptHint || text;
+      } else {
+        const media = await this.whatsapp.download(ctx, input.mediaId);
+        const heard = await this.gemini.transcribe(media.buffer, media.mimeType);
+        if (heard.usage) usages.push(heard.usage);
+        text = heard.text || input.transcriptHint || text;
+        voice = true;
+      }
     } else if (input.audioBase64) {
       const buffer = Buffer.from(input.audioBase64, "base64");
       const heard = await this.gemini.transcribe(buffer, input.mimeType || "audio/webm");
@@ -653,13 +694,29 @@ export class DeskService implements OnModuleInit {
     shadow: boolean;
   }) {
     const draft = input.audience === "lead" && input.shadow;
+    let outbound = input.outbound;
+    if (input.audience === "lead" && fabricatedLinkIssues(outbound.text).length > 0) {
+      outbound = {
+        text:
+          "I can't send a link I don't have. I'll share the listing details here, and your agent can send anything else.",
+      };
+    }
     let waMessageId: string | null = null;
-    if (!draft && input.channel === "whatsapp" && this.whatsapp.configured) {
-      try {
-        waMessageId = await this.whatsapp.send(input.phone, input.outbound);
-        await this.logWhatsApp(input.conversationId, input.phone);
-      } catch (error) {
-        this.log.error(`Send failed: ${String(error)}`);
+    let status = draft ? "draft" : "sent";
+    if (!draft && input.channel === "whatsapp") {
+      const ctx = await this.onboarding.context();
+      const lastInbound = input.audience === "lead" ? await this.lastLeadInbound(input.conversationId) : new Date();
+      const windowOpen = input.audience !== "lead" || serviceWindowIsOpen(lastInbound);
+      if (ctx && windowOpen) {
+        try {
+          waMessageId = await this.whatsapp.sendOutbound(ctx, input.phone, outbound);
+          await this.logWhatsApp(input.conversationId, input.phone);
+        } catch (error) {
+          this.log.error(`Send failed: ${String(error)}`);
+          status = "failed";
+        }
+      } else if (!windowOpen) {
+        status = "window_closed";
       }
     } else if (!draft) {
       await this.logWhatsApp(input.conversationId, input.phone);
@@ -670,16 +727,16 @@ export class DeskService implements OnModuleInit {
         audience: input.audience,
         phone: input.phone,
         direction: "out",
-        body: input.outbound.text,
-        interactive: input.outbound.interactive
-          ? (input.outbound.interactive as unknown as Prisma.InputJsonValue)
+        body: outbound.text,
+        interactive: outbound.interactive
+          ? (outbound.interactive as unknown as Prisma.InputJsonValue)
           : undefined,
-        kind: input.outbound.interactive?.kind ?? "text",
-        status: draft ? "draft" : "sent",
+        kind: outbound.interactive?.kind ?? "text",
+        status,
         waMessageId,
       },
     });
-    if (!draft && input.audience === "lead") {
+    if (!draft && status === "sent" && input.audience === "lead") {
       const conversation = await this.prisma.conversation.findUnique({ where: { id: input.conversationId } });
       if (conversation && !conversation.firstReplyAt) {
         await this.prisma.conversation.update({
@@ -688,6 +745,112 @@ export class DeskService implements OnModuleInit {
         });
       }
     }
+  }
+
+  private async lastLeadInbound(conversationId: string): Promise<Date | null> {
+    const message = await this.prisma.message.findFirst({
+      where: { conversationId, audience: "lead", direction: "in" },
+      orderBy: { createdAt: "desc" },
+    });
+    return message?.createdAt ?? null;
+  }
+
+  async ingestEcho(event: EchoEvent) {
+    const phone = normalizePhone(event.to);
+    if (await this.seen(event.waMessageId)) return;
+    const at = echoTimestamp(event.timestamp);
+    let conversation = await this.prisma.conversation.findUnique({ where: { leadPhone: phone } });
+    if (!conversation) {
+      conversation = await this.prisma.conversation.create({
+        data: {
+          leadPhone: phone,
+          channel: "whatsapp",
+          state: emptyState() as unknown as Prisma.InputJsonValue,
+          status: "new",
+        },
+      });
+    }
+    await this.prisma.message.create({
+      data: {
+        conversationId: conversation.id,
+        audience: "lead",
+        phone,
+        direction: "out",
+        body: event.text || "Message from the WhatsApp Business app",
+        kind: "text",
+        status: "sent",
+        waMessageId: event.waMessageId,
+        meta: { echo: true } as Prisma.InputJsonValue,
+        createdAt: at,
+      },
+    });
+    const clocks = applyAgentEcho(
+      { firstReplyAt: conversation.firstReplyAt, agentAckAt: conversation.agentAckAt },
+      at,
+    );
+    const state = asState(conversation.state);
+    if (clocks.countedSlaPickup) state.agentAcknowledged = true;
+    await this.persistState(conversation.id, state, {
+      agentAckAt: clocks.agentAckAt,
+    });
+    if (clocks.countedFirstReply) {
+      await this.prisma.conversation.update({
+        where: { id: conversation.id },
+        data: { firstReplyAt: clocks.firstReplyAt },
+      });
+    }
+  }
+
+  async ingestHistory(event: HistoryEvent) {
+    if (event.error) await this.onboarding.noteHistory(event.error);
+    for (const message of event.messages) {
+      if (await this.seen(message.waMessageId)) continue;
+      const phone = normalizePhone(message.customerPhone);
+      let conversation = await this.prisma.conversation.findUnique({ where: { leadPhone: phone } });
+      if (!conversation) {
+        conversation = await this.prisma.conversation.create({
+          data: {
+            leadPhone: phone,
+            channel: "whatsapp",
+            state: emptyState() as unknown as Prisma.InputJsonValue,
+            status: "new",
+          },
+        });
+      }
+      const fromBusiness = normalizePhone(message.from) !== phone;
+      await this.prisma.message.create({
+        data: {
+          conversationId: conversation.id,
+          audience: "lead",
+          phone,
+          direction: fromBusiness ? "out" : "in",
+          body: message.text || "Earlier WhatsApp message",
+          kind: "text",
+          status: "sent",
+          waMessageId: message.waMessageId,
+          meta: { history: true } as Prisma.InputJsonValue,
+          createdAt: echoTimestamp(message.timestamp),
+        },
+      });
+    }
+  }
+
+  async ingestStateSync(event: StateSyncEvent) {
+    await this.onboarding.noteAppState({ contacts: event.contacts, at: new Date().toISOString() });
+    for (const contact of event.contacts) {
+      if (contact.action === "remove") continue;
+      const phone = normalizePhone(contact.phone);
+      await this.prisma.conversation.updateMany({
+        where: { leadPhone: phone, leadName: null },
+        data: { leadName: contact.name },
+      });
+    }
+  }
+
+  private async seen(waMessageId: string): Promise<boolean> {
+    if (!waMessageId) return false;
+    const existing = await this.prisma.message.findUnique({ where: { waMessageId } });
+    return Boolean(existing);
   }
 
   private async logWhatsApp(conversationId: string, phone: string) {
@@ -752,11 +915,6 @@ function asState(value: unknown): DeskState {
   const state = value as DeskState;
   if (!state.qualification) return emptyState();
   return state;
-}
-
-export function normalizePhone(input: string): string {
-  const digits = input.replace(/\D/g, "");
-  return `+${digits}`;
 }
 
 function parseCsv(csv: string) {

@@ -3,8 +3,79 @@
 import { useEffect, useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, Listing, Settings } from "@/lib/types";
+import { useEmbeddedSignup, type EmbeddedSignupConfig } from "@/lib/use-embedded-signup";
 
 const AREAS = ["JVC", "Dubai Marina", "Downtown", "Business Bay", "Dubai Hills"];
+
+interface ConnectionStatus {
+  connected: boolean;
+  displayNumber: string | null;
+  verifiedName: string | null;
+  wabaId: string | null;
+  tokenStatus: "missing" | "ok" | "expiring" | "expired";
+  daysLeft: number | null;
+  tokenExpiresAt: string | null;
+  source: string | null;
+}
+
+function WhatsAppConnect({ onNotice }: { onNotice: (text: string) => void }) {
+  const configPoll = usePoll<EmbeddedSignupConfig>("/api/desk/whatsapp/signup", 15000);
+  const connectionPoll = usePoll<ConnectionStatus>("/api/desk/whatsapp/connection", 8000);
+  const { sdkReady, launching, launch } = useEmbeddedSignup(configPoll.data ?? undefined);
+  const connection = connectionPoll.data;
+  const warn = connection?.tokenStatus === "expiring" || connection?.tokenStatus === "expired";
+
+  async function connect() {
+    try {
+      const result = await launch();
+      if (!result) return;
+      await deskSend("/api/desk/whatsapp/signup", "POST", result);
+      onNotice("WhatsApp connected. The token is stored encrypted and expires in 60 days.");
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "WhatsApp signup failed");
+    }
+  }
+
+  return (
+    <div className="mt-4 rounded-2xl border border-line bg-sand p-4 flex flex-col gap-2">
+      <h2 className="font-display text-xl text-navy">Connect WhatsApp</h2>
+      <p className="text-sm text-slate-600">
+        Embedded Signup v4 on the existing Tech Provider app. One brokerage, one WhatsApp Business
+        Account. The phone simulator keeps working either way and never calls Meta.
+      </p>
+      {!configPoll.data?.available ? (
+        <p className="text-sm">
+          Signup is not configured. Set <code>META_APP_ID</code> and <code>META_ES_CONFIG_ID</code>. The
+          simulator does not need them.
+        </p>
+      ) : null}
+      {connection?.connected ? (
+        <p className="text-sm">
+          Connected {connection.displayNumber || "number"}
+          {connection.verifiedName ? ` · ${connection.verifiedName}` : ""}
+          {connection.daysLeft != null ? ` · token ${connection.daysLeft} days left` : ""}
+        </p>
+      ) : (
+        <p className="text-sm">No number connected yet.</p>
+      )}
+      {warn ? (
+        <p className="text-sm text-bad">
+          {connection?.tokenStatus === "expired"
+            ? "The WhatsApp token has expired. Run Embedded Signup again for this brokerage. Meta does not refresh it."
+            : `This token expires ${connection?.tokenExpiresAt ? new Date(connection.tokenExpiresAt).toLocaleDateString("en-GB") : "soon"}. Re-authorise before it lapses.`}
+        </p>
+      ) : null}
+      <button
+        type="button"
+        disabled={!configPoll.data?.available || !sdkReady || launching}
+        onClick={() => void connect()}
+        className="self-start rounded-full bg-clay text-white px-4 py-2 text-sm disabled:opacity-50"
+      >
+        {launching ? "Opening Meta…" : connection?.connected ? "Re-authorise WhatsApp" : "Connect WhatsApp"}
+      </button>
+    </div>
+  );
+}
 
 export function SettingsForm() {
   const settingsPoll = usePoll<Settings>("/api/desk/settings", 5000);
@@ -72,6 +143,7 @@ export function SettingsForm() {
           </button>
         </div>
         {notice ? <p className="text-sm text-good">{notice}</p> : null}
+        <WhatsAppConnect onNotice={setNotice} />
       </section>
       <section className="rounded-3xl bg-white border border-line p-5">
         <h2 className="font-display text-2xl text-navy">Agents and routing</h2>

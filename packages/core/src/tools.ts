@@ -1,0 +1,179 @@
+/**
+ * Lead-desk tools.
+ *
+ * Banowi's agent calls shop tools (catalog, orders, payments, offers). Those
+ * are not ported. These five wrap the same conversation engine the simulator
+ * uses, so a model cannot qualify, search, route, offer slots, or hand off
+ * by a path the guardrails do not already own. Offering slots does not
+ * confirm a viewing. Requesting a handoff does not book one either.
+ */
+
+import type { Qualification, Listing, RouteAgent, Language, HandoffReason } from "./types";
+import { applyPatch, nextQuestion } from "./qualification";
+import { matchListings } from "./listings";
+import { pickAgent } from "./routing";
+import { VIEWING_SLOTS } from "./slots";
+
+export const LEAD_TOOL_NAMES = [
+  "qualify",
+  "search_listings",
+  "route_to_agent",
+  "offer_viewing_slots",
+  "request_handoff",
+] as const;
+
+export type LeadToolName = (typeof LEAD_TOOL_NAMES)[number];
+
+export interface ToolContext {
+  qualification: Qualification;
+  listings: Listing[];
+  agents: RouteAgent[];
+  rrCursor: number;
+  language: Language;
+  leadPhone: string;
+  brokerageName: string;
+}
+
+export type ToolResult =
+  | { ok: true; data: Record<string, unknown> }
+  | { ok: false; error: string };
+
+const HANDOFF_REASONS: HandoffReason[] = [
+  "qualified",
+  "negotiate",
+  "legal",
+  "mortgage_advice",
+  "human",
+  "viewing_confirm",
+  "unanswered",
+  "no_match",
+];
+
+export function runLeadTool(
+  name: string,
+  args: Record<string, unknown>,
+  ctx: ToolContext,
+): ToolResult {
+  switch (name) {
+    case "qualify":
+      return qualify(args, ctx);
+    case "search_listings":
+      return searchListings(ctx);
+    case "route_to_agent":
+      return routeToAgent(args, ctx);
+    case "offer_viewing_slots":
+      return offerSlots();
+    case "request_handoff":
+      return requestHandoff(args);
+    default:
+      return { ok: false, error: `Unknown tool ${name}` };
+  }
+}
+
+function qualify(args: Record<string, unknown>, ctx: ToolContext): ToolResult {
+  const patch = patchFrom(args);
+  const qualification = applyPatch(ctx.qualification, patch);
+  const next = nextQuestion(qualification);
+  return {
+    ok: true,
+    data: {
+      qualification,
+      nextQuestion: next,
+      brokerageName: ctx.brokerageName,
+    },
+  };
+}
+
+function searchListings(ctx: ToolContext): ToolResult {
+  const matches = matchListings(ctx.qualification, ctx.listings, 3);
+  return {
+    ok: true,
+    data: {
+      listings: matches.map((listing) => ({
+        ref: listing.ref,
+        title: listing.title,
+        community: listing.community,
+        purpose: listing.purpose,
+        bedrooms: listing.bedrooms,
+        priceAed: listing.priceAed,
+      })),
+    },
+  };
+}
+
+function routeToAgent(args: Record<string, unknown>, ctx: ToolContext): ToolResult {
+  const area = typeof args.area === "string" ? args.area : ctx.qualification.area;
+  const language = args.language === "ar" || args.language === "en" ? args.language : ctx.language;
+  const decision = pickAgent({
+    agents: ctx.agents,
+    area,
+    language,
+    cursor: ctx.rrCursor,
+  });
+  return {
+    ok: true,
+    data: {
+      agentId: decision.agent?.id ?? null,
+      agentName: decision.agent?.name ?? null,
+      agentPhone: decision.agent?.phone ?? null,
+      reason: decision.reason,
+      nextCursor: decision.nextCursor,
+    },
+  };
+}
+
+function offerSlots(): ToolResult {
+  return {
+    ok: true,
+    data: {
+      confirmed: false,
+      slots: VIEWING_SLOTS.map((slot) => ({
+        id: slot.id,
+        titleEn: slot.titleEn,
+        titleAr: slot.titleAr,
+      })),
+      note: "A viewing is pending until the assigned agent confirms it.",
+    },
+  };
+}
+
+function requestHandoff(args: Record<string, unknown>): ToolResult {
+  const reason = typeof args.reason === "string" ? args.reason : "human";
+  if (!HANDOFF_REASONS.includes(reason as HandoffReason)) {
+    return { ok: false, error: "Unknown handoff reason" };
+  }
+  if (reason === "viewing_confirm") {
+    return {
+      ok: false,
+      error: "The assistant cannot confirm a viewing. The assigned agent has to tap Confirm.",
+    };
+  }
+  return {
+    ok: true,
+    data: {
+      handoff: true,
+      reason,
+      viewingBooked: false,
+    },
+  };
+}
+
+function patchFrom(args: Record<string, unknown>): Partial<Qualification> {
+  const patch: Partial<Qualification> = {};
+  if (args.intent === "buy" || args.intent === "rent") patch.intent = args.intent;
+  if (typeof args.budgetMinAed === "number") patch.budgetMinAed = args.budgetMinAed;
+  if (typeof args.budgetMaxAed === "number") patch.budgetMaxAed = args.budgetMaxAed;
+  if (typeof args.area === "string") patch.area = args.area as Qualification["area"];
+  if (typeof args.bedrooms === "number") patch.bedrooms = args.bedrooms;
+  if (
+    args.timeline === "this_month" ||
+    args.timeline === "1_3_months" ||
+    args.timeline === "3_6_months" ||
+    args.timeline === "browsing"
+  ) {
+    patch.timeline = args.timeline;
+  }
+  if (args.financing === "cash" || args.financing === "mortgage") patch.financing = args.financing;
+  if (args.purpose === "live" || args.purpose === "invest") patch.purpose = args.purpose;
+  return patch;
+}

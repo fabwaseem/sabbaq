@@ -17,7 +17,7 @@ Guardrails are code, not prompt text. Price negotiation, legal questions, mortga
 
 Replies are written by that state machine so the flow still runs with no `GEMINI_API_KEY`. When a key is set, Gemini extracts fields (structured JSON) and may rephrase a reply. The rephrase is kept only if every amount in it already exists on a listing or in the lead's stated budget, and it cannot announce a confirmed viewing. Voice notes are transcribed with Gemini when a key and an audio file exist. The simulator can also attach a transcript, which is what the sample voice note uses.
 
-WhatsApp sends go through one adapter. Simulator traffic is stored and shown on the phones. Cloud API traffic is used only for conversations that arrived on the webhook, and only when `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` are set. Service messages are logged with the Oct 2026 per-message rates (UAE default USD 0.0157) so each thread has a cost estimate.
+WhatsApp sends go through the Cloud API client ported from Banowi. Simulator traffic is stored and shown on the phones and never calls Meta, even when a token is configured. Cloud API traffic is used only for conversations that arrived on the webhook, and only when a brokerage has connected a number (or the optional env test token is set). Service messages are logged with the Oct 2026 per-message rates (UAE default USD 0.0157) so each thread has a cost estimate. A free-form reply outside the 24-hour service window is stored and not sent.
 
 Prisma ORM 6 is used on purpose. Prisma 8 was still a release candidate with a different contract model when this demo was built.
 
@@ -66,32 +66,35 @@ See `.env.example`.
 | `DESK_INTERNAL_KEY` | Next.js server to API. Not the user password |
 | `API_URL` | Where the dashboard proxies `/api/desk/*` |
 | `PORT` | API port, default 3001 |
-| `WHATSAPP_TOKEN` | Cloud API permanent or temporary token |
-| `WHATSAPP_PHONE_NUMBER_ID` | Phone number ID from the API setup screen, not the E.164 |
-| `WHATSAPP_VERIFY_TOKEN` | Any string you also type into the Meta webhook form |
-| `WHATSAPP_APP_SECRET` | App secret. Webhook posts are rejected without a valid `X-Hub-Signature-256` |
+| `WHATSAPP_TOKEN` | Optional test-number token. A connected brokerage token is used instead when present |
+| `WHATSAPP_PHONE_NUMBER_ID` | Optional test-number id, used only when no brokerage is connected |
+| `WHATSAPP_VERIFY_TOKEN` | The verify token configured on the Tech Provider app webhook |
+| `WHATSAPP_APP_SECRET` | App secret of that same app. Webhook posts are rejected without a valid `X-Hub-Signature-256`. Also used to exchange the Embedded Signup code |
 | `WHATSAPP_GRAPH_VERSION` | Graph version, default `v21.0` |
-| `META_APP_ID` | Tech Provider app id for Embedded Signup. Not hardcoded |
+| `META_APP_ID` | Tech Provider app id for Embedded Signup v4. Not hardcoded |
 | `META_ES_CONFIG_ID` | Facebook Login for Business configuration id (Embedded Signup v4) |
+| `DATA_ENCRYPTION_KEY` | Encrypts the brokerage access token and registration PIN at rest |
 | `GEMINI_API_KEY` | Optional. Blank keeps the deterministic flow |
 | `GEMINI_REPLY_MODEL` | Default `gemini-3.7-flash` |
 | `GEMINI_EXTRACT_MODEL` | Default `gemini-3.5-flash-lite` |
 | `GEMINI_TRANSCRIBE_MODEL` | Default `gemini-3.5-flash` |
 
-## Connect a Meta test number
+## Connect WhatsApp
 
-1. Go to [developers.facebook.com](https://developers.facebook.com), create an app, and add the WhatsApp product.
-2. In **WhatsApp → API setup**, copy the temporary access token into `WHATSAPP_TOKEN` and the phone number ID into `WHATSAPP_PHONE_NUMBER_ID`. The test number can message up to five recipient numbers. Add those numbers on the same screen and let each person confirm the OTP.
-3. Set `WHATSAPP_VERIFY_TOKEN` to a private string. Set `WHATSAPP_APP_SECRET` from **App settings → Basic**.
-4. Expose the API with a public HTTPS URL (Railway, or a tunnel to port 3001).
-5. In **WhatsApp → Configuration**, set the callback URL to `https://<your-api>/v1/webhooks/whatsapp` and the verify token to the same string. Subscribe to the `messages` field.
-6. Meta sends `GET` with `hub.mode`, `hub.verify_token`, and `hub.challenge`. The API echoes the challenge when the token matches.
-7. Send a WhatsApp message to the test number from one of the five allowed phones. The thread shows up in the inbox next to simulator leads. Replies go out through the Cloud API. Simulator leads never do, so a Loom cannot text a real person by accident.
-8. For a prospect to text the demo from their own phone, register a SIM you own as a real business number. The free test number will not accept arbitrary senders.
+Production uses the existing Tech Provider app on the verified business portfolio. Do not create a new Meta app for a brokerage. Each brokerage connects its own number from **Settings → Connect WhatsApp** (Embedded Signup v4, with coexistence so agents keep the WhatsApp Business app).
 
-Signature checks use the raw body and `WHATSAPP_APP_SECRET`. A missing or wrong signature returns 401.
+1. On the Tech Provider app, confirm the WhatsApp product and an Embedded Signup configuration that targets v4. Copy the app id into `META_APP_ID` and the configuration id into `META_ES_CONFIG_ID`. Copy the app secret into `WHATSAPP_APP_SECRET`.
+2. Set `DATA_ENCRYPTION_KEY` to a long random string. The access token and the two-step PIN are encrypted with it before they are stored. One brokerage owns one WABA and one phone number; a number already stored for another brokerage is rejected.
+3. Set `WHATSAPP_VERIFY_TOKEN` to the verify token on that app. Expose the API on public HTTPS.
+4. In the app's WhatsApp configuration, set the callback URL to `https://<your-api>/v1/webhooks/whatsapp`. Subscribe to `messages`, `history`, `smb_app_state_sync`, and `smb_message_echoes`. The connect flow also asks Meta to subscribe the WABA to those fields.
+5. In the dashboard, open **Settings** and choose **Connect WhatsApp**. Meta's popup returns a short-lived code. The API exchanges it, verifies the number, subscribes the WABA, registers the number, and stores the token with an expiry 60 days out.
+6. Meta does not refresh that business token. Inside 14 days of expiry, and after it lapses, Settings shows a warning. **Re-authorise WhatsApp** runs Embedded Signup again for the same brokerage and replaces the encrypted token and the expiry. The registration PIN is reused so Meta does not reject a second registration.
+7. A message the agent sends from the WhatsApp Business app arrives as `smb_message_echoes`. It is shown in the thread and, if the desk has not already replied or been acknowledged, it sets the first-reply time and stops the SLA. `history` is stored as earlier context and does not move those clocks. `smb_app_state_sync` fills a lead's name from the Business app contacts.
+8. Signature checks use the raw body and `WHATSAPP_APP_SECRET`. A missing or wrong signature returns 401.
 
-The production connection is a different path from the test-number steps above. Waseem's Meta app, on a verified business portfolio, acts as a Tech Provider. Each brokerage connects its own number with Embedded Signup v4 and coexistence, so agents keep the WhatsApp Business app. That client, the 60-day token expiry handling, and the coexistence webhooks (`history`, `smb_app_state_sync`, `smb_message_echoes`) are meant to be ported from `fabwaseem/banowi-business-manager`, not rewritten. `META_APP_ID` and `META_ES_CONFIG_ID` are reserved for that flow. The simulator does not need them.
+`WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` remain an optional fallback for Meta's test number. They are used only when no brokerage connection is stored. Simulator leads never use either path.
+
+The assistant stays on property enquiries. Service replies are charged per delivered message after the 1,000 free messages per number per month. Replies prefer one fuller message with buttons or a list.
 
 ## Railway
 

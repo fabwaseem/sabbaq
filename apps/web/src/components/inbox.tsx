@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { ChatMessage, ConversationSummary, Qualification } from "@/lib/types";
-import { cn, formatDuration, hasArabic, statusLabel } from "@/lib/utils";
+import { cn, formatDuration, statusLabel } from "@/lib/utils";
+import { ChatBubble } from "./chat/chat-bubble";
 import { QualifyGrid } from "./qualify";
 
 interface Detail {
@@ -131,8 +132,8 @@ function LeadPane({ id }: { id: string }) {
           {data.messages
             .filter((message) => message.audience === "lead")
             .map((message) => (
-              <div key={message.id} className={cn("max-w-[80%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap", message.direction === "in" ? "bg-white self-start" : "bg-[#d9fdd3] self-end", message.status === "draft" && "border border-dashed border-clay bg-[#fff7e8]") } dir={hasArabic(message.body) ? "rtl" : "ltr"}>
-                {message.body}
+              <div key={message.id} className={cn("max-w-[80%] self-start", message.direction === "out" && "self-end")}>
+                <ChatBubble message={message} mine={message.direction === "out"} />
                 {message.status === "draft" ? (
                   <div className="mt-2 flex flex-col gap-2">
                     <textarea

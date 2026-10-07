@@ -10,6 +10,7 @@ import type {
   QuestionId,
 } from "./types";
 import { formatListingLine } from "./listings";
+import { fabricatedLinkIssues } from "./reply-guards";
 
 export function clampTitle(title: string, max: number): string {
   const chars = Array.from(title);
@@ -420,6 +421,7 @@ export function replyIsSafe(
   text: string,
   ctx: { allowedAmounts: number[]; viewingConfirmed: boolean },
 ): boolean {
+  if (fabricatedLinkIssues(text).length > 0) return false;
   if (!ctx.viewingConfirmed && CONFIRM_LANGUAGE.test(text)) return false;
   const amounts = amountsInText(text);
   return amounts.every((amount) =>

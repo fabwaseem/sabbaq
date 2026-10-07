@@ -14,7 +14,8 @@ import {
 } from "@nestjs/common";
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { DeskService, normalizePhone } from "./desk.service";
+import { parseCloudWebhook } from "@awwal/core";
+import { DeskService } from "./desk.service";
 import { WhatsAppService } from "./whatsapp";
 
 @Controller()
@@ -55,31 +56,49 @@ export class DeskController {
       return;
     }
     res.status(200).json({ ok: true });
-    const body = req.body as WaPayload;
-    const messages = body.entry?.flatMap((entry) => entry.changes ?? []) ?? [];
-    for (const change of messages) {
-      const value = change.value;
-      const name = value?.contacts?.[0]?.profile?.name;
-      for (const message of value?.messages ?? []) {
-        const from = message.from ? normalizePhone(message.from) : "";
-        if (!from) continue;
-        const selection =
-          message.interactive?.button_reply?.id ?? message.interactive?.list_reply?.id ?? null;
-        const title =
-          message.interactive?.button_reply?.title ?? message.interactive?.list_reply?.title ?? "";
-        const text = message.text?.body ?? title ?? "";
+    for (const event of parseCloudWebhook(req.body)) {
+      if (!(await this.desk.acceptsWebhookPhone(event.phoneNumberId))) continue;
+      if (event.kind === "message") {
         await this.desk.ingest({
-          phone: from,
-          text,
-          selectionId: selection,
-          profileName: name,
-          waMessageId: message.id,
+          phone: event.from,
+          text: event.text,
+          selectionId: event.selectionId,
+          profileName: event.profileName,
+          waMessageId: event.waMessageId,
           channel: "whatsapp",
-          mediaId: message.audio?.id ?? message.voice?.id,
-          voice: Boolean(message.audio?.id || message.voice?.id || message.type === "audio"),
+          mediaId: event.mediaId,
+          voice: event.voice,
         });
+      } else if (event.kind === "echo") {
+        await this.desk.ingestEcho(event);
+      } else if (event.kind === "history") {
+        await this.desk.ingestHistory(event);
+      } else if (event.kind === "state_sync") {
+        await this.desk.ingestStateSync(event);
       }
     }
+  }
+
+  @Get("whatsapp/signup")
+  signupConfig() {
+    return this.desk.signupConfig();
+  }
+
+  @Get("whatsapp/connection")
+  connection() {
+    return this.desk.connectionStatus();
+  }
+
+  @Post("whatsapp/signup")
+  completeSignup(
+    @Body() body: { code: string; phoneNumberId: string; wabaId: string; businessId?: string },
+  ) {
+    return this.desk.completeSignup(body);
+  }
+
+  @Post("whatsapp/disconnect")
+  disconnectWhatsapp() {
+    return this.desk.disconnectWhatsapp();
   }
 
   @Get("settings")
@@ -196,24 +215,3 @@ export class DeskController {
   }
 }
 
-interface WaPayload {
-  entry?: Array<{
-    changes?: Array<{
-      value?: {
-        contacts?: Array<{ profile?: { name?: string } }>;
-        messages?: Array<{
-          id: string;
-          from: string;
-          type?: string;
-          text?: { body?: string };
-          audio?: { id?: string };
-          voice?: { id?: string };
-          interactive?: {
-            button_reply?: { id?: string; title?: string };
-            list_reply?: { id?: string; title?: string };
-          };
-        }>;
-      };
-    }>;
-  }>;
-}

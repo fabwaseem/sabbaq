@@ -4,6 +4,8 @@ import { DeskController } from "./desk.controller";
 import { DeskGuard } from "./desk.guard";
 import { DeskService } from "./desk.service";
 import { GeminiService } from "./gemini";
+import { CryptoService } from "./crypto.service";
+import { OnboardingService } from "./onboarding";
 import { PrismaService } from "./prisma.service";
 import { SlaScheduler } from "./sla.scheduler";
 import { WhatsAppService } from "./whatsapp";
@@ -12,7 +14,9 @@ import { WhatsAppService } from "./whatsapp";
   controllers: [DeskController],
   providers: [
     PrismaService,
+    CryptoService,
     WhatsAppService,
+    OnboardingService,
     GeminiService,
     DeskService,
     SlaScheduler,

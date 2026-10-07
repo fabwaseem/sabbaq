@@ -21,6 +21,28 @@ model Settings {
   beforeLeadsPerMonth  Int      @default(600)
   beforeCostPerLeadAed Float    @default(60)
   updatedAt            DateTime @updatedAt
+  whatsapp             WhatsAppConnection?
+}
+
+/// One brokerage (the settings row) owns at most one WABA and one phone number.
+/// The access token and registration PIN are AES-256-GCM ciphertext, never plaintext.
+model WhatsAppConnection {
+  id              String   @id @default(cuid())
+  settingsId      Int      @unique @default(1)
+  settings        Settings @relation(fields: [settingsId], references: [id], onDelete: Cascade)
+  phoneNumberId   String   @unique
+  wabaId          String   @unique
+  businessId      String?
+  accessTokenEnc  String
+  pinEnc          String?
+  displayNumber   String?
+  verifiedName    String?
+  source          String   @default("embedded_signup")
+  connectedAt     DateTime @default(now())
+  tokenExpiresAt  DateTime
+  connectedByName String?
+  appState        Json?
+  historyNote     String?
 }
 
 model Agent {
