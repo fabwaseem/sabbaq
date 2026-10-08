@@ -176,13 +176,14 @@ describe("lead export delivery", () => {
 
 describe("listing CSV URL", () => {
   it("rejects http and hides the URL when the fetch fails", async () => {
-    await expect(fetchListingCsv("http://example.test/sheet.csv")).rejects.toThrow("Listing CSV URL must be https");
+    await expect(fetchListingCsv("http://example.test/sheet.csv", fetch, publicLookup)).rejects.toThrow("Listing CSV URL must be https");
     await expect(
       fetchListingCsv(
         "https://example.test/sheet.csv",
         (async () => {
           throw new Error("getaddrinfo https://example.test/sheet.csv");
         }) as typeof fetch,
+        publicLookup,
       ),
     ).rejects.toThrow("Listing CSV fetch failed");
   });
@@ -192,19 +193,67 @@ describe("listing CSV URL", () => {
     const text = await fetchListingCsv(
       "https://example.test/sheet.csv",
       (async () => new Response(csv, { status: 200 })) as typeof fetch,
+      publicLookup,
     );
     expect(text).toBe(csv);
     await expect(
       fetchListingCsv(
         "https://example.test/sheet.csv",
         (async () => new Response("x".repeat(1_000_001), { status: 200 })) as typeof fetch,
+        publicLookup,
+      ),
+    ).rejects.toThrow("Listing CSV URL is larger than 1 MB");
+    await expect(
+      fetchListingCsv(
+        "https://example.test/sheet.csv",
+        (async () => new Response("x", { status: 200, headers: { "content-length": "1000001" } })) as typeof fetch,
+        publicLookup,
       ),
     ).rejects.toThrow("Listing CSV URL is larger than 1 MB");
     await expect(
       fetchListingCsv(
         "https://example.test/sheet.csv",
         (async () => new Response("no", { status: 404 })) as typeof fetch,
+        publicLookup,
       ),
     ).rejects.toThrow("Listing CSV URL returned HTTP 404");
+  });
+
+  it("follows a Google publish redirect and blocks private targets", async () => {
+    const csv = "ref,title\nA,Flat\n";
+    const text = await fetchListingCsv(
+      "https://docs.google.com/spreadsheets/d/abc/pub?output=csv",
+      (async (url: string) => {
+        if (String(url).includes("docs.google.com")) {
+          return new Response(null, {
+            status: 302,
+            headers: { location: "https://doc-0s.googleusercontent.com/export?format=csv" },
+          });
+        }
+        return new Response(csv, { status: 200 });
+      }) as typeof fetch,
+      publicLookup,
+    );
+    expect(text).toBe(csv);
+
+    const blocked = ["https://127.0.0.1/sheet.csv", "https://169.254.169.254/latest", "https://10.0.0.1/sheet.csv", "https://[::1]/sheet.csv"];
+    for (const url of blocked) {
+      await expect(fetchListingCsv(url, fetch, publicLookup)).rejects.toThrow("Listing CSV URL is not allowed");
+    }
+    await expect(fetchListingCsv("https://rebind.test/sheet.csv", fetch, async () => ["192.168.1.1"])).rejects.toThrow(
+      "Listing CSV URL is not allowed",
+    );
+    let followed = 0;
+    await expect(
+      fetchListingCsv(
+        "https://docs.google.com/spreadsheets/d/abc/pub?output=csv",
+        (async () => {
+          followed += 1;
+          return new Response(null, { status: 302, headers: { location: "https://169.254.169.254/latest" } });
+        }) as typeof fetch,
+        publicLookup,
+      ),
+    ).rejects.toThrow("Listing CSV URL is not allowed");
+    expect(followed).toBe(1);
   });
 });

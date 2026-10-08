@@ -888,6 +888,8 @@ describe("lead export", () => {
       "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description,active",
       "URL-1,Tower,JVC,Crest,sale,2,2,900,1500000,Furnished,A flat,true",
     ].join("\n");
+    const { setHostLookupForTests } = await import("../src/safe-url");
+    setHostLookupForTests(async () => ["203.0.113.10"]);
     const original = globalThis.fetch;
     globalThis.fetch = (async () => new Response(csv, { status: 200 })) as typeof fetch;
     try {
@@ -897,10 +899,14 @@ describe("lead export", () => {
       });
       expect(preview.valid).toBe(true);
       expect(preview.toCreate).toContain("URL-1");
+      expect("csv" in preview).toBe(false);
+      expect(JSON.stringify(preview)).not.toContain("A flat");
       expect((await desk.listListings("demo")).some((row) => row.ref === "URL-1")).toBe(false);
     } finally {
       globalThis.fetch = original;
+      setHostLookupForTests(null);
     }
+    setHostLookupForTests(async () => ["203.0.113.10"]);
     globalThis.fetch = (async () => {
       throw new Error("https://example.test/sheet.csv");
     }) as typeof fetch;
@@ -910,6 +916,7 @@ describe("lead export", () => {
       );
     } finally {
       globalThis.fetch = original;
+      setHostLookupForTests(null);
     }
   });
 });

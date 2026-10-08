@@ -567,9 +567,7 @@ export class DeskService implements OnModuleInit {
       const message = error instanceof Error ? error.message : "Listing CSV fetch failed";
       throw new BadRequestException(message);
     }
-    const result = await this.importListings(csv, options);
-    if (options?.mode === "apply") return result;
-    return { ...result, csv };
+    return this.importListings(csv, options);
   }
 
   async listConversations(workspaceId?: string | null) {

@@ -246,8 +246,10 @@ export function SettingsForm() {
   }
 
   async function applyImport() {
-    if (!preview?.csv || !preview.valid) return;
-    const result = await deskSend("/api/desk/listings/import?mode=apply&strategy=replace", "POST", { csv: preview.csv });
+    if (!preview?.valid) return;
+    const result = preview.csv
+      ? await deskSend("/api/desk/listings/import?mode=apply&strategy=replace", "POST", { csv: preview.csv })
+      : await deskSend("/api/desk/listings/import-url?mode=apply&strategy=replace", "POST", { url: listingUrl.trim() });
     setPreview(null);
     setNotice(`Imported ${result.imported} listings.`);
   }

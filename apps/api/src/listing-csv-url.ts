@@ -1,28 +1,85 @@
+import { Agent } from "undici";
+import { cancelBody, checkedAddress, defaultLookup, pinnedAgent, SafeUrlError, type HostLookup } from "./safe-url";
+
 const MAX_BYTES = 1_000_000;
 
-/** Fetch a publish-to-web CSV. https only, no redirects, capped size and time. */
-export async function fetchListingCsv(url: string, fetchImpl: typeof fetch = fetch): Promise<string> {
-  let target: URL;
-  try {
-    target = new URL(url);
-  } catch {
-    throw new Error("Listing CSV URL must be https");
+/**
+ * Fetch a publish-to-web CSV.
+ * docs.google.com redirects to *.googleusercontent.com, so up to three hops are followed.
+ * Any other https host is allowed once its addresses pass the same private-IP checks.
+ */
+export async function fetchListingCsv(
+  url: string,
+  fetchImpl: typeof fetch = fetch,
+  lookup: HostLookup = defaultLookup,
+): Promise<string> {
+  let current = url;
+  for (let hop = 0; hop <= 3; hop += 1) {
+    let checked: { url: URL; address: string };
+    try {
+      checked = await checkedAddress(current, lookup);
+    } catch (error) {
+      if (error instanceof SafeUrlError && error.code === "https") throw new Error("Listing CSV URL must be https");
+      if (error instanceof SafeUrlError && error.code === "network") throw new Error("Listing CSV fetch failed");
+      throw new Error("Listing CSV URL is not allowed");
+    }
+    const agent = pinnedAgent(checked.address);
+    try {
+      const response = await fetchImpl(current, {
+        method: "GET",
+        redirect: "manual",
+        signal: AbortSignal.timeout(10_000),
+        dispatcher: agent,
+      } as RequestInit & { dispatcher: Agent });
+      if (isRedirect(response.status)) {
+        const location = response.headers.get("location");
+        await cancelBody(response);
+        if (hop === 3 || !location) throw new Error("Listing CSV fetch failed");
+        current = new URL(location, current).toString();
+        continue;
+      }
+      if (!response.ok) {
+        await cancelBody(response);
+        throw new Error(`Listing CSV URL returned HTTP ${response.status}`);
+      }
+      return await readCapped(response);
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith("Listing CSV")) throw error;
+      throw new Error("Listing CSV fetch failed");
+    } finally {
+      await agent.close();
+    }
   }
-  if (target.protocol !== "https:") throw new Error("Listing CSV URL must be https");
-  let response: Response;
-  try {
-    response = await fetchImpl(target.toString(), {
-      method: "GET",
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
-    });
-  } catch (error) {
-    const raw = error instanceof Error ? error.message : "";
-    if (/https?:\/\//i.test(raw)) throw new Error("Listing CSV fetch failed");
-    throw new Error("Listing CSV fetch failed");
+  throw new Error("Listing CSV fetch failed");
+}
+
+async function readCapped(response: Response): Promise<string> {
+  const declared = Number(response.headers.get("content-length") ?? "");
+  if (Number.isFinite(declared) && declared > MAX_BYTES) {
+    await cancelBody(response);
+    throw new Error("Listing CSV URL is larger than 1 MB");
   }
-  if (!response.ok) throw new Error(`Listing CSV URL returned HTTP ${response.status}`);
-  const text = await response.text();
-  if (Buffer.byteLength(text, "utf8") > MAX_BYTES) throw new Error("Listing CSV URL is larger than 1 MB");
-  return text;
+  if (!response.body) {
+    const text = await response.text();
+    if (Buffer.byteLength(text) > MAX_BYTES) throw new Error("Listing CSV URL is larger than 1 MB");
+    return text;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const next = await reader.read();
+    if (next.done) break;
+    total += next.value.byteLength;
+    if (total > MAX_BYTES) {
+      await reader.cancel();
+      throw new Error("Listing CSV URL is larger than 1 MB");
+    }
+    chunks.push(next.value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+function isRedirect(status: number): boolean {
+  return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
 }
