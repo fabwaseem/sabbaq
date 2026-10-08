@@ -486,7 +486,7 @@ export class DeskService implements OnModuleInit {
       orderBy: { updatedAt: "desc" },
     });
     const now = new Date();
-    return rows.map((row) => {
+    return rows.filter((row) => row.systemThread !== true).map((row) => {
       const state = asState(row.state);
       const waitMs = row.firstInboundAt ? now.getTime() - row.firstInboundAt.getTime() : null;
       const replyMs =
@@ -567,14 +567,17 @@ export class DeskService implements OnModuleInit {
       where: settings.legacy ? undefined : { workspaceId: settings.id },
       include: { assignedAgent: true },
     });
-    const report = outcomeReport(rows.map((row) => this.outcomeLead(row)), {
-      from: parseMetricBound(query.from, false),
-      to: parseMetricBound(query.to, true),
-      phase: parseMetricPhase(query.phase),
-      channel: parseMetricChannel(query.channel, defaultMetricsChannel(settings.slug)),
-      liveSince: settings.liveSince,
-      timeZone: settings.timezone,
-    });
+    const report = outcomeReport(
+      rows.filter((row) => row.systemThread !== true).map((row) => this.outcomeLead(row)),
+      {
+        from: parseMetricBound(query.from, false),
+        to: parseMetricBound(query.to, true),
+        phase: parseMetricPhase(query.phase),
+        channel: parseMetricChannel(query.channel, defaultMetricsChannel(settings.slug)),
+        liveSince: settings.liveSince,
+        timeZone: settings.timezone,
+      },
+    );
     const costs = await this.prisma.costEvent.aggregate({
       where: settings.legacy ? undefined : { workspaceId: settings.id },
       _sum: { usd: true },
@@ -730,6 +733,7 @@ export class DeskService implements OnModuleInit {
     slaAlertedAt: Date | null;
     state: unknown;
     isTest?: boolean;
+    systemThread?: boolean;
     assignedAgentId?: string | null;
     assignedAgent?: { id: string; name: string } | null;
   }): OutcomeLead {
@@ -739,6 +743,7 @@ export class DeskService implements OnModuleInit {
       status: row.status,
       channel: row.channel,
       isTest: row.isTest === true,
+      systemThread: row.systemThread === true,
       createdAt: row.createdAt,
       firstInboundAt: row.firstInboundAt,
       firstReplyAt: row.firstReplyAt,
@@ -932,23 +937,8 @@ export class DeskService implements OnModuleInit {
     for (const alert of alerts) {
       if (!alert.managerPhone) continue;
       this.log.warn(`WhatsApp token ${alert.health} for workspace ${alert.workspaceId}`);
-      const conversation = await this.findByPhone(
-        await this.getSettings(alert.workspaceId),
-        alert.managerPhone,
-      );
-      const id = conversation
-        ? conversation.id
-        : (
-            await this.prisma.conversation.create({
-              data: {
-                workspaceId: alert.workspaceId,
-                leadPhone: alert.managerPhone,
-                channel: "whatsapp",
-                state: emptyState() as unknown as Prisma.InputJsonValue,
-                status: "new",
-              },
-            })
-          ).id;
+      const settings = await this.getSettings(alert.workspaceId);
+      const id = await this.managerThread(settings, alert.managerPhone);
       await this.deliver({
         conversationId: id,
         audience: "manager",
@@ -1513,6 +1503,24 @@ export class DeskService implements OnModuleInit {
     return counts;
   }
 
+  /** Token and cap notices. A real lead on the manager's number is left alone. */
+  private async managerThread(settings: ResolvedWorkspace, phone: string): Promise<string> {
+    const leadPhone = `system:${normalizePhone(phone)}`;
+    const existing = await this.findByPhone(settings, leadPhone);
+    if (existing) return existing.id;
+    const created = await this.prisma.conversation.create({
+      data: {
+        workspaceId: settings.id,
+        leadPhone,
+        channel: "whatsapp",
+        state: emptyState() as unknown as Prisma.InputJsonValue,
+        status: "new",
+        systemThread: true,
+      },
+    });
+    return created.id;
+  }
+
   private async findByPhone(settings: ResolvedWorkspace, phone: string) {
     if (settings.legacy) {
       return this.prisma.conversation.findUnique({ where: { leadPhone: phone } as Prisma.ConversationWhereUniqueInput });
@@ -1542,20 +1550,7 @@ export class DeskService implements OnModuleInit {
     if (notified && Date.now() - notified.getTime() < 24 * 60 * 60 * 1000) return;
     const phone = settings.managerPhone.trim();
     if (!phone) return;
-    const conversation = await this.findByPhone(settings, phone);
-    const id = conversation
-      ? conversation.id
-      : (
-          await this.prisma.conversation.create({
-            data: {
-              workspaceId: settings.id,
-              leadPhone: phone,
-              channel: "whatsapp",
-              state: emptyState() as unknown as Prisma.InputJsonValue,
-              status: "new",
-            },
-          })
-        ).id;
+    const id = await this.managerThread(settings, phone);
     await this.deliver({
       conversationId: id,
       audience: "manager",

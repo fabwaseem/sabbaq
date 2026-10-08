@@ -62,6 +62,8 @@ export interface OutcomeLead {
   status: string;
   channel: string;
   isTest: boolean;
+  /** Token-health and cap notices. Never a lead. */
+  systemThread?: boolean;
   createdAt: Date;
   firstInboundAt: Date | null;
   firstReplyAt: Date | null;
@@ -123,7 +125,7 @@ export function defaultMetricsChannel(slug: string): MetricsChannel {
 
 export function selectOutcomeLeads(leads: OutcomeLead[], query: OutcomeQuery): OutcomeLead[] {
   return leads.filter((lead) => {
-    if (lead.isTest) return false;
+    if (lead.isTest || lead.systemThread) return false;
     if (query.channel !== "all" && lead.channel !== query.channel) return false;
     const at = lead.firstInboundAt ?? lead.createdAt;
     if (query.phase === "live" && (!query.liveSince || at < query.liveSince)) return false;

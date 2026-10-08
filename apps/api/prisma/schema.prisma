@@ -180,6 +180,7 @@ model Conversation {
   agentAckAt      DateTime?
   slaAlertedAt    DateTime?
   isTest          Boolean     @default(false)
+  systemThread    Boolean     @default(false)
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
   messages        Message[]

@@ -93,6 +93,56 @@ describe("workspace isolation", () => {
     expect((await desk.getConversation(id, other.id)).id).toBe(id);
   });
 
+  it("keeps manager token and cap notices off the inbox and the report", async () => {
+    const db = tenantDb();
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {} as WhatsAppService,
+      new GeminiService(),
+      {
+        context: async () => null,
+        refreshAllTokens: async () => [
+          {
+            workspaceId: "demo",
+            managerPhone: "+971501112233",
+            brandName: "Meridian",
+            health: "expiring",
+          },
+        ],
+      } as unknown as OnboardingService,
+    );
+    await desk.ensureSeed();
+    const lead = await desk.ingest({
+      phone: "+971501112233",
+      text: "Hi",
+      channel: "whatsapp",
+      workspaceId: "demo",
+    });
+    await desk.runTokenHealth();
+    db.costEvent.aggregate = async () => ({ _sum: { usd: 50 } });
+    await db.workspace.update({
+      where: { id: "demo" },
+      data: { llmMonthlyCapUsd: 1, managerPhone: "+971501112233" },
+    });
+    const second = await desk.ingest({
+      phone: "+971509998877",
+      text: "Looking in JVC",
+      channel: "whatsapp",
+      workspaceId: "demo",
+    });
+    const listed = await desk.listConversations("demo");
+    expect(listed.map((row) => row.id).sort()).toEqual([lead?.id, second?.id].sort());
+    expect(listed.some((row) => String(row.leadPhone).startsWith("system:"))).toBe(false);
+    const stored = await db.conversation.findMany({});
+    const system = stored.filter((row) => row.systemThread === true);
+    expect(system).toHaveLength(1);
+    expect(system[0]?.leadPhone).toBe("system:+971501112233");
+    const report = await desk.metrics("demo");
+    expect(report.after.leads).toBe(2);
+    const demo = await db.workspace.findUnique({ where: { id: "demo" } });
+    expect(demo?.llmCapNotifiedAt).toBeInstanceOf(Date);
+  });
+
   it("routes webhooks by phone number id and drops unknown ids", async () => {
     delete process.env.WHATSAPP_PHONE_NUMBER_ID;
     const db = tenantDb();

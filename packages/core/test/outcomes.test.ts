@@ -31,6 +31,14 @@ const query: OutcomeQuery = {
 };
 
 describe("outcome report", () => {
+  it("leaves system threads out of the report", () => {
+    const report = outcomeReport(
+      [lead({ systemThread: true, status: "new" }), lead({ firstInboundAt: new Date("2026-10-08T09:00:00Z") })],
+      query,
+    );
+    expect(report.leads).toBe(1);
+  });
+
   it("defaults non-demo workspaces to WhatsApp and keeps the demo on every channel", () => {
     expect(defaultMetricsChannel("demo")).toBe("all");
     expect(defaultMetricsChannel("palm")).toBe("whatsapp");
