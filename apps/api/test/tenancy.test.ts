@@ -347,6 +347,31 @@ describe("workspace isolation", () => {
     expect((await desk.listListings("demo")).some((row) => row.ref === "JVC-S-2-01")).toBe(true);
   });
 
+  it("does not rehash the superadmin password on a later boot", async () => {
+    process.env.SUPERADMIN_EMAIL = "root@example.com";
+    process.env.SUPERADMIN_PASSWORD = "super-secret-1";
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await db.user.create({
+      data: { email: "root@example.com", passwordHash: "stored-hash", role: "agent", superadmin: false, workspaceId: "demo" },
+    });
+    await desk.ensureSeed();
+    const promoted = await db.user.findUnique({ where: { email: "root@example.com" } });
+    expect(promoted?.passwordHash).toBe("stored-hash");
+    expect(promoted?.superadmin).toBe(true);
+    expect(promoted?.role).toBe("owner");
+
+    const fresh = tenantDb();
+    const again = deskOf(fresh);
+    await again.ensureSeed();
+    const first = (await fresh.user.findUnique({ where: { email: "root@example.com" } }))?.passwordHash;
+    await again.ensureSeed();
+    const second = (await fresh.user.findUnique({ where: { email: "root@example.com" } }))?.passwordHash;
+    expect(second).toBe(first);
+    expect(first).not.toBe("stored-hash");
+    expect(await again.loginUser("root@example.com", "super-secret-1")).toMatchObject({ superadmin: true });
+  });
+
   it("routes webhooks by phone number id and drops unknown ids", async () => {
     delete process.env.WHATSAPP_PHONE_NUMBER_ID;
     const db = tenantDb();

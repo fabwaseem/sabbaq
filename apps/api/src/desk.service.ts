@@ -1722,13 +1722,20 @@ export class DeskService implements OnModuleInit {
 
   private async ensureSuperadmin() {
     const config = loadConfig();
-    if (!config.superadminEmail || !config.superadminPassword || !this.prisma.user?.upsert) return;
+    if (!config.superadminEmail || !config.superadminPassword || !this.prisma.user?.findUnique) return;
     const email = config.superadminEmail.trim().toLowerCase();
+    const existing = await this.prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      if (existing.superadmin && existing.role === "owner") return;
+      if (typeof this.prisma.user.update === "function") {
+        await this.prisma.user.update({ where: { email }, data: { superadmin: true, role: "owner" } });
+      }
+      return;
+    }
+    if (typeof this.prisma.user.create !== "function") return;
     const passwordHash = await hash(config.superadminPassword, 10);
-    await this.prisma.user.upsert({
-      where: { email },
-      update: { superadmin: true, passwordHash, role: "owner", workspaceId: DEMO_WORKSPACE_ID },
-      create: {
+    await this.prisma.user.create({
+      data: {
         email,
         passwordHash,
         role: "owner",
