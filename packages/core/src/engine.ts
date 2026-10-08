@@ -8,6 +8,7 @@ import {
   identityAnswer,
   lostReply,
   matchesMessage,
+  type CopyContext,
   noMatchMessage,
   offTopicReply,
   questionMessage,
@@ -24,7 +25,8 @@ import { assistantPaused, leadTurnReachesAssistant } from "./handoff-policy";
 import { detectLanguage } from "./language";
 import { applyPatch, applySelection, isQualified, nextQuestion } from "./qualification";
 import { pickAgent } from "./routing";
-import { slotById } from "./slots";
+import type { WorkspaceArea } from "./areas";
+import { slotById, type ViewingSlot } from "./slots";
 import type {
   AgentGender,
   DeskState,
@@ -47,6 +49,10 @@ export interface TurnArgs {
   leadPhone: string;
   /** Model extraction for this turn. Kept when the local parse is clearly lower. */
   modelBudget?: { min: number | null; max: number | null } | null;
+  areas?: WorkspaceArea[];
+  slots?: ViewingSlot[];
+  areaLabels?: Record<string, string>;
+  listingCounts?: Record<string, number>;
 }
 
 export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: number } {
@@ -78,13 +84,13 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
 
   let locked: Array<keyof Qualification> = [];
   if (args.input.selectionId) {
-    const applied = applySelection(state.qualification, args.input.selectionId);
+    const applied = applySelection(state.qualification, args.input.selectionId, args.areas);
     state.qualification = applied.qualification;
     locked = applied.locked;
   }
 
   const guard = classifyGuardrail(text, { selectionId: args.input.selectionId });
-  const extraction = extractFromText(text);
+  const extraction = extractFromText(text, args.areas);
   const patch = extractionPatch(extraction);
   if (guard === "negotiate") {
     patch.budgetMinAed = null;
@@ -132,6 +138,8 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
         state.qualification,
         args.brokerageName,
         false,
+        undefined,
+        copyContext(args),
       );
       lead.push({
         text: `${redirect.text}\n\n${again.text}`,
@@ -168,7 +176,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
   if (isIdentityQuestion(text) && !args.input.selectionId) {
     const next = nextQuestion(state.qualification);
     const extra = next
-      ? questionMessage(next, state.language, state.qualification, args.brokerageName, false)
+      ? questionMessage(next, state.language, state.qualification, args.brokerageName, false, undefined, copyContext(args))
       : null;
     lead.push({
       text: [identityAnswer(state.language, args.brokerageName), extra?.text]
@@ -232,6 +240,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
         args.brokerageName,
         !state.greeted,
         fact,
+        copyContext(args),
       ),
     );
     state.greeted = true;
@@ -259,6 +268,8 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
         args.brokerageName,
         !state.greeted,
         assignedGender(state, args.agents),
+        args.slots,
+        args.areaLabels,
       ),
     );
     state.slotsOffered = true;
@@ -315,7 +326,7 @@ function takeSlot(
   agent: Outbound[],
   events: string[],
 ): { rrCursor: number } | null {
-  const slot = slotById(args.input.selectionId ?? "");
+  const slot = slotById(args.input.selectionId ?? "", args.slots);
   if (!slot) return null;
   if (state.viewing?.status === "confirmed") {
     lead.push(
@@ -463,6 +474,16 @@ function isGuardrailHandoff(guard: GuardrailKind): boolean {
     guard === "human" ||
     guard === "viewing_confirm"
   );
+}
+
+function copyContext(args: TurnArgs): CopyContext | undefined {
+  if (!args.areas && !args.slots && !args.areaLabels && !args.listingCounts) return undefined;
+  return {
+    areas: args.areas,
+    slots: args.slots,
+    areaLabels: args.areaLabels,
+    listingCounts: args.listingCounts,
+  };
 }
 
 function clone<T>(value: T): T {

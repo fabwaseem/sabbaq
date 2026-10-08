@@ -102,6 +102,8 @@ export function SettingsForm() {
     setNotice(`Imported ${result.imported} listings.`);
   }
 
+  const areaNames = form?.areas?.map((area) => area.name) ?? AREAS;
+
   if (!form) {
     return (
       <div className="p-6" aria-busy="true">
@@ -152,10 +154,15 @@ export function SettingsForm() {
         <p className="mb-3 text-sm text-text-muted">{t.agentsHelp}</p>
         <div className="flex flex-col gap-3">
           {(agentsPoll.data ?? []).map((agent) => (
-            <AgentRow key={agent.id} agent={agent} onChange={() => setNotice(t.agentUpdated)} />
+            <AgentRow
+              key={agent.id}
+              agent={agent}
+              areaNames={areaNames}
+              onChange={() => setNotice(t.agentUpdated)}
+            />
           ))}
         </div>
-        <AddAgent onAdd={() => setNotice(t.agentAdded)} />
+        <AddAgent areaNames={areaNames} onAdd={() => setNotice(t.agentAdded)} />
         <h2 className="mt-6 text-2xl font-semibold">{t.listings}</h2>
         <p className="text-sm text-text-muted">
           {listingsPoll.data?.length ?? 0} · ref, title, community, building, purpose, bedrooms, bathrooms, sizeSqft, priceAed, furnishing, description.
@@ -177,7 +184,7 @@ export function SettingsForm() {
   );
 }
 
-function AgentRow({ agent, onChange }: { agent: Agent; onChange: () => void }) {
+function AgentRow({ agent, areaNames, onChange }: { agent: Agent; areaNames: string[]; onChange: () => void }) {
   const { locale } = usePrefs();
   const t = copy(locale);
   const [name, setName] = useState(agent.name);
@@ -203,7 +210,7 @@ function AgentRow({ agent, onChange }: { agent: Agent; onChange: () => void }) {
             {lang}
           </label>
         ))}
-        {AREAS.map((area) => (
+        {areaNames.map((area) => (
           <label key={area} className="flex items-center gap-1">
             <input type="checkbox" checked={areas.includes(area)} onChange={() => toggle(areas, area, setAreas)} />
             {area}
@@ -226,7 +233,7 @@ function AgentRow({ agent, onChange }: { agent: Agent; onChange: () => void }) {
   );
 }
 
-function AddAgent({ onAdd }: { onAdd: () => void }) {
+function AddAgent({ areaNames, onAdd }: { areaNames: string[]; onAdd: () => void }) {
   const { locale } = usePrefs();
   const t = copy(locale);
   const [name, setName] = useState("");
@@ -236,7 +243,7 @@ function AddAgent({ onAdd }: { onAdd: () => void }) {
       className="mt-3 flex gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        void deskSend("/api/desk/agents", "POST", { name, phone, languages: ["en"], areas: ["JVC"] }).then(() => {
+        void deskSend("/api/desk/agents", "POST", { name, phone, languages: ["en"], areas: areaNames.slice(0, 1) }).then(() => {
           setName("");
           onAdd();
         });

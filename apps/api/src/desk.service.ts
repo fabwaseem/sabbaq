@@ -1,7 +1,7 @@
-import { Injectable, Logger, NotFoundException, OnModuleInit } from "@nestjs/common";
+import { ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit, UnauthorizedException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import {
-  AREAS,
+  DEMO_AREAS,
   SEED_AGENTS,
   SEED_LISTINGS,
   SEED_MANAGER,
@@ -32,7 +32,21 @@ import {
   type RouteAgent,
   type StateSyncEvent,
 } from "@awwal/core";
+import { compare, hash } from "bcryptjs";
 import { allowedAmounts, clipGeminiTimeout, type LlmUsage } from "./gemini";
+import { loadConfig } from "./config";
+import {
+  DEMO_WORKSPACE_ID,
+  assertDemoReset,
+  assertSimulator,
+  assertWorkspaceMatch,
+  demoWorkspaceCreate,
+  fromSettings,
+  fromWorkspace,
+  hasWorkspaceModel,
+  parseAreas,
+  type ResolvedWorkspace,
+} from "./tenancy";
 import { LlmService } from "./llm";
 import { OnboardingService } from "./onboarding";
 import { normalizePhone } from "./phone";
@@ -55,6 +69,7 @@ interface Inbound {
   audioBase64?: string;
   mimeType?: string;
   mediaId?: string;
+  workspaceId?: string | null;
 }
 
 @Injectable()
@@ -87,13 +102,29 @@ export class DeskService implements OnModuleInit {
         },
       });
     }
-    const agents = await this.prisma.agent.count();
-    if (agents === 0) {
-      await this.prisma.agent.createMany({ data: SEED_AGENTS });
+    const current = await this.prisma.settings.findUnique({ where: { id: 1 } });
+    if (hasWorkspaceModel(this.prisma) && current) {
+      const existing = await this.prisma.workspace.findUnique({ where: { id: DEMO_WORKSPACE_ID } });
+      if (!existing) {
+        await this.prisma.workspace.create({
+          data: demoWorkspaceCreate(current) as unknown as Prisma.WorkspaceUncheckedCreateInput,
+        });
+      }
+      await this.ensureSuperadmin();
     }
-    const listings = await this.prisma.listing.count();
+    const agents = await this.prisma.agent.count(hasWorkspaceModel(this.prisma) ? { where: { workspaceId: DEMO_WORKSPACE_ID } } : undefined);
+    if (agents === 0) {
+      await this.prisma.agent.createMany({
+        data: SEED_AGENTS.map((agent) => ({ ...agent, workspaceId: DEMO_WORKSPACE_ID })),
+      });
+    }
+    const listings = await this.prisma.listing.count(
+      hasWorkspaceModel(this.prisma) ? { where: { workspaceId: DEMO_WORKSPACE_ID } } : undefined,
+    );
     if (listings === 0) {
-      await this.prisma.listing.createMany({ data: SEED_LISTINGS });
+      await this.prisma.listing.createMany({
+        data: SEED_LISTINGS.map((listing) => ({ ...listing, workspaceId: DEMO_WORKSPACE_ID })),
+      });
       return;
     }
     await this.refreshSeedBuildings();
@@ -102,32 +133,48 @@ export class DeskService implements OnModuleInit {
   /** Rename leftover "Demo …" seed buildings without touching a customised row. */
   private async refreshSeedBuildings() {
     for (const listing of SEED_LISTINGS) {
-      const row = await this.prisma.listing.findUnique({ where: { ref: listing.ref } });
+      const row = hasWorkspaceModel(this.prisma)
+        ? await this.prisma.listing.findFirst({ where: { workspaceId: DEMO_WORKSPACE_ID, ref: listing.ref } })
+        : await this.prisma.listing.findUnique({ where: { ref: listing.ref } as Prisma.ListingWhereUniqueInput });
       if (!row) {
-        await this.prisma.listing.create({ data: listing });
+        await this.prisma.listing.create({
+          data: { ...listing, workspaceId: DEMO_WORKSPACE_ID },
+        });
         continue;
       }
       const legacy = row.building === "Demo Tower" || row.building.includes("Demo");
       if (!legacy || row.building === listing.building) continue;
       await this.prisma.listing.update({
-        where: { ref: listing.ref },
+        where: (hasWorkspaceModel(this.prisma) ? { id: row.id } : { ref: listing.ref }) as Prisma.ListingWhereUniqueInput,
         data: { building: listing.building, description: listing.description },
       });
     }
   }
 
-  async resetDemo() {
-    await this.prisma.costEvent.deleteMany();
-    await this.prisma.message.deleteMany();
-    await this.prisma.conversation.deleteMany();
-    await this.prisma.listing.deleteMany();
-    await this.prisma.agent.deleteMany();
-    await this.prisma.agent.createMany({ data: SEED_AGENTS });
-    await this.prisma.listing.createMany({ data: SEED_LISTINGS });
-    await this.prisma.settings.update({
-      where: { id: 1 },
-      data: { rrCursor: 0 },
-    });
+  async resetDemo(workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    assertDemoReset(workspace);
+    if (workspace.legacy) {
+      await this.prisma.costEvent.deleteMany();
+      await this.prisma.message.deleteMany();
+      await this.prisma.conversation.deleteMany();
+      await this.prisma.listing.deleteMany();
+      await this.prisma.agent.deleteMany();
+      await this.prisma.agent.createMany({ data: SEED_AGENTS.map((agent) => ({ ...agent, workspaceId: DEMO_WORKSPACE_ID })) });
+      await this.prisma.listing.createMany({ data: SEED_LISTINGS.map((listing) => ({ ...listing, workspaceId: DEMO_WORKSPACE_ID })) });
+      await this.prisma.settings.update({ where: { id: 1 }, data: { rrCursor: 0 } });
+      return { ok: true };
+    }
+    const id = workspace.id;
+    await this.prisma.message.deleteMany({ where: { conversation: { workspaceId: id } } });
+    await this.prisma.costEvent.deleteMany({ where: { workspaceId: id } });
+    await this.prisma.conversation.deleteMany({ where: { workspaceId: id } });
+    await this.prisma.listing.deleteMany({ where: { workspaceId: id } });
+    await this.prisma.agent.deleteMany({ where: { workspaceId: id } });
+    await this.prisma.agent.createMany({ data: SEED_AGENTS.map((agent) => ({ ...agent, workspaceId: id })) });
+    await this.prisma.listing.createMany({ data: SEED_LISTINGS.map((listing) => ({ ...listing, workspaceId: id })) });
+    await this.prisma.workspace.update({ where: { id }, data: { rrCursor: 0 } });
+    await this.prisma.settings.update({ where: { id: 1 }, data: { rrCursor: 0 } });
     return { ok: true };
   }
 
@@ -146,32 +193,43 @@ export class DeskService implements OnModuleInit {
     return this.onboarding.publicConfig();
   }
 
-  connectionStatus() {
-    return this.onboarding.status();
+  connectionStatus(workspaceId?: string | null) {
+    return this.onboarding.status(workspaceId || DEMO_WORKSPACE_ID);
   }
 
   completeSignup(input: { code: string; phoneNumberId: string; wabaId: string; businessId?: string }) {
     return this.onboarding.complete(input);
   }
 
-  disconnectWhatsapp() {
-    return this.onboarding.disconnect();
+  disconnectWhatsapp(workspaceId?: string | null) {
+    return this.onboarding.disconnect(workspaceId || DEMO_WORKSPACE_ID);
   }
 
   acceptsWebhookPhone(phoneNumberId: string) {
     return this.onboarding.acceptsPhoneNumber(phoneNumberId);
   }
 
-  async getSettings() {
+  async getSettings(workspaceId?: string | null): Promise<ResolvedWorkspace> {
     await this.ensureSeed();
-    return this.prisma.settings.findUniqueOrThrow({ where: { id: 1 } });
+    if (!hasWorkspaceModel(this.prisma)) {
+      const row = await this.prisma.settings.findUniqueOrThrow({ where: { id: 1 } });
+      return fromSettings(row);
+    }
+    const key = workspaceId?.trim() || DEMO_WORKSPACE_ID;
+    const row =
+      (await this.prisma.workspace.findUnique({ where: { id: key } })) ??
+      (await this.prisma.workspace.findUnique({ where: { slug: key } }));
+    if (!row) throw new NotFoundException("Workspace not found");
+    return fromWorkspace(row);
   }
 
-  async updateSettings(patch: Record<string, unknown>) {
+  async updateSettings(patch: Record<string, unknown>, workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
     const data: Prisma.SettingsUpdateInput = {};
     if (typeof patch.brokerageName === "string" && patch.brokerageName.trim()) {
       data.brokerageName = patch.brokerageName.trim();
     }
+    if (typeof patch.name === "string" && patch.name.trim()) data.brokerageName = data.brokerageName ?? patch.name.trim();
     if (typeof patch.slaMinutes === "number" && patch.slaMinutes >= 0.1 && patch.slaMinutes <= 24 * 60) {
       data.slaMinutes = patch.slaMinutes;
     }
@@ -187,36 +245,78 @@ export class DeskService implements OnModuleInit {
       if (typeof patch[key] === "number") data[key] = patch[key] as number;
     }
     if (typeof patch.beforeLeadsPerMonth === "number") data.beforeLeadsPerMonth = Math.round(patch.beforeLeadsPerMonth);
-    return this.prisma.settings.update({ where: { id: 1 }, data });
+    if (!workspace.legacy) {
+      const areas = Array.isArray(patch.areas) ? parseAreas(patch.areas) : undefined;
+      await this.prisma.workspace.update({
+        where: { id: workspace.id },
+        data: {
+          brandName: typeof data.brokerageName === "string" ? data.brokerageName : undefined,
+          name: typeof patch.name === "string" && patch.name.trim() ? patch.name.trim() : undefined,
+          slaMinutes: typeof data.slaMinutes === "number" ? data.slaMinutes : undefined,
+          shadowMode: typeof data.shadowMode === "boolean" ? data.shadowMode : undefined,
+          managerName: typeof data.managerName === "string" ? data.managerName : undefined,
+          managerPhone: typeof data.managerPhone === "string" ? data.managerPhone : undefined,
+          approverName: typeof patch.approverName === "string" ? patch.approverName.trim() : undefined,
+          approverPhone: typeof patch.approverPhone === "string" ? normalizePhone(patch.approverPhone) : undefined,
+          llmMonthlyCapUsd: typeof patch.llmMonthlyCapUsd === "number" ? patch.llmMonthlyCapUsd : undefined,
+          languages: Array.isArray(patch.languages) ? patch.languages.filter((lang) => typeof lang === "string") : undefined,
+          areas: areas as Prisma.InputJsonValue | undefined,
+          beforeMedianMinutes: typeof data.beforeMedianMinutes === "number" ? data.beforeMedianMinutes : undefined,
+          beforeUnansweredPct: typeof data.beforeUnansweredPct === "number" ? data.beforeUnansweredPct : undefined,
+          beforeSlowPct: typeof data.beforeSlowPct === "number" ? data.beforeSlowPct : undefined,
+          beforeCostPerLeadAed: typeof data.beforeCostPerLeadAed === "number" ? data.beforeCostPerLeadAed : undefined,
+          beforeLeadsPerMonth: typeof data.beforeLeadsPerMonth === "number" ? data.beforeLeadsPerMonth : undefined,
+        },
+      });
+      if (workspace.slug === "demo") {
+        await this.prisma.settings.update({ where: { id: 1 }, data });
+      }
+      return this.getSettings(workspace.id);
+    }
+    await this.prisma.settings.update({ where: { id: 1 }, data });
+    return this.getSettings();
   }
 
-  async listAgents() {
-    return this.prisma.agent.findMany({ orderBy: { sortOrder: "asc" } });
+  async listAgents(workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    if (workspace.legacy) return this.prisma.agent.findMany({ orderBy: { sortOrder: "asc" } });
+    return this.prisma.agent.findMany({ where: { workspaceId: workspace.id }, orderBy: { sortOrder: "asc" } });
   }
 
-  async createAgent(input: {
-    name: string;
-    phone: string;
-    languages: Language[];
-    areas: string[];
-    gender?: string | null;
-  }) {
-    const max = await this.prisma.agent.aggregate({ _max: { sortOrder: true } });
+  async createAgent(
+    input: {
+      name: string;
+      phone: string;
+      languages: Language[];
+      areas: string[];
+      gender?: string | null;
+    },
+    workspaceId?: string | null,
+  ) {
+    const workspace = await this.getSettings(workspaceId);
+    const allowed = new Set(workspace.areas.map((area) => area.name));
+    const max = workspace.legacy
+      ? await this.prisma.agent.aggregate({ _max: { sortOrder: true } })
+      : await this.prisma.agent.aggregate({ where: { workspaceId: workspace.id }, _max: { sortOrder: true } });
     return this.prisma.agent.create({
       data: {
+        workspaceId: workspace.id,
         name: input.name.trim(),
         phone: normalizePhone(input.phone),
         languages: input.languages.filter((lang) => lang === "en" || lang === "ar"),
-        areas: input.areas.filter((area) => (AREAS as readonly string[]).includes(area)),
+        areas: input.areas.filter((area) => allowed.has(area)),
         sortOrder: (max._max.sortOrder ?? 0) + 1,
         gender: input.gender === "female" || input.gender === "male" ? input.gender : null,
       },
     });
   }
 
-  async updateAgent(id: string, patch: Record<string, unknown>) {
+  async updateAgent(id: string, patch: Record<string, unknown>, workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
     const agent = await this.prisma.agent.findUnique({ where: { id } });
     if (!agent) throw new NotFoundException("Agent not found");
+    assertWorkspaceMatch(workspace, (agent as { workspaceId?: string }).workspaceId);
+    const allowed = new Set(workspace.areas.map((area) => area.name));
     return this.prisma.agent.update({
       where: { id },
       data: {
@@ -226,7 +326,7 @@ export class DeskService implements OnModuleInit {
           ? patch.languages.filter((lang) => lang === "en" || lang === "ar")
           : undefined,
         areas: Array.isArray(patch.areas)
-          ? patch.areas.filter((area) => typeof area === "string" && (AREAS as readonly string[]).includes(area))
+          ? patch.areas.filter((area) => typeof area === "string" && allowed.has(area))
           : undefined,
         active: typeof patch.active === "boolean" ? patch.active : undefined,
         gender:
@@ -235,26 +335,39 @@ export class DeskService implements OnModuleInit {
     });
   }
 
-  async deleteAgent(id: string) {
+  async deleteAgent(id: string, workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    const agent = await this.prisma.agent.findUnique({ where: { id } });
+    if (!agent) throw new NotFoundException("Agent not found");
+    assertWorkspaceMatch(workspace, (agent as { workspaceId?: string }).workspaceId);
     await this.prisma.agent.delete({ where: { id } });
     return { ok: true };
   }
 
-  async listListings() {
-    return this.prisma.listing.findMany({ where: { active: true }, orderBy: { ref: "asc" } });
+  async listListings(workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    if (workspace.legacy) return this.prisma.listing.findMany({ where: { active: true }, orderBy: { ref: "asc" } });
+    return this.prisma.listing.findMany({ where: { workspaceId: workspace.id, active: true }, orderBy: { ref: "asc" } });
   }
 
-  async importCsv(csv: string) {
-    const rows = parseCsv(csv);
+  async importCsv(csv: string, workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    const rows = parseCsv(csv, workspace.areas);
     if (rows.length === 0) throw new Error("No listing rows found");
-    await this.prisma.listing.deleteMany();
-    await this.prisma.listing.createMany({ data: rows });
+    if (workspace.legacy) {
+      await this.prisma.listing.deleteMany();
+      await this.prisma.listing.createMany({ data: rows.map((row) => ({ ...row, workspaceId: workspace.id })) });
+    } else {
+      await this.prisma.listing.deleteMany({ where: { workspaceId: workspace.id } });
+      await this.prisma.listing.createMany({ data: rows.map((row) => ({ ...row, workspaceId: workspace.id })) });
+    }
     return { imported: rows.length };
   }
 
-  async listConversations() {
-    const settings = await this.getSettings();
+  async listConversations(workspaceId?: string | null) {
+    const settings = await this.getSettings(workspaceId);
     const rows = await this.prisma.conversation.findMany({
+      where: settings.legacy ? undefined : { workspaceId: settings.id },
       include: { assignedAgent: true, messages: { orderBy: { createdAt: "desc" }, take: 40 } },
       orderBy: { updatedAt: "desc" },
     });
@@ -298,7 +411,8 @@ export class DeskService implements OnModuleInit {
     });
   }
 
-  async getConversation(id: string) {
+  async getConversation(id: string, workspaceId?: string | null) {
+    const workspace = workspaceId ? await this.getSettings(workspaceId) : null;
     const row = await this.prisma.conversation.findUnique({
       where: { id },
       include: {
@@ -308,6 +422,7 @@ export class DeskService implements OnModuleInit {
       },
     });
     if (!row) throw new NotFoundException("Lead not found");
+    if (workspace) assertWorkspaceMatch(workspace, (row as { workspaceId?: string }).workspaceId);
     const state = asState(row.state);
     const usd = row.costs.reduce((sum, cost) => sum + cost.usd, 0);
     return {
@@ -329,9 +444,11 @@ export class DeskService implements OnModuleInit {
     };
   }
 
-  async metrics() {
-    const settings = await this.getSettings();
-    const rows = await this.prisma.conversation.findMany();
+  async metrics(workspaceId?: string | null) {
+    const settings = await this.getSettings(workspaceId);
+    const rows = await this.prisma.conversation.findMany({
+      where: settings.legacy ? undefined : { workspaceId: settings.id },
+    });
     const computed = deskMetrics(
       rows.map((row) => ({
         status: row.status,
@@ -340,7 +457,10 @@ export class DeskService implements OnModuleInit {
         viewingBooked: asState(row.state).viewing?.status === "confirmed" || row.status === "viewing_booked",
       })),
     );
-    const costs = await this.prisma.costEvent.aggregate({ _sum: { usd: true } });
+    const costs = await this.prisma.costEvent.aggregate({
+      where: settings.legacy ? undefined : { workspaceId: settings.id },
+      _sum: { usd: true },
+    });
     const beforeLeak = leakageAed(
       settings.beforeLeadsPerMonth,
       settings.beforeUnansweredPct,
@@ -369,14 +489,18 @@ export class DeskService implements OnModuleInit {
     };
   }
 
-  async simulatorThread(phone: string) {
+  async simulatorThread(phone: string, workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    assertSimulator(workspace);
     const normalized = normalizePhone(phone);
     const conversation = await this.prisma.conversation.findUnique({
-      where: { leadPhone: normalized },
+      where: (workspace.legacy
+        ? { leadPhone: normalized }
+        : { workspaceId_leadPhone: { workspaceId: workspace.id, leadPhone: normalized } }) as Prisma.ConversationWhereUniqueInput,
       include: { messages: { orderBy: { createdAt: "asc" } }, assignedAgent: true, costs: true },
     });
-    const settings = await this.getSettings();
-    const agents = await this.listAgents();
+    const settings = workspace;
+    const agents = await this.listAgents(workspace.legacy ? undefined : workspace.id);
     if (!conversation) {
       return { conversation: null, messages: [], settings, agents, managerPhone: settings.managerPhone };
     }
@@ -403,7 +527,8 @@ export class DeskService implements OnModuleInit {
 
   ingest(input: Inbound) {
     const phone = normalizePhone(input.phone);
-    return this.withLock(phone, () => this.ingestLocked({ ...input, phone }));
+    const lock = `${input.workspaceId || DEMO_WORKSPACE_ID}:${phone}`;
+    return this.withLock(lock, () => this.ingestLocked({ ...input, phone }));
   }
 
   async approve(conversationId: string, messageId: string, body?: string) {
@@ -417,7 +542,7 @@ export class DeskService implements OnModuleInit {
     let status = "sent";
     let meta: Prisma.InputJsonValue | undefined;
     if (conversation.channel === "whatsapp") {
-      const ctx = await this.onboarding.context();
+      const ctx = await this.onboarding.context((conversation as { workspaceId?: string }).workspaceId);
       if (!ctx) {
         status = "not_sent";
         meta = { reason: "no_whatsapp_connection" };
@@ -428,7 +553,7 @@ export class DeskService implements OnModuleInit {
             text,
             interactive: (message.interactive as unknown as Outbound["interactive"]) ?? undefined,
           });
-          await this.logWhatsApp(conversation.id, message.phone);
+          await this.logWhatsApp(conversation.id, message.phone, (conversation as { workspaceId?: string }).workspaceId);
         } catch (error) {
           status = "failed";
           meta = { reason: sendFailureReason(error) };
@@ -436,7 +561,7 @@ export class DeskService implements OnModuleInit {
         }
       }
     } else {
-      await this.logWhatsApp(conversation.id, message.phone);
+      await this.logWhatsApp(conversation.id, message.phone, (conversation as { workspaceId?: string }).workspaceId);
     }
     await this.prisma.message.update({
       where: { id: message.id },
@@ -530,10 +655,24 @@ export class DeskService implements OnModuleInit {
   }
 
   async runSlaCheck() {
-    const settings = await this.getSettings();
+    if (!hasWorkspaceModel(this.prisma)) return this.runSlaFor(await this.getSettings());
+    const workspaces = await this.prisma.workspace.findMany({ select: { id: true } });
+    let alerts = 0;
+    for (const workspace of workspaces) {
+      alerts += (await this.runSlaFor(await this.getSettings(workspace.id))).alerts;
+    }
+    return { alerts };
+  }
+
+  private async runSlaFor(settings: ResolvedWorkspace) {
     const now = new Date();
     const rows = await this.prisma.conversation.findMany({
-      where: { handedOffAt: { not: null }, agentAckAt: null, slaAlertedAt: null },
+      where: {
+        ...(settings.legacy ? {} : { workspaceId: settings.id }),
+        handedOffAt: { not: null },
+        agentAckAt: null,
+        slaAlertedAt: null,
+      },
       include: { assignedAgent: true },
     });
     let alerts = 0;
@@ -568,6 +707,7 @@ export class DeskService implements OnModuleInit {
         outbound,
         channel: row.channel as Channel,
         shadow: false,
+        workspaceId: settings.legacy ? undefined : settings.id,
       });
       await this.prisma.conversation.update({
         where: { id: row.id },
@@ -579,16 +719,18 @@ export class DeskService implements OnModuleInit {
   }
 
   private async ingestLocked(input: Inbound) {
-    const settings = await this.getSettings();
-    const listings = (await this.listListings()) as Listing[];
-    const agents = (await this.listAgents()) as RouteAgent[];
+    const settings = await this.getSettings(input.workspaceId);
+    if (input.channel === "simulator") assertSimulator(settings);
+    const listings = (await this.listListings(settings.legacy ? undefined : settings.id)) as Listing[];
+    const agents = (await this.listAgents(settings.legacy ? undefined : settings.id)) as RouteAgent[];
+    const allowLlm = await this.llmAllowed(settings);
     let text = input.text?.trim() ?? "";
     let voice = Boolean(input.voice || input.mediaId || input.audioBase64);
     const usages: LlmUsage[] = [];
     const turnStarted = Date.now();
     const clip = (capMs: number) => clipGeminiTimeout(turnStarted, capMs);
 
-    let conversation = await this.prisma.conversation.findUnique({ where: { leadPhone: input.phone } });
+    let conversation = await this.findByPhone(settings, input.phone);
     if (input.waMessageId) {
       const existing = await this.prisma.message.findUnique({ where: { waMessageId: input.waMessageId } });
       if (existing) return this.getConversation(existing.conversationId);
@@ -596,6 +738,7 @@ export class DeskService implements OnModuleInit {
     if (!conversation) {
       conversation = await this.prisma.conversation.create({
         data: {
+          workspaceId: settings.id,
           leadPhone: input.phone,
           leadName: input.profileName,
           channel: input.channel,
@@ -606,7 +749,7 @@ export class DeskService implements OnModuleInit {
     }
 
     if (input.mediaId && input.channel === "whatsapp") {
-      const ctx = await this.onboarding.context();
+      const ctx = await this.onboarding.context(settings.legacy ? undefined : settings.id);
       if (!ctx) {
         text = input.transcriptHint || text;
       } else {
@@ -688,6 +831,8 @@ export class DeskService implements OnModuleInit {
 
     const state = asState(conversation.state);
     const routeAgents = agents.map(routeAgent);
+    const listingCounts: Record<string, number> = {};
+    for (const listing of listings) listingCounts[listing.community] = (listingCounts[listing.community] ?? 0) + 1;
     const turnArgs = (next: DeskState) => ({
       state: next,
       input: { text, selectionId: input.selectionId, voice },
@@ -696,20 +841,26 @@ export class DeskService implements OnModuleInit {
       rrCursor: settings.rrCursor,
       brokerageName: settings.brokerageName,
       leadPhone: input.phone,
+      areas: settings.areas,
+      slots: settings.slots,
+      areaLabels: settings.areaLabels,
+      listingCounts,
     });
     const extractPromise =
-      !input.selectionId && this.llm.configured
+      allowLlm && !input.selectionId && this.llm.configured
         ? this.llm.extract(text, clip(this.llm.extractTimeoutMs))
         : Promise.resolve({ patch: {} as Partial<Qualification>, usage: null as LlmUsage | null });
     const speculative = handleTurn(turnArgs(state));
-    const firstPolishPromise = this.polishLead(
-      speculative.result.lead,
-      speculative.result.state,
-      listings,
-      routeAgents,
-      clip,
-      settings.brokerageName,
-    );
+    const firstPolishPromise = allowLlm
+      ? this.polishLead(
+          speculative.result.lead,
+          speculative.result.state,
+          listings,
+          routeAgents,
+          clip,
+          settings.brokerageName,
+        )
+      : Promise.resolve(speculative.result.lead.map((row) => ({ text: row.text, usage: null })));
     const [extracted, speculativePolish] = await Promise.all([extractPromise, firstPolishPromise]);
     if (await this.dropped(conversation.id)) return null;
     if (extracted.usage) usages.push(extracted.usage);
@@ -724,7 +875,9 @@ export class DeskService implements OnModuleInit {
       });
       if (leadChanged(speculative.result.lead, redo.result.lead)) {
         if (await this.dropped(conversation.id)) return null;
-        polished = await this.polishLead(redo.result.lead, redo.result.state, listings, routeAgents, clip, settings.brokerageName);
+        polished = allowLlm
+          ? await this.polishLead(redo.result.lead, redo.result.state, listings, routeAgents, clip, settings.brokerageName)
+          : redo.result.lead.map((row) => ({ text: row.text, usage: null }));
         if (await this.dropped(conversation.id)) return null;
         for (const row of polished) if (row.usage) usages.push(row.usage);
       }
@@ -732,7 +885,14 @@ export class DeskService implements OnModuleInit {
     }
 
     if (turned.rrCursor !== settings.rrCursor) {
-      await this.prisma.settings.update({ where: { id: 1 }, data: { rrCursor: turned.rrCursor } });
+      if (settings.legacy) {
+        await this.prisma.settings.update({ where: { id: 1 }, data: { rrCursor: turned.rrCursor } });
+      } else {
+        await this.prisma.workspace.update({ where: { id: settings.id }, data: { rrCursor: turned.rrCursor } });
+        if (settings.slug === "demo") {
+          await this.prisma.settings.update({ where: { id: 1 }, data: { rrCursor: turned.rrCursor } });
+        }
+      }
     }
 
     for (let i = 0; i < turned.result.lead.length; i += 1) {
@@ -742,9 +902,10 @@ export class DeskService implements OnModuleInit {
         conversationId: conversation.id,
         audience: "lead",
         phone: input.phone,
-        outbound: { ...outbound, text: polished[i]?.text ?? outbound.text },
+        outbound: { ...outbound, text: allowLlm ? (polished[i]?.text ?? outbound.text) : outbound.text },
         channel: input.channel,
         shadow: settings.shadowMode,
+        workspaceId: settings.legacy ? undefined : settings.id,
       });
     }
 
@@ -761,6 +922,7 @@ export class DeskService implements OnModuleInit {
         outbound,
         channel: input.channel,
         shadow: false,
+        workspaceId: settings.legacy ? undefined : settings.id,
       });
     }
 
@@ -769,6 +931,7 @@ export class DeskService implements OnModuleInit {
         this.prisma.costEvent.create({
           data: {
             conversationId: conversation.id,
+            workspaceId: settings.id,
             kind: usage.lane === "transcribe" ? "transcribe" : "llm",
             model: usage.model,
             inputTokens: usage.inputTokens,
@@ -815,6 +978,7 @@ export class DeskService implements OnModuleInit {
     outbound: Outbound;
     channel: Channel;
     shadow: boolean;
+    workspaceId?: string;
   }) {
     const draft = input.audience === "lead" && input.shadow;
     let outbound = input.outbound;
@@ -828,7 +992,7 @@ export class DeskService implements OnModuleInit {
     let status = draft ? "draft" : "sent";
     let meta: Prisma.InputJsonValue | undefined;
     if (!draft && input.channel === "whatsapp") {
-      const ctx = await this.onboarding.context();
+      const ctx = await this.onboarding.context(input.workspaceId);
       const lastInbound = input.audience === "lead" ? await this.lastLeadInbound(input.conversationId) : new Date();
       const windowOpen = input.audience !== "lead" || serviceWindowIsOpen(lastInbound);
       if (!ctx) {
@@ -840,7 +1004,7 @@ export class DeskService implements OnModuleInit {
       } else {
         try {
           waMessageId = await this.whatsapp.sendOutbound(ctx, input.phone, outbound);
-          await this.logWhatsApp(input.conversationId, input.phone);
+          await this.logWhatsApp(input.conversationId, input.phone, input.workspaceId);
         } catch (error) {
           const reason = sendFailureReason(error);
           this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
@@ -849,7 +1013,7 @@ export class DeskService implements OnModuleInit {
         }
       }
     } else if (!draft) {
-      await this.logWhatsApp(input.conversationId, input.phone);
+      await this.logWhatsApp(input.conversationId, input.phone, input.workspaceId);
     }
     const saved = await this.writeRow(input.conversationId, () =>
       this.prisma.message.create({
@@ -891,14 +1055,16 @@ export class DeskService implements OnModuleInit {
     return message?.createdAt ?? null;
   }
 
-  async ingestEcho(event: EchoEvent) {
+  async ingestEcho(event: EchoEvent, workspaceId?: string | null) {
+    const settings = await this.getSettings(workspaceId);
     const phone = normalizePhone(event.to);
     if (await this.seen(event.waMessageId)) return;
     const at = echoTimestamp(event.timestamp);
-    let conversation = await this.prisma.conversation.findUnique({ where: { leadPhone: phone } });
+    let conversation = await this.findByPhone(settings, phone);
     if (!conversation) {
       conversation = await this.prisma.conversation.create({
         data: {
+          workspaceId: settings.id,
           leadPhone: phone,
           channel: "whatsapp",
           state: emptyState() as unknown as Prisma.InputJsonValue,
@@ -937,15 +1103,17 @@ export class DeskService implements OnModuleInit {
     }
   }
 
-  async ingestHistory(event: HistoryEvent) {
+  async ingestHistory(event: HistoryEvent, workspaceId?: string | null) {
+    const settings = await this.getSettings(workspaceId);
     if (event.error) await this.onboarding.noteHistory(event.error);
     for (const message of event.messages) {
       if (await this.seen(message.waMessageId)) continue;
       const phone = normalizePhone(message.customerPhone);
-      let conversation = await this.prisma.conversation.findUnique({ where: { leadPhone: phone } });
+      let conversation = await this.findByPhone(settings, phone);
       if (!conversation) {
         conversation = await this.prisma.conversation.create({
           data: {
+            workspaceId: settings.id,
             leadPhone: phone,
             channel: "whatsapp",
             state: emptyState() as unknown as Prisma.InputJsonValue,
@@ -971,16 +1139,177 @@ export class DeskService implements OnModuleInit {
     }
   }
 
-  async ingestStateSync(event: StateSyncEvent) {
+  async ingestStateSync(event: StateSyncEvent, workspaceId?: string | null) {
+    const settings = await this.getSettings(workspaceId);
     await this.onboarding.noteAppState({ contacts: event.contacts, at: new Date().toISOString() });
     for (const contact of event.contacts) {
       if (contact.action === "remove") continue;
       const phone = normalizePhone(contact.phone);
       await this.prisma.conversation.updateMany({
-        where: { leadPhone: phone, leadName: null },
+        where: settings.legacy ? { leadPhone: phone, leadName: null } : { workspaceId: settings.id, leadPhone: phone, leadName: null },
         data: { leadName: contact.name },
       });
     }
+  }
+
+  private async findByPhone(settings: ResolvedWorkspace, phone: string) {
+    if (settings.legacy) {
+      return this.prisma.conversation.findUnique({ where: { leadPhone: phone } as Prisma.ConversationWhereUniqueInput });
+    }
+    return this.prisma.conversation.findUnique({
+      where: { workspaceId_leadPhone: { workspaceId: settings.id, leadPhone: phone } },
+    });
+  }
+
+  private async llmAllowed(settings: ResolvedWorkspace): Promise<boolean> {
+    if (settings.legacy || settings.llmMonthlyCapUsd == null) return true;
+    const start = new Date();
+    start.setUTCDate(1);
+    start.setUTCHours(0, 0, 0, 0);
+    const spent = await this.prisma.costEvent.aggregate({
+      where: { workspaceId: settings.id, kind: { in: ["llm", "transcribe"] }, createdAt: { gte: start } },
+      _sum: { usd: true },
+    });
+    if ((spent._sum.usd ?? 0) < settings.llmMonthlyCapUsd) return true;
+    await this.notifyLlmCap(settings);
+    return false;
+  }
+
+  private async notifyLlmCap(settings: ResolvedWorkspace) {
+    const row = await this.prisma.workspace.findUnique({ where: { id: settings.id } });
+    const notified = row?.llmCapNotifiedAt;
+    if (notified && Date.now() - notified.getTime() < 24 * 60 * 60 * 1000) return;
+    const phone = settings.managerPhone.trim();
+    if (!phone) return;
+    const conversation = await this.findByPhone(settings, phone);
+    const id = conversation
+      ? conversation.id
+      : (
+          await this.prisma.conversation.create({
+            data: {
+              workspaceId: settings.id,
+              leadPhone: phone,
+              channel: "whatsapp",
+              state: emptyState() as unknown as Prisma.InputJsonValue,
+              status: "new",
+            },
+          })
+        ).id;
+    await this.deliver({
+      conversationId: id,
+      audience: "manager",
+      phone,
+      outbound: {
+        text: `${settings.brokerageName} has reached its monthly assistant cap. Replies are using the fixed templates until next month.`,
+      },
+      channel: "whatsapp",
+      shadow: false,
+      workspaceId: settings.id,
+    });
+    await this.prisma.workspace.update({ where: { id: settings.id }, data: { llmCapNotifiedAt: new Date() } });
+  }
+
+  async workspaceForWebhook(phoneNumberId: string, slug?: string): Promise<string | null> {
+    if (!phoneNumberId) {
+      this.log.debug("Dropping webhook with no phone number id");
+      return null;
+    }
+    if (this.prisma.whatsAppConnection?.findUnique) {
+      const row = await this.prisma.whatsAppConnection.findUnique({ where: { phoneNumberId } });
+      if (row?.workspaceId) {
+        if (slug) {
+          const workspace = hasWorkspaceModel(this.prisma)
+            ? await this.prisma.workspace.findUnique({ where: { slug } })
+            : null;
+          if (!workspace || workspace.id !== row.workspaceId) {
+            this.log.debug("Dropping webhook because the phone id does not belong to that workspace");
+            return null;
+          }
+        }
+        return row.workspaceId;
+      }
+    }
+    const envId = loadConfig().whatsappPhoneNumberId;
+    if (envId && phoneNumberId === envId && (!slug || slug === "demo")) return DEMO_WORKSPACE_ID;
+    this.log.debug("Dropping webhook for an unknown phone number id");
+    return null;
+  }
+
+  async listWorkspaces() {
+    if (!hasWorkspaceModel(this.prisma)) return [];
+    const rows = await this.prisma.workspace.findMany({ orderBy: { createdAt: "asc" }, include: { whatsapp: true } });
+    return rows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      brandName: row.brandName,
+      connected: Boolean(row.whatsapp),
+      simulatorEnabled: row.simulatorEnabled,
+    }));
+  }
+
+  async createWorkspace(input: { name: string; slug: string; brandName: string }) {
+    const name = input.name.trim();
+    const brandName = input.brandName.trim() || name;
+    const slug = input.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "");
+    if (!name || !slug) throw new ForbiddenException("A workspace needs a name and a slug");
+    if (!hasWorkspaceModel(this.prisma)) throw new ForbiddenException("Workspaces are not available");
+    return this.prisma.workspace.create({
+      data: {
+        slug,
+        name,
+        brandName,
+        languages: ["en", "ar"],
+        timezone: "Asia/Dubai",
+        businessHours: {
+          sun: { open: "09:00", close: "18:00" },
+          mon: { open: "09:00", close: "18:00" },
+          tue: { open: "09:00", close: "18:00" },
+          wed: { open: "09:00", close: "18:00" },
+          thu: { open: "09:00", close: "18:00" },
+          fri: null,
+          sat: { open: "10:00", close: "16:00" },
+        },
+        slotRules: { slotMinutes: 60, minNoticeMinutes: 60, maxDaysAhead: 14, maxOffered: 3, fixedDemoSlots: false },
+        managerName: "",
+        managerPhone: "",
+        areas: [],
+        fixedDemoSlots: false,
+        simulatorEnabled: false,
+      },
+    });
+  }
+
+  async loginUser(email: string, password: string) {
+    if (!this.prisma.user?.findUnique) return null;
+    const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
+    if (!user) return null;
+    const ok = await compare(password, user.passwordHash);
+    if (!ok) return null;
+    return {
+      workspaceId: user.workspaceId,
+      role: user.role,
+      email: user.email,
+      superadmin: user.superadmin,
+    };
+  }
+
+  private async ensureSuperadmin() {
+    const config = loadConfig();
+    if (!config.superadminEmail || !config.superadminPassword || !this.prisma.user?.upsert) return;
+    const email = config.superadminEmail.trim().toLowerCase();
+    const passwordHash = await hash(config.superadminPassword, 10);
+    await this.prisma.user.upsert({
+      where: { email },
+      update: { superadmin: true, passwordHash, role: "owner", workspaceId: DEMO_WORKSPACE_ID },
+      create: {
+        email,
+        passwordHash,
+        role: "owner",
+        superadmin: true,
+        workspaceId: DEMO_WORKSPACE_ID,
+      },
+    });
   }
 
   private async seen(waMessageId: string): Promise<boolean> {
@@ -989,11 +1318,12 @@ export class DeskService implements OnModuleInit {
     return Boolean(existing);
   }
 
-  private async logWhatsApp(conversationId: string, phone: string) {
+  private async logWhatsApp(conversationId: string, phone: string, workspaceId?: string) {
     await this.logCost(conversationId, () =>
       this.prisma.costEvent.create({
         data: {
           conversationId,
+          workspaceId: workspaceId || DEMO_WORKSPACE_ID,
           kind: "whatsapp",
           usd: whatsAppServiceUsd(phone),
           detail: `service message to ${phone}`,
@@ -1187,7 +1517,8 @@ function asState(value: unknown): DeskState {
   return state;
 }
 
-function parseCsv(csv: string) {
+function parseCsv(csv: string, areas: Array<{ name: string }> = DEMO_AREAS) {
+  const names = new Set(areas.map((area) => area.name));
   const lines = csv
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -1202,7 +1533,7 @@ function parseCsv(csv: string) {
     return {
       ref: get("ref"),
       title: get("title") || "Apartment",
-      community: (AREAS as readonly string[]).includes(community) ? community : "JVC",
+      community: [...names].find((name) => name.toLowerCase() === community.toLowerCase()) ?? community,
       building: get("building") || "Residence",
       purpose: get("purpose") === "rent" ? "rent" : "sale",
       bedrooms: Number(get("bedrooms") || 0),

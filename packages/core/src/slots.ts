@@ -30,6 +30,242 @@ export const VIEWING_SLOTS: ViewingSlot[] = [
   },
 ];
 
-export function slotById(id: string): ViewingSlot | null {
-  return VIEWING_SLOTS.find((slot) => slot.id === id) ?? null;
+export type WeekdayKey = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat";
+
+export interface DayHours {
+  open: string;
+  close: string;
+}
+
+export type BusinessHours = Partial<Record<WeekdayKey, DayHours | null>>;
+
+export interface SlotRules {
+  slotMinutes: number;
+  minNoticeMinutes: number;
+  maxDaysAhead: number;
+  maxOffered: number;
+  fixedDemoSlots?: boolean;
+}
+
+export const DEMO_BUSINESS_HOURS: BusinessHours = {
+  sun: { open: "09:00", close: "18:00" },
+  mon: { open: "09:00", close: "18:00" },
+  tue: { open: "09:00", close: "18:00" },
+  wed: { open: "09:00", close: "18:00" },
+  thu: { open: "09:00", close: "18:00" },
+  fri: null,
+  sat: { open: "10:00", close: "16:00" },
+};
+
+export const DEMO_SLOT_RULES: SlotRules = {
+  slotMinutes: 60,
+  minNoticeMinutes: 60,
+  maxDaysAhead: 14,
+  maxOffered: 3,
+  fixedDemoSlots: true,
+};
+
+const WEEKDAY_KEYS: WeekdayKey[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const WEEKDAY_FROM_SHORT: Record<string, WeekdayKey> = {
+  Sun: "sun",
+  Mon: "mon",
+  Tue: "tue",
+  Wed: "wed",
+  Thu: "thu",
+  Fri: "fri",
+  Sat: "sat",
+};
+const AR_WEEKDAY: Record<WeekdayKey, string> = {
+  sun: "الأحد",
+  mon: "الاثنين",
+  tue: "الثلاثاء",
+  wed: "الأربعاء",
+  thu: "الخميس",
+  fri: "الجمعة",
+  sat: "السبت",
+};
+const EN_WEEKDAY: Record<WeekdayKey, string> = {
+  sun: "Sunday",
+  mon: "Monday",
+  tue: "Tuesday",
+  wed: "Wednesday",
+  thu: "Thursday",
+  fri: "Friday",
+  sat: "Saturday",
+};
+
+export function slotById(id: string, slots: ViewingSlot[] = VIEWING_SLOTS): ViewingSlot | null {
+  return slots.find((slot) => slot.id === id) ?? VIEWING_SLOTS.find((slot) => slot.id === id) ?? parseSlotId(id);
+}
+
+export function viewingSlotsFor(input: {
+  now?: Date;
+  timeZone: string;
+  hours: BusinessHours;
+  rules: SlotRules;
+}): ViewingSlot[] {
+  if (input.rules.fixedDemoSlots) return VIEWING_SLOTS;
+  return generateViewingSlots(input);
+}
+
+export function generateViewingSlots(input: {
+  now?: Date;
+  timeZone: string;
+  hours: BusinessHours;
+  rules: SlotRules;
+}): ViewingSlot[] {
+  const now = input.now ?? new Date();
+  const slotMinutes = Math.max(15, Math.round(input.rules.slotMinutes || 60));
+  const maxOffered = Math.min(3, Math.max(1, Math.round(input.rules.maxOffered || 3)));
+  const start = now.getTime() + Math.max(0, input.rules.minNoticeMinutes || 0) * 60_000;
+  const horizon = now.getTime() + Math.max(1, input.rules.maxDaysAhead || 14) * 24 * 60 * 60_000;
+  const slots: ViewingSlot[] = [];
+  let cursor = alignToSlot(start, slotMinutes, input.timeZone);
+  const step = slotMinutes * 60_000;
+  let guard = 0;
+  while (cursor <= horizon && slots.length < maxOffered && guard < 24 * 60) {
+    guard += 1;
+    if (insideHours(cursor, input.hours, input.timeZone)) {
+      slots.push(slotAt(cursor, input.timeZone));
+    }
+    cursor += step;
+  }
+  return slots;
+}
+
+function alignToSlot(startMs: number, slotMinutes: number, timeZone: string): number {
+  const parts = localParts(new Date(startMs), timeZone);
+  let minute = Number(parts.minute);
+  const hour = Number(parts.hour);
+  const remainder = minute % slotMinutes;
+  if (remainder !== 0) minute += slotMinutes - remainder;
+  let day = Number(parts.day);
+  let month = Number(parts.month);
+  let year = Number(parts.year);
+  let nextHour = hour;
+  let nextMinute = minute;
+  if (nextMinute >= 60) {
+    nextHour += Math.floor(nextMinute / 60);
+    nextMinute = nextMinute % 60;
+  }
+  if (nextHour >= 24) {
+    const rolled = new Date(Date.UTC(year, month - 1, day));
+    rolled.setUTCDate(rolled.getUTCDate() + Math.floor(nextHour / 24));
+    year = rolled.getUTCFullYear();
+    month = rolled.getUTCMonth() + 1;
+    day = rolled.getUTCDate();
+    nextHour = nextHour % 24;
+  }
+  const instant = zonedTimeToUtc(year, month, day, nextHour, nextMinute, timeZone);
+  if (instant.getTime() < startMs) return instant.getTime() + slotMinutes * 60_000;
+  return instant.getTime();
+}
+
+function insideHours(ms: number, hours: BusinessHours, timeZone: string): boolean {
+  const parts = localParts(new Date(ms), timeZone);
+  const key = WEEKDAY_FROM_SHORT[parts.weekday] ?? "sun";
+  const day = hours[key];
+  if (!day?.open || !day.close) return false;
+  const clock = Number(parts.hour) * 60 + Number(parts.minute);
+  const open = clockMinutes(day.open);
+  const close = clockMinutes(day.close);
+  if (open == null || close == null || close <= open) return false;
+  return clock >= open && clock < close;
+}
+
+function slotAt(ms: number, timeZone: string): ViewingSlot {
+  const parts = localParts(new Date(ms), timeZone);
+  const key = WEEKDAY_FROM_SHORT[parts.weekday] ?? "sun";
+  const hh = parts.hour.padStart(2, "0");
+  const mm = parts.minute.padStart(2, "0");
+  const id = `slot:${parts.year}${parts.month}${parts.day}T${hh}${mm}`;
+  const titleEn = `${EN_WEEKDAY[key].slice(0, 3)} ${Number(parts.day)} ${monthShort(Number(parts.month))} ${hh}:${mm}`;
+  const titleAr = `${AR_WEEKDAY[key]} ${hh}:${mm}`;
+  return {
+    id,
+    titleEn,
+    titleAr,
+    labelEn: `${EN_WEEKDAY[key]} at ${hh}:${mm}`,
+    labelAr: `${AR_WEEKDAY[key]} الساعة ${hh}:${mm}`,
+  };
+}
+
+function parseSlotId(id: string): ViewingSlot | null {
+  const match = /^slot:(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})$/.exec(id);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const weekday = WEEKDAY_KEYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+  const hh = String(hour).padStart(2, "0");
+  const mm = String(minute).padStart(2, "0");
+  return {
+    id,
+    titleEn: `${EN_WEEKDAY[weekday].slice(0, 3)} ${day} ${monthShort(month)} ${hh}:${mm}`,
+    titleAr: `${AR_WEEKDAY[weekday]} ${hh}:${mm}`,
+    labelEn: `${EN_WEEKDAY[weekday]} at ${hh}:${mm}`,
+    labelAr: `${AR_WEEKDAY[weekday]} الساعة ${hh}:${mm}`,
+  };
+}
+
+function monthShort(month: number): string {
+  return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1] ?? "";
+}
+
+function clockMinutes(value: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return null;
+  return hour * 60 + minute;
+}
+
+function localParts(date: Date, timeZone: string): {
+  year: string;
+  month: string;
+  day: string;
+  hour: string;
+  minute: string;
+  weekday: string;
+} {
+  const fmt = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    weekday: "short",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  const bag: Record<string, string> = {};
+  for (const part of fmt.formatToParts(date)) bag[part.type] = part.value;
+  if (bag.hour === "24") bag.hour = "00";
+  return {
+    year: bag.year,
+    month: bag.month,
+    day: bag.day,
+    hour: bag.hour,
+    minute: bag.minute,
+    weekday: bag.weekday,
+  };
+}
+
+function zonedTimeToUtc(year: number, month: number, day: number, hour: number, minute: number, timeZone: string): Date {
+  const utcGuess = Date.UTC(year, month - 1, day, hour, minute);
+  const offset = tzOffsetMinutes(new Date(utcGuess), timeZone);
+  let instant = utcGuess - offset * 60_000;
+  const offset2 = tzOffsetMinutes(new Date(instant), timeZone);
+  if (offset2 !== offset) instant = utcGuess - offset2 * 60_000;
+  return new Date(instant);
+}
+
+function tzOffsetMinutes(date: Date, timeZone: string): number {
+  const parts = localParts(date, timeZone);
+  const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute));
+  const utc = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), date.getUTCHours(), date.getUTCMinutes());
+  return Math.round((asUtc - utc) / 60_000);
 }

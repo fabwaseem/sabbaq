@@ -1,0 +1,396 @@
+import { ForbiddenException } from "@nestjs/common";
+import { afterEach, describe, expect, it } from "vitest";
+import { DeskService } from "../src/desk.service";
+import { GeminiService } from "../src/gemini";
+import type { OnboardingService } from "../src/onboarding";
+import type { PrismaService } from "../src/prisma.service";
+import type { WhatsAppService } from "../src/whatsapp";
+
+const envPhone = process.env.WHATSAPP_PHONE_NUMBER_ID;
+const envEmail = process.env.SUPERADMIN_EMAIL;
+const envPassword = process.env.SUPERADMIN_PASSWORD;
+
+afterEach(() => {
+  if (envPhone === undefined) delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+  else process.env.WHATSAPP_PHONE_NUMBER_ID = envPhone;
+  if (envEmail === undefined) delete process.env.SUPERADMIN_EMAIL;
+  else process.env.SUPERADMIN_EMAIL = envEmail;
+  if (envPassword === undefined) delete process.env.SUPERADMIN_PASSWORD;
+  else process.env.SUPERADMIN_PASSWORD = envPassword;
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.OPENAI_API_KEY;
+});
+
+describe("workspace isolation", () => {
+  it("keeps the same lead phone and listing ref apart, and reset only clears demo", async () => {
+    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({
+      name: "North Legal",
+      slug: "north",
+      brandName: "North Brand",
+    });
+
+    const csv = [
+      "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description",
+      "SAME-1,Tower,JVC,Crest,sale,2,2,900,1500000,Furnished,A flat",
+    ].join("\n");
+    await desk.importCsv(csv, other.id);
+    await desk.importCsv(csv, "demo");
+
+    const phone = "+971551110099";
+    const demoLead = await desk.ingest({ phone, text: "Hi", channel: "whatsapp", workspaceId: "demo" });
+    const otherLead = await desk.ingest({ phone, text: "Hi", channel: "whatsapp", workspaceId: other.id });
+    expect(demoLead?.id).toBeTruthy();
+    expect(otherLead?.id).toBeTruthy();
+    expect(demoLead?.id).not.toBe(otherLead?.id);
+    expect(demoLead?.leadPhone).toBe(phone);
+    expect(otherLead?.leadPhone).toBe(phone);
+
+    const demoLeads = await desk.listConversations("demo");
+    const otherLeads = await desk.listConversations(other.id);
+    expect(demoLeads.map((row) => row.id)).toEqual([demoLead?.id]);
+    expect(otherLeads.map((row) => row.id)).toEqual([otherLead?.id]);
+
+    const demoListings = await desk.listListings("demo");
+    const otherListings = await desk.listListings(other.id);
+    expect(demoListings.some((row) => row.ref === "SAME-1")).toBe(true);
+    expect(otherListings.map((row) => row.ref)).toEqual(["SAME-1"]);
+    expect(otherListings[0]?.id).not.toBe(demoListings.find((row) => row.ref === "SAME-1")?.id);
+
+    await expect(desk.ingest({ phone, text: "Hi", channel: "simulator", workspaceId: other.id })).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await expect(desk.resetDemo(other.id)).rejects.toBeInstanceOf(ForbiddenException);
+    expect((await desk.listConversations(other.id)).map((row) => row.id)).toEqual([otherLead?.id]);
+
+    await desk.resetDemo("demo");
+    expect(await desk.listConversations("demo")).toEqual([]);
+    expect((await desk.listConversations(other.id)).map((row) => row.leadPhone)).toEqual([phone]);
+    expect((await desk.listListings(other.id)).map((row) => row.ref)).toEqual(["SAME-1"]);
+    expect((await desk.listListings("demo")).some((row) => row.ref === "JVC-S-2-01")).toBe(true);
+  });
+
+  it("routes webhooks by phone number id and drops unknown ids", async () => {
+    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    const db = tenantDb();
+    const desk = deskOf(db);
+    const notes: string[] = [];
+    const log = (desk as unknown as { log: { debug: (message: unknown) => void } }).log;
+    log.debug = (message) => notes.push(String(message));
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    db.connections.push(
+      { phoneNumberId: "pn-demo", workspaceId: "demo", wabaId: "w-demo" },
+      { phoneNumberId: "pn-north", workspaceId: other.id, wabaId: "w-north" },
+    );
+
+    expect(await desk.workspaceForWebhook("pn-demo")).toBe("demo");
+    expect(await desk.workspaceForWebhook("pn-north")).toBe(other.id);
+    expect(await desk.workspaceForWebhook("pn-north", "demo")).toBeNull();
+    expect(await desk.workspaceForWebhook("pn-north", "north")).toBe(other.id);
+    expect(await desk.workspaceForWebhook("pn-missing")).toBeNull();
+    expect(notes.join("\n")).not.toContain("pn-missing");
+
+    process.env.WHATSAPP_PHONE_NUMBER_ID = "pn-env";
+    expect(await desk.workspaceForWebhook("pn-env")).toBe("demo");
+    expect(await desk.workspaceForWebhook("pn-env", "north")).toBeNull();
+    expect(await desk.workspaceForWebhook("pn-env", "demo")).toBe("demo");
+  });
+
+  it("logs a superadmin in with the hashed password and rejects a wrong one", async () => {
+    process.env.SUPERADMIN_EMAIL = "owner@example.com";
+    process.env.SUPERADMIN_PASSWORD = "unit-password";
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const user = await desk.loginUser("Owner@Example.com", "unit-password");
+    expect(user).toMatchObject({ workspaceId: "demo", superadmin: true, role: "owner", email: "owner@example.com" });
+    expect(await desk.loginUser("owner@example.com", "nope")).toBeNull();
+    expect(JSON.stringify(db.users)).not.toContain("unit-password");
+  });
+});
+
+function deskOf(db: ReturnType<typeof tenantDb>) {
+  return new DeskService(
+    db as unknown as PrismaService,
+    {} as WhatsAppService,
+    new GeminiService(),
+    { context: async () => null } as unknown as OnboardingService,
+  );
+}
+
+function tenantDb() {
+  let seq = 0;
+  const next = (prefix: string) => `${prefix}-${++seq}`;
+  const settings = {
+    id: 1,
+    brokerageName: "Meridian Properties",
+    slaMinutes: 10,
+    shadowMode: false,
+    managerName: "Hana",
+    managerPhone: "+971500000099",
+    rrCursor: 0,
+    beforeMedianMinutes: 78,
+    beforeUnansweredPct: 19,
+    beforeSlowPct: 30,
+    beforeLeadsPerMonth: 600,
+    beforeCostPerLeadAed: 60,
+    updatedAt: new Date(),
+  };
+  const workspaces: Array<Record<string, unknown>> = [];
+  const users: Array<Record<string, unknown>> = [];
+  const agents: Array<Record<string, unknown>> = [];
+  const listings: Array<Record<string, unknown>> = [];
+  const conversations: Array<Record<string, unknown>> = [];
+  const messages: Array<Record<string, unknown>> = [];
+  const costs: Array<Record<string, unknown>> = [];
+  const connections: Array<Record<string, unknown>> = [];
+
+  function conversationBy(where: {
+    id?: string;
+    leadPhone?: string;
+    workspaceId_leadPhone?: { workspaceId: string; leadPhone: string };
+  }) {
+    if (where.workspaceId_leadPhone) {
+      const key = where.workspaceId_leadPhone;
+      return conversations.find((row) => row.workspaceId === key.workspaceId && row.leadPhone === key.leadPhone) ?? null;
+    }
+    if (where.leadPhone) return conversations.find((row) => row.leadPhone === where.leadPhone) ?? null;
+    if (where.id) return conversations.find((row) => row.id === where.id) ?? null;
+    return null;
+  }
+
+  function withInclude(
+    row: Record<string, unknown>,
+    include?: { messages?: { orderBy?: { createdAt?: string }; take?: number } | boolean; assignedAgent?: boolean; costs?: boolean },
+    select?: Record<string, boolean>,
+  ) {
+    if (select) {
+      const picked: Record<string, unknown> = {};
+      for (const [key, on] of Object.entries(select)) if (on) picked[key] = row[key];
+      return picked;
+    }
+    if (!include) return row;
+    const related = messages.filter((message) => message.conversationId === row.id);
+    const ordered = [...related].sort(
+      (a, b) => new Date(String(a.createdAt)).getTime() - new Date(String(b.createdAt)).getTime(),
+    );
+    const messageQuery = include.messages && typeof include.messages === "object" ? include.messages : null;
+    const shown = messageQuery?.orderBy?.createdAt === "desc" ? [...ordered].reverse() : ordered;
+    const limited = messageQuery?.take ? shown.slice(0, messageQuery.take) : shown;
+    return {
+      ...row,
+      assignedAgent: include.assignedAgent ? agents.find((agent) => agent.id === row.assignedAgentId) ?? null : undefined,
+      messages: include.messages ? limited : undefined,
+      costs: include.costs ? costs.filter((cost) => cost.conversationId === row.id) : undefined,
+    };
+  }
+
+  return {
+    users,
+    connections,
+    settings: {
+      findUnique: async () => settings,
+      findUniqueOrThrow: async () => settings,
+      create: async ({ data }: { data: Record<string, unknown> }) => Object.assign(settings, data),
+      update: async ({ data }: { data: Record<string, unknown> }) => Object.assign(settings, data),
+    },
+    workspace: {
+      findUnique: async ({ where }: { where: { id?: string; slug?: string } }) =>
+        workspaces.find((row) => (where.id ? row.id === where.id : row.slug === where.slug)) ?? null,
+      findMany: async () => [...workspaces],
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row = { id: data.id ?? next("ws"), createdAt: new Date(), updatedAt: new Date(), ...data };
+        workspaces.push(row);
+        return row;
+      },
+      update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+        const row = workspaces.find((item) => item.id === where.id);
+        if (!row) throw new Error("missing workspace");
+        Object.assign(row, data);
+        return row;
+      },
+    },
+    user: {
+      findUnique: async ({ where }: { where: { email: string } }) => users.find((row) => row.email === where.email) ?? null,
+      upsert: async ({
+        where,
+        update,
+        create,
+      }: {
+        where: { email: string };
+        update: Record<string, unknown>;
+        create: Record<string, unknown>;
+      }) => {
+        const existing = users.find((row) => row.email === where.email);
+        if (existing) {
+          Object.assign(existing, update);
+          return existing;
+        }
+        const row = { id: next("user"), ...create };
+        users.push(row);
+        return row;
+      },
+    },
+    agent: {
+      count: async ({ where }: { where?: { workspaceId?: string } } = {}) =>
+        agents.filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId).length,
+      findMany: async ({ where }: { where?: { workspaceId?: string } } = {}) =>
+        agents
+          .filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId)
+          .sort((a, b) => Number(a.sortOrder) - Number(b.sortOrder)),
+      findUnique: async ({ where }: { where: { id: string } }) => agents.find((row) => row.id === where.id) ?? null,
+      createMany: async ({ data }: { data: Array<Record<string, unknown>> }) => {
+        for (const row of data) agents.push({ ...row });
+        return { count: data.length };
+      },
+      deleteMany: async ({ where }: { where?: { workspaceId?: string } } = {}) => {
+        for (let i = agents.length - 1; i >= 0; i -= 1) {
+          if (!where?.workspaceId || agents[i].workspaceId === where.workspaceId) agents.splice(i, 1);
+        }
+        return { count: 0 };
+      },
+    },
+    listing: {
+      count: async ({ where }: { where?: { workspaceId?: string } } = {}) =>
+        listings.filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId).length,
+      findMany: async ({ where }: { where?: { workspaceId?: string; active?: boolean } } = {}) =>
+        listings
+          .filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId)
+          .filter((row) => where?.active === undefined || row.active === where.active)
+          .sort((a, b) => String(a.ref).localeCompare(String(b.ref))),
+      findFirst: async ({ where }: { where: { workspaceId?: string; ref?: string } }) =>
+        listings.find((row) => row.workspaceId === where.workspaceId && row.ref === where.ref) ?? null,
+      findUnique: async ({ where }: { where: { ref?: string; id?: string } }) =>
+        listings.find((row) => (where.id ? row.id === where.id : row.ref === where.ref)) ?? null,
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row = { id: next("lst"), active: true, ...data };
+        listings.push(row);
+        return row;
+      },
+      createMany: async ({ data }: { data: Array<Record<string, unknown>> }) => {
+        for (const row of data) listings.push({ id: next("lst"), active: true, ...row });
+        return { count: data.length };
+      },
+      update: async ({ where, data }: { where: { id?: string; ref?: string }; data: Record<string, unknown> }) => {
+        const row = listings.find((item) => (where.id ? item.id === where.id : item.ref === where.ref));
+        if (!row) throw new Error("missing listing");
+        Object.assign(row, data);
+        return row;
+      },
+      deleteMany: async ({ where }: { where?: { workspaceId?: string } } = {}) => {
+        for (let i = listings.length - 1; i >= 0; i -= 1) {
+          if (!where?.workspaceId || listings[i].workspaceId === where.workspaceId) listings.splice(i, 1);
+        }
+        return { count: 0 };
+      },
+    },
+    conversation: {
+      findUnique: async ({
+        where,
+        include,
+        select,
+      }: {
+        where: { id?: string; leadPhone?: string; workspaceId_leadPhone?: { workspaceId: string; leadPhone: string } };
+        include?: { messages?: boolean; costs?: boolean; assignedAgent?: boolean };
+        select?: Record<string, boolean>;
+      }) => {
+        const row = conversationBy(where);
+        if (!row) return null;
+        return withInclude(row, include, select);
+      },
+      findMany: async ({
+        where,
+        include,
+      }: {
+        where?: { workspaceId?: string };
+        include?: { messages?: { orderBy?: { createdAt?: string }; take?: number }; assignedAgent?: boolean };
+      } = {}) =>
+        conversations
+          .filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId)
+          .sort((a, b) => new Date(String(b.updatedAt)).getTime() - new Date(String(a.updatedAt)).getTime())
+          .map((row) => withInclude(row, include)),
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row = {
+          id: next("conv"),
+          firstInboundAt: null,
+          firstReplyAt: null,
+          handedOffAt: null,
+          agentAckAt: null,
+          slaAlertedAt: null,
+          leadName: null,
+          assignedAgentId: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          ...data,
+        };
+        conversations.push(row);
+        return row;
+      },
+      update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+        const row = conversations.find((item) => item.id === where.id);
+        if (!row) {
+          const error = new Error("P2025") as Error & { code: string };
+          error.code = "P2025";
+          throw error;
+        }
+        Object.assign(row, data, { updatedAt: new Date() });
+        return row;
+      },
+      deleteMany: async ({ where }: { where?: { workspaceId?: string } } = {}) => {
+        for (let i = conversations.length - 1; i >= 0; i -= 1) {
+          if (!where?.workspaceId || conversations[i].workspaceId === where.workspaceId) conversations.splice(i, 1);
+        }
+        return { count: 0 };
+      },
+    },
+    message: {
+      findUnique: async ({ where }: { where: { waMessageId?: string; id?: string } }) =>
+        messages.find((row) => (where.waMessageId ? row.waMessageId === where.waMessageId : row.id === where.id)) ?? null,
+      findFirst: async () => null,
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        if (!conversations.some((row) => row.id === data.conversationId)) {
+          const error = new Error("P2003") as Error & { code: string };
+          error.code = "P2003";
+          throw error;
+        }
+        const row = { id: next("msg"), createdAt: new Date(), ...data };
+        messages.push(row);
+        return row;
+      },
+      deleteMany: async ({ where }: { where?: { conversation?: { workspaceId?: string } } } = {}) => {
+        const workspaceId = where?.conversation?.workspaceId;
+        const drop = new Set(
+          conversations.filter((row) => !workspaceId || row.workspaceId === workspaceId).map((row) => row.id),
+        );
+        for (let i = messages.length - 1; i >= 0; i -= 1) {
+          if (!workspaceId || drop.has(messages[i].conversationId)) messages.splice(i, 1);
+        }
+        return { count: 0 };
+      },
+    },
+    costEvent: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row = { id: next("cost"), usd: 0, inputTokens: 0, outputTokens: 0, kind: "whatsapp", createdAt: new Date(), ...data };
+        costs.push(row);
+        return row;
+      },
+      aggregate: async () => ({ _sum: { usd: 0 } }),
+      deleteMany: async ({ where }: { where?: { workspaceId?: string } } = {}) => {
+        for (let i = costs.length - 1; i >= 0; i -= 1) {
+          if (!where?.workspaceId || costs[i].workspaceId === where.workspaceId) costs.splice(i, 1);
+        }
+        return { count: 0 };
+      },
+    },
+    whatsAppConnection: {
+      findUnique: async ({ where }: { where: { phoneNumberId?: string; workspaceId?: string } }) =>
+        connections.find((row) =>
+          where.phoneNumberId ? row.phoneNumberId === where.phoneNumberId : row.workspaceId === where.workspaceId,
+        ) ?? null,
+    },
+  };
+}

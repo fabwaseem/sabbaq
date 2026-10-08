@@ -1,3 +1,4 @@
+import { areaFromSlug, DEMO_AREAS, type WorkspaceArea } from "./areas";
 import type { Qualification, QuestionId } from "./types";
 
 /**
@@ -64,6 +65,7 @@ export function applyPatch(
 export function applySelection(
   current: Qualification,
   selectionId: string,
+  areas: WorkspaceArea[] = DEMO_AREAS,
 ): { qualification: Qualification; locked: Array<keyof Qualification> } {
   const qualification = { ...current };
   const locked: Array<keyof Qualification> = [];
@@ -81,7 +83,7 @@ export function applySelection(
     }
   }
   if (kind === "area") {
-    const area = areaFromId(value);
+    const area = areaFromId(value, areas);
     if (area) {
       qualification.area = area;
       locked.push("area");
@@ -164,21 +166,8 @@ export function spokenRangeBudget(low: number, high: number): { min: number; max
   return { min: Math.round(Math.min(low, high)), max: Math.round(Math.max(low, high)) };
 }
 
-export function areaFromId(id: string | undefined) {
-  switch (id) {
-    case "jvc":
-      return "JVC" as const;
-    case "marina":
-      return "Dubai Marina" as const;
-    case "downtown":
-      return "Downtown" as const;
-    case "business_bay":
-      return "Business Bay" as const;
-    case "dubai_hills":
-      return "Dubai Hills" as const;
-    default:
-      return null;
-  }
+export function areaFromId(id: string | undefined, areas: WorkspaceArea[] = DEMO_AREAS) {
+  return areaFromSlug(id, areas);
 }
 
 export function timelineFromId(id: string | undefined) {

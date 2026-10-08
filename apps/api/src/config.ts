@@ -27,6 +27,8 @@ export interface AppConfig {
   metaAppId: string;
   metaEsConfigId: string;
   dataEncryptionKey: string;
+  superadminEmail: string;
+  superadminPassword: string;
 }
 
 export function loadConfig(): AppConfig {
@@ -59,6 +61,8 @@ export function loadConfig(): AppConfig {
     metaAppId: process.env.META_APP_ID ?? "",
     metaEsConfigId: process.env.META_ES_CONFIG_ID ?? "",
     dataEncryptionKey: process.env.DATA_ENCRYPTION_KEY ?? "",
+    superadminEmail: process.env.SUPERADMIN_EMAIL ?? "",
+    superadminPassword: process.env.SUPERADMIN_PASSWORD ?? "",
   };
 }
 

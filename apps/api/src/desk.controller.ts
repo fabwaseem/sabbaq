@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Headers,
   Param,
@@ -11,6 +12,7 @@ import {
   Query,
   Req,
   Res,
+  UnauthorizedException,
 } from "@nestjs/common";
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
@@ -45,10 +47,29 @@ export class DeskController {
   }
 
   @Post("webhooks/whatsapp")
-  async inboundWebhook(
+  inboundWebhook(
     @Req() req: RawBodyRequest<Request>,
     @Headers("x-hub-signature-256") signature: string,
     @Res() res: Response,
+  ) {
+    return this.receiveWebhook(req, signature, res);
+  }
+
+  @Post("webhooks/whatsapp/:slug")
+  inboundWebhookForWorkspace(
+    @Req() req: RawBodyRequest<Request>,
+    @Headers("x-hub-signature-256") signature: string,
+    @Param("slug") slug: string,
+    @Res() res: Response,
+  ) {
+    return this.receiveWebhook(req, signature, res, slug);
+  }
+
+  private async receiveWebhook(
+    req: RawBodyRequest<Request>,
+    signature: string,
+    res: Response,
+    slug?: string,
   ) {
     const raw = req.rawBody ?? Buffer.from(JSON.stringify(req.body ?? {}));
     if (!this.whatsapp.signatureOk(raw, signature)) {
@@ -57,7 +78,8 @@ export class DeskController {
     }
     res.status(200).json({ ok: true });
     for (const event of parseCloudWebhook(req.body)) {
-      if (!(await this.desk.acceptsWebhookPhone(event.phoneNumberId))) continue;
+      const workspaceId = await this.desk.workspaceForWebhook(event.phoneNumberId, slug);
+      if (!workspaceId) continue;
       if (event.kind === "message") {
         await this.desk.ingest({
           phone: event.from,
@@ -68,13 +90,14 @@ export class DeskController {
           channel: "whatsapp",
           mediaId: event.mediaId,
           voice: event.voice,
+          workspaceId,
         });
       } else if (event.kind === "echo") {
-        await this.desk.ingestEcho(event);
+        await this.desk.ingestEcho(event, workspaceId);
       } else if (event.kind === "history") {
-        await this.desk.ingestHistory(event);
+        await this.desk.ingestHistory(event, workspaceId);
       } else if (event.kind === "state_sync") {
-        await this.desk.ingestStateSync(event);
+        await this.desk.ingestStateSync(event, workspaceId);
       }
     }
   }
@@ -85,8 +108,8 @@ export class DeskController {
   }
 
   @Get("whatsapp/connection")
-  connection() {
-    return this.desk.connectionStatus();
+  connection(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.connectionStatus(workspaceId);
   }
 
   @Post("whatsapp/signup")
@@ -97,58 +120,65 @@ export class DeskController {
   }
 
   @Post("whatsapp/disconnect")
-  disconnectWhatsapp() {
-    return this.desk.disconnectWhatsapp();
+  disconnectWhatsapp(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.disconnectWhatsapp(workspaceId);
   }
 
   @Get("settings")
-  settings() {
-    return this.desk.getSettings();
+  settings(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.getSettings(workspaceId);
   }
 
   @Put("settings")
-  updateSettings(@Body() body: Record<string, unknown>) {
-    return this.desk.updateSettings(body);
+  updateSettings(@Body() body: Record<string, unknown>, @Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.updateSettings(body, workspaceId);
   }
 
   @Get("agents")
-  agents() {
-    return this.desk.listAgents();
+  agents(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.listAgents(workspaceId);
   }
 
   @Post("agents")
-  createAgent(@Body() body: { name: string; phone: string; languages: Array<"en" | "ar">; areas: string[] }) {
-    return this.desk.createAgent(body);
+  createAgent(
+    @Body() body: { name: string; phone: string; languages: Array<"en" | "ar">; areas: string[] },
+    @Headers("x-workspace-id") workspaceId?: string,
+  ) {
+    return this.desk.createAgent(body, workspaceId);
   }
 
   @Patch("agents/:id")
-  updateAgent(@Param("id") id: string, @Body() body: Record<string, unknown>) {
-    return this.desk.updateAgent(id, body);
+  updateAgent(
+    @Param("id") id: string,
+    @Body() body: Record<string, unknown>,
+    @Headers("x-workspace-id") workspaceId?: string,
+  ) {
+    return this.desk.updateAgent(id, body, workspaceId);
   }
 
   @Delete("agents/:id")
-  deleteAgent(@Param("id") id: string) {
-    return this.desk.deleteAgent(id);
+  deleteAgent(@Param("id") id: string, @Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.deleteAgent(id, workspaceId);
   }
 
   @Get("listings")
-  listings() {
-    return this.desk.listListings();
+  listings(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.listListings(workspaceId);
   }
 
   @Post("listings/import")
-  importListings(@Body() body: { csv: string }) {
-    return this.desk.importCsv(body.csv ?? "");
+  importListings(@Body() body: { csv: string }, @Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.importCsv(body.csv ?? "", workspaceId);
   }
 
   @Get("conversations")
-  conversations() {
-    return this.desk.listConversations();
+  conversations(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.listConversations(workspaceId);
   }
 
   @Get("conversations/:id")
-  conversation(@Param("id") id: string) {
-    return this.desk.getConversation(id);
+  conversation(@Param("id") id: string, @Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.getConversation(id, workspaceId);
   }
 
   @Post("conversations/:id/approve")
@@ -170,12 +200,13 @@ export class DeskController {
   }
 
   @Get("metrics")
-  metrics() {
-    return this.desk.metrics();
+  metrics(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.metrics(workspaceId);
   }
 
   @Post("simulator/inbound")
   simulatorInbound(
+    @Headers("x-workspace-id") workspaceId: string | undefined,
     @Body()
     body: {
       from: string;
@@ -192,6 +223,7 @@ export class DeskController {
       text: body.text ?? "",
       selectionId: body.selectionId,
       channel: "simulator",
+      workspaceId,
       voice: body.voice,
       transcriptHint: body.transcript,
       audioBase64: body.audioBase64,
@@ -200,18 +232,49 @@ export class DeskController {
   }
 
   @Get("simulator/thread")
-  thread(@Query("phone") phone: string) {
-    return this.desk.simulatorThread(phone || "+971551000001");
+  thread(@Query("phone") phone: string, @Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.simulatorThread(phone || "+971551000001", workspaceId);
+  }
+
+  @Get("session")
+  session(@Headers("x-workspace-id") workspaceId?: string, @Headers("x-superadmin") superadmin?: string) {
+    return { workspaceId: workspaceId || "demo", superadmin: superadmin === "1" };
+  }
+
+  @Post("auth/login")
+  async login(@Body() body: { email?: string; password?: string }) {
+    const user = await this.desk.loginUser(body.email ?? "", body.password ?? "");
+    if (!user) throw new UnauthorizedException("Wrong password");
+    return user;
+  }
+
+  @Get("admin/workspaces")
+  workspaces(@Headers("x-superadmin") superadmin?: string) {
+    this.assertSuperadmin(superadmin);
+    return this.desk.listWorkspaces();
+  }
+
+  @Post("admin/workspaces")
+  createWorkspace(
+    @Headers("x-superadmin") superadmin: string | undefined,
+    @Body() body: { name: string; slug: string; brandName: string },
+  ) {
+    this.assertSuperadmin(superadmin);
+    return this.desk.createWorkspace(body);
   }
 
   @Post("admin/reset")
-  reset() {
-    return this.desk.resetDemo();
+  reset(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.resetDemo(workspaceId);
   }
 
   @Post("admin/sla-check")
   sla() {
     return this.desk.runSlaCheck();
+  }
+
+  private assertSuperadmin(flag?: string) {
+    if (flag !== "1") throw new ForbiddenException("Superadmin only");
   }
 }
 

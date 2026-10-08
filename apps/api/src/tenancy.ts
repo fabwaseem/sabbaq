@@ -1,0 +1,248 @@
+import { ForbiddenException, NotFoundException } from "@nestjs/common";
+import {
+  DEMO_AREAS,
+  DEMO_BUSINESS_HOURS,
+  DEMO_SLOT_RULES,
+  SEED_MANAGER,
+  areaLabels,
+  viewingSlotsFor,
+  type BusinessHours,
+  type SlotRules,
+  type ViewingSlot,
+  type WorkspaceArea,
+} from "@awwal/core";
+
+export const DEMO_WORKSPACE_ID = "demo";
+
+export interface ResolvedWorkspace {
+  id: string;
+  slug: string;
+  legacy: boolean;
+  name: string;
+  brokerageName: string;
+  slaMinutes: number;
+  shadowMode: boolean;
+  managerName: string;
+  managerPhone: string;
+  approverName: string | null;
+  approverPhone: string | null;
+  rrCursor: number;
+  beforeMedianMinutes: number;
+  beforeUnansweredPct: number;
+  beforeSlowPct: number;
+  beforeLeadsPerMonth: number;
+  beforeCostPerLeadAed: number;
+  languages: string[];
+  timezone: string;
+  areas: WorkspaceArea[];
+  areaLabels: Record<string, string>;
+  slots: ViewingSlot[];
+  fixedDemoSlots: boolean;
+  simulatorEnabled: boolean;
+  webhookOverride: boolean;
+  llmMonthlyCapUsd: number | null;
+  liveSince: Date | null;
+  businessHours: BusinessHours;
+  slotRules: SlotRules;
+}
+
+type WorkspaceRow = {
+  id: string;
+  slug: string;
+  name: string;
+  brandName: string;
+  languages: string[];
+  timezone: string;
+  businessHours: unknown;
+  slotRules: unknown;
+  slaMinutes: number;
+  shadowMode: boolean;
+  managerName: string;
+  managerPhone: string;
+  approverName?: string | null;
+  approverPhone?: string | null;
+  rrCursor: number;
+  beforeMedianMinutes: number;
+  beforeUnansweredPct: number;
+  beforeSlowPct: number;
+  beforeLeadsPerMonth: number;
+  beforeCostPerLeadAed: number;
+  areas: unknown;
+  fixedDemoSlots: boolean;
+  simulatorEnabled: boolean;
+  webhookOverride: boolean;
+  llmMonthlyCapUsd?: number | null;
+  liveSince?: Date | null;
+};
+
+type SettingsRow = {
+  brokerageName: string;
+  slaMinutes: number;
+  shadowMode: boolean;
+  managerName: string;
+  managerPhone: string;
+  rrCursor: number;
+  beforeMedianMinutes: number;
+  beforeUnansweredPct: number;
+  beforeSlowPct: number;
+  beforeLeadsPerMonth: number;
+  beforeCostPerLeadAed: number;
+};
+
+export function hasWorkspaceModel(prisma: { workspace?: { findUnique?: unknown } }): boolean {
+  return typeof prisma.workspace?.findUnique === "function";
+}
+
+export function fromSettings(row: SettingsRow): ResolvedWorkspace {
+  return {
+    id: DEMO_WORKSPACE_ID,
+    slug: "demo",
+    legacy: true,
+    name: row.brokerageName,
+    brokerageName: row.brokerageName,
+    slaMinutes: row.slaMinutes,
+    shadowMode: row.shadowMode,
+    managerName: row.managerName,
+    managerPhone: row.managerPhone,
+    approverName: null,
+    approverPhone: null,
+    rrCursor: row.rrCursor,
+    beforeMedianMinutes: row.beforeMedianMinutes,
+    beforeUnansweredPct: row.beforeUnansweredPct,
+    beforeSlowPct: row.beforeSlowPct,
+    beforeLeadsPerMonth: row.beforeLeadsPerMonth,
+    beforeCostPerLeadAed: row.beforeCostPerLeadAed,
+    languages: ["en", "ar"],
+    timezone: "Asia/Dubai",
+    areas: DEMO_AREAS,
+    areaLabels: areaLabels(DEMO_AREAS),
+    slots: viewingSlotsFor({
+      timeZone: "Asia/Dubai",
+      hours: DEMO_BUSINESS_HOURS,
+      rules: DEMO_SLOT_RULES,
+    }),
+    fixedDemoSlots: true,
+    simulatorEnabled: true,
+    webhookOverride: false,
+    llmMonthlyCapUsd: null,
+    liveSince: null,
+    businessHours: DEMO_BUSINESS_HOURS,
+    slotRules: DEMO_SLOT_RULES,
+  };
+}
+
+export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
+  const areas = parseAreas(row.areas);
+  const hours = parseHours(row.businessHours);
+  const rules = parseRules(row.slotRules, row.fixedDemoSlots);
+  return {
+    id: row.id,
+    slug: row.slug,
+    legacy: false,
+    name: row.name,
+    brokerageName: row.brandName,
+    slaMinutes: row.slaMinutes,
+    shadowMode: row.shadowMode,
+    managerName: row.managerName,
+    managerPhone: row.managerPhone,
+    approverName: row.approverName ?? null,
+    approverPhone: row.approverPhone ?? null,
+    rrCursor: row.rrCursor,
+    beforeMedianMinutes: row.beforeMedianMinutes,
+    beforeUnansweredPct: row.beforeUnansweredPct,
+    beforeSlowPct: row.beforeSlowPct,
+    beforeLeadsPerMonth: row.beforeLeadsPerMonth,
+    beforeCostPerLeadAed: row.beforeCostPerLeadAed,
+    languages: row.languages?.length ? row.languages : ["en", "ar"],
+    timezone: row.timezone || "Asia/Dubai",
+    areas,
+    areaLabels: areaLabels(areas),
+    slots: viewingSlotsFor({ timeZone: row.timezone || "Asia/Dubai", hours, rules }),
+    fixedDemoSlots: Boolean(rules.fixedDemoSlots),
+    simulatorEnabled: row.simulatorEnabled,
+    webhookOverride: row.webhookOverride,
+    llmMonthlyCapUsd: row.llmMonthlyCapUsd ?? null,
+    liveSince: row.liveSince ?? null,
+    businessHours: hours,
+    slotRules: rules,
+  };
+}
+
+export function demoWorkspaceCreate(settings: SettingsRow) {
+  return {
+    id: DEMO_WORKSPACE_ID,
+    slug: "demo",
+    name: settings.brokerageName,
+    brandName: settings.brokerageName,
+    languages: ["en", "ar"],
+    timezone: "Asia/Dubai",
+    businessHours: DEMO_BUSINESS_HOURS,
+    slotRules: DEMO_SLOT_RULES,
+    slaMinutes: settings.slaMinutes,
+    shadowMode: settings.shadowMode,
+    managerName: settings.managerName || SEED_MANAGER.name,
+    managerPhone: settings.managerPhone || SEED_MANAGER.phone,
+    rrCursor: settings.rrCursor,
+    beforeMedianMinutes: settings.beforeMedianMinutes,
+    beforeUnansweredPct: settings.beforeUnansweredPct,
+    beforeSlowPct: settings.beforeSlowPct,
+    beforeLeadsPerMonth: settings.beforeLeadsPerMonth,
+    beforeCostPerLeadAed: settings.beforeCostPerLeadAed,
+    areas: DEMO_AREAS,
+    fixedDemoSlots: true,
+    simulatorEnabled: true,
+    webhookOverride: false,
+  };
+}
+
+export function assertSimulator(workspace: ResolvedWorkspace) {
+  if (workspace.slug === "demo" || workspace.simulatorEnabled) return;
+  throw new ForbiddenException("Simulator is disabled for this workspace");
+}
+
+export function assertDemoReset(workspace: ResolvedWorkspace) {
+  if (workspace.slug === "demo" || workspace.id === DEMO_WORKSPACE_ID) return;
+  throw new ForbiddenException("Reset is only available for the demo workspace");
+}
+
+export function assertWorkspaceMatch(workspace: ResolvedWorkspace, rowWorkspaceId: string | null | undefined) {
+  if (workspace.legacy) return;
+  if (rowWorkspaceId && rowWorkspaceId !== workspace.id) throw new NotFoundException("Lead not found");
+}
+
+export function parseAreas(value: unknown): WorkspaceArea[] {
+  if (!Array.isArray(value)) return DEMO_AREAS;
+  const areas: WorkspaceArea[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as { name?: unknown; nameAr?: unknown; aliases?: unknown };
+    if (typeof row.name !== "string" || !row.name.trim()) continue;
+    const aliases = Array.isArray(row.aliases) ? row.aliases.filter((alias): alias is string => typeof alias === "string") : [];
+    areas.push({
+      name: row.name.trim(),
+      nameAr: typeof row.nameAr === "string" && row.nameAr.trim() ? row.nameAr.trim() : undefined,
+      aliases,
+    });
+  }
+  return areas;
+}
+
+function parseHours(value: unknown): BusinessHours {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return DEMO_BUSINESS_HOURS;
+  return value as BusinessHours;
+}
+
+function parseRules(value: unknown, fixedDemoSlots: boolean): SlotRules {
+  const raw = value && typeof value === "object" ? (value as Partial<SlotRules>) : {};
+  return {
+    slotMinutes: numberOr(raw.slotMinutes, DEMO_SLOT_RULES.slotMinutes),
+    minNoticeMinutes: numberOr(raw.minNoticeMinutes, DEMO_SLOT_RULES.minNoticeMinutes),
+    maxDaysAhead: numberOr(raw.maxDaysAhead, DEMO_SLOT_RULES.maxDaysAhead),
+    maxOffered: Math.min(3, numberOr(raw.maxOffered, 3)),
+    fixedDemoSlots: raw.fixedDemoSlots ?? fixedDemoSlots,
+  };
+}
+
+function numberOr(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}

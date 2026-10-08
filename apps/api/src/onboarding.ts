@@ -67,9 +67,9 @@ export class OnboardingService {
     };
   }
 
-  async status(): Promise<ConnectionStatus> {
-    const row = await this.prisma.whatsAppConnection.findUnique({ where: { settingsId: 1 } });
-    const health = this.whatsapp.healthOf(row ? "1" : "env");
+  async status(workspaceId = "demo"): Promise<ConnectionStatus> {
+    const row = await this.prisma.whatsAppConnection.findUnique({ where: { workspaceId } });
+    const health = this.whatsapp.healthOf(row ? workspaceId : "env");
     if (!row) {
       return {
         connected: false,
@@ -107,11 +107,15 @@ export class OnboardingService {
   }
 
   /** Live Cloud API context. The stored brokerage token wins over the env test token. */
-  async context(): Promise<WhatsappContext | null> {
-    const row = await this.prisma.whatsAppConnection.findUnique({ where: { settingsId: 1 } });
+  async context(workspaceId?: string | null): Promise<WhatsappContext | null> {
+    const scoped = workspaceId
+      ? await this.prisma.whatsAppConnection.findUnique({ where: { workspaceId } })
+      : null;
+    const row = scoped ?? (await this.prisma.whatsAppConnection.findUnique({ where: { settingsId: 1 } }));
+    if (workspaceId && workspaceId !== "demo" && !scoped) return null;
     if (row) {
       return {
-        brokerageId: "1",
+        brokerageId: workspaceId || row.workspaceId || "1",
         phoneNumberId: row.phoneNumberId,
         accessToken: this.crypto.decrypt(row.accessTokenEnc),
         label: row.displayNumber || row.phoneNumberId,
@@ -198,14 +202,14 @@ export class OnboardingService {
     if (existing) {
       await this.prisma.whatsAppConnection.update({ where: { id: existing.id }, data });
     } else {
-      await this.prisma.whatsAppConnection.create({ data: { settingsId: 1, ...data } });
+      await this.prisma.whatsAppConnection.create({ data: { settingsId: 1, workspaceId: "demo", ...data } });
     }
     this.log.log(`WhatsApp ${profile.number} connected for brokerage 1 via Embedded Signup`);
     return this.status();
   }
 
-  async disconnect(): Promise<ConnectionStatus> {
-    const row = await this.prisma.whatsAppConnection.findUnique({ where: { settingsId: 1 } });
+  async disconnect(workspaceId = "demo"): Promise<ConnectionStatus> {
+    const row = await this.prisma.whatsAppConnection.findUnique({ where: { workspaceId } });
     if (row) {
       try {
         const token = this.crypto.decrypt(row.accessTokenEnc);
@@ -215,8 +219,8 @@ export class OnboardingService {
         this.log.warn(`Could not unsubscribe WABA ${row.wabaId}: ${detail ?? "unsubscribe failed"}`);
       }
     }
-    await this.prisma.whatsAppConnection.deleteMany({ where: { settingsId: 1 } });
-    return this.status();
+    await this.prisma.whatsAppConnection.deleteMany({ where: { workspaceId } });
+    return this.status(workspaceId);
   }
 
   private async assertOwnedByThisBrokerage(phoneNumberId: string, wabaId: string) {

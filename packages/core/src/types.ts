@@ -6,7 +6,7 @@ export const AREAS = [
   "Dubai Hills",
 ] as const;
 
-export type Area = (typeof AREAS)[number];
+export type Area = string;
 
 export type Language = "en" | "ar";
 

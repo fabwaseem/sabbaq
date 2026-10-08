@@ -50,6 +50,12 @@ export interface Agent {
   sortOrder: number;
 }
 
+export interface SettingsArea {
+  name: string;
+  nameAr?: string;
+  aliases?: string[];
+}
+
 export interface Settings {
   brokerageName: string;
   slaMinutes: number;
@@ -61,6 +67,7 @@ export interface Settings {
   beforeSlowPct: number;
   beforeLeadsPerMonth: number;
   beforeCostPerLeadAed: number;
+  areas?: SettingsArea[];
 }
 
 export interface ConversationSummary {

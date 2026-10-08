@@ -1,7 +1,8 @@
+import { areaPickerRows, DEMO_AREAS, type WorkspaceArea } from "./areas";
 import { embedLatin, isolateQuote } from "./bidi";
 import { wordCount } from "./language";
 import { formatBudgetRange, formatPriceShort } from "./money";
-import { VIEWING_SLOTS } from "./slots";
+import { VIEWING_SLOTS, type ViewingSlot } from "./slots";
 import type {
   AgentGender,
   HandoffReason,
@@ -21,6 +22,13 @@ export function clampTitle(title: string, max: number): string {
   return `${chars.slice(0, max - 1).join("")}…`;
 }
 
+export interface CopyContext {
+  areas?: WorkspaceArea[];
+  listingCounts?: Record<string, number>;
+  slots?: ViewingSlot[];
+  areaLabels?: Record<string, string>;
+}
+
 export function questionMessage(
   id: QuestionId,
   language: Language,
@@ -28,11 +36,12 @@ export function questionMessage(
   brokerageName: string,
   includeIntro: boolean,
   preface?: string,
+  copy?: CopyContext,
 ): Outbound {
   const intro = includeIntro ? identityLine(language, brokerageName) : "";
   const prompt = qualificationPrompt(id, language, q);
   const text = [intro, preface, prompt].filter(Boolean).join("\n\n");
-  return { text, interactive: questionInteractive(id, language, q), verbatim: true };
+  return { text, interactive: questionInteractive(id, language, q, copy), verbatim: true };
 }
 
 export function identityLine(language: Language, brokerageName: string): string {
@@ -82,6 +91,7 @@ function questionInteractive(
   id: QuestionId,
   language: Language,
   q: Qualification,
+  copy?: CopyContext,
 ): Interactive | undefined {
   const ar = language === "ar";
   if (id === "intent") {
@@ -139,13 +149,7 @@ function questionInteractive(
       sections: [
         {
           title: ar ? "المنطقة" : "Area",
-          rows: [
-            { id: "area:jvc", title: "JVC" },
-            { id: "area:marina", title: ar ? "دبي مارينا" : "Dubai Marina" },
-            { id: "area:downtown", title: ar ? "وسط المدينة" : "Downtown" },
-            { id: "area:business_bay", title: ar ? "الخليج التجاري" : "Business Bay" },
-            { id: "area:dubai_hills", title: ar ? "دبي هيلز" : "Dubai Hills" },
-          ],
+          rows: areaPickerRows(copy?.areas ?? DEMO_AREAS, language, copy?.listingCounts),
         },
       ],
     };
@@ -276,10 +280,12 @@ export function matchesMessage(
   brokerageName: string,
   includeIntro: boolean,
   agentGender: AgentGender | null = null,
+  slots: ViewingSlot[] = VIEWING_SLOTS,
+  areaLabels?: Record<string, string>,
 ): Outbound {
   const ar = language === "ar";
   const lines = listings.map((row) =>
-    formatListingLine(row.listing, language, row.alternative, Boolean(row.overBudget)),
+    formatListingLine(row.listing, language, row.alternative, Boolean(row.overBudget), areaLabels),
   );
   const name = ar ? embedLatin(agentName) : agentName;
   const office = ar ? embedLatin(brokerageName) : brokerageName;
@@ -293,7 +299,7 @@ export function matchesMessage(
     verbatim: true,
     interactive: {
       kind: "buttons",
-      buttons: VIEWING_SLOTS.map((slot) => ({
+      buttons: (slots.length > 0 ? slots : VIEWING_SLOTS).map((slot) => ({
         id: slot.id,
         title: clampTitle(ar ? slot.titleAr : slot.titleEn, 20),
       })),

@@ -1,7 +1,7 @@
+import { DEMO_AREAS, matchArea, type WorkspaceArea } from "./areas";
 import { normalize } from "./language";
 import { spokenPointBudget, spokenRangeBudget } from "./qualification";
 import type { Area, Financing, Intent, Purpose, Qualification, Timeline } from "./types";
-import { AREAS } from "./types";
 
 export interface Extraction {
   intent: Intent | null;
@@ -15,11 +15,11 @@ export interface Extraction {
   any: boolean;
 }
 
-export function extractFromText(text: string): Extraction {
+export function extractFromText(text: string, areas: WorkspaceArea[] = DEMO_AREAS): Extraction {
   const n = normalize(text);
   const intent = extractIntent(n);
   const budget = extractBudget(n);
-  const area = extractArea(n);
+  const area = extractArea(n, areas);
   const bedrooms = extractBedrooms(n);
   const timeline = extractTimeline(n);
   const financing = extractFinancing(n);
@@ -72,17 +72,8 @@ function extractIntent(n: string): Intent | null {
   return null;
 }
 
-function extractArea(n: string): Area | null {
-  const rules: Array<[Area, RegExp]> = [
-    ["JVC", /\bjvc\b|jumeirah village|قريه جميرا|جميرا فيلدج/],
-    ["Dubai Marina", /dubai marina|\bmarina\b|دبي مارينا|مارينا/],
-    ["Downtown", /downtown|down town|وسط المدينه|داون تاون|برج خليفه/],
-    ["Business Bay", /business bay|الخليج التجاري|بزنس باي/],
-    ["Dubai Hills", /dubai hills|دبي هيلز/],
-  ];
-  const hits = rules.filter(([, re]) => re.test(n)).map(([area]) => area);
-  if (hits.length === 1) return hits[0];
-  return null;
+function extractArea(n: string, areas: WorkspaceArea[] = DEMO_AREAS): Area | null {
+  return matchArea(n, areas);
 }
 
 function extractBedrooms(n: string): number | null {
@@ -454,7 +445,7 @@ export function hasPropertySignal(text: string): boolean {
     return true;
   }
   if (/(شقه|فيلا|ايجار|شراء|ميزاني|معاين|غرفه|عقار|كاش|تمويل|سرير)/.test(n)) return true;
-  return AREAS.some((area) => extractArea(n) === area) || extractArea(n) != null;
+  return extractArea(n) != null;
 }
 
 export function isGreeting(text: string): boolean {

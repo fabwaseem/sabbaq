@@ -94,8 +94,9 @@ export function formatListingLine(
   language: Language,
   alternative = false,
   overBudget = false,
+  areaLabels?: Record<string, string>,
 ): string {
-  if (language === "ar") return formatArabicListingLine(listing, alternative, overBudget);
+  if (language === "ar") return formatArabicListingLine(listing, alternative, overBudget, areaLabels);
   const beds = listing.bedrooms === 0 ? "Studio" : `${listing.bedrooms}BR`;
   const price =
     listing.purpose === "rent" ? `${formatAed(listing.priceAed)} / year` : formatAed(listing.priceAed);
@@ -113,12 +114,17 @@ const AREA_AR: Record<string, string> = {
 };
 
 /** Arabic area first. Latin building and ref stay in their own isolates, separated by middots. */
-function formatArabicListingLine(listing: Listing, alternative: boolean, overBudget: boolean): string {
+function formatArabicListingLine(
+  listing: Listing,
+  alternative: boolean,
+  overBudget: boolean,
+  areaLabels?: Record<string, string>,
+): string {
   const price =
     listing.purpose === "rent"
       ? `${isolateLtr(formatAed(listing.priceAed))} سنوياً`
       : isolateLtr(formatAed(listing.priceAed));
-  const area = AREA_AR[listing.community];
+  const area = areaLabels?.[listing.community] ?? AREA_AR[listing.community];
   const parts = [
     area ?? embedLatin(listing.community),
     embedLatin(listing.building),

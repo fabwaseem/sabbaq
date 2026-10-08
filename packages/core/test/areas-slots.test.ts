@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEMO_AREAS,
+  DEMO_BUSINESS_HOURS,
+  VIEWING_SLOTS,
+  areaPickerRows,
+  generateViewingSlots,
+  matchArea,
+  viewingSlotsFor,
+  type WorkspaceArea,
+} from "../src";
+
+describe("workspace areas", () => {
+  it("keeps the demo picker order and Arabic titles", () => {
+    expect(areaPickerRows(DEMO_AREAS, "en").map((row) => row.title)).toEqual([
+      "JVC",
+      "Dubai Marina",
+      "Downtown",
+      "Business Bay",
+      "Dubai Hills",
+    ]);
+    expect(areaPickerRows(DEMO_AREAS, "ar").map((row) => row.id)).toEqual([
+      "area:jvc",
+      "area:marina",
+      "area:downtown",
+      "area:business_bay",
+      "area:dubai_hills",
+    ]);
+    expect(areaPickerRows(DEMO_AREAS, "ar").find((row) => row.id === "area:marina")?.title).toBe("دبي مارينا");
+  });
+
+  it("shows the nine busiest areas and Other when there are more than ten", () => {
+    const areas: WorkspaceArea[] = Array.from({ length: 12 }, (_, index) => ({
+      name: `Area ${index + 1}`,
+      aliases: [],
+    }));
+    const counts: Record<string, number> = {};
+    areas.forEach((area, index) => {
+      counts[area.name] = index;
+    });
+    const rows = areaPickerRows(areas, "en", counts);
+    expect(rows).toHaveLength(10);
+    expect(rows[0]?.title).toBe("Area 12");
+    expect(rows[8]?.title).toBe("Area 4");
+    expect(rows[9]).toEqual({ id: "area:other", title: "Other" });
+    expect(areaPickerRows(areas, "ar", counts)[9]?.title).toBe("أخرى");
+  });
+
+  it("matches the demo aliases and a custom area without mixing them", () => {
+    expect(matchArea("something in the marina")).toBe("Dubai Marina");
+    expect(matchArea("jvc and downtown")).toBeNull();
+    const custom: WorkspaceArea[] = [...DEMO_AREAS, { name: "Palm Jumeirah", aliases: ["palm"] }];
+    expect(matchArea("a villa on the palm", custom)).toBe("Palm Jumeirah");
+    expect(matchArea("palm and marina", custom)).toBeNull();
+  });
+});
+
+describe("viewing slots", () => {
+  it("keeps the three fixed demo slots when the flag is set", () => {
+    const slots = viewingSlotsFor({
+      now: new Date("2026-10-08T04:00:00Z"),
+      timeZone: "Asia/Dubai",
+      hours: DEMO_BUSINESS_HOURS,
+      rules: { slotMinutes: 60, minNoticeMinutes: 60, maxDaysAhead: 14, maxOffered: 3, fixedDemoSlots: true },
+    });
+    expect(slots.map((slot) => slot.id)).toEqual(VIEWING_SLOTS.map((slot) => slot.id));
+  });
+
+  it("offers the next three open hours and skips a closed Friday", () => {
+    const slots = generateViewingSlots({
+      now: new Date("2026-10-09T06:00:00Z"),
+      timeZone: "Asia/Dubai",
+      hours: DEMO_BUSINESS_HOURS,
+      rules: { slotMinutes: 60, minNoticeMinutes: 60, maxDaysAhead: 14, maxOffered: 3 },
+    });
+    expect(slots.map((slot) => slot.id)).toEqual(["slot:20261010T1000", "slot:20261010T1100", "slot:20261010T1200"]);
+    expect(slots[0]?.labelEn).toBe("Saturday at 10:00");
+    expect(slots[0]?.titleAr).toContain("السبت");
+  });
+});
