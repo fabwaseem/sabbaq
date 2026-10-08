@@ -98,6 +98,8 @@ export class DeskController {
         await this.desk.ingestHistory(event, workspaceId);
       } else if (event.kind === "state_sync") {
         await this.desk.ingestStateSync(event, workspaceId);
+      } else if (event.kind === "status") {
+        await this.desk.applyStatus(event, workspaceId);
       }
     }
   }
@@ -264,6 +266,11 @@ export class DeskController {
     res.setHeader("content-type", "text/csv; charset=utf-8");
     res.setHeader("content-disposition", 'attachment; filename="lead-leak-report.csv"');
     res.send(csv);
+  }
+
+  @Get("costs")
+  costs(@Headers("x-workspace-id") workspaceId: string | undefined, @Query("month") month?: string) {
+    return this.desk.costs(workspaceId, month);
   }
 
   @Get("metrics")

@@ -22,6 +22,11 @@ import {
   tokenHealth,
   usdToAed,
   whatsAppServiceUsd,
+  whatsAppCategoryUsd,
+  monthBounds,
+  monthlyLedger,
+  dayKey,
+  shouldApplyStatus,
   applyAgentEcho,
   echoTimestamp,
   fabricatedLinkIssues,
@@ -31,6 +36,7 @@ import {
   type DeskState,
   type EchoEvent,
   type HistoryEvent,
+  type StatusEvent,
   type Language,
   type Listing,
   type Outbound,
@@ -621,6 +627,98 @@ export class DeskService implements OnModuleInit {
     return this.metrics(workspaceId, query).then((report) => leadLeakCsv(report.outcomes));
   }
 
+  async costs(workspaceId?: string | null, month?: string) {
+    const settings = await this.getSettings(workspaceId);
+    const label = month && /^\d{4}-\d{2}$/.test(month) ? month : dayKey(new Date(), settings.timezone).slice(0, 7);
+    let bounds: { start: Date; end: Date; label: string };
+    try {
+      bounds = monthBounds(label, settings.timezone);
+    } catch {
+      throw new BadRequestException("month must be YYYY-MM");
+    }
+    const rows = await this.prisma.costEvent.findMany({
+      where: {
+        ...(settings.legacy ? {} : { workspaceId: settings.id }),
+        createdAt: { gte: bounds.start, lt: bounds.end },
+      },
+    });
+    return {
+      month: bounds.label,
+      ...monthlyLedger(
+        rows.map((row) => ({
+          kind: row.kind,
+          category: row.category,
+          billable: row.billable,
+          estimated: row.estimated,
+          usd: row.usd,
+          model: row.model,
+          inputTokens: row.inputTokens,
+          outputTokens: row.outputTokens,
+          audioSeconds: row.audioSeconds,
+          phoneNumberId: row.phoneNumberId,
+          conversationId: row.conversationId,
+          createdAt: row.createdAt,
+        })),
+        settings.llmMonthlyCapUsd,
+      ),
+    };
+  }
+
+  /** Status webhooks update delivery and write one WhatsApp cost per message id. */
+  async applyStatus(event: StatusEvent, workspaceId?: string | null) {
+    try {
+      const message = await this.prisma.message.findUnique({ where: { waMessageId: event.waMessageId } });
+      if (!message) return;
+      const conversation = await this.prisma.conversation.findUnique({ where: { id: message.conversationId } });
+      if (!conversation) return;
+      const rowWorkspace = (conversation as { workspaceId?: string }).workspaceId;
+      if (workspaceId && rowWorkspace && rowWorkspace !== workspaceId) return;
+      if (shouldApplyStatus(message.status, event.status)) {
+        const previous =
+          message.meta && typeof message.meta === "object" && !Array.isArray(message.meta)
+            ? (message.meta as Record<string, unknown>)
+            : {};
+        await this.prisma.message.update({
+          where: { id: message.id },
+          data: {
+            status: event.status,
+            meta: {
+              ...previous,
+              errorCode: event.errorCode,
+              billable: event.billable,
+              category: event.category,
+              pricingModel: event.pricingModel,
+              expiration: event.expiration,
+            } as Prisma.InputJsonValue,
+          },
+        });
+      }
+      if (event.billable == null && !event.category) return;
+      const existing = await this.prisma.costEvent.findUnique({ where: { waMessageId: event.waMessageId } });
+      if (existing) return;
+      const phone = event.recipient || message.phone;
+      const billable = event.billable !== false;
+      await this.logCost(conversation.id, () =>
+        this.prisma.costEvent.create({
+          data: {
+            conversationId: conversation.id,
+            workspaceId: rowWorkspace || workspaceId || DEMO_WORKSPACE_ID,
+            kind: "whatsapp",
+            category: (event.category ?? "service").toLowerCase(),
+            billable: event.billable,
+            estimated: false,
+            waMessageId: event.waMessageId,
+            phoneNumberId: event.phoneNumberId || null,
+            usd: billable ? whatsAppCategoryUsd(phone, event.category) : 0,
+            detail: event.category ?? "service",
+          },
+        }),
+      );
+    } catch {
+      this.log.warn("WhatsApp status was not recorded");
+    }
+  }
+
   private outcomeLead(row: {
     status: string;
     channel: string;
@@ -719,7 +817,6 @@ export class DeskService implements OnModuleInit {
             text,
             interactive: (message.interactive as unknown as Outbound["interactive"]) ?? undefined,
           });
-          await this.logWhatsApp(conversation.id, message.phone, (conversation as { workspaceId?: string }).workspaceId);
         } catch (error) {
           status = "failed";
           meta = { reason: sendFailureReason(error) };
@@ -1212,7 +1309,6 @@ export class DeskService implements OnModuleInit {
       } else if (windowOpen) {
         try {
           waMessageId = await this.whatsapp.sendOutbound(ctx, input.phone, outbound);
-          await this.logWhatsApp(input.conversationId, input.phone, input.workspaceId);
         } catch (error) {
           const reason = sendFailureReason(error);
           this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
@@ -1228,7 +1324,6 @@ export class DeskService implements OnModuleInit {
         if (templateName && approved) {
           try {
             waMessageId = await this.whatsapp.sendTemplate(ctx, input.phone, templateName, language, []);
-            await this.logWhatsApp(input.conversationId, input.phone, input.workspaceId);
           } catch (error) {
             const reason = sendFailureReason(error);
             this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
@@ -1590,6 +1685,8 @@ export class DeskService implements OnModuleInit {
           conversationId,
           workspaceId: workspaceId || DEMO_WORKSPACE_ID,
           kind: "whatsapp",
+          category: "service",
+          estimated: true,
           usd: whatsAppServiceUsd(phone),
           detail: `service message to ${phone}`,
         },

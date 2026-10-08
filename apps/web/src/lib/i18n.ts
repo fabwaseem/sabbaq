@@ -216,6 +216,19 @@ const en = {
   downloadReport: "Download weekly report CSV",
   testExcluded: "Conversations marked as tests are left out.",
   serverDefault: "Default",
+  costsTitle: "Costs",
+  costsHelp: "Meta charges from delivery receipts. The simulator estimate is separate.",
+  month: "Month",
+  metaUsd: "Meta USD",
+  metaAed: "Meta AED",
+  freeService: "Free service messages",
+  llmUsd: "LLM USD",
+  llmCap: "LLM monthly cap",
+  transcribe: "Transcription",
+  simulatorEstimate: "Simulator estimate",
+  byCategory: "By category",
+  byModel: "By model",
+  costPerConversation: "Cost per conversation",
 };
 
 const ar: typeof en = {
@@ -432,6 +445,19 @@ const ar: typeof en = {
   downloadReport: "تنزيل تقرير الأسبوع CSV",
   testExcluded: "المحادثات المعلّمة كاختبار مستبعدة.",
   serverDefault: "الافتراضي",
+  costsTitle: "التكاليف",
+  costsHelp: "رسوم ميتا من إيصالات التسليم. تقدير المحاكي منفصل.",
+  month: "الشهر",
+  metaUsd: "ميتا بالدولار",
+  metaAed: "ميتا بالدرهم",
+  freeService: "رسائل الخدمة المجانية",
+  llmUsd: "النموذج بالدولار",
+  llmCap: "سقف النموذج الشهري",
+  transcribe: "التفريغ",
+  simulatorEstimate: "تقدير المحاكي",
+  byCategory: "حسب الفئة",
+  byModel: "حسب النموذج",
+  costPerConversation: "التكلفة لكل محادثة",
 };
 
 export type Copy = typeof en;

@@ -58,7 +58,22 @@ export interface StateSyncEvent {
   contacts: StateSyncContact[];
 }
 
-export type WebhookEvent = InboundMessageEvent | EchoEvent | HistoryEvent | StateSyncEvent;
+export interface StatusEvent {
+  kind: "status";
+  phoneNumberId: string;
+  waMessageId: string;
+  status: string;
+  recipient: string;
+  timestamp: string | null;
+  billable: boolean | null;
+  category: string | null;
+  pricingModel: string | null;
+  waConversationId: string | null;
+  expiration: string | null;
+  errorCode: string | null;
+}
+
+export type WebhookEvent = InboundMessageEvent | EchoEvent | HistoryEvent | StateSyncEvent | StatusEvent;
 
 export function parseCloudWebhook(body: unknown): WebhookEvent[] {
   const root = asRecord(body);
@@ -95,10 +110,15 @@ function eventsFromChange(change: Record<string, unknown> | null): WebhookEvent[
   }
 
   if (field !== "messages") return [];
-  return asArray(value.messages).flatMap((row) => {
+  const messages = asArray(value.messages).flatMap((row) => {
     const message = messageFrom(phoneNumberId, asRecord(row), value);
     return message ? [message] : [];
   });
+  const statuses = asArray(value.statuses).flatMap((row) => {
+    const status = statusFrom(phoneNumberId, asRecord(row));
+    return status ? [status] : [];
+  });
+  return [...messages, ...statuses];
 }
 
 function messageFrom(
@@ -133,6 +153,38 @@ function messageFrom(
     voice: Boolean(mediaId || message.type === "audio"),
     timestamp: typeof message.timestamp === "string" ? message.timestamp : null,
   };
+}
+
+function statusFrom(phoneNumberId: string, row: Record<string, unknown> | null): StatusEvent | null {
+  if (!row || typeof row.id !== "string") return null;
+  const pricing = asRecord(row.pricing);
+  const conversation = asRecord(row.conversation);
+  const error = asRecord(asArray(row.errors)[0]);
+  const code = error?.code;
+  return {
+    kind: "status",
+    phoneNumberId,
+    waMessageId: row.id,
+    status: typeof row.status === "string" ? row.status : "",
+    recipient: typeof row.recipient_id === "string" ? row.recipient_id : "",
+    timestamp: typeof row.timestamp === "string" ? row.timestamp : null,
+    billable: typeof pricing?.billable === "boolean" ? pricing.billable : null,
+    category: typeof pricing?.category === "string" ? pricing.category : null,
+    pricingModel: typeof pricing?.pricing_model === "string" ? pricing.pricing_model : null,
+    waConversationId: typeof conversation?.id === "string" ? conversation.id : null,
+    expiration:
+      typeof conversation?.expiration_timestamp === "string" ? conversation.expiration_timestamp : null,
+    errorCode: code == null ? null : String(code),
+  };
+}
+
+const STATUS_RANK: Record<string, number> = { sent: 1, delivered: 2, read: 3, failed: 4 };
+
+/** A later delivery state replaces an earlier one. Failed replaces anything except another failure. */
+export function shouldApplyStatus(current: string, next: string): boolean {
+  if (!next) return false;
+  if (next === "failed") return current !== "failed";
+  return (STATUS_RANK[next] ?? 0) > (STATUS_RANK[current] ?? 0);
 }
 
 function echoFrom(phoneNumberId: string, message: Record<string, unknown> | null): EchoEvent | null {

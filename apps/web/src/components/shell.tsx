@@ -9,6 +9,7 @@ import {
   Flag,
   Inbox as InboxIcon,
   LineChart,
+  Receipt,
   MessageCircle,
   Moon,
   Plus,
@@ -99,6 +100,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     { href: "/?tab=booked", id: "viewings", label: t.viewings, icon: Calendar, count: counts.booked, live: false },
     { href: "/settings#agents", id: "agents", label: t.agents, icon: Users, count: 0, live: false },
     { href: "/metrics", id: "leak", label: t.leak, icon: LineChart, count: 0, live: false },
+    { href: "/costs", id: "costs", label: t.costsTitle, icon: Receipt, count: 0, live: false },
   ];
 
   function active(id: string) {
@@ -107,6 +109,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     if (id === "conversations") return path.startsWith("/conversations") || path.startsWith("/leads");
     if (id === "simulator") return path.startsWith("/simulator");
     if (id === "leak") return path.startsWith("/metrics");
+    if (id === "costs") return path.startsWith("/costs");
     return false;
   }
 
@@ -270,6 +273,7 @@ function sectionLabel(path: string, tab: string | null, t: ReturnType<typeof cop
   if (path.startsWith("/conversations") || path.startsWith("/leads")) return t.sectionConversations;
   if (path.startsWith("/simulator")) return t.sectionSimulator;
   if (path.startsWith("/metrics")) return t.sectionLeak;
+  if (path.startsWith("/costs")) return t.costsTitle;
   if (path.startsWith("/settings")) return t.sectionSettings;
   if (path.startsWith("/pilot")) return t.sectionPilot;
   if (path.startsWith("/admin")) return "Workspaces";

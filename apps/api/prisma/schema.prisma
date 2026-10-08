@@ -221,6 +221,11 @@ model CostEvent {
   audioSeconds   Float        @default(0)
   usd            Float
   detail         String?
+  category       String?
+  billable       Boolean?
+  estimated      Boolean      @default(false)
+  waMessageId    String?      @unique
+  phoneNumberId  String?
   createdAt      DateTime     @default(now())
 
   @@index([conversationId])
