@@ -60,6 +60,17 @@ describe("DeskGuard", () => {
     );
   });
 
+  it("lets the demo desk through without a desk key and still locks near misses", () => {
+    expect(guard.canActivate(context("/v1/admin/demo-desk", "/v1/admin/demo-desk", undefined, "GET"))).toBe(true);
+    expect(guard.canActivate(context("/admin/demo-desk", "/admin/demo-desk", undefined, "GET"))).toBe(true);
+    expect(guard.canActivate(context("/v1/admin/demo-desk/clh0demo0000000000000001", "", undefined, "PATCH"))).toBe(true);
+    expect(() => guard.canActivate(context("/v1/admin/demo-desk-extra", "", undefined, "GET"))).toThrow(UnauthorizedException);
+    expect(() => guard.canActivate(context("/v1/admin/demo-desk/a/b", "", undefined, "GET"))).toThrow(UnauthorizedException);
+    expect(() => guard.canActivate(context("/v1/admin/demo-desk/../settings", "", undefined, "GET"))).toThrow(
+      UnauthorizedException,
+    );
+  });
+
   it("keeps the WhatsApp webhook public and still requires the key elsewhere", () => {
     expect(guard.canActivate(context("/v1/webhooks/whatsapp"))).toBe(true);
     expect(guard.canActivate(context("/v1/webhooks/whatsapp/north"))).toBe(true);

@@ -27,6 +27,10 @@ jobs:
         working-directory: apps/site
         run: pnpm install --ignore-workspace --frozen-lockfile
 
+      - name: Install admin
+        working-directory: apps/admin
+        run: pnpm install --ignore-workspace --frozen-lockfile
+
       - name: Typecheck
         run: |
           pnpm --filter @awwal/core exec tsc -p tsconfig.json --noEmit
@@ -39,6 +43,10 @@ jobs:
         working-directory: apps/site
         run: pnpm --ignore-workspace exec tsc --noEmit --pretty false
 
+      - name: Typecheck admin
+        working-directory: apps/admin
+        run: pnpm --ignore-workspace typecheck
+
       - name: Test
         run: |
           pnpm --filter @awwal/core test
@@ -48,3 +56,7 @@ jobs:
       - name: Test site
         working-directory: apps/site
         run: pnpm --ignore-workspace build && pnpm --ignore-workspace test
+
+      - name: Test admin
+        working-directory: apps/admin
+        run: pnpm --ignore-workspace test
