@@ -47,6 +47,8 @@ export interface ResolvedWorkspace {
   leadExportStatus: string | null;
   leadExportError: string | null;
   leadExportAt: Date | null;
+  complaintKeywords: string[] | null;
+  vipBudgetAed: number | null;
   businessHours: BusinessHours;
   slotRules: SlotRules;
 }
@@ -83,6 +85,8 @@ type WorkspaceRow = {
   leadExportStatus?: string | null;
   leadExportError?: string | null;
   leadExportAt?: Date | null;
+  complaintKeywords?: unknown;
+  vipBudgetAed?: number | null;
 };
 
 type SettingsRow = {
@@ -141,6 +145,8 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     leadExportStatus: null,
     leadExportError: null,
     leadExportAt: null,
+    complaintKeywords: null,
+    vipBudgetAed: null,
     businessHours: DEMO_BUSINESS_HOURS,
     slotRules: DEMO_SLOT_RULES,
   };
@@ -183,6 +189,8 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     leadExportStatus: row.leadExportStatus ?? null,
     leadExportError: row.leadExportError ?? null,
     leadExportAt: row.leadExportAt ?? null,
+    complaintKeywords: parseKeywords(row.complaintKeywords),
+    vipBudgetAed: typeof row.vipBudgetAed === "number" ? row.vipBudgetAed : null,
     businessHours: hours,
     slotRules: rules,
   };
@@ -245,6 +253,11 @@ export function parseAreas(value: unknown): WorkspaceArea[] {
     });
   }
   return areas;
+}
+
+function parseKeywords(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  return value.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean);
 }
 
 function parseHours(value: unknown): BusinessHours {

@@ -33,6 +33,7 @@ interface Detail {
     viewing: { labelEn: string; labelAr: string; status: string } | null;
     routeReason: string | null;
     handoffReason: string | null;
+    escalationReason?: string | null;
     agentName: string | null;
     offeredListingRefs?: string[];
   };
@@ -349,6 +350,9 @@ export function ConversationDesk({
                   : t.notRequested}
               </p>
             </div>
+            {data.state.escalationReason ? (
+              <p className="text-[13px] leading-5 text-danger">Escalation: {data.state.escalationReason}</p>
+            ) : null}
             <p className="text-[13px] leading-5 text-text-muted">
               {locale === "ar" ? (
                 <TextParts parts={summaryParts(data.state.qualification, data.state.handoffReason)} />

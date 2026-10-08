@@ -58,6 +58,8 @@ model Workspace {
   leadExportStatus     String?
   leadExportError      String?
   leadExportAt         DateTime?
+  complaintKeywords    Json?
+  vipBudgetAed         Int?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
   agents               Agent[]

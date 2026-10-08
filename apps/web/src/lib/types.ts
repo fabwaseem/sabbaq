@@ -77,6 +77,8 @@ export interface Settings {
   leadExportStatus?: string | null;
   leadExportError?: string | null;
   leadExportAt?: string | null;
+  complaintKeywords?: string[] | null;
+  vipBudgetAed?: number | null;
 }
 
 export interface ConversationSummary {
@@ -91,6 +93,7 @@ export interface ConversationSummary {
   qualification: Qualification;
   viewing: { slotId: string; labelEn: string; labelAr: string; status: string } | null;
   handoffReason: string | null;
+  escalationReason?: string | null;
   firstReplyMs: number | null;
   waitingMs: number | null;
   slaRemainingMs: number | null;

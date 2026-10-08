@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, Listing, Settings } from "@/lib/types";
+import { DEFAULT_COMPLAINT_KEYWORDS } from "@awwal/core";
 import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useEmbeddedSignup, type EmbeddedSignupConfig } from "@/lib/use-embedded-signup";
@@ -133,6 +134,8 @@ export function SettingsForm() {
   const [exportUrl, setExportUrl] = useState<string | null>(null);
   const [exportSecret, setExportSecret] = useState("");
   const [listingUrl, setListingUrl] = useState("");
+  const [complaintText, setComplaintText] = useState<string | null>(null);
+  const [vipBudget, setVipBudget] = useState<string | null>(null);
   const [preview, setPreview] = useState<ListingPreview | null>(null);
   const [agentPreview, setAgentPreview] = useState<{
     csv: string;
@@ -145,7 +148,11 @@ export function SettingsForm() {
   useEffect(() => {
     if (settingsPoll.data && !form) setForm(settingsPoll.data);
     if (exportUrl === null && settingsPoll.data) setExportUrl(settingsPoll.data.leadExportUrl ?? "");
-  }, [settingsPoll.data, form, exportUrl]);
+    if (complaintText === null && settingsPoll.data) {
+      setComplaintText((settingsPoll.data.complaintKeywords ?? DEFAULT_COMPLAINT_KEYWORDS).join(", "));
+    }
+    if (vipBudget === null && settingsPoll.data) setVipBudget(settingsPoll.data.vipBudgetAed ? String(settingsPoll.data.vipBudgetAed) : "");
+  }, [settingsPoll.data, form, exportUrl, complaintText, vipBudget]);
 
   async function save() {
     if (!form) return;
@@ -155,6 +162,13 @@ export function SettingsForm() {
     delete payload.leadExportStatus;
     delete payload.leadExportError;
     delete payload.leadExportAt;
+    if (complaintText !== null) {
+      payload.complaintKeywords = complaintText
+        .split(/[,;\n]/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+    }
+    if (vipBudget !== null) payload.vipBudgetAed = vipBudget.trim() ? Number(vipBudget) : null;
     await deskSend("/api/desk/settings", "PUT", payload);
     setNotice(t.saved);
   }
@@ -239,6 +253,26 @@ export function SettingsForm() {
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={form.shadowMode} onChange={(event) => setForm({ ...form, shadowMode: event.target.checked })} />
           {t.shadowHelp}
+        </label>
+        <label className={labelClass}>
+          Complaint keywords
+          <textarea
+            className={cn(inputClass, "mt-1 min-h-16")}
+            value={complaintText ?? ""}
+            onChange={(event) => setComplaintText(event.target.value)}
+          />
+        </label>
+        <label className={labelClass}>
+          VIP budget (AED)
+          <input
+            className={cn(inputClass, "mt-1 font-mono")}
+            dir="ltr"
+            type="number"
+            min="0"
+            placeholder="Off"
+            value={vipBudget ?? ""}
+            onChange={(event) => setVipBudget(event.target.value)}
+          />
         </label>
         <label className={labelClass}>
           {t.managerName}

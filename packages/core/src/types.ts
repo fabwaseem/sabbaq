@@ -136,6 +136,7 @@ export interface DeskState {
   agentId: string | null;
   agentName: string | null;
   routeReason: string | null;
+  escalationReason: string | null;
   agentAcknowledged: boolean;
   /** Most informative recent free-text quote. Button taps are not stored. */
   leadQuote: string | null;
@@ -183,6 +184,7 @@ export function emptyState(language: Language = "en"): DeskState {
     agentId: null,
     agentName: null,
     routeReason: null,
+    escalationReason: null,
     agentAcknowledged: false,
     leadQuote: null,
   };

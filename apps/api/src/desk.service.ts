@@ -27,6 +27,7 @@ import {
   monthlyLedger,
   dayKey,
   leadExportEvent,
+  escalationUpdate,
   type LeadExportPayload,
   shouldApplyStatus,
   applyAgentEcho,
@@ -293,6 +294,17 @@ export class DeskService implements OnModuleInit {
       if (typeof patch[key] === "number") data[key] = patch[key] as number;
     }
     if (typeof patch.beforeLeadsPerMonth === "number") data.beforeLeadsPerMonth = Math.round(patch.beforeLeadsPerMonth);
+    const complaintKeywords = Array.isArray(patch.complaintKeywords)
+      ? patch.complaintKeywords.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean)
+      : undefined;
+    const vipBudgetAed =
+      patch.vipBudgetAed === null
+        ? null
+        : typeof patch.vipBudgetAed === "number" && Number.isFinite(patch.vipBudgetAed)
+          ? patch.vipBudgetAed > 0
+            ? Math.round(patch.vipBudgetAed)
+            : null
+          : undefined;
     const exportUrl = leadExportUrlPatch(patch.leadExportUrl);
     const exportSecret =
       typeof patch.leadExportSecret === "string"
@@ -331,6 +343,8 @@ export class DeskService implements OnModuleInit {
           beforeLeadsPerMonth: typeof data.beforeLeadsPerMonth === "number" ? data.beforeLeadsPerMonth : undefined,
           ...(exportUrl !== undefined ? { leadExportUrl: exportUrl } : {}),
           ...(exportSecret !== undefined ? { leadExportSecretEnc: exportSecret } : {}),
+          ...(complaintKeywords !== undefined ? { complaintKeywords: complaintKeywords as unknown as Prisma.InputJsonValue } : {}),
+          ...(vipBudgetAed !== undefined ? { vipBudgetAed } : {}),
         },
       });
       if (workspace.slug === "demo") {
@@ -557,6 +571,7 @@ export class DeskService implements OnModuleInit {
         qualification: state.qualification,
         viewing: state.viewing,
         handoffReason: state.handoffReason,
+        escalationReason: state.escalationReason ?? null,
         firstReplyMs: replyMs,
         waitingMs: row.firstReplyAt ? null : waitMs,
         slaRemainingMs:
@@ -597,6 +612,7 @@ export class DeskService implements OnModuleInit {
       summary: [
         buildSummary(state.qualification),
         state.handoffReason ? `Hand-off: ${state.handoffReason}` : "",
+        state.escalationReason ? `Escalation: ${state.escalationReason}` : "",
       ]
         .filter(Boolean)
         .join(" "),
@@ -1314,6 +1330,14 @@ export class DeskService implements OnModuleInit {
       );
     }
 
+    await this.maybeEscalate({
+      settings,
+      conversationId: conversation.id,
+      phone: input.phone,
+      channel: input.channel,
+      text,
+      state: turned.result.state,
+    });
     const persisted = await this.persistState(conversation.id, turned.result.state, {
       handedOffAt:
         turned.result.state.handoffSent && !conversation.handedOffAt ? new Date() : conversation.handedOffAt,
@@ -1846,6 +1870,43 @@ export class DeskService implements OnModuleInit {
         return;
       }
       this.log.warn(`Cost log failed for conversation ${conversationId}`);
+    }
+  }
+
+  private async maybeEscalate(input: {
+    settings: ResolvedWorkspace;
+    conversationId: string;
+    phone: string;
+    channel: Channel;
+    text: string;
+    state: DeskState;
+  }) {
+    const update = escalationUpdate({
+      text: input.text,
+      keywords: input.settings.complaintKeywords,
+      budgetMinAed: input.state.qualification.budgetMinAed,
+      budgetMaxAed: input.state.qualification.budgetMaxAed,
+      vipBudgetAed: input.settings.vipBudgetAed,
+      already: input.state.escalationReason,
+    });
+    if (!update.reason) return;
+    input.state.escalationReason = update.reason;
+    const managerPhone = typeof input.settings.managerPhone === "string" ? input.settings.managerPhone.trim() : "";
+    if (!update.notify || !managerPhone) return;
+    try {
+      await this.deliver({
+        conversationId: input.conversationId,
+        audience: "manager",
+        phone: input.settings.managerPhone,
+        outbound: {
+          text: `Escalation — ${input.settings.brokerageName}\n${update.notify}\n${input.phone}`,
+        },
+        channel: input.channel,
+        shadow: false,
+        workspaceId: input.settings.legacy ? undefined : input.settings.id,
+      });
+    } catch {
+      this.log.warn(`Escalation notice failed for workspace ${input.settings.id}`);
     }
   }
 

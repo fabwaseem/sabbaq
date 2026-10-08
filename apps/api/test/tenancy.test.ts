@@ -437,6 +437,58 @@ describe("workspace isolation", () => {
   });
 });
 
+describe("manager escalation", () => {
+  it("notifies the manager for a complaint and a VIP budget without replacing the reply", async () => {
+    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const complaint = await desk.ingest({
+      phone: "+971501008001",
+      text: "I have a complaint",
+      channel: "whatsapp",
+      workspaceId: "demo",
+    });
+    expect(complaint?.summary).toContain("Escalation: complaint");
+    expect(complaint?.status).not.toBe("handed_off");
+    const notices = (complaint?.messages ?? []).filter((message) => message.audience === "manager");
+    expect(notices).toHaveLength(1);
+    const repeat = await desk.ingest({
+      phone: "+971501008001",
+      text: "still a complaint",
+      channel: "whatsapp",
+      workspaceId: "demo",
+    });
+    expect((repeat?.messages ?? []).filter((message) => message.audience === "manager")).toHaveLength(1);
+
+    await desk.updateSettings({ complaintKeywords: ["zebra"], vipBudgetAed: 3_000_000 }, "demo");
+    const quiet = await desk.ingest({
+      phone: "+971501008002",
+      text: "I have a complaint",
+      channel: "whatsapp",
+      workspaceId: "demo",
+    });
+    expect(quiet?.summary ?? "").not.toContain("Escalation");
+    await desk.ingest({
+      phone: "+971501008003",
+      text: "buy",
+      selectionId: "intent:buy",
+      channel: "whatsapp",
+      workspaceId: "demo",
+    });
+    const vip = await desk.ingest({
+      phone: "+971501008003",
+      text: "4m",
+      selectionId: "budget:4m_plus",
+      channel: "whatsapp",
+      workspaceId: "demo",
+    });
+    expect(vip?.summary).toContain("vip budget");
+    expect((vip?.messages ?? []).some((message) => message.audience === "manager")).toBe(true);
+    expect(vip?.status).not.toBe("handed_off");
+  });
+});
+
 describe("lead export", () => {
   const envKey = process.env.DATA_ENCRYPTION_KEY;
 
@@ -636,7 +688,9 @@ function tenantDb() {
       update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
         const row = workspaces.find((item) => item.id === where.id);
         if (!row) throw new Error("missing workspace");
-        Object.assign(row, data);
+        for (const [key, value] of Object.entries(data)) {
+          if (value !== undefined) row[key] = value;
+        }
         return row;
       },
     },
