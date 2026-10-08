@@ -48,6 +48,9 @@ export interface Agent {
   areas: string[];
   active: boolean;
   sortOrder: number;
+  gender?: string | null;
+  isFallback?: boolean;
+  maxOpenLeads?: number | null;
 }
 
 export interface SettingsArea {

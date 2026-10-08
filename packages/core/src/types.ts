@@ -71,6 +71,7 @@ export interface Listing {
   priceAed: number;
   furnishing: string;
   description: string;
+  agentId?: string | null;
 }
 
 export interface RouteAgent {
@@ -82,6 +83,10 @@ export interface RouteAgent {
   active: boolean;
   sortOrder: number;
   gender?: AgentGender | null;
+  isFallback?: boolean;
+  maxOpenLeads?: number | null;
+  openLeadCount?: number;
+  workingHours?: Partial<Record<"sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat", { open: string; close: string } | null>> | null;
 }
 
 export interface ButtonOpt {

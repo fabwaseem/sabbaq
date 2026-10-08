@@ -113,6 +113,18 @@ export function SettingsForm() {
     setNotice(result.valid ? "Preview ready." : "Fix the rows below before applying.");
   }
 
+  async function importAgents(file: File | null) {
+    if (!file) return;
+    const csv = await file.text();
+    const preview = await deskSend("/api/desk/agents/import?mode=dry-run", "POST", { csv });
+    if (!preview.valid) {
+      setNotice(preview.errors?.[0]?.message || "Fix the agent file");
+      return;
+    }
+    const result = await deskSend("/api/desk/agents/import?mode=apply", "POST", { csv });
+    setNotice(`Imported ${result.imported} agents.`);
+  }
+
   async function applyImport() {
     if (!preview?.csv || !preview.valid) return;
     const result = await deskSend("/api/desk/listings/import?mode=apply&strategy=replace", "POST", { csv: preview.csv });
@@ -181,6 +193,12 @@ export function SettingsForm() {
           ))}
         </div>
         <AddAgent areaNames={areaNames} onAdd={() => setNotice(t.agentAdded)} />
+        <input
+          className="mt-2 text-sm"
+          type="file"
+          accept=".csv,text/csv"
+          onChange={(event) => void importAgents(event.target.files?.[0] ?? null)}
+        />
         <h2 className="mt-6 text-2xl font-semibold">{t.listings}</h2>
         <p className="text-sm text-text-muted">
           {listingsPoll.data?.length ?? 0} · ref, title, community, building, purpose, bedrooms, bathrooms, sizeSqft, priceAed, furnishing, description.
@@ -244,6 +262,9 @@ function AgentRow({ agent, areaNames, onChange }: { agent: Agent; areaNames: str
   const [languages, setLanguages] = useState(agent.languages);
   const [areas, setAreas] = useState(agent.areas);
   const [active, setActive] = useState(agent.active);
+  const [gender, setGender] = useState(agent.gender ?? "");
+  const [isFallback, setFallback] = useState(Boolean(agent.isFallback));
+  const [maxOpenLeads, setMaxOpenLeads] = useState(agent.maxOpenLeads == null ? "" : String(agent.maxOpenLeads));
 
   function toggle(list: string[], value: string, set: (next: string[]) => void) {
     set(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
@@ -272,9 +293,25 @@ function AgentRow({ agent, areaNames, onChange }: { agent: Agent; areaNames: str
           <input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} />
           {t.active}
         </label>
+        <label className="flex items-center gap-1">
+          gender
+          <select className={inputClass} value={gender} onChange={(event) => setGender(event.target.value)}>
+            <option value="">—</option>
+            <option value="female">female</option>
+            <option value="male">male</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-1">
+          <input type="checkbox" checked={isFallback} onChange={(event) => setFallback(event.target.checked)} />
+          fallback
+        </label>
+        <label className="flex items-center gap-1">
+          max open
+          <input className={cn(inputClass, "w-16 font-mono")} value={maxOpenLeads} onChange={(event) => setMaxOpenLeads(event.target.value)} />
+        </label>
       </div>
       <div className="mt-2 flex gap-2">
-        <button type="button" className={cn(btnPrimary, "h-[30px] px-3 text-xs")} onClick={() => void deskSend(`/api/desk/agents/${agent.id}`, "PATCH", { name, phone, languages, areas, active }).then(onChange)}>
+        <button type="button" className={cn(btnPrimary, "h-[30px] px-3 text-xs")} onClick={() => void deskSend(`/api/desk/agents/${agent.id}`, "PATCH", { name, phone, languages, areas, active, gender: gender || null, isFallback, maxOpenLeads: maxOpenLeads.trim() ? Number(maxOpenLeads) : null }).then(onChange)}>
           {t.saveAgent}
         </button>
         <button type="button" className={cn(btnSecondary, "h-[30px] px-3 text-xs")} onClick={() => void deskSend(`/api/desk/agents/${agent.id}`, "DELETE").then(onChange)}>

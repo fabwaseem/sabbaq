@@ -161,6 +161,10 @@ function alignToSlot(startMs: number, slotMinutes: number, timeZone: string): nu
   return instant.getTime();
 }
 
+export function isWithinBusinessHours(now: Date, hours: BusinessHours, timeZone: string): boolean {
+  return insideHours(now.getTime(), hours, timeZone);
+}
+
 function insideHours(ms: number, hours: BusinessHours, timeZone: string): boolean {
   const parts = localParts(new Date(ms), timeZone);
   const key = WEEKDAY_FROM_SHORT[parts.weekday] ?? "sun";

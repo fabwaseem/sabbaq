@@ -53,6 +53,8 @@ export interface TurnArgs {
   slots?: ViewingSlot[];
   areaLabels?: Record<string, string>;
   listingCounts?: Record<string, number>;
+  now?: Date;
+  timeZone?: string;
 }
 
 export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: number } {
@@ -370,11 +372,16 @@ function assignAgent(
       return { rrCursor };
     }
   }
+  const offered = new Set(state.offeredListingRefs);
+  const listingAgentId = args.listings.find((listing) => offered.has(listing.ref) && listing.agentId)?.agentId ?? null;
   const decision = pickAgent({
     agents: args.agents,
     area: state.qualification.area,
     language: state.language,
     cursor: rrCursor,
+    now: args.now,
+    timeZone: args.timeZone,
+    listingAgentId,
   });
   if (decision.agent) {
     state.agentId = decision.agent.id;

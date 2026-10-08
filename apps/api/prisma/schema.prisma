@@ -110,6 +110,9 @@ model Agent {
   active        Boolean        @default(true)
   sortOrder     Int            @default(0)
   gender        String?
+  isFallback    Boolean        @default(false)
+  maxOpenLeads  Int?
+  workingHours  Json?
   conversations Conversation[]
 
   @@index([workspaceId])
@@ -131,6 +134,7 @@ model Listing {
   furnishing  String
   description String
   active      Boolean @default(true)
+  agentId     String?
 
   @@unique([workspaceId, ref])
   @@index([workspaceId])

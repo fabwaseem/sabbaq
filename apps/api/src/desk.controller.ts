@@ -139,6 +139,18 @@ export class DeskController {
     return this.desk.listAgents(workspaceId);
   }
 
+  @Post("agents/import")
+  importAgents(
+    @Body() body: { csv: string },
+    @Query("mode") mode: string,
+    @Headers("x-workspace-id") workspaceId?: string,
+  ) {
+    return this.desk.importAgents(body.csv ?? "", {
+      workspaceId,
+      mode: mode === "apply" ? "apply" : "dry-run",
+    });
+  }
+
   @Post("agents")
   createAgent(
     @Body() body: { name: string; phone: string; languages: Array<"en" | "ar">; areas: string[] },

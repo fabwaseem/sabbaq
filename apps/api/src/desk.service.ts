@@ -8,6 +8,7 @@ import {
   buildSummary,
   LISTING_TEMPLATE_CSV,
   deskMetrics,
+  planAgentImport,
   planListingImport,
   emptyState,
   handleAgentAction,
@@ -50,7 +51,7 @@ import {
 } from "./tenancy";
 import { LlmService } from "./llm";
 import { OnboardingService } from "./onboarding";
-import { normalizePhone } from "./phone";
+import { normalizePhone, toWhatsappNumber } from "./phone";
 import { PrismaService } from "./prisma.service";
 import { WhatsAppService, WhatsappPermanentError, redactTokens } from "./whatsapp";
 
@@ -116,7 +117,7 @@ export class DeskService implements OnModuleInit {
     const agents = await this.prisma.agent.count(hasWorkspaceModel(this.prisma) ? { where: { workspaceId: DEMO_WORKSPACE_ID } } : undefined);
     if (agents === 0) {
       await this.prisma.agent.createMany({
-        data: SEED_AGENTS.map((agent) => ({ ...agent, workspaceId: DEMO_WORKSPACE_ID })),
+        data: SEED_AGENTS.map((agent) => seedAgentRow(agent, DEMO_WORKSPACE_ID)),
       });
     }
     const listings = await this.prisma.listing.count(
@@ -161,7 +162,7 @@ export class DeskService implements OnModuleInit {
       await this.prisma.conversation.deleteMany();
       await this.prisma.listing.deleteMany();
       await this.prisma.agent.deleteMany();
-      await this.prisma.agent.createMany({ data: SEED_AGENTS.map((agent) => ({ ...agent, workspaceId: DEMO_WORKSPACE_ID })) });
+      await this.prisma.agent.createMany({ data: SEED_AGENTS.map((agent) => seedAgentRow(agent, DEMO_WORKSPACE_ID)) });
       await this.prisma.listing.createMany({ data: SEED_LISTINGS.map((listing) => ({ ...listing, workspaceId: DEMO_WORKSPACE_ID })) });
       await this.prisma.settings.update({ where: { id: 1 }, data: { rrCursor: 0 } });
       return { ok: true };
@@ -172,7 +173,7 @@ export class DeskService implements OnModuleInit {
     await this.prisma.conversation.deleteMany({ where: { workspaceId: id } });
     await this.prisma.listing.deleteMany({ where: { workspaceId: id } });
     await this.prisma.agent.deleteMany({ where: { workspaceId: id } });
-    await this.prisma.agent.createMany({ data: SEED_AGENTS.map((agent) => ({ ...agent, workspaceId: id })) });
+    await this.prisma.agent.createMany({ data: SEED_AGENTS.map((agent) => seedAgentRow(agent, id)) });
     await this.prisma.listing.createMany({ data: SEED_LISTINGS.map((listing) => ({ ...listing, workspaceId: id })) });
     await this.prisma.workspace.update({ where: { id }, data: { rrCursor: 0 } });
     await this.prisma.settings.update({ where: { id: 1 }, data: { rrCursor: 0 } });
@@ -291,23 +292,26 @@ export class DeskService implements OnModuleInit {
       languages: Language[];
       areas: string[];
       gender?: string | null;
+      isFallback?: boolean;
+      maxOpenLeads?: number | null;
     },
     workspaceId?: string | null,
   ) {
     const workspace = await this.getSettings(workspaceId);
     const allowed = new Set(workspace.areas.map((area) => area.name));
-    const max = workspace.legacy
-      ? await this.prisma.agent.aggregate({ _max: { sortOrder: true } })
-      : await this.prisma.agent.aggregate({ where: { workspaceId: workspace.id }, _max: { sortOrder: true } });
+    const existing = await this.listAgents(workspace.legacy ? undefined : workspace.id);
+    const sortOrder = existing.reduce((max, agent) => Math.max(max, agent.sortOrder), 0) + 1;
     return this.prisma.agent.create({
       data: {
         workspaceId: workspace.id,
         name: input.name.trim(),
-        phone: normalizePhone(input.phone),
+        phone: requireE164(input.phone),
         languages: input.languages.filter((lang) => lang === "en" || lang === "ar"),
         areas: input.areas.filter((area) => allowed.has(area)),
-        sortOrder: (max._max.sortOrder ?? 0) + 1,
+        sortOrder,
         gender: input.gender === "female" || input.gender === "male" ? input.gender : null,
+        isFallback: Boolean(input.isFallback),
+        maxOpenLeads: typeof input.maxOpenLeads === "number" ? Math.max(0, Math.round(input.maxOpenLeads)) : null,
       },
     });
   }
@@ -322,7 +326,7 @@ export class DeskService implements OnModuleInit {
       where: { id },
       data: {
         name: typeof patch.name === "string" ? patch.name.trim() : undefined,
-        phone: typeof patch.phone === "string" ? normalizePhone(patch.phone) : undefined,
+        phone: typeof patch.phone === "string" ? requireE164(patch.phone) : undefined,
         languages: Array.isArray(patch.languages)
           ? patch.languages.filter((lang) => lang === "en" || lang === "ar")
           : undefined,
@@ -332,8 +336,44 @@ export class DeskService implements OnModuleInit {
         active: typeof patch.active === "boolean" ? patch.active : undefined,
         gender:
           patch.gender === "female" || patch.gender === "male" ? patch.gender : patch.gender === null ? null : undefined,
+        isFallback: typeof patch.isFallback === "boolean" ? patch.isFallback : undefined,
+        maxOpenLeads:
+          typeof patch.maxOpenLeads === "number"
+            ? Math.max(0, Math.round(patch.maxOpenLeads))
+            : patch.maxOpenLeads === null
+              ? null
+              : undefined,
+        workingHours:
+          patch.workingHours && typeof patch.workingHours === "object"
+            ? (patch.workingHours as Prisma.InputJsonValue)
+            : patch.workingHours === null
+              ? Prisma.JsonNull
+              : undefined,
       },
     });
+  }
+
+  async importAgents(csv: string, options?: { workspaceId?: string | null; mode?: "dry-run" | "apply" }) {
+    const workspace = await this.getSettings(options?.workspaceId);
+    const existing = await this.listAgents(workspace.legacy ? undefined : workspace.id);
+    const plan = planAgentImport(
+      csv,
+      workspace.areas,
+      existing.map((agent) => agent.phone),
+      (phone) => Boolean(toWhatsappNumber(phone)),
+    );
+    const summary = { valid: plan.valid, errors: plan.errors, toCreate: plan.toCreate, toUpdate: plan.toUpdate };
+    if (options?.mode !== "apply") return summary;
+    if (!plan.valid) throw new BadRequestException("Fix the agent file before applying it");
+    for (const row of plan.rows) {
+      const current = existing.find((agent) => agent.phone === row.phone);
+      if (current) {
+        await this.updateAgent(current.id, { ...row } as Record<string, unknown>, workspace.legacy ? undefined : workspace.id);
+      } else {
+        await this.createAgent(row, workspace.legacy ? undefined : workspace.id);
+      }
+    }
+    return { ...summary, imported: plan.rows.length };
   }
 
   async deleteAgent(id: string, workspaceId?: string | null) {
@@ -871,7 +911,8 @@ export class DeskService implements OnModuleInit {
     await this.touchInbound(conversation.id, conversation.firstInboundAt);
 
     const state = asState(conversation.state);
-    const routeAgents = agents.map(routeAgent);
+    const openLeads = await this.openLeadCounts(settings);
+    const routeAgents = agents.map((agent) => routeAgent(agent, openLeads.get(agent.id) ?? 0));
     const listingCounts: Record<string, number> = {};
     for (const listing of listings) listingCounts[listing.community] = (listingCounts[listing.community] ?? 0) + 1;
     const turnArgs = (next: DeskState) => ({
@@ -886,6 +927,8 @@ export class DeskService implements OnModuleInit {
       slots: settings.slots,
       areaLabels: settings.areaLabels,
       listingCounts,
+      now: new Date(),
+      timeZone: settings.timezone,
     });
     const extractPromise =
       allowLlm && !input.selectionId && this.llm.configured
@@ -1191,6 +1234,19 @@ export class DeskService implements OnModuleInit {
         data: { leadName: contact.name },
       });
     }
+  }
+
+  private async openLeadCounts(settings: ResolvedWorkspace): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    if (typeof this.prisma.conversation.findMany !== "function") return counts;
+    const rows = await this.prisma.conversation.findMany({
+      where: settings.legacy ? undefined : { workspaceId: settings.id },
+    });
+    for (const row of rows) {
+      if (!row.assignedAgentId || row.status === "lost") continue;
+      counts.set(row.assignedAgentId, (counts.get(row.assignedAgentId) ?? 0) + 1);
+    }
+    return counts;
   }
 
   private async findByPhone(settings: ResolvedWorkspace, phone: string) {
@@ -1510,16 +1566,22 @@ function agentGender(value: string | null | undefined): AgentGender | null {
   return null;
 }
 
-function routeAgent(agent: {
-  id: string;
-  name: string;
-  phone: string;
-  languages: string[];
-  areas: string[];
-  active: boolean;
-  sortOrder: number;
-  gender?: string | null;
-}): RouteAgent {
+function routeAgent(
+  agent: {
+    id: string;
+    name: string;
+    phone: string;
+    languages: string[];
+    areas: string[];
+    active: boolean;
+    sortOrder: number;
+    gender?: string | null;
+    isFallback?: boolean;
+    maxOpenLeads?: number | null;
+    workingHours?: unknown;
+  },
+  openLeadCount = 0,
+): RouteAgent {
   return {
     id: agent.id,
     name: agent.name,
@@ -1529,7 +1591,31 @@ function routeAgent(agent: {
     active: agent.active,
     sortOrder: agent.sortOrder,
     gender: agentGender(agent.gender),
+    isFallback: Boolean(agent.isFallback),
+    maxOpenLeads: agent.maxOpenLeads ?? null,
+    openLeadCount,
+    workingHours: agent.workingHours && typeof agent.workingHours === "object" ? (agent.workingHours as RouteAgent["workingHours"]) : null,
   };
+}
+
+function seedAgentRow(agent: (typeof SEED_AGENTS)[number], workspaceId: string) {
+  return {
+    id: agent.id,
+    workspaceId,
+    name: agent.name,
+    phone: agent.phone,
+    languages: agent.languages,
+    areas: agent.areas,
+    active: agent.active,
+    sortOrder: agent.sortOrder,
+    gender: agent.gender ?? null,
+  };
+}
+
+function requireE164(raw: string): string {
+  const phone = normalizePhone(raw);
+  if (!toWhatsappNumber(phone)) throw new BadRequestException("Phone must be a valid E.164 number");
+  return phone;
 }
 
 function deliveryWarning(
