@@ -25,7 +25,8 @@ interface ConnectionStatus {
   displayNumber: string | null;
   verifiedName: string | null;
   wabaId: string | null;
-  tokenStatus: "missing" | "ok" | "expiring" | "expired";
+  tokenStatus: "missing" | "ok" | "expiring" | "expired" | "invalid";
+  systemUserTokenLast4?: string | null;
   daysLeft: number | null;
   tokenExpiresAt: string | null;
   source: string | null;
@@ -38,7 +39,8 @@ function WhatsAppConnect({ onNotice }: { onNotice: (text: string) => void }) {
   const connectionPoll = usePoll<ConnectionStatus>("/api/desk/whatsapp/connection", 8000);
   const { sdkReady, launching, launch } = useEmbeddedSignup(configPoll.data ?? undefined);
   const connection = connectionPoll.data;
-  const warn = connection?.tokenStatus === "expiring" || connection?.tokenStatus === "expired";
+  const warn = connection?.tokenStatus === "expiring" || connection?.tokenStatus === "expired" || connection?.tokenStatus === "invalid";
+  const [systemToken, setSystemToken] = useState("");
 
   async function connect(mode: "coexistence" | "new") {
     try {
@@ -67,7 +69,9 @@ function WhatsAppConnect({ onNotice }: { onNotice: (text: string) => void }) {
       )}
       {warn ? (
         <p className="text-sm text-danger">
-          {connection?.tokenStatus === "expired"
+          {connection?.tokenStatus === "invalid"
+            ? "Meta rejected this WhatsApp token. Paste a new system-user token or run Embedded Signup again."
+            : connection?.tokenStatus === "expired"
             ? "The WhatsApp token has expired. Run Embedded Signup again for this brokerage. Meta does not refresh it."
             : `This token expires ${connection?.tokenExpiresAt ? new Date(connection.tokenExpiresAt).toLocaleDateString("en-GB") : "soon"}. Re-authorise before it lapses.`}
         </p>
@@ -80,6 +84,30 @@ function WhatsAppConnect({ onNotice }: { onNotice: (text: string) => void }) {
           Connect a new number
         </button>
       </div>
+      {connection?.connected ? (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void deskSend("/api/desk/whatsapp/system-token", "POST", { token: systemToken }).then((result) => {
+              setSystemToken("");
+              onNotice(`System-user token saved, ending ${result.systemUserTokenLast4}.`);
+            });
+          }}
+        >
+          <input
+            className={cn(inputClass, "max-w-xs font-mono")}
+            type="password"
+            autoComplete="off"
+            placeholder={connection.systemUserTokenLast4 ? `Token ••••${connection.systemUserTokenLast4}` : "System-user token"}
+            value={systemToken}
+            onChange={(event) => setSystemToken(event.target.value)}
+          />
+          <button type="submit" className={btnSecondary} disabled={systemToken.trim().length < 8}>
+            Save token
+          </button>
+        </form>
+      ) : null}
       {connection?.connected ? (
         <div className="flex flex-wrap gap-2">
           <button type="button" className={btnSecondary} onClick={() => void deskSend("/api/desk/whatsapp/templates/sync", "POST").then(() => onNotice("Template statuses synced."))}>

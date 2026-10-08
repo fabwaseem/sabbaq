@@ -11,6 +11,7 @@ interface WorkspaceRow {
   name: string;
   brandName: string;
   connected: boolean;
+  tokenStatus?: string;
   simulatorEnabled: boolean;
 }
 
@@ -47,7 +48,7 @@ export default function AdminPage() {
             <div className="font-medium">{row.brandName}</div>
             <div className="text-text-muted">
               {row.name} · {row.slug}
-              {row.connected ? " · WhatsApp connected" : " · no WhatsApp"}
+              {row.connected ? ` · WhatsApp ${row.tokenStatus ?? "connected"}` : " · no WhatsApp"}
               {row.simulatorEnabled ? " · simulator on" : ""}
             </div>
           </li>

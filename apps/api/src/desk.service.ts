@@ -17,6 +17,7 @@ import {
   leakageAed,
   managerAlert,
   slaDue,
+  tokenHealth,
   usdToAed,
   whatsAppServiceUsd,
   applyAgentEcho,
@@ -54,7 +55,7 @@ import { LlmService } from "./llm";
 import { OnboardingService } from "./onboarding";
 import { normalizePhone, toWhatsappNumber } from "./phone";
 import { PrismaService } from "./prisma.service";
-import { WhatsAppService, WhatsappPermanentError, redactTokens } from "./whatsapp";
+import { WhatsAppService, WhatsappPermanentError, WhatsappUnauthorizedError, redactTokens } from "./whatsapp";
 
 export { normalizePhone };
 
@@ -79,6 +80,7 @@ interface Inbound {
 export class DeskService implements OnModuleInit {
   private readonly log = new Logger(DeskService.name);
   private readonly locks = new Map<string, Promise<unknown>>();
+  private tokenHealthDay = "";
 
   constructor(
     private readonly prisma: PrismaService,
@@ -217,6 +219,10 @@ export class DeskService implements OnModuleInit {
 
   submitTemplates(workspaceId?: string | null) {
     return this.onboarding.submitDefaultTemplates(workspaceId || DEMO_WORKSPACE_ID);
+  }
+
+  setSystemUserToken(workspaceId: string | null | undefined, token: string) {
+    return this.onboarding.setSystemUserToken(workspaceId || DEMO_WORKSPACE_ID, token);
   }
 
   disconnectWhatsapp(workspaceId?: string | null) {
@@ -751,6 +757,44 @@ export class DeskService implements OnModuleInit {
     return this.getConversation(conversationId);
   }
 
+  async runTokenHealth() {
+    const day = new Date().toISOString().slice(0, 10);
+    if (this.tokenHealthDay === day || typeof this.onboarding.refreshAllTokens !== "function") return { checked: false };
+    this.tokenHealthDay = day;
+    const alerts = await this.onboarding.refreshAllTokens();
+    for (const alert of alerts) {
+      if (!alert.managerPhone) continue;
+      this.log.warn(`WhatsApp token ${alert.health} for workspace ${alert.workspaceId}`);
+      const conversation = await this.findByPhone(
+        await this.getSettings(alert.workspaceId),
+        alert.managerPhone,
+      );
+      const id = conversation
+        ? conversation.id
+        : (
+            await this.prisma.conversation.create({
+              data: {
+                workspaceId: alert.workspaceId,
+                leadPhone: alert.managerPhone,
+                channel: "whatsapp",
+                state: emptyState() as unknown as Prisma.InputJsonValue,
+                status: "new",
+              },
+            })
+          ).id;
+      await this.deliver({
+        conversationId: id,
+        audience: "manager",
+        phone: alert.managerPhone,
+        outbound: { text: `${alert.brandName} WhatsApp token is ${alert.health}. Reconnect it from Settings.` },
+        channel: "whatsapp",
+        shadow: false,
+        workspaceId: alert.workspaceId,
+      });
+    }
+    return { checked: true, alerts: alerts.length };
+  }
+
   async runSlaCheck() {
     if (!hasWorkspaceModel(this.prisma)) return this.runSlaFor(await this.getSettings());
     const workspaces = await this.prisma.workspace.findMany({ select: { id: true } });
@@ -1111,6 +1155,7 @@ export class DeskService implements OnModuleInit {
           this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
           status = "failed";
           meta = { reason };
+          if (error instanceof WhatsappUnauthorizedError) await this.onboarding.markTokenInvalid(input.workspaceId || DEMO_WORKSPACE_ID);
         }
       } else {
         const templateName = templateForOutbound(input.audience, outbound.text);
@@ -1126,6 +1171,7 @@ export class DeskService implements OnModuleInit {
             this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
             status = "failed";
             meta = { reason };
+            if (error instanceof WhatsappUnauthorizedError) await this.onboarding.markTokenInvalid(input.workspaceId || DEMO_WORKSPACE_ID);
           }
         } else if (templateName) {
           status = "not_sent";
@@ -1394,6 +1440,12 @@ export class DeskService implements OnModuleInit {
       name: row.name,
       brandName: row.brandName,
       connected: Boolean(row.whatsapp),
+      tokenStatus: tokenHealth({
+        connected: Boolean(row.whatsapp),
+        expiresAt: row.whatsapp?.tokenExpiresAt ?? null,
+        isValid: row.whatsapp?.tokenInvalid ? false : row.whatsapp?.tokenIsValid,
+        checkedAt: row.whatsapp?.tokenCheckedAt ?? null,
+      }),
       simulatorEnabled: row.simulatorEnabled,
     }));
   }

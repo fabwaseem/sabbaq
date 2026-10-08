@@ -41,6 +41,7 @@ describe("embedded signup", () => {
       const url = String(input);
       const body = typeof init?.body === "string" ? init.body : "";
       calls.push({ url, method: init?.method ?? "GET", body });
+      if (url.includes("debug_token")) return json({ data: { is_valid: true, expires_at: 0, scopes: ["whatsapp_business_messaging"] } });
       if (url.includes("oauth/access_token")) return json({ access_token: "exchanged-not-real" });
       if (url.includes("pn-1?")) return json({ display_phone_number: "+971 50 000 0000", verified_name: "Desk" });
       if (url.includes("message_templates") && init?.method === "POST") return json({ status: "PENDING" });
@@ -64,11 +65,15 @@ describe("embedded signup", () => {
       "POST https://graph.facebook.com/v21.0/waba-1/subscribed_apps",
       "POST https://graph.facebook.com/v21.0/waba-1/subscribed_apps",
       "POST https://graph.facebook.com/v21.0/pn-1/register",
+      "GET https://graph.facebook.com/v21.0/debug_token",
     ]);
     expect(calls[2].body).toContain("smb_message_echoes");
     expect(calls[3].body).toContain("https://example.com/v1/webhooks/whatsapp/demo");
     expect(calls[3].body).not.toContain("unit-app-secret");
-    expect(db.connections.some((row) => row.workspaceId === "demo" && row.phoneNumberId === "pn-1")).toBe(true);
+    const saved = db.connections.find((row) => row.workspaceId === "demo" && row.phoneNumberId === "pn-1");
+    expect(saved?.tokenExpiresAt).toBeNull();
+    expect(saved?.tokenIsValid).toBe(true);
+    expect(String(saved?.tokenScopes)).not.toContain("unit-app-secret");
 
     calls.length = 0;
     await onboarding.submitDefaultTemplates("demo");

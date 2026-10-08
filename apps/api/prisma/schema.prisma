@@ -107,9 +107,16 @@ model WhatsAppConnection {
   displayNumber   String?
   verifiedName    String?
   source          String   @default("embedded_signup")
-  connectedAt     DateTime @default(now())
-  tokenExpiresAt  DateTime
-  connectedByName String?
+  connectedAt         DateTime  @default(now())
+  tokenExpiresAt      DateTime?
+  tokenIsValid        Boolean?
+  tokenScopes         String?
+  tokenCheckedAt      DateTime?
+  tokenInvalid        Boolean   @default(false)
+  tokenAlertedAt      DateTime?
+  systemUserTokenEnc  String?
+  systemUserTokenLast4 String?
+  connectedByName     String?
   appState        Json?
   historyNote     String?
 }

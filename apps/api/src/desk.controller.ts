@@ -135,6 +135,14 @@ export class DeskController {
     return this.desk.submitTemplates(workspaceId);
   }
 
+  @Post("whatsapp/system-token")
+  systemToken(
+    @Body() body: { token?: string },
+    @Headers("x-workspace-id") workspaceId?: string,
+  ) {
+    return this.desk.setSystemUserToken(workspaceId, body.token ?? "");
+  }
+
   @Post("whatsapp/disconnect")
   disconnectWhatsapp(@Headers("x-workspace-id") workspaceId?: string) {
     return this.desk.disconnectWhatsapp(workspaceId);
