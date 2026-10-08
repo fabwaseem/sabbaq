@@ -171,27 +171,34 @@ export class DeskService implements OnModuleInit {
   async resetDemo(workspaceId?: string | null) {
     const workspace = await this.getSettings(workspaceId);
     assertDemoReset(workspace);
-    if (workspace.legacy) {
-      await this.prisma.costEvent.deleteMany();
-      await this.prisma.message.deleteMany();
-      await this.prisma.conversation.deleteMany();
-      await this.prisma.listing.deleteMany();
-      await this.prisma.agent.deleteMany();
-      await this.prisma.agent.createMany({ data: SEED_AGENTS.map((agent) => seedAgentRow(agent, DEMO_WORKSPACE_ID)) });
-      await this.prisma.listing.createMany({ data: SEED_LISTINGS.map((listing) => ({ ...listing, workspaceId: DEMO_WORKSPACE_ID })) });
-      await this.prisma.settings.update({ where: { id: 1 }, data: { rrCursor: 0 } });
-      return { ok: true };
+    const run = async (db: PrismaService) => {
+      if (workspace.legacy) {
+        await db.costEvent.deleteMany();
+        await db.message.deleteMany();
+        await db.conversation.deleteMany();
+        await db.listing.deleteMany();
+        await db.agent.deleteMany();
+        await db.agent.createMany({ data: SEED_AGENTS.map((agent) => seedAgentRow(agent, DEMO_WORKSPACE_ID)) });
+        await db.listing.createMany({ data: SEED_LISTINGS.map((listing) => ({ ...listing, workspaceId: DEMO_WORKSPACE_ID })) });
+        await db.settings.update({ where: { id: 1 }, data: { rrCursor: 0 } });
+        return;
+      }
+      const id = workspace.id;
+      await db.message.deleteMany({ where: { conversation: { workspaceId: id } } });
+      await db.costEvent.deleteMany({ where: { workspaceId: id } });
+      await db.conversation.deleteMany({ where: { workspaceId: id } });
+      await db.listing.deleteMany({ where: { workspaceId: id } });
+      await db.agent.deleteMany({ where: { workspaceId: id } });
+      await db.agent.createMany({ data: SEED_AGENTS.map((agent) => seedAgentRow(agent, id)) });
+      await db.listing.createMany({ data: SEED_LISTINGS.map((listing) => ({ ...listing, workspaceId: id })) });
+      await db.workspace.update({ where: { id }, data: { rrCursor: 0 } });
+      await db.settings.update({ where: { id: 1 }, data: { rrCursor: 0 } });
+    };
+    if (typeof this.prisma.$transaction === "function") {
+      await this.prisma.$transaction((tx) => run(tx as PrismaService));
+    } else {
+      await run(this.prisma);
     }
-    const id = workspace.id;
-    await this.prisma.message.deleteMany({ where: { conversation: { workspaceId: id } } });
-    await this.prisma.costEvent.deleteMany({ where: { workspaceId: id } });
-    await this.prisma.conversation.deleteMany({ where: { workspaceId: id } });
-    await this.prisma.listing.deleteMany({ where: { workspaceId: id } });
-    await this.prisma.agent.deleteMany({ where: { workspaceId: id } });
-    await this.prisma.agent.createMany({ data: SEED_AGENTS.map((agent) => seedAgentRow(agent, id)) });
-    await this.prisma.listing.createMany({ data: SEED_LISTINGS.map((listing) => ({ ...listing, workspaceId: id })) });
-    await this.prisma.workspace.update({ where: { id }, data: { rrCursor: 0 } });
-    await this.prisma.settings.update({ where: { id: 1 }, data: { rrCursor: 0 } });
     return { ok: true };
   }
 

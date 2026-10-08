@@ -330,6 +330,23 @@ describe("workspace isolation", () => {
     });
   });
 
+  it("resets the demo inside one transaction", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    await desk.ingest({ phone: "+971501000222", text: "Hi", channel: "whatsapp", workspaceId: "demo" });
+    let calls = 0;
+    const original = db.$transaction.bind(db);
+    db.$transaction = async (fn: (tx: unknown) => Promise<unknown>) => {
+      calls += 1;
+      return original(fn);
+    };
+    await desk.resetDemo("demo");
+    expect(calls).toBe(1);
+    expect(await desk.listConversations("demo")).toEqual([]);
+    expect((await desk.listListings("demo")).some((row) => row.ref === "JVC-S-2-01")).toBe(true);
+  });
+
   it("routes webhooks by phone number id and drops unknown ids", async () => {
     delete process.env.WHATSAPP_PHONE_NUMBER_ID;
     const db = tenantDb();
