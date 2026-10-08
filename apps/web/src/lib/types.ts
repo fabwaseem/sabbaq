@@ -36,7 +36,7 @@ export interface ChatMessage {
   interactive?: Interactive | null;
   kind: string;
   status: string;
-  meta?: { voice?: boolean; transcript?: string; echo?: boolean; history?: boolean } | null;
+  meta?: { voice?: boolean; transcript?: string; echo?: boolean; history?: boolean; reason?: string } | null;
   createdAt: string;
 }
 
@@ -81,6 +81,7 @@ export interface ConversationSummary {
   slaAlertedAt: string | null;
   agentAckAt: string | null;
   lastMessage: { body: string; direction: string; audience: string; createdAt: string } | null;
+  deliveryWarning?: { status: string; reason: string } | null;
   updatedAt: string;
 }
 

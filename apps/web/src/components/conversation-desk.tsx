@@ -438,7 +438,14 @@ function threadItems(data: Detail, messages: ChatMessage[], assistant: string, a
     );
     const draft = message.status === "draft";
     let tick: Tick = "none";
-    if (message.direction === "out" && !draft && message.status !== "failed" && message.status !== "window_closed" && message.status !== "sending") {
+    if (
+      message.direction === "out" &&
+      !draft &&
+      message.status !== "failed" &&
+      message.status !== "not_sent" &&
+      message.status !== "window_closed" &&
+      message.status !== "sending"
+    ) {
       tick = laterInbound ? "read" : "sent";
     }
     return {

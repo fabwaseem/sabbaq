@@ -37,7 +37,7 @@ import { LlmService } from "./llm";
 import { OnboardingService } from "./onboarding";
 import { normalizePhone } from "./phone";
 import { PrismaService } from "./prisma.service";
-import { WhatsAppService } from "./whatsapp";
+import { WhatsAppService, WhatsappPermanentError, redactTokens } from "./whatsapp";
 
 export { normalizePhone };
 
@@ -292,6 +292,7 @@ export class DeskService implements OnModuleInit {
             ? { body: message.body, direction: message.direction, audience: message.audience, createdAt: message.createdAt }
             : null;
         })(),
+        deliveryWarning: deliveryWarning(row.messages),
         updatedAt: row.updatedAt,
       };
     });
@@ -413,21 +414,35 @@ export class DeskService implements OnModuleInit {
     const conversation = await this.prisma.conversation.findUniqueOrThrow({ where: { id: conversationId } });
     const text = body?.trim() || message.body;
     let waMessageId: string | null = null;
+    let status = "sent";
+    let meta: Prisma.InputJsonValue | undefined;
     if (conversation.channel === "whatsapp") {
       const ctx = await this.onboarding.context();
-      if (ctx) {
-        waMessageId = await this.whatsapp.sendOutbound(ctx, message.phone, {
-          text,
-          interactive: (message.interactive as unknown as Outbound["interactive"]) ?? undefined,
-        });
+      if (!ctx) {
+        status = "not_sent";
+        meta = { reason: "no_whatsapp_connection" };
+        this.log.warn(`WhatsApp reply not sent for conversation ${conversation.id}: no_whatsapp_connection`);
+      } else {
+        try {
+          waMessageId = await this.whatsapp.sendOutbound(ctx, message.phone, {
+            text,
+            interactive: (message.interactive as unknown as Outbound["interactive"]) ?? undefined,
+          });
+          await this.logWhatsApp(conversation.id, message.phone);
+        } catch (error) {
+          status = "failed";
+          meta = { reason: sendFailureReason(error) };
+          this.log.error(`Send failed for conversation ${conversation.id}: ${sendFailureReason(error)}`);
+        }
       }
+    } else {
       await this.logWhatsApp(conversation.id, message.phone);
     }
     await this.prisma.message.update({
       where: { id: message.id },
-      data: { body: text, status: "sent", waMessageId },
+      data: { body: text, status, waMessageId, ...(meta ? { meta } : {}) },
     });
-    if (!conversation.firstReplyAt) {
+    if (status === "sent" && !conversation.firstReplyAt) {
       await this.prisma.conversation.update({
         where: { id: conversation.id },
         data: { firstReplyAt: new Date() },
@@ -812,20 +827,27 @@ export class DeskService implements OnModuleInit {
     }
     let waMessageId: string | null = null;
     let status = draft ? "draft" : "sent";
+    let meta: Prisma.InputJsonValue | undefined;
     if (!draft && input.channel === "whatsapp") {
       const ctx = await this.onboarding.context();
       const lastInbound = input.audience === "lead" ? await this.lastLeadInbound(input.conversationId) : new Date();
       const windowOpen = input.audience !== "lead" || serviceWindowIsOpen(lastInbound);
-      if (ctx && windowOpen) {
+      if (!ctx) {
+        status = "not_sent";
+        meta = { reason: "no_whatsapp_connection" };
+        this.log.warn(`WhatsApp reply not sent for conversation ${input.conversationId}: no_whatsapp_connection`);
+      } else if (!windowOpen) {
+        status = "window_closed";
+      } else {
         try {
           waMessageId = await this.whatsapp.sendOutbound(ctx, input.phone, outbound);
           await this.logWhatsApp(input.conversationId, input.phone);
         } catch (error) {
-          this.log.error(`Send failed: ${String(error)}`);
+          const reason = sendFailureReason(error);
+          this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
           status = "failed";
+          meta = { reason };
         }
-      } else if (!windowOpen) {
-        status = "window_closed";
       }
     } else if (!draft) {
       await this.logWhatsApp(input.conversationId, input.phone);
@@ -844,6 +866,7 @@ export class DeskService implements OnModuleInit {
           kind: outbound.interactive?.kind ?? "text",
           status,
           waMessageId,
+          meta,
         },
       }),
     );
@@ -1116,6 +1139,25 @@ function routeAgent(agent: {
     sortOrder: agent.sortOrder,
     gender: agentGender(agent.gender),
   };
+}
+
+function deliveryWarning(
+  messages: Array<{ direction: string; status: string; meta?: unknown }>,
+): { status: string; reason: string } | null {
+  const bad = messages.find(
+    (message) => message.direction === "out" && (message.status === "not_sent" || message.status === "failed"),
+  );
+  if (!bad) return null;
+  const meta = bad.meta && typeof bad.meta === "object" ? (bad.meta as { reason?: unknown }) : null;
+  const reason = typeof meta?.reason === "string" ? meta.reason : "";
+  return { status: bad.status, reason };
+}
+
+function sendFailureReason(error: unknown): string {
+  if (error instanceof WhatsappPermanentError) return `meta_${error.code}`;
+  const raw = error instanceof Error ? error.message : "send_failed";
+  const redacted = redactTokens(raw) ?? "send_failed";
+  return redacted.replace(/\+?\d{8,}/g, "[redacted]").slice(0, 180);
 }
 
 function asState(value: unknown): DeskState {
