@@ -220,19 +220,27 @@ export class WhatsAppService {
 
   async debugToken(inputToken: string): Promise<{ isValid: boolean; expiresAt: Date | null; scopes: string } | null> {
     if (!this.config.metaAppId || !this.config.whatsappAppSecret || !inputToken) return null;
+    const proof = createHmac("sha256", this.config.whatsappAppSecret).update(inputToken).digest("hex");
     const url = new URL(`${this.base()}/debug_token`);
     url.searchParams.set("input_token", inputToken);
-    url.searchParams.set("access_token", `${this.config.metaAppId}|${this.config.whatsappAppSecret}`);
-    const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
-    if (!res.ok) return null;
-    const body = (await res.json().catch(() => null)) as { data?: { is_valid?: boolean; expires_at?: number; scopes?: string[] } } | null;
-    if (!body?.data) return null;
-    const expiresAt = body.data.expires_at ? new Date(body.data.expires_at * 1000) : null;
-    return {
-      isValid: Boolean(body.data.is_valid),
-      expiresAt,
-      scopes: (body.data.scopes ?? []).join(" "),
-    };
+    url.searchParams.set("appsecret_proof", proof);
+    try {
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${this.config.metaAppId}|${this.config.whatsappAppSecret}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!res.ok) return null;
+      const body = (await res.json().catch(() => null)) as { data?: { is_valid?: boolean; expires_at?: number; scopes?: string[] } } | null;
+      if (!body?.data) return null;
+      const expiresAt = body.data.expires_at ? new Date(body.data.expires_at * 1000) : null;
+      return {
+        isValid: Boolean(body.data.is_valid),
+        expiresAt,
+        scopes: (body.data.scopes ?? []).join(" "),
+      };
+    } catch {
+      return null;
+    }
   }
 
   async verifyNumber(
