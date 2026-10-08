@@ -42,7 +42,9 @@ export function Book({ locale, copy, form }: { locale: Locale; copy: Dict; form:
                   <b>
                     <Rich html={title} />
                   </b>
-                  <span>{body}</span>
+                  <span>
+                    <Rich html={body} />
+                  </span>
                 </div>
               </li>
             ))}
