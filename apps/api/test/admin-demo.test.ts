@@ -17,6 +17,7 @@ import {
   type DemoDeskRecord,
 } from "../src/admin-demo";
 import { AdminApiKeyGuard, AdminDemoDeskController, assertAdminCaller } from "../src/admin-demo.controller";
+import { DeskGuard } from "../src/desk.guard";
 import type { PrismaService } from "../src/prisma.service";
 
 const KEY = "a".repeat(ADMIN_LIMITS.keyMin);
@@ -278,6 +279,23 @@ describe("demo desk controller", () => {
   });
 });
 
+describe("demo desk and PRODUCT_MODE", () => {
+  const previousMode = process.env.PRODUCT_MODE;
+
+  afterEach(() => {
+    if (previousMode === undefined) delete process.env.PRODUCT_MODE;
+    else process.env.PRODUCT_MODE = previousMode;
+  });
+
+  it("lists, updates, and guards the same routes with PRODUCT_MODE on or off", async () => {
+    delete process.env.PRODUCT_MODE;
+    const off = await exerciseDesk();
+    process.env.PRODUCT_MODE = "1";
+    const on = await exerciseDesk();
+    expect(on).toEqual(off);
+  });
+});
+
 describe("demo desk cors", () => {
   it("does not answer preflight and strips any reflected allow-origin", () => {
     const preflight = mockRes();
@@ -308,6 +326,58 @@ describe("demo desk cors", () => {
     expect(kept.headers.get("access-control-allow-origin")).toBe("https://getsabbaq.com");
   });
 });
+
+async function exerciseDesk() {
+  const store = db({ rows: [row({ name: "محمد العلي" })], total: 1, newCount: 2 });
+  const controller = new AdminDemoDeskController(store as unknown as PrismaService);
+  const listed = await controller.list(authed() as never, "contacted", "محمد", "1", "25");
+  const saved = await controller.update(
+    ID,
+    { status: "booked", notes: "واتساب غداً" },
+    authed({ "x-admin-actor": "waseem@example.com" }) as never,
+  );
+  const guard = new DeskGuard();
+  let legacy: string;
+  try {
+    guard.canActivate(guardContext("/v1/admin/demo-requests", "GET"));
+    legacy = "allowed";
+  } catch (err) {
+    legacy = err instanceof UnauthorizedException ? "unauthorized" : "other";
+  }
+  return {
+    listed: withoutStamp(listed),
+    saved: withoutStamp(saved),
+    update: withoutStamp(store.demoRequest.update.mock.calls),
+    deskAllowed: guard.canActivate(guardContext("/v1/admin/demo-desk", "GET")) === true,
+    patchAllowed: guard.canActivate(guardContext("/v1/admin/demo-desk/clh0demo0000000000000001", "PATCH")) === true,
+    publicPost: guard.canActivate(guardContext("/v1/public/demo-request", "POST")) === true,
+    legacyList: legacy,
+  };
+}
+
+function withoutStamp(value: unknown): unknown {
+  if (value instanceof Date) return "date";
+  if (Array.isArray(value)) return value.map(withoutStamp);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, key === "statusUpdatedAt" && typeof entry === "string" ? "date" : withoutStamp(entry)]),
+    );
+  }
+  return value;
+}
+
+function guardContext(path: string, method: string) {
+  return {
+    switchToHttp: () => ({
+      getRequest: () => ({
+        method,
+        path,
+        url: path,
+        header: () => undefined,
+      }),
+    }),
+  } as never;
+}
 
 function mockRes() {
   const headers = new Map<string, string>();

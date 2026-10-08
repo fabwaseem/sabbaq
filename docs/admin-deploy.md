@@ -80,13 +80,4 @@ It sends `Authorization: Bearer <ADMIN_API_KEY>` and `x-admin-actor` (the Access
 
 ## CI
 
-`apps/admin` is outside the pnpm workspace, same as `apps/site`, so the API and dashboard images do not install it. A workflow that only runs `pnpm test` at the repo root does not run the admin checks. Add:
-
-```yaml
-- name: Admin
-  working-directory: apps/admin
-  run: |
-    pnpm install --frozen-lockfile
-    pnpm typecheck
-    pnpm test
-```
+`apps/admin` is outside the pnpm workspace, same as `apps/site`. `.github/workflows/ci.yml` installs it with `pnpm install --ignore-workspace --frozen-lockfile`, then runs `pnpm --ignore-workspace typecheck` and `pnpm --ignore-workspace test`. Root `pnpm test` still does not include it.
