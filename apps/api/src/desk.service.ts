@@ -1642,6 +1642,29 @@ export class DeskService implements OnModuleInit {
     });
   }
 
+  async createOwner(input: { email: string; password: string; workspaceId: string }) {
+    if (!this.prisma.user?.create) throw new ForbiddenException("Users are not available");
+    const email = input.email.trim().toLowerCase();
+    const password = input.password;
+    if (!email.includes("@") || password.length < 8) {
+      throw new BadRequestException("Email and a password of at least 8 characters are required");
+    }
+    const workspace = await this.getSettings(input.workspaceId);
+    const existing = await this.prisma.user.findUnique({ where: { email } });
+    if (existing) throw new BadRequestException("That email already has a login");
+    const passwordHash = await hash(password, 10);
+    const user = await this.prisma.user.create({
+      data: {
+        email,
+        passwordHash,
+        role: "owner",
+        superadmin: false,
+        workspaceId: workspace.id,
+      },
+    });
+    return { email: user.email, role: user.role, workspaceId: user.workspaceId, superadmin: false };
+  }
+
   async loginUser(email: string, password: string) {
     if (!this.prisma.user?.findUnique) return null;
     const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });

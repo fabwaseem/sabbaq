@@ -353,6 +353,19 @@ export class DeskController {
     return this.desk.listWorkspaces();
   }
 
+  @Post("admin/users")
+  createOwner(
+    @Headers("x-superadmin") superadmin: string | undefined,
+    @Body() body: { email?: string; password?: string; workspaceId?: string },
+  ) {
+    this.assertSuperadmin(superadmin);
+    return this.desk.createOwner({
+      email: body.email ?? "",
+      password: body.password ?? "",
+      workspaceId: body.workspaceId ?? "",
+    });
+  }
+
   @Post("admin/workspaces")
   createWorkspace(
     @Headers("x-superadmin") superadmin: string | undefined,

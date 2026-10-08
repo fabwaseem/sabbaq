@@ -1,4 +1,5 @@
 export * from "./session-secret";
+export * from "./session-claims";
 export * from "./types";
 export * from "./areas";
 export * from "./language";

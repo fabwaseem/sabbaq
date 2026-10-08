@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEMO_AREAS } from "@awwal/core";
 import { DeskService } from "../src/desk.service";
@@ -141,6 +141,33 @@ describe("workspace isolation", () => {
     expect(report.after.leads).toBe(2);
     const demo = await db.workspace.findUnique({ where: { id: "demo" } });
     expect(demo?.llmCapNotifiedAt).toBeInstanceOf(Date);
+  });
+
+  it("creates an owner login for a workspace without making them a superadmin", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    await expect(desk.createOwner({ email: "not-an-email", password: "short", workspaceId: other.id })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    const created = await desk.createOwner({
+      email: "Owner@North.example",
+      password: "north-pass-1",
+      workspaceId: other.id,
+    });
+    expect(created).toEqual({
+      email: "owner@north.example",
+      role: "owner",
+      workspaceId: other.id,
+      superadmin: false,
+    });
+    expect(JSON.stringify(created)).not.toContain("north-pass-1");
+    const session = await desk.loginUser("owner@north.example", "north-pass-1");
+    expect(session).toMatchObject({ workspaceId: other.id, role: "owner", superadmin: false });
+    await expect(
+      desk.createOwner({ email: "owner@north.example", password: "north-pass-1", workspaceId: other.id }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it("routes webhooks by phone number id and drops unknown ids", async () => {
@@ -301,6 +328,17 @@ function tenantDb() {
     },
     user: {
       findUnique: async ({ where }: { where: { email: string } }) => users.find((row) => row.email === where.email) ?? null,
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row = { id: next("user"), ...data };
+        users.push(row);
+        return row;
+      },
+      update: async ({ where, data }: { where: { email: string }; data: Record<string, unknown> }) => {
+        const row = users.find((item) => item.email === where.email);
+        if (!row) throw new Error("missing user");
+        Object.assign(row, data);
+        return row;
+      },
       upsert: async ({
         where,
         update,
