@@ -62,6 +62,7 @@ import {
   parseAreas,
   type ResolvedWorkspace,
 } from "./tenancy";
+import { LISTING_IMPORT_TX } from "./listing-tx";
 import { LlmService } from "./llm";
 import { OnboardingService } from "./onboarding";
 import { normalizePhone, toWhatsappNumber } from "./phone";
@@ -479,7 +480,7 @@ export class DeskService implements OnModuleInit {
       }
     };
     if (typeof this.prisma.$transaction === "function") {
-      await this.prisma.$transaction((tx) => apply(tx as unknown as ListingWriter));
+      await this.prisma.$transaction((tx) => apply(tx as unknown as ListingWriter), LISTING_IMPORT_TX);
     } else {
       await apply(this.prisma as unknown as ListingWriter);
     }

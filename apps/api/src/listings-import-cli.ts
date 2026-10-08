@@ -1,6 +1,7 @@
 import { readFileSync } from "fs";
 import { PrismaClient } from "@prisma/client";
 import { planListingImport, type WorkspaceArea } from "@awwal/core";
+import { LISTING_IMPORT_TX } from "./listing-tx";
 
 export interface ImportArgs {
   workspace: string;
@@ -67,7 +68,7 @@ async function main() {
         if (current) await tx.listing.update({ where: { id: current.id }, data });
         else await tx.listing.create({ data });
       }
-    });
+    }, LISTING_IMPORT_TX);
     console.log(JSON.stringify({ ...summary, imported: plan.rows.length }, null, 2));
   } finally {
     await prisma.$disconnect();

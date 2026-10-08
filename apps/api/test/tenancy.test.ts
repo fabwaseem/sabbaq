@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, NotFoundException } from "@nes
 import { afterEach, describe, expect, it } from "vitest";
 import { DEMO_AREAS } from "@awwal/core";
 import { DeskService } from "../src/desk.service";
+import { LISTING_IMPORT_TX } from "../src/listing-tx";
 import { GeminiService } from "../src/gemini";
 import type { OnboardingService } from "../src/onboarding";
 import type { PrismaService } from "../src/prisma.service";
@@ -255,6 +256,25 @@ describe("workspace isolation", () => {
       direction: "in",
       conversation: { workspaceId: "demo" },
     });
+  });
+
+  it("gives a listing import a 60 second transaction", async () => {
+    const db = tenantDb();
+    const seen: unknown[] = [];
+    const original = db.$transaction.bind(db);
+    db.$transaction = async (fn: (tx: unknown) => Promise<unknown>, options?: unknown) => {
+      seen.push(options);
+      return original(fn);
+    };
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const csv = [
+      "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description,active",
+      "TX-1,Tower,JVC,Crest,sale,2,2,900,1500000,Furnished,A flat,true",
+    ].join("\n");
+    await desk.importListings(csv, { workspaceId: "demo", mode: "apply", strategy: "replace" });
+    expect(seen).toEqual([LISTING_IMPORT_TX]);
+    expect(LISTING_IMPORT_TX.timeout).toBe(60_000);
   });
 
   it("routes webhooks by phone number id and drops unknown ids", async () => {
