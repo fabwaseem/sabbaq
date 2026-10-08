@@ -1,8 +1,10 @@
-import { launch } from "chrome-launcher";
-import lighthouse from "lighthouse";
-import desktopConfig from "lighthouse/core/config/desktop-config.js";
+import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import lighthouse from "lighthouse";
+import desktopConfig from "lighthouse/core/config/desktop-config.js";
+
+const { launch } = createRequire(createRequire(import.meta.url).resolve("lighthouse"))("chrome-launcher");
 
 const base = process.env.LH_BASE || "http://127.0.0.1:3002";
 const outDir = process.env.LH_OUT || "/opt/cursor/artifacts/lighthouse";
