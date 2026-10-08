@@ -58,14 +58,32 @@ export async function checkedAddress(raw: string, resolve: HostLookup = defaultL
   return { url, address: addresses[0] };
 }
 
+type PinnedLookupAddress = { address: string; family: number };
+type PinnedLookupCallback = (
+  err: NodeJS.ErrnoException | null,
+  address: string | PinnedLookupAddress[],
+  family?: number,
+) => void;
+
+/**
+ * Node 20+ connects with autoSelectFamily, so lookup is called with `options.all === true`
+ * and must return a list. The single-address form makes the connector read `.address` off a string.
+ */
+export function pinnedConnectLookup(address: string, family: 4 | 6) {
+  return (_h: string, options: { all?: boolean } | undefined, cb: PinnedLookupCallback) =>
+    options?.all ? cb(null, [{ address, family }]) : cb(null, address, family);
+}
+
 /** Connect to the address we already checked, so a later DNS answer cannot swap in a private IP. */
-export function pinnedAgent(address: string): Agent {
-  const family = isIP(address) === 6 ? 6 : 4;
+export function pinnedAgent(
+  address: string,
+  tls?: { ca?: string | Buffer | Array<string | Buffer> },
+): Agent {
+  const family: 4 | 6 = isIP(address) === 6 ? 6 : 4;
   return new Agent({
     connect: {
-      lookup: (_hostname, _options, callback) => {
-        callback(null, address, family);
-      },
+      ...tls,
+      lookup: pinnedConnectLookup(address, family),
     },
   });
 }
