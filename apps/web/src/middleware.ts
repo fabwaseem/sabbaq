@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { resolveSessionSecret } from "@awwal/core";
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -34,7 +35,7 @@ async function signedSession(tokenValue: string | undefined): Promise<boolean> {
 }
 
 async function hmac(value: string): Promise<string> {
-  const secret = process.env.SESSION_SECRET || "dev-session-secret";
+  const secret = resolveSessionSecret(process.env);
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secret),
@@ -47,7 +48,7 @@ async function hmac(value: string): Promise<string> {
 }
 
 async function token() {
-  const secret = process.env.SESSION_SECRET || "dev-session-secret";
+  const secret = resolveSessionSecret(process.env);
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secret),

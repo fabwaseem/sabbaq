@@ -1,3 +1,5 @@
+import { resolveSessionSecret } from "@awwal/core";
+
 export interface AppConfig {
   port: number;
   databaseUrl: string;
@@ -38,7 +40,7 @@ export function loadConfig(): AppConfig {
     databaseUrl: process.env.DATABASE_URL ?? "",
     internalKey: process.env.DESK_INTERNAL_KEY || "dev-internal",
     demoPassword: process.env.DEMO_PASSWORD || "demo",
-    sessionSecret: process.env.SESSION_SECRET || "dev-session-secret",
+    sessionSecret: resolveSessionSecret(process.env),
     whatsappToken: process.env.WHATSAPP_TOKEN ?? "",
     whatsappPhoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID ?? "",
     whatsappVerifyToken: process.env.WHATSAPP_VERIFY_TOKEN ?? "",

@@ -1,4 +1,5 @@
 import { createHmac } from "crypto";
+import { resolveSessionSecret } from "@awwal/core";
 
 export interface SessionClaims {
   workspaceId: string;
@@ -9,8 +10,7 @@ export interface SessionClaims {
 }
 
 export function sessionToken(): string {
-  const secret = process.env.SESSION_SECRET || "dev-session-secret";
-  return createHmac("sha256", secret).update("awwal-ok").digest("hex");
+  return createHmac("sha256", secret()).update("awwal-ok").digest("hex");
 }
 
 export function passwordOk(password: string): boolean {
@@ -43,5 +43,5 @@ export function readSession(token: string | undefined): SessionClaims | null {
 }
 
 function secret(): string {
-  return process.env.SESSION_SECRET || "dev-session-secret";
+  return resolveSessionSecret(process.env);
 }
