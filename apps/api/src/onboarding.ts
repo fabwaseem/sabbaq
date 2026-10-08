@@ -200,7 +200,6 @@ export class OnboardingService {
     const pin = existing?.pinEnc ? this.crypto.decrypt(existing.pinEnc) : String(randomInt(100_000, 1_000_000));
     await this.registerNumber(phoneNumberId, accessToken, pin);
 
-    const expires = tokenExpiresAt();
     const data = {
       phoneNumberId,
       wabaId,
@@ -211,7 +210,6 @@ export class OnboardingService {
       verifiedName: profile.verifiedName,
       source: "embedded_signup",
       connectedAt: new Date(),
-      tokenExpiresAt: expires,
     };
     if (existing) {
       await this.prisma.whatsAppConnection.update({ where: { id: existing.id }, data });
@@ -284,22 +282,34 @@ export class OnboardingService {
 
   private async recordTokenHealth(workspaceId: string, token: string) {
     const checked = await this.whatsapp.debugToken(token);
-    const data = checked
-      ? {
-          tokenExpiresAt: checked.expiresAt,
-          tokenIsValid: checked.isValid,
-          tokenInvalid: !checked.isValid,
-          tokenScopes: checked.scopes,
-          tokenCheckedAt: new Date(),
-        }
-      : {
-          tokenExpiresAt: tokenExpiresAt(),
-          tokenCheckedAt: new Date(),
-        };
-    if (!checked) this.log.warn(`debug_token failed for workspace ${workspaceId}; using the 60 day fallback`);
     const row = await this.prisma.whatsAppConnection.findUnique({ where: { workspaceId } });
     if (!row) return;
-    await this.prisma.whatsAppConnection.update({ where: { id: row.id }, data });
+    if (!checked) {
+      const fallback = row.tokenExpiresAt == null;
+      this.log.warn(
+        fallback
+          ? `debug_token failed for workspace ${workspaceId}; using the 60 day fallback`
+          : `debug_token failed for workspace ${workspaceId}; keeping the stored expiry`,
+      );
+      await this.prisma.whatsAppConnection.update({
+        where: { id: row.id },
+        data: {
+          tokenCheckedAt: new Date(),
+          ...(fallback ? { tokenExpiresAt: tokenExpiresAt() } : {}),
+        },
+      });
+      return;
+    }
+    await this.prisma.whatsAppConnection.update({
+      where: { id: row.id },
+      data: {
+        tokenExpiresAt: checked.expiresAt,
+        tokenIsValid: checked.isValid,
+        tokenInvalid: !checked.isValid,
+        tokenScopes: checked.scopes,
+        tokenCheckedAt: new Date(),
+      },
+    });
   }
 
   async approvedTemplate(workspaceId: string, name: string, language: string): Promise<boolean> {

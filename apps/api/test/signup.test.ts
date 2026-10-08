@@ -125,6 +125,34 @@ describe("embedded signup", () => {
     expect(status.connected).toBe(true);
     expect(db.connections.some((row) => row.workspaceId === "demo")).toBe(true);
   });
+
+  it("keeps a stored token expiry when debug_token fails", async () => {
+    process.env.META_APP_ID = "app-id";
+    process.env.META_ES_CONFIG_ID = "config-id";
+    process.env.WHATSAPP_APP_SECRET = "unit-app-secret";
+    process.env.DATA_ENCRYPTION_KEY = "unit-test-key";
+    process.env.WHATSAPP_GRAPH_VERSION = "v21.0";
+    const db = signupDb();
+    const stored = new Date("2027-01-01T00:00:00Z");
+    db.connections.push({
+      id: "conn-demo",
+      workspaceId: "demo",
+      accessTokenEnc: new CryptoService().encrypt("stored-token"),
+      systemUserTokenEnc: null,
+      tokenExpiresAt: stored,
+      tokenInvalid: false,
+      tokenIsValid: true,
+    });
+    globalThis.fetch = async () => new Response("no", { status: 500 });
+    const onboarding = new OnboardingService(db as unknown as PrismaService, new CryptoService(), new WhatsAppService());
+    await onboarding.refreshAllTokens();
+    expect(db.connections[0]?.tokenExpiresAt).toEqual(stored);
+
+    db.connections[0].tokenExpiresAt = null;
+    await onboarding.refreshAllTokens();
+    const fallback = db.connections[0]?.tokenExpiresAt as Date;
+    expect(fallback.getTime()).toBeGreaterThan(Date.now() + 50 * 24 * 60 * 60 * 1000);
+  });
 });
 
 function json(body: unknown): Response {
@@ -157,10 +185,11 @@ function signupDb() {
       findUnique: async ({ where }: { where: { id: string } }) => workspaces.find((row) => row.id === where.id) ?? null,
     },
     whatsAppConnection: {
+      findMany: async () => connections,
       findUnique: async ({ where }: { where: { id?: string; phoneNumberId?: string; wabaId?: string; workspaceId?: string; settingsId?: number } }) =>
         findConnection(where),
       create: async ({ data }: { data: Record<string, unknown> }) => {
-        const row = { id: "conn-new", tokenExpiresAt: new Date(Date.now() + 86_400_000), connectedAt: new Date(), historyNote: null, businessId: null, displayNumber: null, verifiedName: null, source: "embedded_signup", ...data };
+        const row = { id: "conn-new", tokenExpiresAt: null, connectedAt: new Date(), historyNote: null, businessId: null, displayNumber: null, verifiedName: null, source: "embedded_signup", ...data };
         connections.push(row);
         return row;
       },
