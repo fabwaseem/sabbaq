@@ -302,3 +302,13 @@ model DemoRequest {
   @@index([ipHash, createdAt])
   @@index([status, createdAt])
 }
+
+/// Shared fixed-window counters for public POST limits. Not brokerage data.
+model RateLimitCounter {
+  key         String
+  windowStart DateTime
+  count       Int      @default(0)
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+}

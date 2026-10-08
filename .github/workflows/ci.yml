@@ -31,6 +31,12 @@ jobs:
         working-directory: apps/admin
         run: pnpm install --ignore-workspace --frozen-lockfile
 
+      - name: Audit production dependencies
+        run: |
+          pnpm audit --prod --audit-level high
+          pnpm --dir apps/site audit --prod --audit-level high --ignore-workspace
+          pnpm --dir apps/admin audit --prod --audit-level high --ignore-workspace
+
       - name: Typecheck
         run: |
           pnpm --filter @awwal/core exec tsc -p tsconfig.json --noEmit

@@ -6,6 +6,7 @@ import {
   ForbiddenException,
   Get,
   Headers,
+  Inject,
   Logger,
   NotFoundException,
   Optional,
@@ -24,6 +25,16 @@ import { parseCloudWebhook, productMode } from "@awwal/core";
 import { AuthService } from "./auth.service";
 import { DeskService } from "./desk.service";
 import { clientIp, LoginRateLimiter } from "./login-limit";
+import {
+  enforceLimits,
+  MemoryFixedWindowStore,
+  PUBLIC_LIMITS,
+  RATE_LIMIT_STORE,
+  TooManyRequestsException,
+  take,
+  type LimitCheck,
+  type RateWindowStore,
+} from "./rate-limit";
 import { WhatsAppService } from "./whatsapp";
 import { withWorkspace } from "./workspace-scope";
 
@@ -32,14 +43,17 @@ export class DeskController {
   private readonly log = new Logger(DeskController.name);
 
   private readonly loginLimits: LoginRateLimiter;
+  private readonly rates: RateWindowStore;
 
   constructor(
     private readonly desk: DeskService,
     private readonly whatsapp: WhatsAppService,
     @Optional() private readonly auth?: AuthService,
     @Optional() limits?: LoginRateLimiter,
+    @Optional() @Inject(RATE_LIMIT_STORE) rates?: RateWindowStore,
   ) {
-    this.loginLimits = limits ?? new LoginRateLimiter();
+    this.rates = rates ?? new MemoryFixedWindowStore();
+    this.loginLimits = limits ?? new LoginRateLimiter(undefined, undefined, rates);
   }
 
   @Get("health")
@@ -96,6 +110,18 @@ export class DeskController {
     res: Response,
     slug?: string,
   ) {
+    const forwarded = typeof req.header === "function" ? req.header("x-forwarded-for") : undefined;
+    const decision = await take(
+      this.rates,
+      `webhook:ip:${clientIp(forwarded, req.ip)}`,
+      PUBLIC_LIMITS.webhookIp,
+      PUBLIC_LIMITS.webhookWindowMs,
+    );
+    if (!decision.allowed) {
+      if (typeof res.setHeader === "function") res.setHeader("Retry-After", String(decision.retryAfterSeconds));
+      res.status(429).json({ message: "Too many requests. Try again shortly." });
+      return;
+    }
     const raw = req.rawBody ?? Buffer.from(JSON.stringify(req.body ?? {}));
     if (!this.whatsapp.signatureOk(raw, signature)) {
       res.status(401).send("Invalid signature");
@@ -403,33 +429,91 @@ export class DeskController {
     @Body() body: { email?: string; password?: string },
     @Headers("x-forwarded-for") forwarded?: string,
     @Req() req?: Request,
+    @Res({ passthrough: true }) res?: Response,
   ) {
     const email = (body.email ?? "").trim().toLowerCase();
     const ip = clientIp(forwarded, req?.ip);
-    this.loginLimits.assertWithin(ip, email);
+    try {
+      await this.loginLimits.assertWithin(ip, email);
+    } catch (error) {
+      if (error instanceof TooManyRequestsException) res?.setHeader("Retry-After", String(error.retryAfterSeconds));
+      throw error;
+    }
     const user = await this.desk.loginUser(email, body.password ?? "");
     if (!user) {
-      this.loginLimits.record(ip, email);
+      await this.loginLimits.record(ip, email);
       throw new UnauthorizedException("Wrong password");
     }
     return user;
   }
 
+  /** Demo-mode shared password. The dashboard calls this before checking the password. */
+  @Post("auth/demo-attempt")
+  async demoAttempt(
+    @Headers("x-forwarded-for") forwarded?: string,
+    @Req() req?: Request,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    const ip = clientIp(forwarded, req?.ip);
+    await this.rejectWhenLimited(res, [
+      { key: `demo-password:ip:${ip}`, limit: PUBLIC_LIMITS.demoPasswordIp, windowMs: PUBLIC_LIMITS.authWindowMs },
+    ]);
+    return { ok: true };
+  }
+
   @Post("auth/forgot")
-  forgot(@Body() body: { email?: string }) {
+  async forgot(
+    @Body() body: { email?: string },
+    @Headers("x-forwarded-for") forwarded?: string,
+    @Req() req?: Request,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
     this.assertProduct();
+    const email = (body.email ?? "").trim().toLowerCase();
+    const ip = clientIp(forwarded, req?.ip);
+    const checks: LimitCheck[] = [
+      { key: `forgot:ip:${ip}`, limit: PUBLIC_LIMITS.forgotIp, windowMs: PUBLIC_LIMITS.authWindowMs },
+    ];
+    if (email.includes("@")) {
+      checks.push({ key: `forgot:email:${email}`, limit: PUBLIC_LIMITS.forgotEmail, windowMs: PUBLIC_LIMITS.authWindowMs });
+    }
+    await this.rejectWhenLimited(res, checks);
     return this.authService().requestReset(body.email ?? "");
   }
 
   @Post("auth/reset")
-  resetPassword(@Body() body: { token?: string; password?: string }) {
+  async resetPassword(
+    @Body() body: { token?: string; password?: string },
+    @Headers("x-forwarded-for") forwarded?: string,
+    @Req() req?: Request,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
     this.assertProduct();
+    await this.rejectWhenLimited(res, [
+      {
+        key: `reset:ip:${clientIp(forwarded, req?.ip)}`,
+        limit: PUBLIC_LIMITS.resetIp,
+        windowMs: PUBLIC_LIMITS.authWindowMs,
+      },
+    ]);
     return this.authService().resetPassword({ token: body.token ?? "", password: body.password ?? "" });
   }
 
   @Post("auth/accept")
-  acceptInvite(@Body() body: { token?: string; password?: string }) {
+  async acceptInvite(
+    @Body() body: { token?: string; password?: string },
+    @Headers("x-forwarded-for") forwarded?: string,
+    @Req() req?: Request,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
     this.assertProduct();
+    await this.rejectWhenLimited(res, [
+      {
+        key: `accept:ip:${clientIp(forwarded, req?.ip)}`,
+        limit: PUBLIC_LIMITS.acceptIp,
+        windowMs: PUBLIC_LIMITS.authWindowMs,
+      },
+    ]);
     return this.authService().acceptInvite({ token: body.token ?? "", password: body.password ?? "" });
   }
 
@@ -527,6 +611,13 @@ export class DeskController {
   @Post("admin/sla-check")
   sla() {
     return this.desk.runSlaCheck();
+  }
+
+  private async rejectWhenLimited(res: Response | undefined, checks: LimitCheck[]): Promise<void> {
+    const decision = await enforceLimits(this.rates, checks);
+    if (decision.allowed) return;
+    res?.setHeader("Retry-After", String(decision.retryAfterSeconds));
+    throw new TooManyRequestsException("Too many requests. Try again shortly.", decision.retryAfterSeconds);
   }
 
   private assertSuperadmin(flag?: string) {

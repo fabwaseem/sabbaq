@@ -237,7 +237,7 @@ describe("role enforcement per endpoint", () => {
 
   it("allows public auth routes without a session", async () => {
     process.env.PRODUCT_MODE = "1";
-    for (const path of ["/v1/auth/login", "/v1/auth/forgot", "/v1/auth/reset", "/v1/auth/accept"]) {
+    for (const path of ["/v1/auth/login", "/v1/auth/forgot", "/v1/auth/reset", "/v1/auth/accept", "/v1/auth/demo-attempt"]) {
       const req = request("POST", path, { "x-workspace-id": "victim", "x-superadmin": "1" });
       await authorizeProductRequest(req, { secret, loadUser: async () => null, now: 1 });
       expect(req.headers["x-superadmin"]).toBe("1");

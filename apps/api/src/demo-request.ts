@@ -88,12 +88,14 @@ export interface DemoRequestResult {
 }
 
 export interface RateLimiter {
-  allow(bucket: "ip" | "phone", key: string, now: number): boolean;
+  allow(bucket: "ip" | "phone", key: string, now: number): boolean | Promise<boolean>;
+  retryAfter?(bucket: "ip" | "phone", now: number): number;
   reset(): void;
 }
 
 export function createRateLimiter(): RateLimiter {
   const hits = new Map<string, number[]>();
+  let lastBlocked: { bucket: "ip" | "phone"; key: string } | null = null;
   return {
     allow(bucket, key, now) {
       const rule =
@@ -104,10 +106,23 @@ export function createRateLimiter(): RateLimiter {
       const recent = (hits.get(mapKey) ?? []).filter((at) => now - at < rule.windowMs);
       recent.push(now);
       hits.set(mapKey, recent);
-      return recent.length <= rule.limit;
+      const allowed = recent.length <= rule.limit;
+      if (!allowed) lastBlocked = { bucket, key };
+      return allowed;
+    },
+    retryAfter(bucket, now) {
+      const windowMs = bucket === "ip" ? DEMO_LIMITS.ipWindowMs : DEMO_LIMITS.phoneWindowMs;
+      const stamps =
+        lastBlocked?.bucket === bucket ? (hits.get(`${bucket}:${lastBlocked.key}`) ?? []) : [];
+      let oldest = now;
+      for (const at of stamps) {
+        if (now - at < windowMs && at < oldest) oldest = at;
+      }
+      return Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
     },
     reset() {
       hits.clear();
+      lastBlocked = null;
     },
   };
 }
@@ -392,7 +407,14 @@ export async function handleDemoRequest(
   const limiter = opts?.limiter ?? demoRateLimiter;
   const siteOrigins = opts && "siteOrigins" in opts ? opts.siteOrigins : process.env.SITE_ORIGINS;
   const headers = corsHeaders(http.origin, siteOrigins);
-  const fail = (status: number, body: DemoRequestResult["body"]): DemoRequestResult => ({ status, body, headers });
+  const fail = (
+    status: number,
+    body: DemoRequestResult["body"],
+    extra?: Record<string, string>,
+  ): DemoRequestResult => ({ status, body, headers: extra ? { ...headers, ...extra } : headers });
+  const retry = (bucket: "ip" | "phone", fallbackMs: number) => ({
+    "Retry-After": String(limiter.retryAfter?.(bucket, now) ?? Math.max(1, Math.ceil(fallbackMs / 1000))),
+  });
 
   if (http.origin?.trim() && !siteOriginAllowed(http.origin, siteOrigins)) {
     return { status: 403, body: { ok: false, error: "origin_not_allowed" }, headers: {} };
@@ -406,8 +428,8 @@ export async function handleDemoRequest(
 
   const ip = clientIp(http);
   const ipHash = hashIp(ip);
-  if (!limiter.allow("ip", ipHash, now)) {
-    return fail(429, { ok: false, error: "rate_limited" });
+  if (!(await limiter.allow("ip", ipHash, now))) {
+    return fail(429, { ok: false, error: "rate_limited" }, retry("ip", DEMO_LIMITS.ipWindowMs));
   }
 
   if (honeypotTripped(http.body)) return fail(200, { ok: true });
@@ -417,8 +439,8 @@ export async function handleDemoRequest(
 
   if (timeTrapTripped(http.body.startedAt, now)) return fail(200, { ok: true });
 
-  if (!limiter.allow("phone", validated.value.whatsapp, now)) {
-    return fail(429, { ok: false, error: "rate_limited" });
+  if (!(await limiter.allow("phone", validated.value.whatsapp, now))) {
+    return fail(429, { ok: false, error: "rate_limited" }, retry("phone", DEMO_LIMITS.phoneWindowMs));
   }
 
   try {
@@ -426,7 +448,7 @@ export async function handleDemoRequest(
       where: { ipHash, createdAt: { gte: new Date(now - DEMO_LIMITS.ipHourMs) } },
     });
     if (recentFromIp >= DEMO_LIMITS.ipHourlyRows) {
-      return fail(429, { ok: false, error: "rate_limited" });
+      return fail(429, { ok: false, error: "rate_limited" }, { "Retry-After": String(DEMO_LIMITS.ipHourMs / 1000) });
     }
 
     const duplicate = await store.demoRequest.findFirst({
