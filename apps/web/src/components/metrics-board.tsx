@@ -166,11 +166,11 @@ export function MetricsBoard() {
           </header>
           <div className="grid gap-3 px-6 py-4 sm:grid-cols-4">
             <label className={labelClass}>
-              {t.from}
+              {t.dateFrom}
               <input className={`${inputClass} mt-1`} type="date" value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} />
             </label>
             <label className={labelClass}>
-              {t.to}
+              {t.dateTo}
               <input className={`${inputClass} mt-1`} type="date" value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} />
             </label>
             <label className={labelClass}>
