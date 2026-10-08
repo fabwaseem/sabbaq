@@ -244,6 +244,19 @@ export class WhatsAppService {
    * selection. The lead desk also asks for history, contact sync, and message
    * echoes so an agent reply from the WhatsApp Business app is visible here.
    */
+  /** Best-effort. The caller logs and continues when Meta refuses. */
+  async unsubscribeAppFromWaba(wabaId: string, accessToken: string): Promise<void> {
+    const res = await fetch(`${this.base()}/${wabaId}/subscribed_apps`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (res.ok) return;
+    const body = safeJson(await res.text());
+    const detail = redactTokens(body?.error?.message) ?? `HTTP ${res.status}`;
+    throw new WhatsappPermanentError(body?.error?.code ?? res.status, detail);
+  }
+
   async subscribeAppToWaba(wabaId: string, accessToken: string): Promise<void> {
     const res = await fetch(`${this.base()}/${wabaId}/subscribed_apps`, {
       method: "POST",

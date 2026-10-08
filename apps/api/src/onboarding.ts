@@ -205,6 +205,16 @@ export class OnboardingService {
   }
 
   async disconnect(): Promise<ConnectionStatus> {
+    const row = await this.prisma.whatsAppConnection.findUnique({ where: { settingsId: 1 } });
+    if (row) {
+      try {
+        const token = this.crypto.decrypt(row.accessTokenEnc);
+        await this.whatsapp.unsubscribeAppFromWaba(row.wabaId, token);
+      } catch (error) {
+        const detail = redactTokens(error instanceof Error ? error.message : "unsubscribe failed");
+        this.log.warn(`Could not unsubscribe WABA ${row.wabaId}: ${detail ?? "unsubscribe failed"}`);
+      }
+    }
     await this.prisma.whatsAppConnection.deleteMany({ where: { settingsId: 1 } });
     return this.status();
   }
