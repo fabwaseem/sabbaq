@@ -215,8 +215,11 @@ html[data-motion=on] .float.f2.hero-show .sla-live i {
 .legal .stub { margin-top: 20px; font-size: 18px; line-height: 30px; color: var(--sb-c-steel); }
 .legal .back { display: inline-flex; margin-top: 28px; min-height: 44px; align-items: center; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
-.summary:focus { outline: 2px solid var(--sb-c-danger); outline-offset: 2px; }
-.done h3:focus { outline: 2px solid var(--sb-focus); outline-offset: 3px; }
+/* Programmatic focus only (tabindex=-1). Keyboard controls keep :focus-visible. */
+.summary:focus,
+.done h3:focus {
+  outline: none;
+}
 
 @media (max-width: 600px) {
   .legal::before { height: 68px; }
