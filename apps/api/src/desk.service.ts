@@ -1305,7 +1305,7 @@ export class DeskService implements OnModuleInit {
       const lastInbound =
         input.audience === "lead"
           ? await this.lastLeadInbound(input.conversationId)
-          : await this.lastInboundForPhone(input.phone);
+          : await this.lastInboundForPhone(input.phone, input.workspaceId);
       const windowOpen = serviceWindowIsOpen(lastInbound);
       if (!ctx) {
         status = "not_sent";
@@ -1384,10 +1384,14 @@ export class DeskService implements OnModuleInit {
     return row?.language === "ar" ? "ar" : "en";
   }
 
-  private async lastInboundForPhone(phone: string): Promise<Date | null> {
+  private async lastInboundForPhone(phone: string, workspaceId?: string): Promise<Date | null> {
     if (typeof this.prisma.message.findFirst !== "function") return null;
     const message = await this.prisma.message.findFirst({
-      where: { phone, direction: "in" },
+      where: {
+        phone,
+        direction: "in",
+        ...(workspaceId ? { conversation: { workspaceId } } : {}),
+      },
       orderBy: { createdAt: "desc" },
     });
     return message?.createdAt ?? null;

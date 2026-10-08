@@ -234,6 +234,29 @@ describe("workspace isolation", () => {
     expect(lead?.state.agentId).not.toBe("agent_layla");
   });
 
+  it("scopes the service-window lookup to the workspace", async () => {
+    const db = tenantDb();
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {} as WhatsAppService,
+      new GeminiService(),
+      {
+        context: async () => null,
+        refreshAllTokens: async () => [
+          { workspaceId: "demo", managerPhone: "+971501112233", brandName: "Meridian", health: "expiring" },
+        ],
+      } as unknown as OnboardingService,
+    );
+    await desk.ensureSeed();
+    await desk.runTokenHealth();
+    const scoped = db.messageQueries.find((query) => query.where?.conversation?.workspaceId);
+    expect(scoped?.where).toMatchObject({
+      phone: "+971501112233",
+      direction: "in",
+      conversation: { workspaceId: "demo" },
+    });
+  });
+
   it("routes webhooks by phone number id and drops unknown ids", async () => {
     delete process.env.WHATSAPP_PHONE_NUMBER_ID;
     const db = tenantDb();
@@ -369,6 +392,7 @@ function tenantDb() {
     users,
     connections,
     lastGroupBy: null as null | { by?: string[]; where?: { workspaceId?: string; systemThread?: boolean; status?: { in?: string[] } } },
+    messageQueries: [] as Array<{ where?: { phone?: string; direction?: string; conversation?: { workspaceId?: string } } }>,
     settings: {
       findUnique: async () => settings,
       findUniqueOrThrow: async () => settings,
@@ -574,7 +598,10 @@ function tenantDb() {
     message: {
       findUnique: async ({ where }: { where: { waMessageId?: string; id?: string } }) =>
         messages.find((row) => (where.waMessageId ? row.waMessageId === where.waMessageId : row.id === where.id)) ?? null,
-      findFirst: async () => null,
+      findFirst: async (args: { where?: { phone?: string; direction?: string; conversation?: { workspaceId?: string } } } = {}) => {
+        api.messageQueries.push(args);
+        return null;
+      },
       create: async ({ data }: { data: Record<string, unknown> }) => {
         if (!conversations.some((row) => row.id === data.conversationId)) {
           const error = new Error("P2003") as Error & { code: string };
