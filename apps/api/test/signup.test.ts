@@ -1,3 +1,4 @@
+import { BadRequestException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { CryptoService } from "../src/crypto.service";
 import { DeskController } from "../src/desk.controller";
@@ -152,6 +153,30 @@ describe("embedded signup", () => {
     await onboarding.refreshAllTokens();
     const fallback = db.connections[0]?.tokenExpiresAt as Date;
     expect(fallback.getTime()).toBeGreaterThan(Date.now() + 50 * 24 * 60 * 60 * 1000);
+  });
+
+  it("rejects a system-user token debug_token calls invalid", async () => {
+    process.env.META_APP_ID = "app-id";
+    process.env.META_ES_CONFIG_ID = "config-id";
+    process.env.WHATSAPP_APP_SECRET = "unit-app-secret";
+    process.env.DATA_ENCRYPTION_KEY = "unit-test-key";
+    process.env.WHATSAPP_GRAPH_VERSION = "v21.0";
+    const db = signupDb();
+    db.connections.push({
+      id: "conn-demo",
+      workspaceId: "demo",
+      accessTokenEnc: "enc",
+      systemUserTokenLast4: null,
+    });
+    globalThis.fetch = async () => json({ data: { is_valid: false, expires_at: 0, scopes: [] } });
+    const onboarding = new OnboardingService(db as unknown as PrismaService, new CryptoService(), new WhatsAppService());
+    await expect(onboarding.setSystemUserToken("demo", "unit-token-value")).rejects.toBeInstanceOf(BadRequestException);
+    expect(db.connections[0]?.systemUserTokenLast4).toBeNull();
+
+    globalThis.fetch = async () => json({ data: { is_valid: true, expires_at: 0, scopes: ["whatsapp_business_messaging"] } });
+    const saved = await onboarding.setSystemUserToken("demo", "unit-token-value");
+    expect(saved).toEqual({ systemUserTokenLast4: "alue" });
+    expect(JSON.stringify(saved)).not.toContain("unit-token-value");
   });
 });
 

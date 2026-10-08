@@ -228,6 +228,8 @@ export class OnboardingService {
     if (clean.length < 8) throw new BadRequestException("Paste the system-user token");
     const row = await this.prisma.whatsAppConnection.findUnique({ where: { workspaceId } });
     if (!row) throw new BadRequestException("Connect WhatsApp before saving a system-user token");
+    const checked = await this.whatsapp.debugToken(clean);
+    if (!checked?.isValid) throw new BadRequestException("Meta rejected this system-user token");
     const last4 = clean.slice(-4);
     await this.prisma.whatsAppConnection.update({
       where: { id: row.id },
