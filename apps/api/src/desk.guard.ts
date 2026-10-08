@@ -15,6 +15,8 @@ export class DeskGuard implements CanActivate {
     const path = requestPath(req.path || req.url || "");
     if (isHealthPath(path) || path.includes("/webhooks/whatsapp")) return true;
     if (req.method === "POST" && isPublicDemoPath(path)) return true;
+    // The demo desk uses ADMIN_API_KEY on its own controller. It does not accept the desk key.
+    if (isAdminDemoDeskPath(path)) return true;
     if (req.header("x-desk-key") === this.key) return true;
     throw new UnauthorizedException("Missing desk key");
   }
@@ -34,4 +36,14 @@ export function isHealthPath(path: string): boolean {
 /** Exact demo-request paths only. The global prefix is sometimes present and sometimes not. */
 export function isPublicDemoPath(path: string): boolean {
   return path === "/v1/public/demo-request" || path === "/public/demo-request";
+}
+
+/** List and update routes for the internal demo desk. Ids are a single path segment. */
+export function isAdminDemoDeskPath(path: string): boolean {
+  return (
+    path === "/v1/admin/demo-desk" ||
+    path === "/admin/demo-desk" ||
+    /^\/v1\/admin\/demo-desk\/[a-z0-9]+$/i.test(path) ||
+    /^\/admin\/demo-desk\/[a-z0-9]+$/i.test(path)
+  );
 }

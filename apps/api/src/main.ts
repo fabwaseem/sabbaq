@@ -4,6 +4,7 @@ import { resolve } from "path";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { loadConfig } from "./config";
+import { adminDemoCorsMiddleware, adminDemoCorsOverride } from "./admin-demo";
 import { demoRequestCorsMiddleware, demoRequestCorsOverride } from "./demo-request";
 
 function loadEnvFile() {
@@ -34,8 +35,10 @@ async function bootstrap() {
   app.setGlobalPrefix("v1");
   // Restricts only POST /v1/public/demo-request. Every other route keeps global CORS.
   app.use(demoRequestCorsMiddleware);
+  app.use(adminDemoCorsMiddleware);
   app.enableCors({ origin: true, credentials: true });
   app.use(demoRequestCorsOverride);
+  app.use(adminDemoCorsOverride);
   const { port } = loadConfig();
   await app.listen(port, "0.0.0.0");
 }
