@@ -11,6 +11,7 @@
 export interface InboundMessageEvent {
   kind: "message";
   phoneNumberId: string;
+  wabaId?: string;
   from: string;
   waMessageId: string;
   text: string;
@@ -24,6 +25,7 @@ export interface InboundMessageEvent {
 export interface EchoEvent {
   kind: "echo";
   phoneNumberId: string;
+  wabaId?: string;
   from: string;
   to: string;
   waMessageId: string;
@@ -42,6 +44,7 @@ export interface HistoryMessage {
 export interface HistoryEvent {
   kind: "history";
   phoneNumberId: string;
+  wabaId?: string;
   messages: HistoryMessage[];
   error: string | null;
 }
@@ -55,12 +58,14 @@ export interface StateSyncContact {
 export interface StateSyncEvent {
   kind: "state_sync";
   phoneNumberId: string;
+  wabaId?: string;
   contacts: StateSyncContact[];
 }
 
 export interface StatusEvent {
   kind: "status";
   phoneNumberId: string;
+  wabaId?: string;
   waMessageId: string;
   status: string;
   recipient: string;
@@ -80,43 +85,46 @@ export function parseCloudWebhook(body: unknown): WebhookEvent[] {
   const entries = asArray(root?.entry);
   const events: WebhookEvent[] = [];
   for (const entry of entries) {
-    for (const change of asArray(asRecord(entry)?.changes)) {
-      events.push(...eventsFromChange(asRecord(change)));
+    const record = asRecord(entry);
+    const wabaId = typeof record?.id === "string" ? record.id : "";
+    for (const change of asArray(record?.changes)) {
+      events.push(...eventsFromChange(asRecord(change), wabaId));
     }
   }
   return events;
 }
 
-function eventsFromChange(change: Record<string, unknown> | null): WebhookEvent[] {
+function eventsFromChange(change: Record<string, unknown> | null, wabaId: string): WebhookEvent[] {
   if (!change) return [];
   const field = typeof change.field === "string" ? change.field : "messages";
   const value = asRecord(change.value);
   if (!value) return [];
   const phoneNumberId = metadataPhone(value);
+  const stamp = <T extends WebhookEvent>(event: T): T => (wabaId ? { ...event, wabaId } : event);
 
   if (field === "smb_message_echoes") {
     return asArray(value.message_echoes).flatMap((row) => {
       const echo = echoFrom(phoneNumberId, asRecord(row));
-      return echo ? [echo] : [];
+      return echo ? [stamp(echo)] : [];
     });
   }
 
   if (field === "history") {
-    return [historyFrom(phoneNumberId, value)];
+    return [stamp(historyFrom(phoneNumberId, value))];
   }
 
   if (field === "smb_app_state_sync") {
-    return [stateSyncFrom(phoneNumberId, value)];
+    return [stamp(stateSyncFrom(phoneNumberId, value))];
   }
 
   if (field !== "messages") return [];
   const messages = asArray(value.messages).flatMap((row) => {
     const message = messageFrom(phoneNumberId, asRecord(row), value);
-    return message ? [message] : [];
+    return message ? [stamp(message)] : [];
   });
   const statuses = asArray(value.statuses).flatMap((row) => {
     const status = statusFrom(phoneNumberId, asRecord(row));
-    return status ? [status] : [];
+    return status ? [stamp(status)] : [];
   });
   return [...messages, ...statuses];
 }

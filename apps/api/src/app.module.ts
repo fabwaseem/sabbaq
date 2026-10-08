@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { APP_GUARD } from "@nestjs/core";
+import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { DeskController } from "./desk.controller";
 import { AdminDemoDeskController } from "./admin-demo.controller";
 import { DemoRequestAdminController, PublicDemoController } from "./public-demo.controller";
@@ -15,6 +15,7 @@ import { OnboardingService } from "./onboarding";
 import { PrismaService } from "./prisma.service";
 import { SlaScheduler } from "./sla.scheduler";
 import { WhatsAppService } from "./whatsapp";
+import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
 
 @Module({
   controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController],
@@ -31,6 +32,7 @@ import { WhatsAppService } from "./whatsapp";
     SlaScheduler,
     { provide: APP_GUARD, useClass: DeskGuard },
     { provide: APP_GUARD, useClass: ProductAuthGuard },
+    { provide: APP_INTERCEPTOR, useClass: WorkspaceScopeInterceptor },
   ],
 })
 export class AppModule {}

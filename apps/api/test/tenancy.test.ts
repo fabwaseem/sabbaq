@@ -1,6 +1,7 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_COMPLAINT_KEYWORDS, DEFAULT_OPT_IN_EN, DEFAULT_OPT_OUT_EN, DEMO_AREAS, emptyState } from "@awwal/core";
+import { AuthService } from "../src/auth.service";
 import { CryptoService } from "../src/crypto.service";
 import { DeskController } from "../src/desk.controller";
 import { DeskService } from "../src/desk.service";
@@ -1097,6 +1098,192 @@ describe("lead export", () => {
   });
 });
 
+describe("product route isolation", () => {
+  const previousMode = process.env.PRODUCT_MODE;
+
+  afterEach(() => {
+    if (previousMode === undefined) delete process.env.PRODUCT_MODE;
+    else process.env.PRODUCT_MODE = previousMode;
+  });
+
+  it("returns 404 when workspace A touches workspace B, and keeps the scheduler on its own rows", async () => {
+    process.env.PRODUCT_MODE = "1";
+    delete process.env.SUPERADMIN_EMAIL;
+    delete process.env.SUPERADMIN_PASSWORD;
+    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    const db = tenantDb();
+    let settingsReads = 0;
+    const readSettings = db.settings.findUnique;
+    db.settings.findUnique = async () => {
+      settingsReads += 1;
+      return readSettings();
+    };
+    const onboarding = new OnboardingService(db as unknown as PrismaService, new CryptoService(), {
+      healthOf: () => ({ circuitOpen: false, throttled: false }),
+      envContext: () => null,
+    } as unknown as WhatsAppService);
+    const desk = new DeskService(db as unknown as PrismaService, {} as WhatsAppService, new GeminiService(), onboarding);
+    const auth = new AuthService(db as unknown as PrismaService);
+    auth.newToken = () => "invite-token-not-stored-value";
+    auth.origin = () => "http://127.0.0.1:3000";
+    auth.deliver = async () => ({ emailed: false });
+    const controller = new DeskController(desk, {} as WhatsAppService, auth);
+
+    const alpha = await desk.createWorkspace({ name: "Alpha Legal", slug: "alpha", brandName: "Alpha" });
+    const beta = await desk.createWorkspace({ name: "Beta Legal", slug: "beta", brandName: "Beta" });
+    await desk.updateSettings({ areas: DEMO_AREAS, managerName: "Ada", managerPhone: "+971500000001" }, String(alpha.id));
+    await desk.updateSettings({ areas: DEMO_AREAS, managerName: "Bea", managerPhone: "+971500000002" }, String(beta.id));
+    expect(settingsReads).toBe(0);
+    expect((await desk.getSettings(String(beta.id))).brokerageName).toBe("Beta");
+    await desk.updateSettings({ brokerageName: "Alpha Renamed" }, String(alpha.id));
+    expect((await desk.getSettings(String(beta.id))).brokerageName).toBe("Beta");
+    expect(settingsReads).toBe(0);
+
+    const agentA = await desk.createAgent(
+      { name: "Ada Agent", phone: "+971501110001", languages: ["en"], areas: ["JVC"] },
+      String(alpha.id),
+    );
+    const agentB = await desk.createAgent(
+      { name: "Bea Agent", phone: "+971501110002", languages: ["en"], areas: ["JVC"] },
+      String(beta.id),
+    );
+    expect((await controller.agents(String(alpha.id))).map((row) => row.id)).toEqual([agentA.id]);
+    await expect(controller.updateAgent(agentB.id, { name: "Stolen" }, String(alpha.id))).rejects.toBeInstanceOf(NotFoundException);
+    await expect(controller.deleteAgent(agentB.id, String(alpha.id))).rejects.toBeInstanceOf(NotFoundException);
+    expect((await desk.listAgents(String(beta.id))).map((row) => row.name)).toEqual(["Bea Agent"]);
+
+    const csv = [
+      "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description,active",
+      "ALPHA-1,Alpha flat,JVC,Crest,sale,2,2,900,1500000,Furnished,Alpha,true",
+      "BETA-1,Beta flat,JVC,Crest,sale,2,2,900,1500000,Furnished,Beta,true",
+    ].join("\n");
+    await controller.importListings({ csv: csv.split("\n").slice(0, 2).join("\n") }, "apply", "replace", String(alpha.id));
+    await controller.importListings({ csv }, "apply", "replace", String(beta.id));
+    expect((await controller.listings(String(alpha.id))).map((row) => row.ref)).toEqual(["ALPHA-1"]);
+    expect((await desk.listListings(String(beta.id))).map((row) => row.ref).sort()).toEqual(["ALPHA-1", "BETA-1"]);
+
+    const leadB = await desk.ingest({ phone: "+971551110099", text: "Hi", channel: "whatsapp", workspaceId: String(beta.id) });
+    const leadA = await desk.ingest({ phone: "+971551110099", text: "Hi", channel: "whatsapp", workspaceId: String(alpha.id) });
+    const hidden = leadB?.id ?? "";
+    expect((await controller.conversations(String(alpha.id))).map((row) => row.id)).toEqual([leadA?.id]);
+    await expect(controller.conversation(hidden, String(alpha.id))).rejects.toBeInstanceOf(NotFoundException);
+    await expect(controller.approve(hidden, { messageId: "missing" }, String(alpha.id))).rejects.toBeInstanceOf(NotFoundException);
+    await expect(controller.agentAction(hidden, { action: "ack" }, String(alpha.id))).rejects.toBeInstanceOf(NotFoundException);
+    await expect(controller.reply(hidden, { body: "hello" }, String(alpha.id))).rejects.toBeInstanceOf(NotFoundException);
+    expect((await controller.conversation(hidden, String(beta.id))).id).toBe(hidden);
+    expect((await desk.metrics(String(alpha.id))).after.leads).toBe(1);
+    expect((await desk.metrics(String(beta.id))).after.leads).toBe(1);
+
+    const now = new Date();
+    db.costs.push(
+      { id: "cost-a", workspaceId: alpha.id, kind: "llm", usd: 1, model: "gpt", inputTokens: 1, outputTokens: 1, createdAt: now },
+      { id: "cost-b", workspaceId: beta.id, kind: "llm", usd: 40, model: "gpt", inputTokens: 1, outputTokens: 1, createdAt: now },
+    );
+    expect((await controller.costs(String(alpha.id))).llm.usd).toBe(1);
+    const exported = await controller.exportMetrics(String(alpha.id), undefined, undefined, undefined, undefined, {
+      setHeader() {},
+      send(body: string) {
+        expect(body).not.toContain("+971551110099");
+        expect(body.split("\n").filter((line) => line.trim()).length).toBeLessThanOrEqual(3);
+      },
+    } as unknown as Parameters<DeskController["exportMetrics"]>[5]);
+    expect(exported).toBeUndefined();
+
+    db.connections.push(
+      {
+        id: "conn-a",
+        workspaceId: alpha.id,
+        phoneNumberId: "pn-a",
+        wabaId: "w-a",
+        accessTokenEnc: "x",
+        displayNumber: "+971500000011",
+        connectedAt: now,
+      },
+      {
+        id: "conn-b",
+        workspaceId: beta.id,
+        phoneNumberId: "pn-b",
+        wabaId: "w-b",
+        accessTokenEnc: "x",
+        displayNumber: "+971500000022",
+        connectedAt: now,
+      },
+    );
+    expect((await controller.connection(String(alpha.id))).phoneNumberId).toBe("pn-a");
+    expect((await onboarding.status(String(beta.id))).phoneNumberId).toBe("pn-b");
+    db.templates.push(
+      { id: "tpl-a", workspaceId: alpha.id, name: "alpha_tpl", language: "en", status: "APPROVED", category: "UTILITY" },
+      { id: "tpl-b", workspaceId: beta.id, name: "beta_tpl", language: "en", status: "APPROVED", category: "UTILITY" },
+    );
+    expect((await controller.templates(String(alpha.id))).map((row) => row.name)).toEqual(["alpha_tpl"]);
+
+    const invited = await controller.inviteManager(String(alpha.id), { email: "manager@alpha.test" });
+    expect(invited.link).toContain("/invite/");
+    await auth.invite({ email: "owner@beta.test", role: "owner", workspaceId: String(beta.id) });
+    const betaToken = (await auth.invite({ email: "manager@beta.test", role: "manager", workspaceId: String(beta.id) })).link?.split("/invite/")[1] ?? "";
+    await auth.acceptInvite({ token: betaToken, password: "beta-password" });
+    const betaUser = db.users.find((row) => row.email === "manager@beta.test");
+    expect((await controller.users(String(alpha.id))).map((row) => row.email)).toEqual([]);
+    await expect(controller.resetLink(String(alpha.id), String(betaUser?.id))).rejects.toBeInstanceOf(NotFoundException);
+    await expect(controller.removeUser(String(alpha.id), "owner@alpha.test", String(betaUser?.id))).rejects.toBeInstanceOf(NotFoundException);
+    expect(db.users.some((row) => row.email === "manager@beta.test")).toBe(true);
+    expect(db.authTokens.filter((row) => row.workspaceId === alpha.id).every((row) => row.email !== "manager@beta.test")).toBe(true);
+
+    expect(await desk.workspaceForWebhook("pn-b", undefined, "w-b")).toBe(beta.id);
+    expect(await desk.workspaceForWebhook("", undefined, "w-a")).toBe(alpha.id);
+    expect(await desk.workspaceForWebhook("pn-missing", undefined, "w-b")).toBeNull();
+    expect(await desk.workspaceForWebhook("pn-a", undefined, "w-b")).toBeNull();
+    expect(await desk.workspaceForWebhook("pn-unknown")).toBeNull();
+
+    const listed = await controller.workspaces("1");
+    expect(listed.map((row) => row.id).sort()).toEqual([String(alpha.id), String(beta.id)].sort());
+    expect(() => controller.workspaces("0")).toThrow(ForbiddenException);
+    expect(() => controller.session(undefined)).toThrow(UnauthorizedException);
+    expect(controller.session(undefined, "1")).toMatchObject({ workspaceId: "", superadmin: true });
+    expect((await controller.conversation(hidden, String(beta.id))).id).toBe(hidden);
+    await expect(controller.conversation(hidden, String(alpha.id))).rejects.toBeInstanceOf(NotFoundException);
+
+    db.conversations.push(
+      {
+        id: "sla-a",
+        workspaceId: alpha.id,
+        leadPhone: "+971509990001",
+        channel: "simulator",
+        state: { ...emptyState(), status: "handed_off" },
+        status: "handed_off",
+        handedOffAt: new Date(Date.now() - 30 * 60_000),
+        agentAckAt: null,
+        slaAlertedAt: null,
+        systemThread: false,
+      },
+      {
+        id: "sla-b",
+        workspaceId: beta.id,
+        leadPhone: "+971509990002",
+        channel: "simulator",
+        state: { ...emptyState(), status: "handed_off" },
+        status: "handed_off",
+        handedOffAt: new Date(Date.now() - 30 * 60_000),
+        agentAckAt: null,
+        slaAlertedAt: null,
+        systemThread: false,
+      },
+    );
+    const claims: string[] = [];
+    const originalUpdate = db.conversation.updateMany;
+    db.conversation.updateMany = async (args) => {
+      if (args.where?.workspaceId) claims.push(String(args.where.workspaceId));
+      return originalUpdate(args);
+    };
+    await desk.runSlaCheck();
+    expect(new Set(claims)).toEqual(new Set([String(alpha.id), String(beta.id)]));
+    expect(db.conversations.find((row) => row.id === "sla-a")?.slaAlertedAt).toBeInstanceOf(Date);
+    expect(db.conversations.find((row) => row.id === "sla-b")?.slaAlertedAt).toBeInstanceOf(Date);
+    await onboarding.disconnect(String(alpha.id));
+    expect(db.connections.map((row) => row.workspaceId)).toEqual([beta.id]);
+  });
+});
+
 function deskOf(db: ReturnType<typeof tenantDb>) {
   return new DeskService(
     db as unknown as PrismaService,
@@ -1132,6 +1319,8 @@ function tenantDb() {
   const messages: Array<Record<string, unknown>> = [];
   const costs: Array<Record<string, unknown>> = [];
   const connections: Array<Record<string, unknown>> = [];
+  const templates: Array<Record<string, unknown>> = [];
+  const authTokens: Array<Record<string, unknown>> = [];
 
   function conversationBy(where: {
     id?: string;
@@ -1203,17 +1392,25 @@ function tenantDb() {
       },
     },
     user: {
-      findUnique: async ({ where }: { where: { email: string } }) => users.find((row) => row.email === where.email) ?? null,
+      findUnique: async ({ where }: { where: { email?: string; id?: string } }) =>
+        users.find((row) => (where.id ? row.id === where.id : row.email === where.email)) ?? null,
+      findMany: async ({ where }: { where?: { workspaceId?: string } } = {}) =>
+        users.filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId),
       create: async ({ data }: { data: Record<string, unknown> }) => {
-        const row = { id: next("user"), ...data };
+        const row = { id: next("user"), createdAt: new Date(), sessionVersion: 0, ...data };
         users.push(row);
         return row;
       },
-      update: async ({ where, data }: { where: { email: string }; data: Record<string, unknown> }) => {
-        const row = users.find((item) => item.email === where.email);
+      update: async ({ where, data }: { where: { email?: string; id?: string }; data: Record<string, unknown> }) => {
+        const row = users.find((item) => (where.id ? item.id === where.id : item.email === where.email));
         if (!row) throw new Error("missing user");
         Object.assign(row, data);
         return row;
+      },
+      delete: async ({ where }: { where: { id: string } }) => {
+        const index = users.findIndex((item) => item.id === where.id);
+        if (index < 0) throw new Error("missing user");
+        return users.splice(index, 1)[0];
       },
       upsert: async ({
         where,
@@ -1354,6 +1551,23 @@ function tenantDb() {
         conversations.push(row);
         return row;
       },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where?: { id?: string; workspaceId?: string; slaAlertedAt?: null };
+        data: Record<string, unknown>;
+      }) => {
+        let count = 0;
+        for (const row of conversations) {
+          if (where?.id && row.id !== where.id) continue;
+          if (where?.workspaceId && row.workspaceId !== where.workspaceId) continue;
+          if (where?.slaAlertedAt === null && row.slaAlertedAt != null) continue;
+          Object.assign(row, data, { updatedAt: new Date() });
+          count += 1;
+        }
+        return { count };
+      },
       update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
         const row = conversations.find((item) => item.id === where.id);
         if (!row) {
@@ -1422,6 +1636,14 @@ function tenantDb() {
       },
     },
     costEvent: {
+      findMany: async ({ where }: { where?: { workspaceId?: string; createdAt?: { gte?: Date; lt?: Date } } } = {}) =>
+        costs.filter((row) => {
+          if (where?.workspaceId && row.workspaceId !== where.workspaceId) return false;
+          const at = new Date(String(row.createdAt ?? new Date()));
+          if (where?.createdAt?.gte && at < where.createdAt.gte) return false;
+          if (where?.createdAt?.lt && at >= where.createdAt.lt) return false;
+          return true;
+        }),
       create: async ({ data }: { data: Record<string, unknown> }) => {
         const row = { id: next("cost"), usd: 0, inputTokens: 0, outputTokens: 0, kind: "whatsapp", createdAt: new Date(), ...data };
         costs.push(row);
@@ -1440,11 +1662,12 @@ function tenantDb() {
       findUnique: async ({
         where,
       }: {
-        where: { id?: string; phoneNumberId?: string; workspaceId?: string; settingsId?: number };
+        where: { id?: string; phoneNumberId?: string; wabaId?: string; workspaceId?: string; settingsId?: number };
       }) =>
         connections.find((row) => {
           if (where.id) return row.id === where.id;
           if (where.phoneNumberId) return row.phoneNumberId === where.phoneNumberId;
+          if (where.wabaId) return row.wabaId === where.wabaId;
           if (typeof where.settingsId === "number") return row.settingsId === where.settingsId;
           if (where.workspaceId) return row.workspaceId === where.workspaceId;
           return false;
@@ -1455,7 +1678,51 @@ function tenantDb() {
         Object.assign(row, data);
         return row;
       },
+      deleteMany: async ({ where }: { where?: { workspaceId?: string } } = {}) => {
+        let count = 0;
+        for (let i = connections.length - 1; i >= 0; i -= 1) {
+          if (where?.workspaceId && connections[i].workspaceId !== where.workspaceId) continue;
+          connections.splice(i, 1);
+          count += 1;
+        }
+        return { count };
+      },
+    },
+    whatsAppTemplate: {
+      findMany: async ({ where }: { where?: { workspaceId?: string } } = {}) =>
+        templates.filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId),
+      findUnique: async ({
+        where,
+      }: {
+        where: { id?: string; workspaceId_name_language?: { workspaceId: string; name: string; language: string } };
+      }) => {
+        const key = where.workspaceId_name_language;
+        if (key) {
+          return (
+            templates.find((row) => row.workspaceId === key.workspaceId && row.name === key.name && row.language === key.language) ??
+            null
+          );
+        }
+        return templates.find((row) => row.id === where.id) ?? null;
+      },
+    },
+    authToken: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row = { id: next("tok"), usedAt: null, createdAt: new Date(), ...data };
+        authTokens.push(row);
+        return row;
+      },
+      findUnique: async ({ where }: { where: { tokenHash?: string; id?: string } }) =>
+        authTokens.find((row) => (where.tokenHash ? row.tokenHash === where.tokenHash : row.id === where.id)) ?? null,
+      update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+        const row = authTokens.find((item) => item.id === where.id);
+        if (!row) throw new Error("missing token");
+        Object.assign(row, data);
+        return row;
+      },
+      findMany: async ({ where }: { where?: { workspaceId?: string } } = {}) =>
+        authTokens.filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId),
     },
   };
-  return api;
+  return Object.assign(api, { templates, authTokens });
 }

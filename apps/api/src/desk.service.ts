@@ -87,6 +87,7 @@ import { OnboardingService } from "./onboarding";
 import { normalizePhone, toWhatsappNumber } from "./phone";
 import { PrismaService } from "./prisma.service";
 import { WhatsAppService, WhatsappPermanentError, WhatsappUnauthorizedError, redactTokens } from "./whatsapp";
+import { withSystemScope, withWorkspace } from "./workspace-scope";
 
 export { normalizePhone };
 
@@ -137,6 +138,10 @@ export class DeskService implements OnModuleInit {
   /** Drop the migration's empty Meridian `demo` row. Product mode only, and only when nothing references it. */
   private async removeEmptyDemoWorkspace() {
     if (!productMode() || !hasWorkspaceModel(this.prisma)) return;
+    await withSystemScope(() => this.removeEmptyDemoWorkspaceUnscoped());
+  }
+
+  private async removeEmptyDemoWorkspaceUnscoped() {
     const byId = await this.prisma.workspace.findUnique({ where: { id: DEMO_WORKSPACE_ID } });
     const demo = byId ?? (await this.prisma.workspace.findUnique({ where: { slug: "demo" } }));
     if (!demo) return;
@@ -436,7 +441,7 @@ export class DeskService implements OnModuleInit {
           ...(reportRecipients !== undefined ? { reportRecipients: reportRecipients as unknown as Prisma.InputJsonValue } : {}),
         },
       });
-      if (workspace.slug === "demo") {
+      if (workspace.slug === "demo" && !productMode()) {
         await this.prisma.settings.update({ where: { id: 1 }, data });
       }
       return this.getSettings(workspace.id);
@@ -1156,19 +1161,21 @@ export class DeskService implements OnModuleInit {
     if (typeof this.onboarding.refreshAllTokens !== "function") return { checked: false };
     const alerts = await this.onboarding.refreshAllTokens({ oncePerDay: true });
     for (const alert of alerts) {
-      if (!alert.managerPhone) continue;
+      if (!alert.managerPhone || !alert.workspaceId) continue;
       this.log.warn(`WhatsApp token ${alert.health} for workspace ${alert.workspaceId}`);
       try {
-        const settings = await this.getSettings(alert.workspaceId);
-        const id = await this.managerThread(settings, alert.managerPhone);
-        const sent = await this.deliver({
-          conversationId: id,
-          audience: "manager",
-          phone: alert.managerPhone,
-          outbound: { text: `${alert.brandName} WhatsApp token is ${alert.health}. Reconnect it from Settings.` },
-          channel: "whatsapp",
-          shadow: false,
-          workspaceId: alert.workspaceId,
+        const sent = await withWorkspace(alert.workspaceId, async () => {
+          const settings = await this.getSettings(alert.workspaceId);
+          const id = await this.managerThread(settings, alert.managerPhone);
+          return this.deliver({
+            conversationId: id,
+            audience: "manager",
+            phone: alert.managerPhone,
+            outbound: { text: `${alert.brandName} WhatsApp token is ${alert.health}. Reconnect it from Settings.` },
+            channel: "whatsapp",
+            shadow: false,
+            workspaceId: alert.workspaceId,
+          });
         });
         if (!sent) await this.releaseTokenHealthClaim(alert.workspaceId);
       } catch {
@@ -1186,10 +1193,10 @@ export class DeskService implements OnModuleInit {
 
   async runSlaCheck() {
     if (!hasWorkspaceModel(this.prisma)) return this.runSlaFor(await this.getSettings());
-    const workspaces = await this.prisma.workspace.findMany({ select: { id: true } });
+    const workspaces = await withSystemScope(() => this.prisma.workspace.findMany({ select: { id: true } }));
     let alerts = 0;
     for (const workspace of workspaces) {
-      alerts += (await this.runSlaFor(await this.getSettings(workspace.id))).alerts;
+      alerts += await withWorkspace(workspace.id, async () => (await this.runSlaFor(await this.getSettings(workspace.id))).alerts);
     }
     return { alerts };
   }
@@ -1231,7 +1238,11 @@ export class DeskService implements OnModuleInit {
         summary: buildSummary(state.qualification),
       });
       const claimed = await this.prisma.conversation.updateMany({
-        where: { id: row.id, slaAlertedAt: null },
+        where: {
+          id: row.id,
+          slaAlertedAt: null,
+          ...(settings.legacy ? {} : { workspaceId: settings.id }),
+        },
         data: { slaAlertedAt: now },
       });
       if (claimed.count !== 1) continue;
@@ -1251,7 +1262,7 @@ export class DeskService implements OnModuleInit {
       }
       if (!sent) {
         await this.prisma.conversation.updateMany({
-          where: { id: row.id },
+          where: { id: row.id, ...(settings.legacy ? {} : { workspaceId: settings.id }) },
           data: { slaAlertedAt: null },
         });
         continue;
@@ -1461,7 +1472,7 @@ export class DeskService implements OnModuleInit {
         await this.prisma.settings.update({ where: { id: 1 }, data: { rrCursor: turned.rrCursor } });
       } else {
         await this.prisma.workspace.update({ where: { id: settings.id }, data: { rrCursor: turned.rrCursor } });
-        if (settings.slug === "demo") {
+        if (settings.slug === "demo" && !productMode()) {
           await this.prisma.settings.update({ where: { id: 1 }, data: { rrCursor: turned.rrCursor } });
         }
       }
@@ -1758,7 +1769,7 @@ export class DeskService implements OnModuleInit {
 
   async ingestHistory(event: HistoryEvent, workspaceId?: string | null) {
     const settings = await this.getSettings(workspaceId);
-    if (event.error) await this.onboarding.noteHistory(event.error);
+    if (event.error) await this.onboarding.noteHistory(event.error, settings.legacy ? undefined : settings.id);
     for (const message of event.messages) {
       if (await this.seen(message.waMessageId)) continue;
       const phone = normalizePhone(message.customerPhone);
@@ -1794,7 +1805,10 @@ export class DeskService implements OnModuleInit {
 
   async ingestStateSync(event: StateSyncEvent, workspaceId?: string | null) {
     const settings = await this.getSettings(workspaceId);
-    await this.onboarding.noteAppState({ contacts: event.contacts, at: new Date().toISOString() });
+    await this.onboarding.noteAppState(
+      { contacts: event.contacts, at: new Date().toISOString() },
+      settings.legacy ? undefined : settings.id,
+    );
     for (const contact of event.contacts) {
       if (contact.action === "remove") continue;
       const phone = normalizePhone(contact.phone);
@@ -1899,34 +1913,54 @@ export class DeskService implements OnModuleInit {
     await this.prisma.workspace.update({ where: { id: settings.id }, data: { llmCapNotifiedAt: new Date() } });
   }
 
-  async workspaceForWebhook(phoneNumberId: string, slug?: string): Promise<string | null> {
-    if (!phoneNumberId) {
+  async workspaceForWebhook(phoneNumberId: string, slug?: string, wabaId?: string): Promise<string | null> {
+    return withSystemScope(() => this.routeWebhook(phoneNumberId, slug, wabaId));
+  }
+
+  private async routeWebhook(phoneNumberId: string, slug?: string, wabaId?: string): Promise<string | null> {
+    const phone = phoneNumberId.trim();
+    const waba = wabaId?.trim() ?? "";
+    if (!phone && !waba) {
       this.log.debug("Dropping webhook with no phone number id");
       return null;
     }
-    if (this.prisma.whatsAppConnection?.findUnique) {
-      const row = await this.prisma.whatsAppConnection.findUnique({ where: { phoneNumberId } });
-      if (row?.workspaceId) {
-        if (slug) {
-          const workspace = hasWorkspaceModel(this.prisma)
-            ? await this.prisma.workspace.findUnique({ where: { slug } })
-            : null;
-          if (!workspace || workspace.id !== row.workspaceId) {
-            this.log.debug("Dropping webhook because the phone id does not belong to that workspace");
-            return null;
-          }
-        }
-        return row.workspaceId;
+    const connections = this.prisma.whatsAppConnection;
+    const byPhone = phone && connections?.findUnique ? await connections.findUnique({ where: { phoneNumberId: phone } }) : null;
+    const byWaba = waba && connections?.findUnique ? await connections.findUnique({ where: { wabaId: waba } }) : null;
+    if (byPhone?.workspaceId && byWaba?.workspaceId && byPhone.workspaceId !== byWaba.workspaceId) {
+      this.log.debug("Dropping webhook because the phone id and WABA belong to different workspaces");
+      return null;
+    }
+    if (phone && !byPhone?.workspaceId) {
+      const envId = loadConfig().whatsappPhoneNumberId;
+      const envDemo = !productMode() && envId && phone === envId && (!slug || slug === "demo");
+      if (envDemo && (!byWaba?.workspaceId || byWaba.workspaceId === DEMO_WORKSPACE_ID)) return DEMO_WORKSPACE_ID;
+      this.log.debug("Dropping webhook for an unknown phone number id");
+      return null;
+    }
+    const workspaceId = byPhone?.workspaceId || byWaba?.workspaceId || "";
+    if (!workspaceId) {
+      this.log.debug(waba ? "Dropping webhook for an unknown WABA" : "Dropping webhook for an unknown phone number id");
+      return null;
+    }
+    if (slug) {
+      const workspace = hasWorkspaceModel(this.prisma)
+        ? await this.prisma.workspace.findUnique({ where: { slug } })
+        : null;
+      if (!workspace || workspace.id !== workspaceId) {
+        this.log.debug("Dropping webhook because the phone id does not belong to that workspace");
+        return null;
       }
     }
-    const envId = loadConfig().whatsappPhoneNumberId;
-    if (!productMode() && envId && phoneNumberId === envId && (!slug || slug === "demo")) return DEMO_WORKSPACE_ID;
-    this.log.debug("Dropping webhook for an unknown phone number id");
-    return null;
+    return workspaceId;
   }
 
   async listWorkspaces() {
     if (!hasWorkspaceModel(this.prisma)) return [];
+    return withSystemScope(() => this.listWorkspacesUnscoped());
+  }
+
+  private async listWorkspacesUnscoped() {
     const rows = await this.prisma.workspace.findMany({ orderBy: { createdAt: "asc" }, include: { whatsapp: true } });
     return rows.map((row) => ({
       id: row.id,
@@ -1975,9 +2009,11 @@ export class DeskService implements OnModuleInit {
       agentHint: true,
       complaintKeywords: DEFAULT_COMPLAINT_KEYWORDS,
     };
-    return this.prisma.workspace.create({
-      data: (productMode() ? withoutDemoLeakNumbers(data) : data) as Prisma.WorkspaceUncheckedCreateInput,
-    });
+    return withSystemScope(() =>
+      this.prisma.workspace.create({
+        data: (productMode() ? withoutDemoLeakNumbers(data) : data) as Prisma.WorkspaceUncheckedCreateInput,
+      }),
+    );
   }
 
   async createOwner(input: { email: string; password: string; workspaceId: string }) {
@@ -1987,24 +2023,30 @@ export class DeskService implements OnModuleInit {
     if (!email.includes("@") || password.length < 8) {
       throw new BadRequestException("Email and a password of at least 8 characters are required");
     }
-    const workspace = await this.getSettings(input.workspaceId);
-    const existing = await this.prisma.user.findUnique({ where: { email } });
+    const workspace = await withSystemScope(() => this.getSettings(input.workspaceId));
+    const existing = await withSystemScope(() => this.prisma.user.findUnique({ where: { email } }));
     if (existing) throw new BadRequestException("That email already has a login");
     const passwordHash = await hash(password, 10);
-    const user = await this.prisma.user.create({
-      data: {
-        email,
-        passwordHash,
-        role: "owner",
-        superadmin: false,
-        workspaceId: workspace.id,
-      },
-    });
+    const user = await withWorkspace(workspace.id, () =>
+      this.prisma.user.create({
+        data: {
+          email,
+          passwordHash,
+          role: "owner",
+          superadmin: false,
+          workspaceId: workspace.id,
+        },
+      }),
+    );
     return { email: user.email, role: user.role, workspaceId: user.workspaceId, superadmin: false };
   }
 
   async loginUser(email: string, password: string) {
     if (!this.prisma.user?.findUnique) return null;
+    return withSystemScope(() => this.loginUserUnscoped(email, password));
+  }
+
+  private async loginUserUnscoped(email: string, password: string) {
     const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
     let ok = false;
     try {
@@ -2025,6 +2067,11 @@ export class DeskService implements OnModuleInit {
   private async ensureSuperadmin() {
     const config = loadConfig();
     if (!config.superadminEmail || !config.superadminPassword || !this.prisma.user?.findUnique) return;
+    await withSystemScope(() => this.ensureSuperadminUnscoped());
+  }
+
+  private async ensureSuperadminUnscoped() {
+    const config = loadConfig();
     const email = config.superadminEmail.trim().toLowerCase();
     const existing = await this.prisma.user.findUnique({ where: { email } });
     if (existing) {
