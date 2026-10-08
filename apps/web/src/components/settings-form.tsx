@@ -139,6 +139,10 @@ export function SettingsForm() {
   const [steps, setSteps] = useState<QuestionStep[] | null>(null);
   const [faqs, setFaqs] = useState<FaqEntry[] | null>(null);
   const [faqDraft, setFaqDraft] = useState({ label: "", answerEn: "", answerAr: "", keywords: "" });
+  const [greetingEn, setGreetingEn] = useState<string | null>(null);
+  const [greetingAr, setGreetingAr] = useState<string | null>(null);
+  const [optOutEn, setOptOutEn] = useState<string | null>(null);
+  const [optOutAr, setOptOutAr] = useState<string | null>(null);
   const [preview, setPreview] = useState<ListingPreview | null>(null);
   const [agentPreview, setAgentPreview] = useState<{
     csv: string;
@@ -157,7 +161,11 @@ export function SettingsForm() {
     if (vipBudget === null && settingsPoll.data) setVipBudget(settingsPoll.data.vipBudgetAed ? String(settingsPoll.data.vipBudgetAed) : "");
     if (steps === null && settingsPoll.data) setSteps(settingsPoll.data.questionSteps ?? DEFAULT_QUESTION_STEPS);
     if (faqs === null && settingsPoll.data) setFaqs(settingsPoll.data.faqs ?? []);
-  }, [settingsPoll.data, form, exportUrl, complaintText, vipBudget, steps, faqs]);
+    if (greetingEn === null && settingsPoll.data) setGreetingEn(settingsPoll.data.greetingEn ?? "");
+    if (greetingAr === null && settingsPoll.data) setGreetingAr(settingsPoll.data.greetingAr ?? "");
+    if (optOutEn === null && settingsPoll.data) setOptOutEn(settingsPoll.data.optOutEn ?? "");
+    if (optOutAr === null && settingsPoll.data) setOptOutAr(settingsPoll.data.optOutAr ?? "");
+  }, [settingsPoll.data, form, exportUrl, complaintText, vipBudget, steps, faqs, greetingEn, greetingAr, optOutEn, optOutAr]);
 
   async function save() {
     if (!form) return;
@@ -176,6 +184,10 @@ export function SettingsForm() {
     if (vipBudget !== null) payload.vipBudgetAed = vipBudget.trim() ? Number(vipBudget) : null;
     if (steps) payload.questionSteps = steps;
     if (faqs) payload.faqs = faqs;
+    if (greetingEn !== null) payload.greetingEn = greetingEn;
+    if (greetingAr !== null) payload.greetingAr = greetingAr;
+    if (optOutEn !== null) payload.optOutEn = optOutEn;
+    if (optOutAr !== null) payload.optOutAr = optOutAr;
     await deskSend("/api/desk/settings", "PUT", payload);
     setNotice(t.saved);
   }
@@ -252,6 +264,22 @@ export function SettingsForm() {
         <label className={labelClass}>
           {t.brokerageName}
           <input className={cn(inputClass, "mt-1")} value={form.brokerageName} onChange={(event) => setForm({ ...form, brokerageName: event.target.value })} />
+        </label>
+        <label className={labelClass}>
+          Greeting (English)
+          <textarea className={cn(inputClass, "mt-1 min-h-16")} placeholder="Hello, I'm the assistant for {brand}." value={greetingEn ?? ""} onChange={(event) => setGreetingEn(event.target.value)} />
+        </label>
+        <label className={labelClass}>
+          Greeting (Arabic)
+          <textarea className={cn(inputClass, "mt-1 min-h-16")} dir="rtl" placeholder="{brand}" value={greetingAr ?? ""} onChange={(event) => setGreetingAr(event.target.value)} />
+        </label>
+        <label className={labelClass}>
+          Opt-out confirmation (English)
+          <textarea className={cn(inputClass, "mt-1 min-h-16")} value={optOutEn ?? ""} onChange={(event) => setOptOutEn(event.target.value)} />
+        </label>
+        <label className={labelClass}>
+          Opt-out confirmation (Arabic)
+          <textarea className={cn(inputClass, "mt-1 min-h-16")} dir="rtl" value={optOutAr ?? ""} onChange={(event) => setOptOutAr(event.target.value)} />
         </label>
         <label className={labelClass}>
           {t.slaMinutes}

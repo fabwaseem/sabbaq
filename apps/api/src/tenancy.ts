@@ -53,6 +53,10 @@ export interface ResolvedWorkspace {
   vipBudgetAed: number | null;
   questionSteps: QuestionStep[] | null;
   faqs: FaqEntry[] | null;
+  greetingEn: string | null;
+  greetingAr: string | null;
+  optOutEn: string | null;
+  optOutAr: string | null;
   businessHours: BusinessHours;
   slotRules: SlotRules;
 }
@@ -93,6 +97,10 @@ type WorkspaceRow = {
   vipBudgetAed?: number | null;
   questionSteps?: unknown;
   faqs?: unknown;
+  greetingEn?: string | null;
+  greetingAr?: string | null;
+  optOutEn?: string | null;
+  optOutAr?: string | null;
 };
 
 type SettingsRow = {
@@ -155,6 +163,10 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     vipBudgetAed: null,
     questionSteps: null,
     faqs: null,
+    greetingEn: null,
+    greetingAr: null,
+    optOutEn: null,
+    optOutAr: null,
     businessHours: DEMO_BUSINESS_HOURS,
     slotRules: DEMO_SLOT_RULES,
   };
@@ -201,6 +213,10 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     vipBudgetAed: typeof row.vipBudgetAed === "number" ? row.vipBudgetAed : null,
     questionSteps: parseQuestionSteps(row.questionSteps),
     faqs: parseFaqs(row.faqs),
+    greetingEn: row.greetingEn ?? null,
+    greetingAr: row.greetingAr ?? null,
+    optOutEn: row.optOutEn ?? null,
+    optOutAr: row.optOutAr ?? null,
     businessHours: hours,
     slotRules: rules,
   };

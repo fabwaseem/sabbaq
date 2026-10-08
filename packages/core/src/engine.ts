@@ -24,6 +24,7 @@ import { resolveReplyLanguage, shouldPersistLanguage } from "./conversation-lang
 import { assistantPaused, leadTurnReachesAssistant } from "./handoff-policy";
 import { detectLanguage } from "./language";
 import { faqAnswer, type FaqEntry } from "./faq";
+import { isOptOut, optOutConfirmation } from "./opt-out";
 import { applyPatch, applySelection, isQualified, nextQuestion, type QuestionStep } from "./qualification";
 import { pickAgent } from "./routing";
 import type { WorkspaceArea } from "./areas";
@@ -58,6 +59,10 @@ export interface TurnArgs {
   timeZone?: string;
   questionSteps?: QuestionStep[] | null;
   faq?: FaqEntry | null;
+  greetingEn?: string | null;
+  greetingAr?: string | null;
+  optOutEn?: string | null;
+  optOutAr?: string | null;
 }
 
 export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: number } {
@@ -85,6 +90,15 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
   ) {
     state.language = resolved;
     events.push(`language:${resolved}`);
+  }
+
+  if (state.optedOut) return done(state, [], [], events, rrCursor);
+  if (!args.input.selectionId && isOptOut(text)) {
+    state.optedOut = true;
+    const custom = state.language === "ar" ? args.optOutAr : args.optOutEn;
+    lead.push({ text: optOutConfirmation(state.language, custom, args.brokerageName), verbatim: true });
+    events.push("opt_out");
+    return done(state, lead, [], events, rrCursor);
   }
 
   let locked: Array<keyof Qualification> = [];
@@ -282,6 +296,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
         assignedGender(state, args.agents),
         args.slots,
         args.areaLabels,
+        copyContext(args),
       ),
     );
     state.slotsOffered = true;
@@ -494,12 +509,14 @@ function isGuardrailHandoff(guard: GuardrailKind): boolean {
 }
 
 function copyContext(args: TurnArgs): CopyContext | undefined {
-  if (!args.areas && !args.slots && !args.areaLabels && !args.listingCounts) return undefined;
+  if (!args.areas && !args.slots && !args.areaLabels && !args.listingCounts && !args.greetingEn && !args.greetingAr) return undefined;
   return {
     areas: args.areas,
     slots: args.slots,
     areaLabels: args.areaLabels,
     listingCounts: args.listingCounts,
+    greetingEn: args.greetingEn,
+    greetingAr: args.greetingAr,
   };
 }
 

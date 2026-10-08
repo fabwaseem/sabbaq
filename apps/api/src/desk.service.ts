@@ -302,6 +302,10 @@ export class DeskService implements OnModuleInit {
       ? normalizeQuestionSteps(patch.questionSteps as QuestionStep[])
       : undefined;
     const faqs = Array.isArray(patch.faqs) ? incomingFaqs(patch.faqs) : undefined;
+    const greetingEn = optionalText(patch.greetingEn);
+    const greetingAr = optionalText(patch.greetingAr);
+    const optOutEn = optionalText(patch.optOutEn);
+    const optOutAr = optionalText(patch.optOutAr);
     const complaintKeywords = Array.isArray(patch.complaintKeywords)
       ? patch.complaintKeywords.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean)
       : undefined;
@@ -357,6 +361,10 @@ export class DeskService implements OnModuleInit {
             ? { questionSteps: questionSteps === null ? Prisma.JsonNull : (questionSteps as unknown as Prisma.InputJsonValue) }
             : {}),
           ...(faqs !== undefined ? { faqs: faqs as unknown as Prisma.InputJsonValue } : {}),
+          ...(greetingEn !== undefined ? { greetingEn } : {}),
+          ...(greetingAr !== undefined ? { greetingAr } : {}),
+          ...(optOutEn !== undefined ? { optOutEn } : {}),
+          ...(optOutAr !== undefined ? { optOutAr } : {}),
         },
       });
       if (workspace.slug === "demo") {
@@ -1259,6 +1267,10 @@ export class DeskService implements OnModuleInit {
       timeZone: settings.timezone,
       questionSteps: settings.questionSteps,
       faq,
+      greetingEn: settings.greetingEn,
+      greetingAr: settings.greetingAr,
+      optOutEn: settings.optOutEn,
+      optOutAr: settings.optOutAr,
     });
     const extractPromise =
       allowLlm && !input.selectionId && this.llm.configured
@@ -2181,6 +2193,12 @@ function parseMetricChannel(value: string | undefined, fallback: MetricsChannel)
   if (!value) return fallback;
   if (value === "whatsapp" || value === "simulator" || value === "all") return value;
   throw new BadRequestException("channel must be whatsapp, simulator, or all");
+}
+
+function optionalText(value: unknown): string | null | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed || null;
 }
 
 function incomingFaqs(value: unknown[]): FaqEntry[] {

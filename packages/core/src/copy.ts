@@ -24,6 +24,8 @@ export interface CopyContext {
   listingCounts?: Record<string, number>;
   slots?: ViewingSlot[];
   areaLabels?: Record<string, string>;
+  greetingEn?: string | null;
+  greetingAr?: string | null;
 }
 
 export function questionMessage(
@@ -35,13 +37,15 @@ export function questionMessage(
   preface?: string,
   copy?: CopyContext,
 ): Outbound {
-  const intro = includeIntro ? identityLine(language, brokerageName) : "";
+  const intro = includeIntro ? identityLine(language, brokerageName, copy) : "";
   const prompt = qualificationPrompt(id, language, q);
   const text = [intro, preface, prompt].filter(Boolean).join("\n\n");
   return { text, interactive: questionInteractive(id, language, q, copy), verbatim: true };
 }
 
-export function identityLine(language: Language, brokerageName: string): string {
+export function identityLine(language: Language, brokerageName: string, copy?: CopyContext): string {
+  const custom = (language === "ar" ? copy?.greetingAr : copy?.greetingEn)?.trim();
+  if (custom) return custom.split("{brand}").join(brokerageName);
   if (language === "ar") {
     return `أهلاً، أنا المساعد في ${embedLatin(brokerageName)}. أساعد في الاستفسارات عن عقارات المكتب وحجز المعاينات. السعر والموعد يؤكدهما وكيل مرخّص من ريرا. Reply AGENT للتحويل لشخص.`;
   }
@@ -290,6 +294,7 @@ export function matchesMessage(
   agentGender: AgentGender | null = null,
   slots: ViewingSlot[] = VIEWING_SLOTS,
   areaLabels?: Record<string, string>,
+  copy?: CopyContext,
 ): Outbound {
   const ar = language === "ar";
   const lines = listings.map((row) =>
@@ -301,7 +306,7 @@ export function matchesMessage(
   const body = ar
     ? `هذه أقرب العقارات من قائمة ${office}:\n${listed}\n\nما أقدر أؤكد المعاينة بنفسي. ${confirmLine(name, agentGender)}`
     : `These are the closest matches from ${englishPossessive(office)} list:\n${listed}\n\nI can't confirm a viewing myself. Pick a time and ${name} will confirm it.`;
-  const intro = includeIntro ? identityLine(language, brokerageName) : "";
+  const intro = includeIntro ? identityLine(language, brokerageName, copy) : "";
   return {
     text: [intro, body].filter(Boolean).join("\n\n"),
     verbatim: true,

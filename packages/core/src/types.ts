@@ -125,6 +125,7 @@ export interface DeskState {
   pendingQuestion: QuestionId | null;
   deflections: number;
   greeted: boolean;
+  optedOut?: boolean;
   offeredListingRefs: string[];
   slotsOffered: boolean;
   viewing: {
@@ -178,6 +179,7 @@ export function emptyState(language: Language = "en"): DeskState {
     pendingQuestion: null,
     deflections: 0,
     greeted: false,
+    optedOut: false,
     offeredListingRefs: [],
     slotsOffered: false,
     viewing: null,

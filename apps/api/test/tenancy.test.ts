@@ -437,6 +437,25 @@ describe("workspace isolation", () => {
   });
 });
 
+describe("greeting and opt-out", () => {
+  it("uses a greeting override and sends one opt-out confirmation", async () => {
+    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    await desk.updateSettings({ greetingEn: "Hello from {brand}.", optOutEn: "Stopped by {brand}." }, "demo");
+    const hello = await desk.ingest({ phone: "+971501006001", text: "Hi", channel: "whatsapp", workspaceId: "demo" });
+    const greeting = (hello?.messages ?? []).find((message) => message.direction === "out")?.body ?? "";
+    expect(greeting).toContain("Hello from Meridian Properties.");
+    expect(greeting).not.toContain("I'm the assistant for");
+    const stopped = await desk.ingest({ phone: "+971501006002", text: "STOP", channel: "whatsapp", workspaceId: "demo" });
+    const confirmation = (stopped?.messages ?? []).filter((message) => message.direction === "out");
+    expect(confirmation.map((message) => message.body)).toEqual(["Stopped by Meridian Properties."]);
+    const later = await desk.ingest({ phone: "+971501006002", text: "Are you there?", channel: "whatsapp", workspaceId: "demo" });
+    expect((later?.messages ?? []).filter((message) => message.direction === "out")).toHaveLength(1);
+  });
+});
+
 describe("question flow", () => {
   it("reorders steps and answers an FAQ verbatim", async () => {
     delete process.env.WHATSAPP_PHONE_NUMBER_ID;

@@ -81,6 +81,10 @@ export interface Settings {
   vipBudgetAed?: number | null;
   questionSteps?: Array<{ id: "intent" | "budget" | "area" | "bedrooms" | "timeline" | "financing" | "purpose" | "uae"; enabled: boolean }> | null;
   faqs?: Array<{ label: string; answerEn: string; answerAr: string; keywords: string[] }> | null;
+  greetingEn?: string | null;
+  greetingAr?: string | null;
+  optOutEn?: string | null;
+  optOutAr?: string | null;
 }
 
 export interface ConversationSummary {

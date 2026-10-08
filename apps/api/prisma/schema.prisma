@@ -62,6 +62,10 @@ model Workspace {
   vipBudgetAed         Int?
   questionSteps        Json?
   faqs                 Json?
+  greetingEn           String?
+  greetingAr           String?
+  optOutEn             String?
+  optOutAr             String?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
   agents               Agent[]
