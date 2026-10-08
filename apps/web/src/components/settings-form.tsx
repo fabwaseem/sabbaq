@@ -7,6 +7,7 @@ import { DEFAULT_QUESTION_STEPS, type FaqEntry, type QuestionStep, type ReportRe
 import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useEmbeddedSignup, type EmbeddedSignupConfig } from "@/lib/use-embedded-signup";
+import { useProductMode } from "./product-mode";
 import { usePrefs } from "./preferences";
 import { btnDanger, btnPrimary, btnSecondary, inputClass, labelClass } from "./ui";
 
@@ -125,6 +126,7 @@ function WhatsAppConnect({ onNotice }: { onNotice: (text: string) => void }) {
 
 export function SettingsForm() {
   const { locale } = usePrefs();
+  const product = useProductMode();
   const t = copy(locale);
   const settingsPoll = usePoll<Settings>("/api/desk/settings", 5000);
   const agentsPoll = usePoll<Agent[]>("/api/desk/agents", 5000);
@@ -503,9 +505,11 @@ export function SettingsForm() {
           <button type="button" onClick={() => void save()} className={btnPrimary}>
             {t.save}
           </button>
-          <button type="button" onClick={() => void reset()} className={btnDanger}>
-            {t.reset}
-          </button>
+          {product ? null : (
+            <button type="button" onClick={() => void reset()} className={btnDanger}>
+              {t.reset}
+            </button>
+          )}
         </div>
         {notice ? <p className="text-sm text-success">{notice}</p> : null}
         <WhatsAppConnect onNotice={setNotice} />

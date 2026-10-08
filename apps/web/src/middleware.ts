@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { resolveSessionSecret } from "@awwal/core";
+import { productMode, resolveSessionSecret } from "@awwal/core";
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -8,7 +8,7 @@ export async function middleware(request: NextRequest) {
   }
   const expected = await token();
   const got = request.cookies.get("awwal_session")?.value;
-  if (got === expected || (await signedSession(got))) return NextResponse.next();
+  if ((!productMode() && got === expected) || (await signedSession(got))) return NextResponse.next();
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   }

@@ -6,6 +6,7 @@ import {
   SEED_MANAGER,
   areaLabels,
   normalizeReportRecipients,
+  productMode,
   viewingSlotsFor,
   type BusinessHours,
   type SlotRules,
@@ -184,6 +185,7 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
   const areas = parseAreas(row.areas);
   const hours = parseHours(row.businessHours);
   const rules = parseRules(row.slotRules, row.fixedDemoSlots);
+  if (productMode()) rules.fixedDemoSlots = false;
   return {
     id: row.id,
     slug: row.slug,
@@ -208,7 +210,7 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     areaLabels: areaLabels(areas),
     slots: viewingSlotsFor({ timeZone: row.timezone || "Asia/Dubai", hours, rules }),
     fixedDemoSlots: Boolean(rules.fixedDemoSlots),
-    simulatorEnabled: row.simulatorEnabled,
+    simulatorEnabled: productMode() ? false : row.simulatorEnabled,
     webhookOverride: row.webhookOverride,
     llmMonthlyCapUsd: row.llmMonthlyCapUsd ?? null,
     liveSince: row.liveSince ?? null,
@@ -260,13 +262,54 @@ export function demoWorkspaceCreate(settings: SettingsRow) {
 }
 
 export function assertSimulator(workspace: ResolvedWorkspace) {
+  if (productMode()) throw new ForbiddenException("Simulator is disabled for this workspace");
   if (workspace.slug === "demo" || workspace.simulatorEnabled) return;
   throw new ForbiddenException("Simulator is disabled for this workspace");
 }
 
 export function assertDemoReset(workspace: ResolvedWorkspace) {
+  if (productMode()) throw new ForbiddenException("Reset is only available for the demo workspace");
   if (workspace.slug === "demo" || workspace.id === DEMO_WORKSPACE_ID) return;
   throw new ForbiddenException("Reset is only available for the demo workspace");
+}
+
+/** Blank home row so a product superadmin can sign in. Not the demo brokerage. */
+export function blankProductWorkspaceCreate() {
+  return {
+    slug: "home",
+    name: "Home",
+    brandName: "Home",
+    languages: ["en", "ar"],
+    timezone: "Asia/Dubai",
+    businessHours: DEMO_BUSINESS_HOURS,
+    slotRules: { ...DEMO_SLOT_RULES, fixedDemoSlots: false },
+    managerName: "",
+    managerPhone: "",
+    areas: [] as WorkspaceArea[],
+    shadowMode: true,
+    fixedDemoSlots: false,
+    simulatorEnabled: false,
+    webhookOverride: false,
+    beforeMedianMinutes: 0,
+    beforeUnansweredPct: 0,
+    beforeSlowPct: 0,
+    beforeLeadsPerMonth: 0,
+    beforeCostPerLeadAed: 0,
+    agentHint: true,
+  };
+}
+
+export function withoutDemoLeakNumbers<T extends Record<string, unknown>>(data: T) {
+  return {
+    ...data,
+    beforeMedianMinutes: 0,
+    beforeUnansweredPct: 0,
+    beforeSlowPct: 0,
+    beforeLeadsPerMonth: 0,
+    beforeCostPerLeadAed: 0,
+    fixedDemoSlots: false,
+    simulatorEnabled: false,
+  };
 }
 
 export function assertWorkspaceMatch(workspace: ResolvedWorkspace, rowWorkspaceId: string | null | undefined) {

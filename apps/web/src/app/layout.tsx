@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import localFont from "next/font/local";
+import { productMode } from "@awwal/core";
 import { PreferencesProvider, type Locale, type Theme } from "@/components/preferences";
+import { ProductModeProvider } from "@/components/product-mode";
 import "./globals.css";
 
 const geistSans = localFont({
@@ -54,7 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     >
       <body className={`${geistSans.variable} ${geistMono.variable} ${readex.variable} font-sans antialiased`}>
         <PreferencesProvider initialLocale={locale} initialTheme={theme}>
-          {children}
+          <ProductModeProvider enabled={productMode()}>{children}</ProductModeProvider>
         </PreferencesProvider>
       </body>
     </html>

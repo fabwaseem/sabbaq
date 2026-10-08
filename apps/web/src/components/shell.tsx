@@ -25,6 +25,7 @@ import { agentsLine, copy } from "@/lib/i18n";
 import { slaOf } from "@/lib/sla";
 import { cn } from "@/lib/utils";
 import { workspaceInitials } from "@/lib/assistant";
+import { useProductMode } from "./product-mode";
 import { usePrefs } from "./preferences";
 import { Lockup } from "./logo";
 import { btnGhost, btnPrimary } from "./ui";
@@ -44,6 +45,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const search = useSearchParams();
   const { locale, theme, setLocale, toggleTheme } = usePrefs();
+  const product = useProductMode();
   const t = copy(locale);
   const { data: settings } = usePoll<DeskSettings>("/api/desk/settings", 4000);
   const { data: leads } = usePoll<ConversationSummary[]>("/api/desk/conversations", 2500);
@@ -101,7 +103,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     { href: "/settings#agents", id: "agents", label: t.agents, icon: Users, count: 0, live: false },
     { href: "/metrics", id: "leak", label: t.leak, icon: LineChart, count: 0, live: false },
     { href: "/costs", id: "costs", label: t.costsTitle, icon: Receipt, count: 0, live: false },
-  ];
+  ].filter((link) => !(product && link.id === "simulator"));
 
   function active(id: string) {
     if (id === "inbox") return path === "/" && tab !== "booked";
@@ -143,7 +145,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="sb-label mb-1.5 ms-2.5 mt-[18px]">{t.workspace}</div>
           <nav className="flex flex-col gap-0.5">
             <NavLink href="/settings" id="settings" label={t.settings} icon={Settings} count={0} live={false} on={path.startsWith("/settings")} />
-            <NavLink href="/pilot" id="pilot" label={t.pilot} icon={Flag} count={0} live={false} on={path.startsWith("/pilot")} />
+            {product ? null : (
+              <NavLink href="/pilot" id="pilot" label={t.pilot} icon={Flag} count={0} live={false} on={path.startsWith("/pilot")} />
+            )}
             {session?.superadmin ? (
               <NavLink href="/admin" id="admin" label="Workspaces" icon={Building2} count={0} live={false} on={path.startsWith("/admin")} />
             ) : null}
@@ -214,7 +218,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </span>
               <span className="hidden md:inline">{t.shadow}</span>
             </button>
-            {path === "/" ? (
+            {path === "/" && !product ? (
               <Link href="/simulator" className={cn(btnPrimary, "shrink-0 whitespace-nowrap px-3")}>
                 <Plus className="h-4 w-4" strokeWidth={1.75} />
                 {t.newLead}

@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.3
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace
+        run: pnpm install --frozen-lockfile
+
+      - name: Install site
+        working-directory: apps/site
+        run: pnpm install --ignore-workspace --frozen-lockfile
+
+      - name: Typecheck
+        run: |
+          pnpm --filter @awwal/core exec tsc -p tsconfig.json --noEmit
+          pnpm --filter @awwal/core build
+          pnpm --filter @awwal/api exec prisma generate
+          pnpm --filter @awwal/api exec tsc -p tsconfig.json --noEmit
+          pnpm --filter @awwal/web exec tsc --noEmit --pretty false
+
+      - name: Typecheck site
+        working-directory: apps/site
+        run: pnpm --ignore-workspace exec tsc --noEmit --pretty false
+
+      - name: Test
+        run: |
+          pnpm --filter @awwal/core test
+          pnpm --filter @awwal/api test
+          pnpm --filter @awwal/web test
+
+      - name: Test site
+        working-directory: apps/site
+        run: pnpm --ignore-workspace build && pnpm --ignore-workspace test

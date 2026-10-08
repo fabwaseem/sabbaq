@@ -26,6 +26,7 @@ import {
   whatsAppCategoryUsd,
   monthBounds,
   monthlyLedger,
+  productMode,
   dayKey,
   leadExportEvent,
   DEFAULT_COMPLAINT_KEYWORDS,
@@ -65,11 +66,13 @@ import {
   assertDemoReset,
   assertSimulator,
   assertWorkspaceMatch,
+  blankProductWorkspaceCreate,
   demoWorkspaceCreate,
   fromSettings,
   fromWorkspace,
   hasWorkspaceModel,
   parseAreas,
+  withoutDemoLeakNumbers,
   type ResolvedWorkspace,
 } from "./tenancy";
 import { CryptoService } from "./crypto.service";
@@ -118,10 +121,15 @@ export class DeskService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
+    if (productMode()) {
+      await this.ensureSuperadmin();
+      return;
+    }
     await this.ensureSeed();
   }
 
   async ensureSeed() {
+    if (productMode()) return;
     const settings = await this.prisma.settings.findUnique({ where: { id: 1 } });
     if (!settings) {
       await this.prisma.settings.create({
@@ -185,6 +193,7 @@ export class DeskService implements OnModuleInit {
   }
 
   async resetDemo(workspaceId?: string | null) {
+    if (productMode()) throw new ForbiddenException("Reset is only available for the demo workspace");
     const workspace = await this.getSettings(workspaceId);
     assertDemoReset(workspace);
     const run = async (db: PrismaService) => {
@@ -219,7 +228,7 @@ export class DeskService implements OnModuleInit {
   }
 
   async health() {
-    const line = await this.onboarding.context("demo");
+    const line = productMode() ? null : await this.onboarding.context("demo");
     return {
       ok: true,
       llm: this.llm.provider,
@@ -234,34 +243,34 @@ export class DeskService implements OnModuleInit {
   }
 
   connectionStatus(workspaceId?: string | null) {
-    return this.onboarding.status(workspaceId || DEMO_WORKSPACE_ID);
+    return this.onboarding.status(this.requestWorkspace(workspaceId));
   }
 
   completeSignup(
     input: { code: string; phoneNumberId: string; wabaId: string; businessId?: string },
     workspaceId?: string | null,
   ) {
-    return this.onboarding.complete(input, workspaceId || DEMO_WORKSPACE_ID);
+    return this.onboarding.complete(input, this.requestWorkspace(workspaceId));
   }
 
   listTemplates(workspaceId?: string | null) {
-    return this.onboarding.listTemplates(workspaceId || DEMO_WORKSPACE_ID);
+    return this.onboarding.listTemplates(this.requestWorkspace(workspaceId));
   }
 
   syncTemplates(workspaceId?: string | null) {
-    return this.onboarding.syncTemplates(workspaceId || DEMO_WORKSPACE_ID);
+    return this.onboarding.syncTemplates(this.requestWorkspace(workspaceId));
   }
 
   submitTemplates(workspaceId?: string | null) {
-    return this.onboarding.submitDefaultTemplates(workspaceId || DEMO_WORKSPACE_ID);
+    return this.onboarding.submitDefaultTemplates(this.requestWorkspace(workspaceId));
   }
 
   setSystemUserToken(workspaceId: string | null | undefined, token: string) {
-    return this.onboarding.setSystemUserToken(workspaceId || DEMO_WORKSPACE_ID, token);
+    return this.onboarding.setSystemUserToken(this.requestWorkspace(workspaceId), token);
   }
 
   disconnectWhatsapp(workspaceId?: string | null) {
-    return this.onboarding.disconnect(workspaceId || DEMO_WORKSPACE_ID);
+    return this.onboarding.disconnect(this.requestWorkspace(workspaceId));
   }
 
   acceptsWebhookPhone(phoneNumberId: string) {
@@ -269,6 +278,7 @@ export class DeskService implements OnModuleInit {
   }
 
   async getSettings(workspaceId?: string | null): Promise<ResolvedWorkspace> {
+    if (productMode()) return this.productSettings(workspaceId);
     await this.ensureSeed();
     if (!hasWorkspaceModel(this.prisma)) {
       const row = await this.prisma.settings.findUniqueOrThrow({ where: { id: 1 } });
@@ -855,6 +865,7 @@ export class DeskService implements OnModuleInit {
   }
 
   async simulatorThread(phone: string, workspaceId?: string | null) {
+    if (productMode()) throw new ForbiddenException("Simulator is disabled for this workspace");
     const workspace = await this.getSettings(workspaceId);
     assertSimulator(workspace);
     const normalized = normalizePhone(phone);
@@ -891,8 +902,11 @@ export class DeskService implements OnModuleInit {
   }
 
   async ingest(input: Inbound) {
+    if (productMode() && input.channel === "simulator") {
+      throw new ForbiddenException("Simulator is disabled for this workspace");
+    }
     const phone = normalizePhone(input.phone);
-    const lock = `${input.workspaceId || DEMO_WORKSPACE_ID}:${phone}`;
+    const lock = `${productMode() ? this.requiredWorkspace(input.workspaceId) : input.workspaceId || DEMO_WORKSPACE_ID}:${phone}`;
     const pending: { job: LeadExportJob | null } = { job: null };
     const conversation = await this.withLock(lock, () => this.ingestLocked({ ...input, phone }, pending));
     if (pending.job) await this.maybeExportLead(pending.job);
@@ -1798,7 +1812,7 @@ export class DeskService implements OnModuleInit {
       }
     }
     const envId = loadConfig().whatsappPhoneNumberId;
-    if (envId && phoneNumberId === envId && (!slug || slug === "demo")) return DEMO_WORKSPACE_ID;
+    if (!productMode() && envId && phoneNumberId === envId && (!slug || slug === "demo")) return DEMO_WORKSPACE_ID;
     this.log.debug("Dropping webhook for an unknown phone number id");
     return null;
   }
@@ -1828,32 +1842,33 @@ export class DeskService implements OnModuleInit {
     const slug = input.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "");
     if (!name || !slug) throw new ForbiddenException("A workspace needs a name and a slug");
     if (!hasWorkspaceModel(this.prisma)) throw new ForbiddenException("Workspaces are not available");
-    return this.prisma.workspace.create({
-      data: {
-        slug,
-        name,
-        brandName,
-        languages: ["en", "ar"],
-        timezone: "Asia/Dubai",
-        businessHours: {
-          sun: { open: "09:00", close: "18:00" },
-          mon: { open: "09:00", close: "18:00" },
-          tue: { open: "09:00", close: "18:00" },
-          wed: { open: "09:00", close: "18:00" },
-          thu: { open: "09:00", close: "18:00" },
-          fri: null,
-          sat: { open: "10:00", close: "16:00" },
-        },
-        slotRules: { slotMinutes: 60, minNoticeMinutes: 60, maxDaysAhead: 14, maxOffered: 3, fixedDemoSlots: false },
-        managerName: "",
-        managerPhone: "",
-        areas: [],
-        shadowMode: true,
-        fixedDemoSlots: false,
-        simulatorEnabled: false,
-        agentHint: true,
-        complaintKeywords: DEFAULT_COMPLAINT_KEYWORDS,
+    const data = {
+      slug,
+      name,
+      brandName,
+      languages: ["en", "ar"],
+      timezone: "Asia/Dubai",
+      businessHours: {
+        sun: { open: "09:00", close: "18:00" },
+        mon: { open: "09:00", close: "18:00" },
+        tue: { open: "09:00", close: "18:00" },
+        wed: { open: "09:00", close: "18:00" },
+        thu: { open: "09:00", close: "18:00" },
+        fri: null,
+        sat: { open: "10:00", close: "16:00" },
       },
+      slotRules: { slotMinutes: 60, minNoticeMinutes: 60, maxDaysAhead: 14, maxOffered: 3, fixedDemoSlots: false },
+      managerName: "",
+      managerPhone: "",
+      areas: [] as unknown[],
+      shadowMode: true,
+      fixedDemoSlots: false,
+      simulatorEnabled: false,
+      agentHint: true,
+      complaintKeywords: DEFAULT_COMPLAINT_KEYWORDS,
+    };
+    return this.prisma.workspace.create({
+      data: (productMode() ? withoutDemoLeakNumbers(data) : data) as Prisma.WorkspaceUncheckedCreateInput,
     });
   }
 
@@ -1908,15 +1923,48 @@ export class DeskService implements OnModuleInit {
     }
     if (typeof this.prisma.user.create !== "function") return;
     const passwordHash = await hash(config.superadminPassword, 10);
+    const workspaceId = productMode() ? await this.blankProductWorkspaceId() : DEMO_WORKSPACE_ID;
     await this.prisma.user.create({
       data: {
         email,
         passwordHash,
         role: "owner",
         superadmin: true,
-        workspaceId: DEMO_WORKSPACE_ID,
+        workspaceId,
       },
     });
+  }
+
+  /** Product requests with no workspace must not fall through to the demo id. */
+  private requestWorkspace(workspaceId?: string | null): string {
+    if (!productMode()) return workspaceId || DEMO_WORKSPACE_ID;
+    return this.requiredWorkspace(workspaceId);
+  }
+
+  private requiredWorkspace(workspaceId?: string | null): string {
+    const key = workspaceId?.trim() ?? "";
+    if (!key) throw new UnauthorizedException("Workspace required");
+    return key;
+  }
+
+  private async productSettings(workspaceId?: string | null): Promise<ResolvedWorkspace> {
+    const key = this.requiredWorkspace(workspaceId);
+    if (!hasWorkspaceModel(this.prisma)) throw new UnauthorizedException("Workspace required");
+    const row =
+      (await this.prisma.workspace.findUnique({ where: { id: key } })) ??
+      (await this.prisma.workspace.findUnique({ where: { slug: key } }));
+    if (!row) throw new NotFoundException("Workspace not found");
+    return fromWorkspace(row);
+  }
+
+  private async blankProductWorkspaceId(): Promise<string> {
+    const rows = await this.prisma.workspace.findMany({ orderBy: { createdAt: "asc" } });
+    const home = rows.find((row) => row.slug === "home");
+    if (home) return home.id;
+    const created = await this.prisma.workspace.create({
+      data: blankProductWorkspaceCreate() as unknown as Prisma.WorkspaceUncheckedCreateInput,
+    });
+    return created.id;
   }
 
   private async seen(waMessageId: string): Promise<boolean> {

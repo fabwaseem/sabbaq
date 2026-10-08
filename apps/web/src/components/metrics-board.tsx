@@ -6,6 +6,7 @@ import type { Settings } from "@/lib/types";
 import { copy, statusText } from "@/lib/i18n";
 import { formatSpeed } from "@/lib/sla";
 import { formatMoney } from "@/lib/utils";
+import { useProductMode } from "./product-mode";
 import { usePrefs } from "./preferences";
 import { inputClass, labelClass } from "./ui";
 
@@ -51,6 +52,7 @@ const STATUS_RANK = ["new", "qualifying", "qualified", "handed_off", "viewing_bo
 
 export function MetricsBoard() {
   const { locale } = usePrefs();
+  const product = useProductMode();
   const t = copy(locale);
   const [filters, setFilters] = useState({ from: "", to: "", phase: "", channel: "" });
   const params = new URLSearchParams();
@@ -196,7 +198,7 @@ export function MetricsBoard() {
                 <option value="">{t.serverDefault}</option>
                 <option value="all">{t.all}</option>
                 <option value="whatsapp">{t.whatsapp}</option>
-                <option value="simulator">{t.simulator}</option>
+                {product ? null : <option value="simulator">{t.simulator}</option>}
               </select>
             </label>
           </div>

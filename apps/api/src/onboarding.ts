@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
 import { randomInt } from "crypto";
-import { DEFAULT_TEMPLATES, tokenDaysLeft, tokenExpiresAt, tokenHealth, type TokenHealth } from "@awwal/core";
+import { DEFAULT_TEMPLATES, productMode, tokenDaysLeft, tokenExpiresAt, tokenHealth, type TokenHealth } from "@awwal/core";
 import { CryptoService } from "./crypto.service";
 import { loadConfig } from "./config";
 import { PrismaService } from "./prisma.service";
@@ -135,7 +135,7 @@ export class OnboardingService {
         label: row.displayNumber || row.phoneNumberId,
       };
     }
-    if (workspaceId === "demo") return this.whatsapp.envContext();
+    if (workspaceId === "demo" && !productMode()) return this.whatsapp.envContext();
     return null;
   }
 
