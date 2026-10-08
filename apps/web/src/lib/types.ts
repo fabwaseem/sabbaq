@@ -71,6 +71,11 @@ export interface Settings {
   beforeLeadsPerMonth: number;
   beforeCostPerLeadAed: number;
   areas?: SettingsArea[];
+  leadExportUrl?: string | null;
+  leadExportSecretSet?: boolean;
+  leadExportStatus?: string | null;
+  leadExportError?: string | null;
+  leadExportAt?: string | null;
 }
 
 export interface ConversationSummary {

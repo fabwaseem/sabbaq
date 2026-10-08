@@ -130,6 +130,9 @@ export function SettingsForm() {
   const listingsPoll = usePoll<Listing[]>("/api/desk/listings", 8000);
   const [form, setForm] = useState<Settings | null>(null);
   const [notice, setNotice] = useState("");
+  const [exportUrl, setExportUrl] = useState<string | null>(null);
+  const [exportSecret, setExportSecret] = useState("");
+  const [listingUrl, setListingUrl] = useState("");
   const [preview, setPreview] = useState<ListingPreview | null>(null);
   const [agentPreview, setAgentPreview] = useState<{
     csv: string;
@@ -141,11 +144,27 @@ export function SettingsForm() {
 
   useEffect(() => {
     if (settingsPoll.data && !form) setForm(settingsPoll.data);
-  }, [settingsPoll.data, form]);
+    if (exportUrl === null && settingsPoll.data) setExportUrl(settingsPoll.data.leadExportUrl ?? "");
+  }, [settingsPoll.data, form, exportUrl]);
 
   async function save() {
     if (!form) return;
-    await deskSend("/api/desk/settings", "PUT", form);
+    const payload = { ...form };
+    delete payload.leadExportUrl;
+    delete payload.leadExportSecretSet;
+    delete payload.leadExportStatus;
+    delete payload.leadExportError;
+    delete payload.leadExportAt;
+    await deskSend("/api/desk/settings", "PUT", payload);
+    setNotice(t.saved);
+  }
+
+  async function saveExport() {
+    await deskSend("/api/desk/settings", "PUT", {
+      leadExportUrl: exportUrl ?? "",
+      ...(exportSecret.trim() ? { leadExportSecret: exportSecret.trim() } : {}),
+    });
+    setExportSecret("");
     setNotice(t.saved);
   }
 
@@ -153,6 +172,14 @@ export function SettingsForm() {
     if (!window.confirm(t.resetConfirm)) return;
     await deskSend("/api/desk/admin/reset", "POST");
     setNotice(t.demoReset);
+  }
+
+  async function importFromUrl() {
+    const url = listingUrl.trim();
+    if (!url) return;
+    const result = (await deskSend("/api/desk/listings/import-url?mode=dry-run&strategy=replace", "POST", { url })) as ListingPreview;
+    setPreview(result);
+    setNotice(result.valid ? "Preview ready." : "Fix the rows below before applying.");
   }
 
   async function importFile(file: File | null) {
@@ -221,6 +248,50 @@ export function SettingsForm() {
           {t.managerPhone}
           <input className={cn(inputClass, "mt-1 font-mono")} dir="ltr" value={form.managerPhone} onChange={(event) => setForm({ ...form, managerPhone: event.target.value })} />
         </label>
+        <label className={labelClass}>
+          Lead export URL
+          <input
+            className={cn(inputClass, "mt-1 font-mono")}
+            dir="ltr"
+            placeholder="https://"
+            value={exportUrl ?? ""}
+            onChange={(event) => setExportUrl(event.target.value)}
+          />
+        </label>
+        <label className={labelClass}>
+          Lead export secret
+          <input
+            className={cn(inputClass, "mt-1 font-mono")}
+            dir="ltr"
+            type="password"
+            autoComplete="new-password"
+            placeholder={settingsPoll.data?.leadExportSecretSet ? "Saved. Enter a new secret to replace it." : "Optional"}
+            value={exportSecret}
+            onChange={(event) => setExportSecret(event.target.value)}
+          />
+        </label>
+        <p className="text-sm text-text-muted">
+          {settingsPoll.data?.leadExportStatus
+            ? `Last delivery ${settingsPoll.data.leadExportStatus}${settingsPoll.data.leadExportError ? `: ${settingsPoll.data.leadExportError}` : ""}${settingsPoll.data.leadExportAt ? ` · ${settingsPoll.data.leadExportAt}` : ""}`
+            : "No lead export delivery yet."}
+        </p>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => void saveExport()} className={btnSecondary}>
+            Save export
+          </button>
+          {settingsPoll.data?.leadExportSecretSet ? (
+            <button
+              type="button"
+              className={btnSecondary}
+              onClick={() => {
+                setExportSecret("");
+                void deskSend("/api/desk/settings", "PUT", { leadExportSecret: "" }).then(() => setNotice(t.saved));
+              }}
+            >
+              Clear secret
+            </button>
+          ) : null}
+        </div>
         <div className="flex gap-2">
           <button type="button" onClick={() => void save()} className={btnPrimary}>
             {t.save}
@@ -280,6 +351,18 @@ export function SettingsForm() {
           <a className="text-sm underline" href="/api/desk/listings/template">
             Download template
           </a>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <input
+            className={cn(inputClass, "min-w-0 flex-1 font-mono")}
+            dir="ltr"
+            placeholder="https://docs.google.com/.../pub?output=csv"
+            value={listingUrl}
+            onChange={(event) => setListingUrl(event.target.value)}
+          />
+          <button type="button" className={btnSecondary} onClick={() => void importFromUrl()}>
+            Preview URL
+          </button>
         </div>
         {preview ? (
           <div className="mt-3 text-sm">

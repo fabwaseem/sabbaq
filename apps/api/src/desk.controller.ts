@@ -222,6 +222,20 @@ export class DeskController {
     res.send(this.desk.listingTemplate());
   }
 
+  @Post("listings/import-url")
+  importListingsFromUrl(
+    @Body() body: { url?: string },
+    @Query("mode") mode: string,
+    @Query("strategy") strategy: string,
+    @Headers("x-workspace-id") workspaceId?: string,
+  ) {
+    return this.desk.importListingsFromUrl(body.url ?? "", {
+      workspaceId,
+      mode: mode === "apply" ? "apply" : "dry-run",
+      strategy: strategy === "upsert" ? "upsert" : "replace",
+    });
+  }
+
   @Post("listings/import")
   importListings(
     @Body() body: { csv: string },

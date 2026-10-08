@@ -427,6 +427,106 @@ describe("workspace isolation", () => {
   });
 });
 
+describe("lead export", () => {
+  const envKey = process.env.DATA_ENCRYPTION_KEY;
+
+  afterEach(() => {
+    if (envKey === undefined) delete process.env.DATA_ENCRYPTION_KEY;
+    else process.env.DATA_ENCRYPTION_KEY = envKey;
+  });
+
+  it("posts a handed-off lead and keeps the reply when the endpoint fails", async () => {
+    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    process.env.DATA_ENCRYPTION_KEY = "unit-test-key";
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    await expect(desk.updateSettings({ leadExportUrl: "http://example.test/hook" }, "demo")).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    const calls: Array<{ url: string; headers: Record<string, string>; body: string }> = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+      calls.push({
+        url: String(url),
+        headers: (init?.headers ?? {}) as Record<string, string>,
+        body: String(init?.body ?? ""),
+      });
+      return new Response("ok", { status: 200 });
+    }) as typeof fetch;
+    try {
+      await desk.updateSettings({ leadExportUrl: "https://example.test/hook", leadExportSecret: "shared-secret" }, "demo");
+      const lead = await desk.ingest({ phone: "+971501009001", text: "AGENT", channel: "whatsapp", workspaceId: "demo" });
+      expect(lead?.id).toBeTruthy();
+      expect(calls).toHaveLength(1);
+      const { signLeadExport } = await import("../src/lead-export");
+      const signature = signLeadExport(calls[0]?.body ?? "", "shared-secret");
+      expect(calls[0]?.headers["x-awwal-signature"]).toBe(`sha256=${signature}`);
+      expect(calls[0]?.url).toContain(`sig=${signature}`);
+      expect(calls[0]?.body).toContain("/leads/");
+      const workspace = await db.workspace.findUnique({ where: { id: "demo" } });
+      expect(workspace?.leadExportStatus).toBe("delivered");
+      const settings = await desk.getSettings("demo");
+      expect(settings.leadExportSecretSet).toBe(true);
+      expect(JSON.stringify(settings)).not.toContain("shared-secret");
+      const inbox = await desk.listConversations("demo");
+      expect(inbox.some((row) => row.id === lead?.id)).toBe(true);
+    } finally {
+      globalThis.fetch = original;
+    }
+
+    globalThis.fetch = (async () => {
+      throw new Error("https://example.test/hook down");
+    }) as typeof fetch;
+    try {
+      const lead = await desk.ingest({ phone: "+971501009002", text: "AGENT", channel: "whatsapp", workspaceId: "demo" });
+      expect(lead?.id).toBeTruthy();
+      const workspace = await db.workspace.findUnique({ where: { id: "demo" } });
+      expect(workspace?.leadExportStatus).toBe("failed");
+      expect(workspace?.leadExportError).toBe("network");
+      expect(String(workspace?.leadExportError)).not.toContain("https://");
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it("dry-runs a listing CSV from an https URL", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    await expect(desk.importListingsFromUrl("http://example.test/sheet.csv", { workspaceId: "demo" })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    const csv = [
+      "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description,active",
+      "URL-1,Tower,JVC,Crest,sale,2,2,900,1500000,Furnished,A flat,true",
+    ].join("\n");
+    const original = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(csv, { status: 200 })) as typeof fetch;
+    try {
+      const preview = await desk.importListingsFromUrl("https://example.test/sheet.csv", {
+        workspaceId: "demo",
+        mode: "dry-run",
+      });
+      expect(preview.valid).toBe(true);
+      expect(preview.toCreate).toContain("URL-1");
+      expect((await desk.listListings("demo")).some((row) => row.ref === "URL-1")).toBe(false);
+    } finally {
+      globalThis.fetch = original;
+    }
+    globalThis.fetch = (async () => {
+      throw new Error("https://example.test/sheet.csv");
+    }) as typeof fetch;
+    try {
+      await expect(desk.importListingsFromUrl("https://example.test/sheet.csv", { workspaceId: "demo" })).rejects.toThrow(
+        "Listing CSV fetch failed",
+      );
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});
+
 function deskOf(db: ReturnType<typeof tenantDb>) {
   return new DeskService(
     db as unknown as PrismaService,

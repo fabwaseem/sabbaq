@@ -26,6 +26,8 @@ import {
   monthBounds,
   monthlyLedger,
   dayKey,
+  leadExportEvent,
+  type LeadExportPayload,
   shouldApplyStatus,
   applyAgentEcho,
   echoTimestamp,
@@ -62,6 +64,9 @@ import {
   parseAreas,
   type ResolvedWorkspace,
 } from "./tenancy";
+import { CryptoService } from "./crypto.service";
+import { leadExportBody, postLeadExport } from "./lead-export";
+import { fetchListingCsv } from "./listing-csv-url";
 import { LISTING_IMPORT_TX } from "./listing-tx";
 import { LlmService } from "./llm";
 import { OnboardingService } from "./onboarding";
@@ -288,6 +293,13 @@ export class DeskService implements OnModuleInit {
       if (typeof patch[key] === "number") data[key] = patch[key] as number;
     }
     if (typeof patch.beforeLeadsPerMonth === "number") data.beforeLeadsPerMonth = Math.round(patch.beforeLeadsPerMonth);
+    const exportUrl = leadExportUrlPatch(patch.leadExportUrl);
+    const exportSecret =
+      typeof patch.leadExportSecret === "string"
+        ? patch.leadExportSecret.trim()
+          ? new CryptoService().encrypt(patch.leadExportSecret.trim())
+          : null
+        : undefined;
     const nextAreas = Array.isArray(patch.areas) ? parseAreas(patch.areas) : workspace.areas;
     const nextShadow = typeof patch.shadowMode === "boolean" ? patch.shadowMode : workspace.shadowMode;
     const leavingShadow = workspace.shadowMode && nextShadow === false;
@@ -317,6 +329,8 @@ export class DeskService implements OnModuleInit {
           beforeSlowPct: typeof data.beforeSlowPct === "number" ? data.beforeSlowPct : undefined,
           beforeCostPerLeadAed: typeof data.beforeCostPerLeadAed === "number" ? data.beforeCostPerLeadAed : undefined,
           beforeLeadsPerMonth: typeof data.beforeLeadsPerMonth === "number" ? data.beforeLeadsPerMonth : undefined,
+          ...(exportUrl !== undefined ? { leadExportUrl: exportUrl } : {}),
+          ...(exportSecret !== undefined ? { leadExportSecretEnc: exportSecret } : {}),
         },
       });
       if (workspace.slug === "demo") {
@@ -493,6 +507,22 @@ export class DeskService implements OnModuleInit {
       await apply(this.prisma as unknown as ListingWriter);
     }
     return { ...summary, imported: plan.rows.length };
+  }
+
+  async importListingsFromUrl(
+    url: string,
+    options?: { workspaceId?: string | null; mode?: "dry-run" | "apply"; strategy?: "replace" | "upsert" },
+  ) {
+    let csv: string;
+    try {
+      csv = await fetchListingCsv(url);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Listing CSV fetch failed";
+      throw new BadRequestException(message);
+    }
+    const result = await this.importListings(csv, options);
+    if (options?.mode === "apply") return result;
+    return { ...result, csv };
   }
 
   async listConversations(workspaceId?: string | null) {
@@ -875,6 +905,10 @@ export class DeskService implements OnModuleInit {
       assertWorkspaceMatch(workspace, (conversation as { workspaceId?: string }).workspaceId);
       const settings = workspace;
       const state = asState(conversation.state);
+      const exportBefore = {
+        status: conversation.status,
+        viewingConfirmed: state.viewing?.status === "confirmed",
+      };
       const result = handleAgentAction({
         state,
         action,
@@ -912,6 +946,15 @@ export class DeskService implements OnModuleInit {
           shadow: settings.shadowMode,
         });
       }
+      await this.maybeExportLead({
+        settings,
+        conversationId: conversation.id,
+        phone: conversation.leadPhone,
+        name: conversation.leadName,
+        createdAt: conversation.createdAt,
+        before: exportBefore,
+        after: result.state,
+      });
       return this.getConversation(conversationId, workspace.id);
     });
   }
@@ -1145,6 +1188,10 @@ export class DeskService implements OnModuleInit {
     await this.touchInbound(conversation.id, conversation.firstInboundAt);
 
     const state = asState(conversation.state);
+    const exportBefore = {
+      status: conversation.status,
+      viewingConfirmed: state.viewing?.status === "confirmed",
+    };
     const openLeads = await this.openLeadCounts(settings);
     const routeAgents = agents.map((agent) => routeAgent(agent, openLeads.get(agent.id) ?? 0));
     const listingCounts: Record<string, number> = {};
@@ -1268,6 +1315,15 @@ export class DeskService implements OnModuleInit {
       leadName: input.profileName ?? conversation.leadName,
     });
     if (!persisted) return null;
+    await this.maybeExportLead({
+      settings,
+      conversationId: conversation.id,
+      phone: input.phone,
+      name: input.profileName ?? conversation.leadName,
+      createdAt: conversation.createdAt,
+      before: exportBefore,
+      after: turned.result.state,
+    });
     return this.conversationOrNull(conversation.id, settings.id);
   }
 
@@ -1788,6 +1844,67 @@ export class DeskService implements OnModuleInit {
     }
   }
 
+  private async maybeExportLead(input: {
+    settings: ResolvedWorkspace;
+    conversationId: string;
+    phone: string;
+    name: string | null;
+    createdAt: Date | null | undefined;
+    before: { status: string; viewingConfirmed: boolean };
+    after: DeskState;
+  }) {
+    if (input.settings.legacy || !input.settings.leadExportUrl) return;
+    try {
+      const after = {
+        status: input.after.status,
+        viewingConfirmed: input.after.viewing?.status === "confirmed",
+      };
+      const event = leadExportEvent(input.before, after);
+      if (!event) return;
+      const row = await this.prisma.workspace.findUnique({ where: { id: input.settings.id } });
+      const encrypted = (row as { leadExportSecretEnc?: string | null } | null)?.leadExportSecretEnc ?? null;
+      let secret: string | null = null;
+      if (encrypted) secret = new CryptoService().decrypt(encrypted);
+      const viewing = input.after.viewing;
+      const payload: LeadExportPayload = {
+        event,
+        phone: input.phone,
+        name: input.name,
+        language: input.after.language,
+        intent: input.after.qualification.intent,
+        area: input.after.qualification.area,
+        bedrooms: input.after.qualification.bedrooms,
+        budgetMinAed: input.after.qualification.budgetMinAed,
+        budgetMaxAed: input.after.qualification.budgetMaxAed,
+        timeline: input.after.qualification.timeline,
+        financing: input.after.qualification.financing,
+        purpose: input.after.qualification.purpose,
+        agent: input.after.agentName,
+        status: input.after.status,
+        viewingTime: viewing ? (input.after.language === "ar" ? viewing.labelAr : viewing.labelEn) : null,
+        listingRefs: input.after.offeredListingRefs,
+        conversationLink: `/leads/${input.conversationId}`,
+        createdAt: (input.createdAt ?? new Date()).toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      const result = await postLeadExport({
+        url: input.settings.leadExportUrl,
+        secret,
+        body: leadExportBody(payload),
+      });
+      await this.prisma.workspace.update({
+        where: { id: input.settings.id },
+        data: {
+          leadExportStatus: result.ok ? "delivered" : "failed",
+          leadExportError: result.error,
+          leadExportAt: new Date(),
+        },
+      });
+    } catch {
+      this.log.warn(`Lead export failed for workspace ${input.settings.id}`);
+    }
+  }
+
   private async persistState(
     id: string,
     state: DeskState,
@@ -1970,6 +2087,20 @@ function parseMetricChannel(value: string | undefined, fallback: MetricsChannel)
   if (!value) return fallback;
   if (value === "whatsapp" || value === "simulator" || value === "all") return value;
   throw new BadRequestException("channel must be whatsapp, simulator, or all");
+}
+
+function leadExportUrlPatch(value: unknown): string | null | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new BadRequestException("Lead export URL must be https");
+  }
+  if (parsed.protocol !== "https:") throw new BadRequestException("Lead export URL must be https");
+  return trimmed;
 }
 
 function requireE164(raw: string): string {

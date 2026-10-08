@@ -42,6 +42,11 @@ export interface ResolvedWorkspace {
   webhookOverride: boolean;
   llmMonthlyCapUsd: number | null;
   liveSince: Date | null;
+  leadExportUrl: string | null;
+  leadExportSecretSet: boolean;
+  leadExportStatus: string | null;
+  leadExportError: string | null;
+  leadExportAt: Date | null;
   businessHours: BusinessHours;
   slotRules: SlotRules;
 }
@@ -73,6 +78,11 @@ type WorkspaceRow = {
   webhookOverride: boolean;
   llmMonthlyCapUsd?: number | null;
   liveSince?: Date | null;
+  leadExportUrl?: string | null;
+  leadExportSecretEnc?: string | null;
+  leadExportStatus?: string | null;
+  leadExportError?: string | null;
+  leadExportAt?: Date | null;
 };
 
 type SettingsRow = {
@@ -126,6 +136,11 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     webhookOverride: false,
     llmMonthlyCapUsd: null,
     liveSince: null,
+    leadExportUrl: null,
+    leadExportSecretSet: false,
+    leadExportStatus: null,
+    leadExportError: null,
+    leadExportAt: null,
     businessHours: DEMO_BUSINESS_HOURS,
     slotRules: DEMO_SLOT_RULES,
   };
@@ -163,6 +178,11 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     webhookOverride: row.webhookOverride,
     llmMonthlyCapUsd: row.llmMonthlyCapUsd ?? null,
     liveSince: row.liveSince ?? null,
+    leadExportUrl: row.leadExportUrl ?? null,
+    leadExportSecretSet: Boolean(row.leadExportSecretEnc),
+    leadExportStatus: row.leadExportStatus ?? null,
+    leadExportError: row.leadExportError ?? null,
+    leadExportAt: row.leadExportAt ?? null,
     businessHours: hours,
     slotRules: rules,
   };

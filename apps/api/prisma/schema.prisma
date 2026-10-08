@@ -53,6 +53,11 @@ model Workspace {
   fixedDemoSlots       Boolean   @default(false)
   simulatorEnabled     Boolean   @default(false)
   webhookOverride      Boolean   @default(false)
+  leadExportUrl        String?
+  leadExportSecretEnc  String?
+  leadExportStatus     String?
+  leadExportError      String?
+  leadExportAt         DateTime?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
   agents               Agent[]
