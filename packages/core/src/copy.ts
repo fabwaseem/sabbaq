@@ -26,6 +26,8 @@ export interface CopyContext {
   areaLabels?: Record<string, string>;
   greetingEn?: string | null;
   greetingAr?: string | null;
+  /** When true, the default greeting tells the lead they can reply AGENT. Demo stays off. */
+  agentHint?: boolean;
 }
 
 export function questionMessage(
@@ -46,10 +48,13 @@ export function questionMessage(
 export function identityLine(language: Language, brokerageName: string, copy?: CopyContext): string {
   const custom = (language === "ar" ? copy?.greetingAr : copy?.greetingEn)?.trim();
   if (custom) return custom.split("{brand}").join(brokerageName);
-  if (language === "ar") {
-    return `أهلاً، أنا المساعد في ${embedLatin(brokerageName)}. أساعد في الاستفسارات عن عقارات المكتب وحجز المعاينات. السعر والموعد يؤكدهما وكيل مرخّص من ريرا. Reply AGENT للتحويل لشخص.`;
-  }
-  return `Hello, I'm the assistant for ${brokerageName}. I help with this brokerage's listings and with booking viewings. A RERA-registered agent confirms the price and the appointment. Reply AGENT to reach a person.`;
+  const base =
+    language === "ar"
+      ? `أهلاً، أنا المساعد في ${embedLatin(brokerageName)}. أساعد في الاستفسارات عن عقارات المكتب وحجز المعاينات. السعر والموعد يؤكدهما وكيل مرخّص من ريرا.`
+      : `Hello, I'm the assistant for ${brokerageName}. I help with this brokerage's listings and with booking viewings. A RERA-registered agent confirms the price and the appointment.`;
+  if (!copy?.agentHint) return base;
+  if (language === "ar") return `${base} Reply ${embedLatin("AGENT")} للتحويل لشخص.`;
+  return `${base} Reply AGENT to reach a person.`;
 }
 
 export function identityAnswer(language: Language, brokerageName: string): string {

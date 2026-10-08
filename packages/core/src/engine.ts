@@ -63,6 +63,7 @@ export interface TurnArgs {
   greetingAr?: string | null;
   optOutEn?: string | null;
   optOutAr?: string | null;
+  agentHint?: boolean;
 }
 
 export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: number } {
@@ -509,7 +510,7 @@ function isGuardrailHandoff(guard: GuardrailKind): boolean {
 }
 
 function copyContext(args: TurnArgs): CopyContext | undefined {
-  if (!args.areas && !args.slots && !args.areaLabels && !args.listingCounts && !args.greetingEn && !args.greetingAr) return undefined;
+  if (!args.areas && !args.slots && !args.areaLabels && !args.listingCounts && !args.greetingEn && !args.greetingAr && !args.agentHint) return undefined;
   return {
     areas: args.areas,
     slots: args.slots,
@@ -517,6 +518,7 @@ function copyContext(args: TurnArgs): CopyContext | undefined {
     listingCounts: args.listingCounts,
     greetingEn: args.greetingEn,
     greetingAr: args.greetingAr,
+    agentHint: args.agentHint,
   };
 }
 

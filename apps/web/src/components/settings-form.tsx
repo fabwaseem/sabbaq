@@ -143,6 +143,7 @@ export function SettingsForm() {
   const [greetingAr, setGreetingAr] = useState<string | null>(null);
   const [optOutEn, setOptOutEn] = useState<string | null>(null);
   const [optOutAr, setOptOutAr] = useState<string | null>(null);
+  const [agentHint, setAgentHint] = useState<boolean | null>(null);
   const [recipients, setRecipients] = useState<ReportRecipient[] | null>(null);
   const [recipientDraft, setRecipientDraft] = useState({ name: "", contact: "", weekday: "1", time: "09:00" });
   const [preview, setPreview] = useState<ListingPreview | null>(null);
@@ -167,8 +168,9 @@ export function SettingsForm() {
     if (greetingAr === null && settingsPoll.data) setGreetingAr(settingsPoll.data.greetingAr ?? "");
     if (optOutEn === null && settingsPoll.data) setOptOutEn(settingsPoll.data.optOutEn ?? "");
     if (optOutAr === null && settingsPoll.data) setOptOutAr(settingsPoll.data.optOutAr ?? "");
+    if (agentHint === null && settingsPoll.data) setAgentHint(settingsPoll.data.agentHint === true);
     if (recipients === null && settingsPoll.data) setRecipients(settingsPoll.data.reportRecipients ?? []);
-  }, [settingsPoll.data, form, exportUrl, complaintText, vipBudget, steps, faqs, greetingEn, greetingAr, optOutEn, optOutAr, recipients]);
+  }, [settingsPoll.data, form, exportUrl, complaintText, vipBudget, steps, faqs, greetingEn, greetingAr, optOutEn, optOutAr, agentHint, recipients]);
 
   async function save() {
     if (!form) return;
@@ -191,6 +193,7 @@ export function SettingsForm() {
     if (greetingAr !== null) payload.greetingAr = greetingAr;
     if (optOutEn !== null) payload.optOutEn = optOutEn;
     if (optOutAr !== null) payload.optOutAr = optOutAr;
+    if (agentHint !== null) payload.agentHint = agentHint;
     if (recipients) payload.reportRecipients = recipients;
     await deskSend("/api/desk/settings", "PUT", payload);
     setNotice(t.saved);
@@ -276,6 +279,10 @@ export function SettingsForm() {
         <label className={labelClass}>
           Greeting (Arabic)
           <textarea className={cn(inputClass, "mt-1 min-h-16")} dir="rtl" placeholder="{brand}" value={greetingAr ?? ""} onChange={(event) => setGreetingAr(event.target.value)} />
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={agentHint === true} onChange={(event) => setAgentHint(event.target.checked)} />
+          Show “Reply AGENT” in the default greeting
         </label>
         <label className={labelClass}>
           Opt-out confirmation (English)

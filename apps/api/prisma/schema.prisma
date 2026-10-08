@@ -64,6 +64,7 @@ model Workspace {
   faqs                 Json?
   greetingEn           String?
   greetingAr           String?
+  agentHint            Boolean   @default(false)
   optOutEn             String?
   optOutAr             String?
   reportRecipients     Json?

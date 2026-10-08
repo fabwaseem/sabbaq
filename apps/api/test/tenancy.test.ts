@@ -456,6 +456,17 @@ describe("report recipients", () => {
 });
 
 describe("greeting and opt-out", () => {
+  it("leaves the demo greeting without the agent hint and turns the hint on for a new workspace", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    expect((await desk.getSettings("demo")).agentHint).toBe(false);
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    expect((await desk.getSettings(String(other.id))).agentHint).toBe(true);
+    const enabled = await desk.updateSettings({ agentHint: true }, "demo");
+    expect(enabled.agentHint).toBe(true);
+  });
+
   it("uses a greeting override and sends one opt-out confirmation", async () => {
     delete process.env.WHATSAPP_PHONE_NUMBER_ID;
     const db = tenantDb();

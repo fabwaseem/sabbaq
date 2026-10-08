@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { classifyGuardrail } from "../src/guardrails";
 import { handleTurn } from "../src/engine";
+import { embedLatin } from "../src/bidi";
 import { identityLine } from "../src/copy";
 import { emptyState } from "../src/types";
 import { SEED_AGENTS, SEED_LISTINGS } from "../src/seed";
@@ -28,9 +29,21 @@ describe("bare agent hand-off", () => {
     expect(classifyGuardrail("Is the JVC 2 bed still with an agent?")).toBe("ok");
   });
 
-  it("promises Reply AGENT in the default greeting", () => {
-    expect(identityLine("en", "Palm Crest Properties")).toContain("Reply AGENT");
-    expect(identityLine("ar", "Palm Crest Properties")).toContain("Reply AGENT");
-    expect(identityLine("en", "Palm Crest Properties")).toContain("assistant for Palm Crest Properties");
+  it("keeps the demo greeting identical to the original line", () => {
+    expect(identityLine("en", "Palm Crest Properties")).toBe(
+      "Hello, I'm the assistant for Palm Crest Properties. I help with this brokerage's listings and with booking viewings. A RERA-registered agent confirms the price and the appointment.",
+    );
+    expect(identityLine("ar", "Palm Crest Properties")).toBe(
+      `أهلاً، أنا المساعد في ${embedLatin("Palm Crest Properties")}. أساعد في الاستفسارات عن عقارات المكتب وحجز المعاينات. السعر والموعد يؤكدهما وكيل مرخّص من ريرا.`,
+    );
+  });
+
+  it("adds the agent hint only when the workspace asks for it", () => {
+    const hinted = identityLine("en", "Palm Crest Properties", { agentHint: true });
+    expect(hinted).toBe(
+      "Hello, I'm the assistant for Palm Crest Properties. I help with this brokerage's listings and with booking viewings. A RERA-registered agent confirms the price and the appointment. Reply AGENT to reach a person.",
+    );
+    expect(identityLine("ar", "Palm Crest Properties", { agentHint: true })).toContain(embedLatin("AGENT"));
+    expect(identityLine("ar", "Palm Crest Properties", { agentHint: true })).not.toContain(" Reply AGENT ");
   });
 });

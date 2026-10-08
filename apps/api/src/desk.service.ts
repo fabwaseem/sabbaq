@@ -307,6 +307,7 @@ export class DeskService implements OnModuleInit {
     const greetingAr = optionalText(patch.greetingAr);
     const optOutEn = optionalText(patch.optOutEn);
     const optOutAr = optionalText(patch.optOutAr);
+    const agentHint = typeof patch.agentHint === "boolean" ? patch.agentHint : undefined;
     const reportRecipients = Array.isArray(patch.reportRecipients) ? normalizeReportRecipients(patch.reportRecipients) : undefined;
     const complaintKeywords = Array.isArray(patch.complaintKeywords)
       ? patch.complaintKeywords.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean)
@@ -367,6 +368,7 @@ export class DeskService implements OnModuleInit {
           ...(greetingAr !== undefined ? { greetingAr } : {}),
           ...(optOutEn !== undefined ? { optOutEn } : {}),
           ...(optOutAr !== undefined ? { optOutAr } : {}),
+          ...(agentHint !== undefined ? { agentHint } : {}),
           ...(reportRecipients !== undefined ? { reportRecipients: reportRecipients as unknown as Prisma.InputJsonValue } : {}),
         },
       });
@@ -1274,6 +1276,7 @@ export class DeskService implements OnModuleInit {
       greetingAr: settings.greetingAr,
       optOutEn: settings.optOutEn,
       optOutAr: settings.optOutAr,
+      agentHint: settings.agentHint,
     });
     const extractPromise =
       allowLlm && !input.selectionId && this.llm.configured
@@ -1807,6 +1810,7 @@ export class DeskService implements OnModuleInit {
         shadowMode: true,
         fixedDemoSlots: false,
         simulatorEnabled: false,
+        agentHint: true,
       },
     });
   }

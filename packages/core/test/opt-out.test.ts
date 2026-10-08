@@ -20,8 +20,9 @@ function turn(text: string, state = emptyState(), extra: Record<string, unknown>
 
 describe("greeting override and opt-out", () => {
   it("keeps the default greeting and replaces {brand} when an override is set", () => {
-    expect(identityLine("en", "Palm Crest Properties")).toContain("assistant for Palm Crest Properties");
-    expect(identityLine("en", "Palm Crest Properties")).toContain("Reply AGENT");
+    expect(identityLine("en", "Palm Crest Properties")).toBe(
+      "Hello, I'm the assistant for Palm Crest Properties. I help with this brokerage's listings and with booking viewings. A RERA-registered agent confirms the price and the appointment.",
+    );
     expect(identityLine("en", "Palm Crest Properties", { greetingEn: "Hello from {brand}." })).toBe("Hello from Palm Crest Properties.");
   });
 
