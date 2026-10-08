@@ -94,6 +94,10 @@ type Channel = "simulator" | "whatsapp";
 
 const OPTED_OUT_MESSAGE = "This lead opted out. No further messages will be sent until they reply START.";
 
+/** One scheduler tick across API instances. pg_try_advisory_xact_lock(int, int). */
+const SCHEDULER_LOCK_KEY_1 = 8142;
+const SCHEDULER_LOCK_KEY_2 = 1;
+
 interface Inbound {
   phone: string;
   text: string;
@@ -113,7 +117,6 @@ interface Inbound {
 export class DeskService implements OnModuleInit {
   private readonly log = new Logger(DeskService.name);
   private readonly locks = new Map<string, Promise<unknown>>();
-  private tokenHealthDay = "";
 
   constructor(
     private readonly prisma: PrismaService,
@@ -124,10 +127,54 @@ export class DeskService implements OnModuleInit {
 
   async onModuleInit() {
     if (productMode()) {
+      await this.removeEmptyDemoWorkspace();
       await this.ensureSuperadmin();
       return;
     }
     await this.ensureSeed();
+  }
+
+  /** Drop the migration's empty Meridian `demo` row. Product mode only, and only when nothing references it. */
+  private async removeEmptyDemoWorkspace() {
+    if (!productMode() || !hasWorkspaceModel(this.prisma)) return;
+    const byId = await this.prisma.workspace.findUnique({ where: { id: DEMO_WORKSPACE_ID } });
+    const demo = byId ?? (await this.prisma.workspace.findUnique({ where: { slug: "demo" } }));
+    if (!demo) return;
+    if (demo.id !== DEMO_WORKSPACE_ID && demo.slug !== "demo") return;
+    const id = String(demo.id);
+    if (await this.demoHasDependents(id)) return;
+    await this.prisma.workspace.delete({ where: { id } });
+    this.log.log("Removed empty demo workspace");
+  }
+
+  private async demoHasDependents(workspaceId: string): Promise<boolean> {
+    const delegates = [
+      this.prisma.user,
+      this.prisma.agent,
+      this.prisma.listing,
+      this.prisma.conversation,
+      this.prisma.costEvent,
+      this.prisma.whatsAppConnection,
+      this.prisma.whatsAppTemplate,
+      this.prisma.authToken,
+    ];
+    for (const delegate of delegates) {
+      if ((await this.rowsForWorkspace(delegate, workspaceId)) > 0) return true;
+    }
+    return false;
+  }
+
+  private async rowsForWorkspace(delegate: unknown, workspaceId: string): Promise<number> {
+    if (!delegate || typeof delegate !== "object") return 0;
+    const api = delegate as {
+      count?: (args: { where: { workspaceId: string } }) => Promise<number>;
+      findMany?: (args: { where: { workspaceId: string } }) => Promise<unknown[]>;
+      findUnique?: (args: { where: { workspaceId: string } }) => Promise<unknown>;
+    };
+    if (typeof api.count === "function") return api.count({ where: { workspaceId } });
+    if (typeof api.findMany === "function") return (await api.findMany({ where: { workspaceId } })).length;
+    if (typeof api.findUnique === "function") return (await api.findUnique({ where: { workspaceId } })) ? 1 : 0;
+    return 0;
   }
 
   async ensureSeed() {
@@ -809,11 +856,21 @@ export class DeskService implements OnModuleInit {
       if (existing) return;
       const phone = event.recipient || message.phone;
       const billable = event.billable !== false;
+      let costWorkspace: string;
+      try {
+        costWorkspace = this.workspaceForWrite(rowWorkspace || workspaceId);
+      } catch (error) {
+        if (error instanceof UnauthorizedException) {
+          this.log.warn("Refusing a WhatsApp cost write with no workspace");
+          return;
+        }
+        throw error;
+      }
       await this.logCost(conversation.id, () =>
         this.prisma.costEvent.create({
           data: {
             conversationId: conversation.id,
-            workspaceId: rowWorkspace || workspaceId || DEMO_WORKSPACE_ID,
+            workspaceId: costWorkspace,
             kind: "whatsapp",
             category: (event.category ?? "service").toLowerCase(),
             billable: event.billable,
@@ -1070,27 +1127,61 @@ export class DeskService implements OnModuleInit {
     return this.getConversation(conversationId, workspace.id);
   }
 
+  /** SLA and token health for this tick. A second instance skips the tick when the lock is held. */
+  async runSchedulerTick(): Promise<void> {
+    if (typeof this.prisma.$transaction !== "function") {
+      await this.runSlaCheck();
+      await this.runTokenHealth();
+      return;
+    }
+    await this.prisma.$transaction(
+      async (tx) => {
+        if (!(await this.trySchedulerLock(tx))) return;
+        await this.runSlaCheck();
+        await this.runTokenHealth();
+      },
+      { maxWait: 2_000, timeout: 60_000 },
+    );
+  }
+
+  private async trySchedulerLock(tx: { $queryRawUnsafe?: (query: string) => Promise<unknown> }): Promise<boolean> {
+    if (typeof tx.$queryRawUnsafe !== "function") return true;
+    const rows = (await tx.$queryRawUnsafe(
+      `SELECT pg_try_advisory_xact_lock(${SCHEDULER_LOCK_KEY_1}, ${SCHEDULER_LOCK_KEY_2}) AS locked`,
+    )) as Array<{ locked?: boolean }>;
+    return Array.isArray(rows) && rows[0]?.locked === true;
+  }
+
   async runTokenHealth() {
-    const day = new Date().toISOString().slice(0, 10);
-    if (this.tokenHealthDay === day || typeof this.onboarding.refreshAllTokens !== "function") return { checked: false };
-    this.tokenHealthDay = day;
-    const alerts = await this.onboarding.refreshAllTokens();
+    if (typeof this.onboarding.refreshAllTokens !== "function") return { checked: false };
+    const alerts = await this.onboarding.refreshAllTokens({ oncePerDay: true });
     for (const alert of alerts) {
       if (!alert.managerPhone) continue;
       this.log.warn(`WhatsApp token ${alert.health} for workspace ${alert.workspaceId}`);
-      const settings = await this.getSettings(alert.workspaceId);
-      const id = await this.managerThread(settings, alert.managerPhone);
-      await this.deliver({
-        conversationId: id,
-        audience: "manager",
-        phone: alert.managerPhone,
-        outbound: { text: `${alert.brandName} WhatsApp token is ${alert.health}. Reconnect it from Settings.` },
-        channel: "whatsapp",
-        shadow: false,
-        workspaceId: alert.workspaceId,
-      });
+      try {
+        const settings = await this.getSettings(alert.workspaceId);
+        const id = await this.managerThread(settings, alert.managerPhone);
+        const sent = await this.deliver({
+          conversationId: id,
+          audience: "manager",
+          phone: alert.managerPhone,
+          outbound: { text: `${alert.brandName} WhatsApp token is ${alert.health}. Reconnect it from Settings.` },
+          channel: "whatsapp",
+          shadow: false,
+          workspaceId: alert.workspaceId,
+        });
+        if (!sent) await this.releaseTokenHealthClaim(alert.workspaceId);
+      } catch {
+        await this.releaseTokenHealthClaim(alert.workspaceId);
+        this.log.warn(`Token alert failed for workspace ${alert.workspaceId}`);
+      }
     }
     return { checked: true, alerts: alerts.length };
+  }
+
+  private async releaseTokenHealthClaim(workspaceId: string) {
+    if (!workspaceId || typeof this.onboarding.releaseTokenHealthClaim !== "function") return;
+    await this.onboarding.releaseTokenHealthClaim(workspaceId);
   }
 
   async runSlaCheck() {
@@ -1139,19 +1230,32 @@ export class DeskService implements OnModuleInit {
         waitedMinutes: waited,
         summary: buildSummary(state.qualification),
       });
-      await this.deliver({
-        conversationId: row.id,
-        audience: "manager",
-        phone: managerPhone,
-        outbound,
-        channel: row.channel as Channel,
-        shadow: false,
-        workspaceId: settings.id,
-      });
-      await this.prisma.conversation.update({
-        where: { id: row.id },
+      const claimed = await this.prisma.conversation.updateMany({
+        where: { id: row.id, slaAlertedAt: null },
         data: { slaAlertedAt: now },
       });
+      if (claimed.count !== 1) continue;
+      let sent = false;
+      try {
+        sent = await this.deliver({
+          conversationId: row.id,
+          audience: "manager",
+          phone: managerPhone,
+          outbound,
+          channel: row.channel as Channel,
+          shadow: false,
+          workspaceId: settings.id,
+        });
+      } catch {
+        this.log.warn(`SLA alert failed for conversation ${row.id}`);
+      }
+      if (!sent) {
+        await this.prisma.conversation.updateMany({
+          where: { id: row.id },
+          data: { slaAlertedAt: null },
+        });
+        continue;
+      }
       alerts += 1;
     }
     return { alerts };
@@ -1474,7 +1578,7 @@ export class DeskService implements OnModuleInit {
     shadow: boolean;
     compliance?: boolean;
     workspaceId: string;
-  }) {
+  }): Promise<boolean> {
     const draft = input.audience === "lead" && input.shadow && !input.compliance;
     let outbound = input.outbound;
     if (input.audience === "lead" && fabricatedLinkIssues(outbound.text).length > 0) {
@@ -1539,6 +1643,7 @@ export class DeskService implements OnModuleInit {
     } else if (!draft) {
       await this.logWhatsApp(input.conversationId, input.phone, input.workspaceId);
     }
+    const sent = status === "sent";
     const saved = await this.writeRow(input.conversationId, () =>
       this.prisma.message.create({
         data: {
@@ -1557,7 +1662,7 @@ export class DeskService implements OnModuleInit {
         },
       }),
     );
-    if (!saved) return;
+    if (!saved) return sent;
     if (!draft && status === "sent" && input.audience === "lead") {
       const conversation = await this.prisma.conversation.findUnique({ where: { id: input.conversationId } });
       if (conversation && !conversation.firstReplyAt) {
@@ -1569,6 +1674,7 @@ export class DeskService implements OnModuleInit {
         );
       }
     }
+    return sent;
   }
 
   private async conversationLanguage(conversationId: string): Promise<"en" | "ar"> {
@@ -1948,6 +2054,14 @@ export class DeskService implements OnModuleInit {
     return this.requiredWorkspace(workspaceId);
   }
 
+  /** Writes must not land on the demo workspace just because the caller omitted an id. */
+  private workspaceForWrite(workspaceId?: string | null): string {
+    const key = typeof workspaceId === "string" ? workspaceId.trim() : "";
+    if (key) return key;
+    if (productMode()) throw new UnauthorizedException("Workspace required");
+    return DEMO_WORKSPACE_ID;
+  }
+
   private requiredWorkspace(workspaceId?: string | null): string {
     const key = workspaceId?.trim() ?? "";
     if (!key) throw new UnauthorizedException("Workspace required");
@@ -1975,7 +2089,7 @@ export class DeskService implements OnModuleInit {
       this.prisma.costEvent.create({
         data: {
           conversationId,
-          workspaceId: workspaceId || DEMO_WORKSPACE_ID,
+          workspaceId: this.workspaceForWrite(workspaceId),
           kind: "whatsapp",
           category: "service",
           estimated: true,

@@ -149,6 +149,8 @@ model WhatsAppConnection {
   tokenCheckedAt      DateTime?
   tokenInvalid        Boolean   @default(false)
   tokenAlertedAt      DateTime?
+  /// UTC day (YYYY-MM-DD) a scheduler instance claimed the daily token check.
+  tokenHealthDay      String?
   systemUserTokenEnc  String?
   systemUserTokenLast4 String?
   connectedByName     String?
