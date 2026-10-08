@@ -292,6 +292,44 @@ describe("workspace isolation", () => {
     expect(agents.some((agent) => agent.phone === "+971501234567")).toBe(true);
   });
 
+  it("clears a delivery warning after a later successful send", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const conversation = await db.conversation.create({
+      data: { workspaceId: "demo", leadPhone: "+971501000111", status: "new", state: {}, channel: "whatsapp" },
+    });
+    const outbound = {
+      conversationId: conversation.id,
+      audience: "lead",
+      phone: "+971501000111",
+      direction: "out",
+      body: "Hello",
+      kind: "text",
+    };
+    await db.message.create({
+      data: { ...outbound, status: "failed", meta: { reason: "meta_1" }, createdAt: new Date("2026-10-08T01:00:00Z") },
+    });
+    await db.message.create({
+      data: { ...outbound, status: "sent", createdAt: new Date("2026-10-08T02:00:00Z") },
+    });
+    const cleared = await desk.listConversations("demo");
+    expect(cleared.find((row) => row.id === conversation.id)?.deliveryWarning).toBeNull();
+    await db.message.create({
+      data: {
+        ...outbound,
+        status: "not_sent",
+        meta: { reason: "window_closed_no_template" },
+        createdAt: new Date("2026-10-08T03:00:00Z"),
+      },
+    });
+    const warned = await desk.listConversations("demo");
+    expect(warned.find((row) => row.id === conversation.id)?.deliveryWarning).toEqual({
+      status: "not_sent",
+      reason: "window_closed_no_template",
+    });
+  });
+
   it("routes webhooks by phone number id and drops unknown ids", async () => {
     delete process.env.WHATSAPP_PHONE_NUMBER_ID;
     const db = tenantDb();

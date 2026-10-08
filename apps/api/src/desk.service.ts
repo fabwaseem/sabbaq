@@ -1965,15 +1965,23 @@ function requireE164(raw: string): string {
 }
 
 function deliveryWarning(
-  messages: Array<{ direction: string; status: string; meta?: unknown }>,
+  messages: Array<{ direction: string; status: string; meta?: unknown; createdAt?: Date | string }>,
 ): { status: string; reason: string } | null {
-  const bad = messages.find(
-    (message) => message.direction === "out" && (message.status === "not_sent" || message.status === "failed"),
+  const ordered = [...messages].sort(
+    (a, b) => new Date(a.createdAt ?? 0).getTime() - new Date(b.createdAt ?? 0).getTime(),
   );
-  if (!bad) return null;
-  const meta = bad.meta && typeof bad.meta === "object" ? (bad.meta as { reason?: unknown }) : null;
-  const reason = typeof meta?.reason === "string" ? meta.reason : "";
-  return { status: bad.status, reason };
+  let warning: { status: string; reason: string } | null = null;
+  for (const message of ordered) {
+    if (message.direction !== "out") continue;
+    if (message.status === "not_sent" || message.status === "failed" || message.status === "window_closed") {
+      const meta = message.meta && typeof message.meta === "object" ? (message.meta as { reason?: unknown }) : null;
+      const reason = typeof meta?.reason === "string" ? meta.reason : "";
+      warning = { status: message.status, reason };
+    } else if (message.status === "sent" || message.status === "delivered" || message.status === "read") {
+      warning = null;
+    }
+  }
+  return warning;
 }
 
 function sendFailureReason(error: unknown): string {
