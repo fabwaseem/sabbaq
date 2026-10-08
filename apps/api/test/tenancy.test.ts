@@ -1,5 +1,6 @@
 import { ForbiddenException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
+import { DEMO_AREAS } from "@awwal/core";
 import { DeskService } from "../src/desk.service";
 import { GeminiService } from "../src/gemini";
 import type { OnboardingService } from "../src/onboarding";
@@ -32,13 +33,14 @@ describe("workspace isolation", () => {
       slug: "north",
       brandName: "North Brand",
     });
+    await db.workspace.update({ where: { id: String(other.id) }, data: { areas: DEMO_AREAS } });
 
     const csv = [
-      "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description",
-      "SAME-1,Tower,JVC,Crest,sale,2,2,900,1500000,Furnished,A flat",
+      "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description,active",
+      "SAME-1,Tower,JVC,Crest,sale,2,2,900,1500000,Furnished,A flat,true",
     ].join("\n");
-    await desk.importCsv(csv, other.id);
-    await desk.importCsv(csv, "demo");
+    await desk.importListings(csv, { workspaceId: other.id, mode: "apply", strategy: "replace" });
+    await desk.importListings(csv, { workspaceId: "demo", mode: "apply", strategy: "replace" });
 
     const phone = "+971551110099";
     const demoLead = await desk.ingest({ phone, text: "Hi", channel: "whatsapp", workspaceId: "demo" });
@@ -110,6 +112,21 @@ describe("workspace isolation", () => {
     expect(user).toMatchObject({ workspaceId: "demo", superadmin: true, role: "owner", email: "owner@example.com" });
     expect(await desk.loginUser("owner@example.com", "nope")).toBeNull();
     expect(JSON.stringify(db.users)).not.toContain("unit-password");
+  });
+
+  it("previews an unknown community without writing listings", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const before = (await desk.listListings("demo")).map((row) => row.ref);
+    const csv = [
+      "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description,active",
+      "X-1,Flat,Nowhere,Tower,sale,1,1,500,100000,Furnished,x,true",
+    ].join("\n");
+    const preview = await desk.importListings(csv, { workspaceId: "demo", mode: "dry-run", strategy: "replace" });
+    expect(preview.valid).toBe(false);
+    expect(preview.errors[0]?.message).toBe("unknown community Nowhere — add it to areas or fix the row");
+    expect((await desk.listListings("demo")).map((row) => row.ref)).toEqual(before);
   });
 });
 
@@ -189,7 +206,7 @@ function tenantDb() {
     };
   }
 
-  return {
+  const api = {
     users,
     connections,
     settings: {
@@ -280,6 +297,20 @@ function tenantDb() {
         if (!row) throw new Error("missing listing");
         Object.assign(row, data);
         return row;
+      },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: { workspaceId?: string; ref?: string };
+        data: Record<string, unknown>;
+      }) => {
+        for (const row of listings) {
+          if (where.workspaceId && row.workspaceId !== where.workspaceId) continue;
+          if (where.ref && row.ref !== where.ref) continue;
+          Object.assign(row, data);
+        }
+        return { count: 0 };
       },
       deleteMany: async ({ where }: { where?: { workspaceId?: string } } = {}) => {
         for (let i = listings.length - 1; i >= 0; i -= 1) {
@@ -386,6 +417,7 @@ function tenantDb() {
         return { count: 0 };
       },
     },
+    $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(api),
     whatsAppConnection: {
       findUnique: async ({ where }: { where: { phoneNumberId?: string; workspaceId?: string } }) =>
         connections.find((row) =>
@@ -393,4 +425,5 @@ function tenantDb() {
         ) ?? null,
     },
   };
+  return api;
 }

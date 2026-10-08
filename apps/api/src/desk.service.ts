@@ -1,13 +1,14 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit, UnauthorizedException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import {
-  DEMO_AREAS,
   SEED_AGENTS,
   SEED_LISTINGS,
   SEED_MANAGER,
   applyPatch,
   buildSummary,
+  LISTING_TEMPLATE_CSV,
   deskMetrics,
+  planListingImport,
   emptyState,
   handleAgentAction,
   handleTurn,
@@ -350,18 +351,58 @@ export class DeskService implements OnModuleInit {
     return this.prisma.listing.findMany({ where: { workspaceId: workspace.id, active: true }, orderBy: { ref: "asc" } });
   }
 
-  async importCsv(csv: string, workspaceId?: string | null) {
-    const workspace = await this.getSettings(workspaceId);
-    const rows = parseCsv(csv, workspace.areas);
-    if (rows.length === 0) throw new Error("No listing rows found");
-    if (workspace.legacy) {
-      await this.prisma.listing.deleteMany();
-      await this.prisma.listing.createMany({ data: rows.map((row) => ({ ...row, workspaceId: workspace.id })) });
-    } else {
-      await this.prisma.listing.deleteMany({ where: { workspaceId: workspace.id } });
-      await this.prisma.listing.createMany({ data: rows.map((row) => ({ ...row, workspaceId: workspace.id })) });
+  listingTemplate() {
+    return LISTING_TEMPLATE_CSV;
+  }
+
+  async importListings(
+    csv: string,
+    options?: { workspaceId?: string | null; mode?: "dry-run" | "apply"; strategy?: "replace" | "upsert" },
+  ) {
+    const workspace = await this.getSettings(options?.workspaceId);
+    const strategy = options?.strategy === "upsert" ? "upsert" : "replace";
+    const existing = await this.prisma.listing.findMany(
+      workspace.legacy ? undefined : { where: { workspaceId: workspace.id } },
+    );
+    const plan = planListingImport(
+      csv,
+      workspace.areas,
+      existing.map((row) => ({ ref: row.ref, active: row.active })),
+      strategy,
+    );
+    const summary = {
+      valid: plan.valid,
+      errors: plan.errors,
+      toCreate: plan.toCreate,
+      toUpdate: plan.toUpdate,
+      toDeactivate: plan.toDeactivate,
+    };
+    if (options?.mode !== "apply") return summary;
+    if (!plan.valid) {
+      throw new BadRequestException("Fix the listing file before applying it");
     }
-    return { imported: rows.length };
+    const apply = async (tx: ListingWriter) => {
+      for (const ref of plan.toDeactivate) {
+        await tx.listing.updateMany({
+          where: workspace.legacy ? { ref } : { workspaceId: workspace.id, ref },
+          data: { active: false },
+        });
+      }
+      for (const row of plan.rows) {
+        const data = { ...row, workspaceId: workspace.id };
+        const current = workspace.legacy
+          ? await tx.listing.findUnique({ where: { ref: row.ref } as Prisma.ListingWhereUniqueInput })
+          : await tx.listing.findFirst({ where: { workspaceId: workspace.id, ref: row.ref } });
+        if (current) await tx.listing.update({ where: { id: current.id }, data });
+        else await tx.listing.create({ data });
+      }
+    };
+    if (typeof this.prisma.$transaction === "function") {
+      await this.prisma.$transaction((tx) => apply(tx as unknown as ListingWriter));
+    } else {
+      await apply(this.prisma as unknown as ListingWriter);
+    }
+    return { ...summary, imported: plan.rows.length };
   }
 
   async listConversations(workspaceId?: string | null) {
@@ -1517,52 +1558,12 @@ function asState(value: unknown): DeskState {
   return state;
 }
 
-function parseCsv(csv: string, areas: Array<{ name: string }> = DEMO_AREAS) {
-  const names = new Set(areas.map((area) => area.name));
-  const lines = csv
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  if (lines.length < 2) return [];
-  const header = splitCsvLine(lines[0]).map((cell) => cell.trim().toLowerCase());
-  const index = (name: string) => header.indexOf(name);
-  return lines.slice(1).map((line) => {
-    const cells = splitCsvLine(line);
-    const get = (name: string) => cells[index(name)]?.trim() ?? "";
-    const community = get("community");
-    return {
-      ref: get("ref"),
-      title: get("title") || "Apartment",
-      community: [...names].find((name) => name.toLowerCase() === community.toLowerCase()) ?? community,
-      building: get("building") || "Residence",
-      purpose: get("purpose") === "rent" ? "rent" : "sale",
-      bedrooms: Number(get("bedrooms") || 0),
-      bathrooms: Number(get("bathrooms") || 1),
-      sizeSqft: Number(get("sizesqft") || get("size") || 0),
-      priceAed: Number(get("priceaed") || get("price") || 0),
-      furnishing: get("furnishing") || "Unfurnished",
-      description: get("description") || "Imported fictional listing.",
-      active: true,
-    };
-  }).filter((row) => row.ref);
-}
-
-function splitCsvLine(line: string): string[] {
-  const cells: string[] = [];
-  let current = "";
-  let quoted = false;
-  for (const char of line) {
-    if (char === '"') {
-      quoted = !quoted;
-      continue;
-    }
-    if (char === "," && !quoted) {
-      cells.push(current);
-      current = "";
-      continue;
-    }
-    current += char;
-  }
-  cells.push(current);
-  return cells;
+interface ListingWriter {
+  listing: {
+    updateMany(args: { where: { ref?: string; workspaceId?: string }; data: { active: boolean } }): Promise<unknown>;
+    findUnique(args: { where: Prisma.ListingWhereUniqueInput }): Promise<{ id: string } | null>;
+    findFirst(args: { where: { workspaceId: string; ref: string } }): Promise<{ id: string } | null>;
+    update(args: { where: { id: string }; data: Record<string, unknown> }): Promise<unknown>;
+    create(args: { data: Record<string, unknown> }): Promise<unknown>;
+  };
 }

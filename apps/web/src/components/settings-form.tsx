@@ -11,6 +11,15 @@ import { btnDanger, btnPrimary, btnSecondary, inputClass, labelClass } from "./u
 
 const AREAS = ["JVC", "Dubai Marina", "Downtown", "Business Bay", "Dubai Hills"];
 
+interface ListingPreview {
+  csv?: string;
+  valid: boolean;
+  errors: Array<{ row: number; field: string; message: string }>;
+  toCreate: string[];
+  toUpdate: string[];
+  toDeactivate: string[];
+}
+
 interface ConnectionStatus {
   connected: boolean;
   displayNumber: string | null;
@@ -78,6 +87,7 @@ export function SettingsForm() {
   const listingsPoll = usePoll<Listing[]>("/api/desk/listings", 8000);
   const [form, setForm] = useState<Settings | null>(null);
   const [notice, setNotice] = useState("");
+  const [preview, setPreview] = useState<ListingPreview | null>(null);
 
   useEffect(() => {
     if (settingsPoll.data && !form) setForm(settingsPoll.data);
@@ -98,7 +108,15 @@ export function SettingsForm() {
   async function importFile(file: File | null) {
     if (!file) return;
     const csv = await file.text();
-    const result = await deskSend("/api/desk/listings/import", "POST", { csv });
+    const result = (await deskSend("/api/desk/listings/import?mode=dry-run&strategy=replace", "POST", { csv })) as ListingPreview;
+    setPreview({ ...result, csv });
+    setNotice(result.valid ? "Preview ready." : "Fix the rows below before applying.");
+  }
+
+  async function applyImport() {
+    if (!preview?.csv || !preview.valid) return;
+    const result = await deskSend("/api/desk/listings/import?mode=apply&strategy=replace", "POST", { csv: preview.csv });
+    setPreview(null);
     setNotice(`Imported ${result.imported} listings.`);
   }
 
@@ -167,7 +185,41 @@ export function SettingsForm() {
         <p className="text-sm text-text-muted">
           {listingsPoll.data?.length ?? 0} · ref, title, community, building, purpose, bedrooms, bathrooms, sizeSqft, priceAed, furnishing, description.
         </p>
-        <input className="mt-2 text-sm" type="file" accept=".csv,text/csv" onChange={(event) => void importFile(event.target.files?.[0] ?? null)} />
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <input className="text-sm" type="file" accept=".csv,text/csv" onChange={(event) => void importFile(event.target.files?.[0] ?? null)} />
+          <a className="text-sm underline" href="/api/desk/listings/template">
+            Download template
+          </a>
+        </div>
+        {preview ? (
+          <div className="mt-3 text-sm">
+            <p>
+              Create {preview.toCreate.length} · update {preview.toUpdate.length} · deactivate {preview.toDeactivate.length}
+            </p>
+            {preview.errors.length ? (
+              <ul className="mt-2 text-danger">
+                {preview.errors.map((error) => (
+                  <li key={`${error.row}-${error.field}`}>
+                    Row {error.row} · {error.field}: {error.message}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <table className="mt-2 w-full text-start">
+                <tbody>
+                  {preview.toCreate.concat(preview.toUpdate).map((ref) => (
+                    <tr key={ref} className="border-b border-border">
+                      <td className="py-1 font-mono">{ref}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <button type="button" className={cn(btnPrimary, "mt-3")} disabled={!preview.valid} onClick={() => void applyImport()}>
+              Apply
+            </button>
+          </div>
+        ) : null}
         <ul className="mt-3 max-h-48 overflow-auto text-sm">
           {(listingsPoll.data ?? []).map((listing) => (
             <li key={listing.id} className="border-b border-border py-1">

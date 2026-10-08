@@ -166,9 +166,25 @@ export class DeskController {
     return this.desk.listListings(workspaceId);
   }
 
+  @Get("listings/template")
+  listingTemplate(@Res() res: Response) {
+    res.setHeader("content-type", "text/csv; charset=utf-8");
+    res.setHeader("content-disposition", 'attachment; filename="listings-template.csv"');
+    res.send(this.desk.listingTemplate());
+  }
+
   @Post("listings/import")
-  importListings(@Body() body: { csv: string }, @Headers("x-workspace-id") workspaceId?: string) {
-    return this.desk.importCsv(body.csv ?? "", workspaceId);
+  importListings(
+    @Body() body: { csv: string },
+    @Query("mode") mode: string,
+    @Query("strategy") strategy: string,
+    @Headers("x-workspace-id") workspaceId?: string,
+  ) {
+    return this.desk.importListings(body.csv ?? "", {
+      workspaceId,
+      mode: mode === "apply" ? "apply" : "dry-run",
+      strategy: strategy === "upsert" ? "upsert" : "replace",
+    });
   }
 
   @Get("conversations")
