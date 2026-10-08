@@ -934,6 +934,10 @@ describe("lead export", () => {
       expect(calls[0]?.headers["x-awwal-signature"]).toBe(`sha256=${signature}`);
       expect(calls[0]?.url).toContain(`sig=${signature}`);
       expect(calls[0]?.body).toContain("/leads/");
+      const payload = JSON.parse(calls[0]?.body ?? "{}") as { eventId?: string; sentAt?: string; phone?: string };
+      expect(payload.eventId).toMatch(/^[0-9a-f-]{36}$/i);
+      expect(payload.sentAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      expect(payload.phone).toBe("+971501009001");
       const workspace = await db.workspace.findUnique({ where: { id: "demo" } });
       expect(workspace?.leadExportStatus).toBe("delivered");
       const settings = await desk.getSettings("demo");
@@ -959,6 +963,37 @@ describe("lead export", () => {
       globalThis.fetch = original;
     }
     } finally {
+      setHostLookupForTests(null);
+    }
+  });
+
+  it("posts the lead after the reply lock is released", async () => {
+    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    process.env.DATA_ENCRYPTION_KEY = "unit-test-key";
+    const { setHostLookupForTests } = await import("../src/safe-url");
+    setHostLookupForTests(async () => ["203.0.113.10"]);
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    await desk.updateSettings({ leadExportUrl: "https://example.test/hook" }, "demo");
+    let duringExport = "held";
+    const original = globalThis.fetch;
+    globalThis.fetch = (async () => {
+      const raced = await Promise.race([
+        desk
+          .ingest({ phone: "+971501009021", text: "thanks", channel: "whatsapp", workspaceId: "demo" })
+          .then(() => "free"),
+        new Promise<string>((resolve) => setTimeout(() => resolve("held"), 50)),
+      ]);
+      duringExport = raced;
+      return new Response("ok", { status: 200 });
+    }) as typeof fetch;
+    try {
+      const lead = await desk.ingest({ phone: "+971501009021", text: "AGENT", channel: "whatsapp", workspaceId: "demo" });
+      expect(lead?.id).toBeTruthy();
+      expect(duringExport).toBe("free");
+    } finally {
+      globalThis.fetch = original;
       setHostLookupForTests(null);
     }
   });

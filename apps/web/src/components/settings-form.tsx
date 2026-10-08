@@ -412,6 +412,7 @@ export function SettingsForm() {
           {t.managerPhone}
           <input className={cn(inputClass, "mt-1 font-mono")} dir="ltr" value={form.managerPhone} onChange={(event) => setForm({ ...form, managerPhone: event.target.value })} />
         </label>
+        <p className="text-sm text-text-muted">The lead's phone number and name are sent to this URL.</p>
         <label className={labelClass}>
           Lead export URL
           <input

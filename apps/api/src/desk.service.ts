@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit, UnauthorizedException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import {
@@ -889,10 +890,13 @@ export class DeskService implements OnModuleInit {
     };
   }
 
-  ingest(input: Inbound) {
+  async ingest(input: Inbound) {
     const phone = normalizePhone(input.phone);
     const lock = `${input.workspaceId || DEMO_WORKSPACE_ID}:${phone}`;
-    return this.withLock(lock, () => this.ingestLocked({ ...input, phone }));
+    const pending: { job: LeadExportJob | null } = { job: null };
+    const conversation = await this.withLock(lock, () => this.ingestLocked({ ...input, phone }, pending));
+    if (pending.job) await this.maybeExportLead(pending.job);
+    return conversation;
   }
 
   async approve(conversationId: string, messageId: string, body?: string, workspaceId?: string | null) {
@@ -951,7 +955,8 @@ export class DeskService implements OnModuleInit {
 
   async agentAction(conversationId: string, action: "ack" | "confirm" | "decline", workspaceId?: string | null) {
     const workspace = await this.getSettings(workspaceId);
-    return this.withLock(`conv:${conversationId}`, async () => {
+    const pending: { job: LeadExportJob | null } = { job: null };
+    const result = await this.withLock(`conv:${conversationId}`, async () => {
       const conversation = await this.prisma.conversation.findUnique({
         where: { id: conversationId },
         include: { assignedAgent: true },
@@ -1002,7 +1007,7 @@ export class DeskService implements OnModuleInit {
           workspaceId: settings.id,
         });
       }
-      await this.maybeExportLead({
+      pending.job = {
         settings,
         conversationId: conversation.id,
         phone: conversation.leadPhone,
@@ -1010,9 +1015,11 @@ export class DeskService implements OnModuleInit {
         createdAt: conversation.createdAt,
         before: exportBefore,
         after: result.state,
-      });
+      };
       return this.getConversation(conversationId, workspace.id);
     });
+    if (pending.job) await this.maybeExportLead(pending.job);
+    return result;
   }
 
   async agentReply(conversationId: string, body: string, workspaceId?: string | null) {
@@ -1134,7 +1141,7 @@ export class DeskService implements OnModuleInit {
     return { alerts };
   }
 
-  private async ingestLocked(input: Inbound) {
+  private async ingestLocked(input: Inbound, pending: { job: LeadExportJob | null } = { job: null }) {
     const settings = await this.getSettings(input.workspaceId);
     if (input.channel === "simulator") assertSimulator(settings);
     const listings = (await this.listListings(settings.legacy ? undefined : settings.id)) as Listing[];
@@ -1410,7 +1417,7 @@ export class DeskService implements OnModuleInit {
       leadName: input.profileName ?? conversation.leadName,
     });
     if (!persisted) return null;
-    await this.maybeExportLead({
+    pending.job = {
       settings,
       conversationId: conversation.id,
       phone: input.phone,
@@ -1418,7 +1425,7 @@ export class DeskService implements OnModuleInit {
       createdAt: conversation.createdAt,
       before: exportBefore,
       after: turned.result.state,
-    });
+    };
     return this.conversationOrNull(conversation.id, settings.id);
   }
 
@@ -2013,6 +2020,8 @@ export class DeskService implements OnModuleInit {
       const viewing = input.after.viewing;
       const payload: LeadExportPayload = {
         event,
+        eventId: randomUUID(),
+        sentAt: new Date().toISOString(),
         phone: input.phone,
         name: input.name,
         language: input.after.language,
@@ -2232,6 +2241,16 @@ function parseMetricChannel(value: string | undefined, fallback: MetricsChannel)
   if (!value) return fallback;
   if (value === "whatsapp" || value === "simulator" || value === "all") return value;
   throw new BadRequestException("channel must be whatsapp, simulator, or all");
+}
+
+interface LeadExportJob {
+  settings: ResolvedWorkspace;
+  conversationId: string;
+  phone: string;
+  name: string | null;
+  createdAt: Date | null | undefined;
+  before: { status: string; viewingConfirmed: boolean };
+  after: DeskState;
 }
 
 function optionalText(value: unknown): string | null | undefined {

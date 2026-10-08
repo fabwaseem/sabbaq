@@ -17,6 +17,8 @@ describe("lead export delivery", () => {
     const calls: Array<{ url: string; headers: Record<string, string>; body: string }> = [];
     const body = leadExportBody({
       event: "qualified",
+      eventId: "11111111-1111-1111-1111-111111111111",
+      sentAt: "2026-10-08T00:00:00.000Z",
       phone: "+971500000001",
       name: "Lina",
       language: "en",

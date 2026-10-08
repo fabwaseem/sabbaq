@@ -16,6 +16,8 @@ export function leadExportEvent(before: LeadExportSnapshot, after: LeadExportSna
 
 export interface LeadExportPayload {
   event: LeadExportEvent;
+  eventId: string;
+  sentAt: string;
   phone: string;
   name: string | null;
   language: string;

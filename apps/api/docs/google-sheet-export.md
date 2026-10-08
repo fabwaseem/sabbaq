@@ -6,7 +6,9 @@ The desk can POST a JSON lead to an https URL when the lead is qualified or hand
 
 Each POST is a JSON body:
 
-`event`, `phone`, `name`, `language`, `intent`, `area`, `bedrooms`, `budgetMinAed`, `budgetMaxAed`, `timeline`, `financing`, `purpose`, `agent`, `status`, `viewingTime`, `listingRefs`, `conversationLink`, `createdAt`, `updatedAt`.
+`event`, `eventId`, `sentAt`, `phone`, `name`, `language`, `intent`, `area`, `bedrooms`, `budgetMinAed`, `budgetMaxAed`, `timeline`, `financing`, `purpose`, `agent`, `status`, `viewingTime`, `listingRefs`, `conversationLink`, `createdAt`, `updatedAt`.
+
+`eventId` is a unique id for this delivery. `sentAt` is the UTC time the desk signed the body. Both are inside the signed JSON. The phone number and the lead's name are included.
 
 `event` is `qualified` or `viewing_confirmed`.
 
@@ -54,6 +56,8 @@ function doPost(e) {
   if (sheet.getLastRow() === 0) {
     sheet.appendRow([
       "event",
+      "eventId",
+      "sentAt",
       "phone",
       "name",
       "language",
@@ -77,6 +81,8 @@ function doPost(e) {
   var refs = Array.isArray(data.listingRefs) ? data.listingRefs.join(";") : "";
   sheet.appendRow([
     data.event,
+    data.eventId,
+    data.sentAt,
     data.phone,
     data.name,
     data.language,
