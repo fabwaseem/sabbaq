@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { leadExportBody, postLeadExport, signLeadExport } from "../src/lead-export";
 import { fetchListingCsv } from "../src/listing-csv-url";
-import type { HostLookup } from "../src/safe-url";
+import { isBlockedAddress, type HostLookup } from "../src/safe-url";
 
 const publicLookup: HostLookup = async () => ["203.0.113.10"];
 
@@ -257,5 +257,46 @@ describe("listing CSV URL", () => {
       ),
     ).rejects.toThrow("Listing CSV URL is not allowed");
     expect(followed).toBe(1);
+  });
+});
+
+describe("blocked relay and benchmark addresses", () => {
+  it.each([
+    "64:ff9b::1",
+    "64:ff9b::ffff:ffff",
+    "64:ff9b::192.0.2.1",
+    "2002::1",
+    "2002:abcd::1",
+    "198.18.0.1",
+    "198.19.255.1",
+    "::ffff:198.18.0.1",
+    "::ffff:c612:1",
+  ])("blocks %s", (address) => {
+    expect(isBlockedAddress(address)).toBe(true);
+  });
+
+  it.each(["203.0.113.10", "198.17.0.1", "198.20.0.1", "2001:4860:4860::8888", "64:ff9b:1::1"])(
+    "allows %s",
+    (address) => {
+      expect(isBlockedAddress(address)).toBe(false);
+    },
+  );
+
+  it("rejects an export whose hostname resolves into those ranges", async () => {
+    let called = false;
+    for (const address of ["64:ff9b::1", "2002:abcd::1", "198.18.1.1"]) {
+      const result = await postLeadExport({
+        url: "https://example.test/hook",
+        secret: null,
+        body: "{}",
+        lookup: async () => [address],
+        fetchImpl: (async () => {
+          called = true;
+          return new Response("no");
+        }) as typeof fetch,
+      });
+      expect(result.error).toBe("blocked");
+    }
+    expect(called).toBe(false);
   });
 });

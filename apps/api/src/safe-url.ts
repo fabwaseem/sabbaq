@@ -28,7 +28,7 @@ export function isIpLiteral(hostname: string): boolean {
   return isIP(hostname) !== 0 || /^\d+$/.test(hostname);
 }
 
-/** Private, loopback, link-local, CGNAT, and IPv4-mapped forms of those ranges. */
+/** Private, loopback, link-local, CGNAT, benchmark, NAT64, 6to4, and IPv4-mapped forms of those ranges. */
 export function isBlockedAddress(address: string): boolean {
   const mapped = ipv4Parts(address);
   if (mapped) return blockedV4(mapped);
@@ -124,6 +124,7 @@ function blockedV4(parts: number[]): boolean {
   if (a === 169 && b === 254) return true;
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
   return false;
 }
 
@@ -135,6 +136,12 @@ function blockedV6(address: string): boolean {
   const first = groups[0] ?? 0;
   if ((first & 0xfe00) === 0xfc00) return true;
   if ((first & 0xffc0) === 0xfe80) return true;
+  if (first === 0x2002) return true;
+  const nat64 =
+    groups[0] === 0x64 &&
+    groups[1] === 0xff9b &&
+    groups.slice(2, 6).every((part) => part === 0);
+  if (nat64) return true;
   return false;
 }
 
