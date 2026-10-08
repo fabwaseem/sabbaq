@@ -1354,6 +1354,7 @@ export class DeskService implements OnModuleInit {
       if (!optedIn) return null;
     }
 
+    const compliance = turned.result.events.includes("opt_out") || turned.result.events.includes("opt_in");
     for (let i = 0; i < turned.result.lead.length; i += 1) {
       const outbound = turned.result.lead[i];
       if (await this.dropped(conversation.id)) return null;
@@ -1363,7 +1364,8 @@ export class DeskService implements OnModuleInit {
         phone: input.phone,
         outbound: { ...outbound, text: allowLlm ? (polished[i]?.text ?? outbound.text) : outbound.text },
         channel: input.channel,
-        shadow: settings.shadowMode,
+        shadow: compliance ? false : settings.shadowMode,
+        compliance,
         workspaceId: settings.id,
       });
     }
@@ -1454,9 +1456,10 @@ export class DeskService implements OnModuleInit {
     outbound: Outbound;
     channel: Channel;
     shadow: boolean;
+    compliance?: boolean;
     workspaceId: string;
   }) {
-    const draft = input.audience === "lead" && input.shadow;
+    const draft = input.audience === "lead" && input.shadow && !input.compliance;
     let outbound = input.outbound;
     if (input.audience === "lead" && fabricatedLinkIssues(outbound.text).length > 0) {
       outbound = {
@@ -1467,7 +1470,8 @@ export class DeskService implements OnModuleInit {
     let waMessageId: string | null = null;
     let status = draft ? "draft" : "sent";
     let meta: Prisma.InputJsonValue | undefined;
-    const optedOut = input.audience === "lead" && (await this.leadOptedOut(input.conversationId));
+    const optedOut =
+      input.audience === "lead" && !input.compliance && (await this.leadOptedOut(input.conversationId));
     if (optedOut) {
       status = "not_sent";
       meta = { reason: "opted_out" };

@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_COMPLAINT_KEYWORDS, DEMO_AREAS, emptyState } from "@awwal/core";
+import { DEFAULT_COMPLAINT_KEYWORDS, DEFAULT_OPT_IN_EN, DEFAULT_OPT_OUT_EN, DEMO_AREAS, emptyState } from "@awwal/core";
 import { CryptoService } from "../src/crypto.service";
 import { DeskController } from "../src/desk.controller";
 import { DeskService } from "../src/desk.service";
@@ -779,6 +779,61 @@ describe("opt-out sends", () => {
     const resumed = (started?.messages ?? []).filter((message) => message.direction === "out").at(-1);
     expect(resumed?.body).toBe("You are opted back in. We can message you again.");
     expect(resumed?.meta).toEqual({ reason: "no_whatsapp_connection" });
+  });
+
+  it("sends STOP and START confirmations directly while shadow mode drafts everything else", async () => {
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    const db = tenantDb();
+    const sent: string[] = [];
+    const whatsapp = new WhatsAppService();
+    whatsapp.sendOutbound = async (_ctx, _phone, outbound) => {
+      sent.push(outbound.text);
+      return "wa-out";
+    };
+    const onboarding = {
+      context: async () => ({ brokerageId: "north", phoneNumberId: "pn-north", accessToken: "token", label: "North" }),
+      approvedTemplate: async () => false,
+      markTokenInvalid: async () => undefined,
+    } as unknown as OnboardingService;
+    const desk = new DeskService(db as unknown as PrismaService, whatsapp, new GeminiService(), onboarding);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    expect((await desk.getSettings(String(other.id))).shadowMode).toBe(true);
+    db.message.findFirst = async () => ({ createdAt: new Date() });
+    const phone = "+971501006020";
+    const workspaceId = String(other.id);
+    const leadOut = (conversation: { messages?: Array<Record<string, unknown>> } | null) =>
+      (conversation?.messages ?? []).filter((message) => message.audience === "lead" && message.direction === "out");
+
+    const hello = await desk.ingest({ phone, text: "Hi", channel: "whatsapp", workspaceId });
+    expect(leadOut(hello).map((message) => message.status)).toEqual(["draft"]);
+    expect(sent).toEqual([]);
+
+    const stopped = await desk.ingest({ phone, text: "STOP", channel: "whatsapp", workspaceId });
+    const stopOut = leadOut(stopped);
+    expect(stopped?.state.optedOut).toBe(true);
+    expect(stopOut.at(-1)?.body).toBe(DEFAULT_OPT_OUT_EN);
+    expect(stopOut.at(-1)?.status).toBe("sent");
+    expect((stopOut.at(-1)?.meta as { reason?: string } | undefined)?.reason).not.toBe("opted_out");
+    expect(sent).toEqual([DEFAULT_OPT_OUT_EN]);
+
+    const quiet = await desk.ingest({ phone, text: "Are you there?", channel: "whatsapp", workspaceId });
+    expect(quiet?.state.optedOut).toBe(true);
+    expect(leadOut(quiet)).toHaveLength(stopOut.length);
+    expect(sent).toEqual([DEFAULT_OPT_OUT_EN]);
+
+    const started = await desk.ingest({ phone, text: "START", channel: "whatsapp", workspaceId });
+    const startOut = leadOut(started);
+    expect(started?.state.optedOut).toBe(false);
+    expect(startOut.at(-1)?.body).toBe(DEFAULT_OPT_IN_EN);
+    expect(startOut.at(-1)?.status).toBe("sent");
+    expect((startOut.at(-1)?.meta as { reason?: string } | undefined)?.reason).not.toBe("opted_out");
+    expect(sent).toEqual([DEFAULT_OPT_OUT_EN, DEFAULT_OPT_IN_EN]);
+
+    const later = await desk.ingest({ phone, text: "I want a villa", channel: "whatsapp", workspaceId });
+    expect(leadOut(later).at(-1)?.status).toBe("draft");
+    expect(sent).toEqual([DEFAULT_OPT_OUT_EN, DEFAULT_OPT_IN_EN]);
   });
 });
 
