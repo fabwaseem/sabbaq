@@ -24,6 +24,7 @@ export async function brokerageName(): Promise<string> {
 
 /** Page title leads with the brokerage. Fallback is the product name. */
 export async function brokerageTitle(section = "Leads"): Promise<string> {
+  if (productMode()) return "Sabbaq";
   const name = await loadBrokerageName();
   return name ? `${name} · ${section}` : "Sabbaq";
 }

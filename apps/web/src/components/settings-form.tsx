@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, Listing, Settings } from "@/lib/types";
-import { DEFAULT_QUESTION_STEPS, type FaqEntry, type QuestionStep, type ReportRecipient } from "@awwal/core";
+import { DEFAULT_QUESTION_STEPS, canPerform, type FaqEntry, type QuestionStep, type ReportRecipient } from "@awwal/core";
 import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useEmbeddedSignup, type EmbeddedSignupConfig } from "@/lib/use-embedded-signup";
@@ -34,7 +34,7 @@ interface ConnectionStatus {
   source: string | null;
 }
 
-function WhatsAppConnect({ onNotice }: { onNotice: (text: string) => void }) {
+function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: string) => void; allowConnect?: boolean }) {
   const { locale } = usePrefs();
   const t = copy(locale);
   const configPoll = usePoll<EmbeddedSignupConfig>("/api/desk/whatsapp/signup", 15000);
@@ -78,6 +78,7 @@ function WhatsAppConnect({ onNotice }: { onNotice: (text: string) => void }) {
             : `This token expires ${connection?.tokenExpiresAt ? new Date(connection.tokenExpiresAt).toLocaleDateString("en-GB") : "soon"}. Re-authorise before it lapses.`}
         </p>
       ) : null}
+      {allowConnect ? (
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={!configPoll.data?.available || !sdkReady || launching} onClick={() => void connect("coexistence")} className={cn(btnPrimary, "self-start")}>
           {launching ? t.openingMeta : connection?.connected ? t.reconnect : t.connect}
@@ -86,7 +87,8 @@ function WhatsAppConnect({ onNotice }: { onNotice: (text: string) => void }) {
           Connect a new number
         </button>
       </div>
-      {connection?.connected ? (
+      ) : null}
+      {allowConnect && connection?.connected ? (
         <form
           className="flex flex-wrap items-center gap-2"
           onSubmit={(event) => {
@@ -110,7 +112,7 @@ function WhatsAppConnect({ onNotice }: { onNotice: (text: string) => void }) {
           </button>
         </form>
       ) : null}
-      {connection?.connected ? (
+      {allowConnect && connection?.connected ? (
         <div className="flex flex-wrap gap-2">
           <button type="button" className={btnSecondary} onClick={() => void deskSend("/api/desk/whatsapp/templates/sync", "POST").then(() => onNotice("Template statuses synced."))}>
             Sync template statuses
@@ -127,6 +129,8 @@ function WhatsAppConnect({ onNotice }: { onNotice: (text: string) => void }) {
 export function SettingsForm() {
   const { locale } = usePrefs();
   const product = useProductMode();
+  const access = usePoll<{ superadmin?: boolean; role?: string }>(product ? "/api/desk/session" : null, 30000);
+  const allowConnect = !product || (access.data ? canPerform(access.data, "whatsapp") : false);
   const t = copy(locale);
   const settingsPoll = usePoll<Settings>("/api/desk/settings", 5000);
   const agentsPoll = usePoll<Agent[]>("/api/desk/agents", 5000);
@@ -512,7 +516,7 @@ export function SettingsForm() {
           )}
         </div>
         {notice ? <p className="text-sm text-success">{notice}</p> : null}
-        <WhatsAppConnect onNotice={setNotice} />
+        <WhatsAppConnect onNotice={setNotice} allowConnect={allowConnect} />
       </section>
       <section id="agents" className="rounded-lg border border-border bg-surface p-5">
         <h2 className="text-2xl font-semibold">{t.agentsTitle}</h2>

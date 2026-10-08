@@ -273,32 +273,6 @@ export function assertDemoReset(workspace: ResolvedWorkspace) {
   throw new ForbiddenException("Reset is only available for the demo workspace");
 }
 
-/** Blank home row so a product superadmin can sign in. Not the demo brokerage. */
-export function blankProductWorkspaceCreate() {
-  return {
-    slug: "home",
-    name: "Home",
-    brandName: "Home",
-    languages: ["en", "ar"],
-    timezone: "Asia/Dubai",
-    businessHours: DEMO_BUSINESS_HOURS,
-    slotRules: { ...DEMO_SLOT_RULES, fixedDemoSlots: false },
-    managerName: "",
-    managerPhone: "",
-    areas: [] as WorkspaceArea[],
-    shadowMode: true,
-    fixedDemoSlots: false,
-    simulatorEnabled: false,
-    webhookOverride: false,
-    beforeMedianMinutes: 0,
-    beforeUnansweredPct: 0,
-    beforeSlowPct: 0,
-    beforeLeadsPerMonth: 0,
-    beforeCostPerLeadAed: 0,
-    agentHint: true,
-  };
-}
-
 export function withoutDemoLeakNumbers<T extends Record<string, unknown>>(data: T) {
   return {
     ...data,

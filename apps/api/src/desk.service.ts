@@ -59,6 +59,9 @@ import {
   type StateSyncEvent,
 } from "@awwal/core";
 import { compare, hash } from "bcryptjs";
+
+/** Real bcrypt hash so a missing account still spends a compare. Not a login. */
+const DUMMY_PASSWORD_HASH = "$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi";
 import { allowedAmounts, clipGeminiTimeout, type LlmUsage } from "./gemini";
 import { loadConfig } from "./config";
 import {
@@ -66,7 +69,6 @@ import {
   assertDemoReset,
   assertSimulator,
   assertWorkspaceMatch,
-  blankProductWorkspaceCreate,
   demoWorkspaceCreate,
   fromSettings,
   fromWorkspace,
@@ -1898,14 +1900,19 @@ export class DeskService implements OnModuleInit {
   async loginUser(email: string, password: string) {
     if (!this.prisma.user?.findUnique) return null;
     const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
-    if (!user) return null;
-    const ok = await compare(password, user.passwordHash);
-    if (!ok) return null;
+    let ok = false;
+    try {
+      ok = await compare(password, user?.passwordHash || DUMMY_PASSWORD_HASH);
+    } catch {
+      ok = false;
+    }
+    if (!user || !ok) return null;
     return {
-      workspaceId: user.workspaceId,
+      workspaceId: user.workspaceId ?? "",
       role: user.role,
       email: user.email,
       superadmin: user.superadmin,
+      sessionVersion: user.sessionVersion ?? 0,
     };
   }
 
@@ -1923,14 +1930,14 @@ export class DeskService implements OnModuleInit {
     }
     if (typeof this.prisma.user.create !== "function") return;
     const passwordHash = await hash(config.superadminPassword, 10);
-    const workspaceId = productMode() ? await this.blankProductWorkspaceId() : DEMO_WORKSPACE_ID;
     await this.prisma.user.create({
       data: {
         email,
         passwordHash,
         role: "owner",
         superadmin: true,
-        workspaceId,
+        sessionVersion: 0,
+        workspaceId: productMode() ? null : DEMO_WORKSPACE_ID,
       },
     });
   }
@@ -1955,16 +1962,6 @@ export class DeskService implements OnModuleInit {
       (await this.prisma.workspace.findUnique({ where: { slug: key } }));
     if (!row) throw new NotFoundException("Workspace not found");
     return fromWorkspace(row);
-  }
-
-  private async blankProductWorkspaceId(): Promise<string> {
-    const rows = await this.prisma.workspace.findMany({ orderBy: { createdAt: "asc" } });
-    const home = rows.find((row) => row.slug === "home");
-    if (home) return home.id;
-    const created = await this.prisma.workspace.create({
-      data: blankProductWorkspaceCreate() as unknown as Prisma.WorkspaceUncheckedCreateInput,
-    });
-    return created.id;
   }
 
   private async seen(waMessageId: string): Promise<boolean> {

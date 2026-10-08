@@ -31,7 +31,8 @@ export function LoginForm({ brokerageName }: { brokerageName: string }) {
     });
     setBusy(false);
     if (!response.ok) {
-      setError(t.badPassword);
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      setError(payload.error || t.badPassword);
       return;
     }
     router.push(productMode ? "/" : "/simulator");
@@ -96,6 +97,13 @@ export function LoginForm({ brokerageName }: { brokerageName: string }) {
           <button type="submit" className={cn(btnPrimary, "mt-5 h-11 w-full whitespace-nowrap")} disabled={busy}>
             {busy ? t.sending : t.openDesk}
           </button>
+          {productMode ? (
+            <p className="mt-4 text-center text-sm">
+              <a href="/forgot" className="text-text-muted hover:text-text">
+                Forgot password?
+              </a>
+            </p>
+          ) : null}
         </div>
         <img src="/brand/sadu-band_light.svg" alt="" className="sb-theme-light h-3 w-full object-cover sb-no-flip" />
         <img src="/brand/sadu-band_dark.svg" alt="" className="sb-theme-dark h-3 w-full object-cover sb-no-flip" />

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -6,6 +7,8 @@ import {
   Get,
   Headers,
   Logger,
+  NotFoundException,
+  Optional,
   Param,
   Patch,
   Post,
@@ -18,17 +21,25 @@ import {
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { parseCloudWebhook, productMode } from "@awwal/core";
+import { AuthService } from "./auth.service";
 import { DeskService } from "./desk.service";
+import { clientIp, LoginRateLimiter } from "./login-limit";
 import { WhatsAppService } from "./whatsapp";
 
 @Controller()
 export class DeskController {
   private readonly log = new Logger(DeskController.name);
 
+  private readonly loginLimits: LoginRateLimiter;
+
   constructor(
     private readonly desk: DeskService,
     private readonly whatsapp: WhatsAppService,
-  ) {}
+    @Optional() private readonly auth?: AuthService,
+    @Optional() limits?: LoginRateLimiter,
+  ) {
+    this.loginLimits = limits ?? new LoginRateLimiter();
+  }
 
   @Get("health")
   health() {
@@ -359,16 +370,92 @@ export class DeskController {
   }
 
   @Get("session")
-  session(@Headers("x-workspace-id") workspaceId?: string, @Headers("x-superadmin") superadmin?: string) {
-    if (productMode() && !workspaceId?.trim()) throw new UnauthorizedException("Workspace required");
-    return { workspaceId: workspaceId || "demo", superadmin: superadmin === "1" };
+  session(
+    @Headers("x-workspace-id") workspaceId?: string,
+    @Headers("x-superadmin") superadmin?: string,
+    @Headers("x-desk-role") role?: string,
+    @Headers("x-desk-email") email?: string,
+  ) {
+    const admin = superadmin === "1";
+    if (productMode() && !workspaceId?.trim()) {
+      if (!admin) throw new UnauthorizedException("Workspace required");
+      return sessionBody("", true, role, email);
+    }
+    return sessionBody(workspaceId || "demo", admin, role, email);
   }
 
   @Post("auth/login")
-  async login(@Body() body: { email?: string; password?: string }) {
-    const user = await this.desk.loginUser(body.email ?? "", body.password ?? "");
-    if (!user) throw new UnauthorizedException("Wrong password");
+  async login(
+    @Body() body: { email?: string; password?: string },
+    @Headers("x-forwarded-for") forwarded?: string,
+    @Req() req?: Request,
+  ) {
+    const email = (body.email ?? "").trim().toLowerCase();
+    const ip = clientIp(forwarded, req?.ip);
+    this.loginLimits.assertWithin(ip, email);
+    const user = await this.desk.loginUser(email, body.password ?? "");
+    if (!user) {
+      this.loginLimits.record(ip, email);
+      throw new UnauthorizedException("Wrong password");
+    }
     return user;
+  }
+
+  @Post("auth/forgot")
+  forgot(@Body() body: { email?: string }) {
+    this.assertProduct();
+    return this.authService().requestReset(body.email ?? "");
+  }
+
+  @Post("auth/reset")
+  resetPassword(@Body() body: { token?: string; password?: string }) {
+    this.assertProduct();
+    return this.authService().resetPassword({ token: body.token ?? "", password: body.password ?? "" });
+  }
+
+  @Post("auth/accept")
+  acceptInvite(@Body() body: { token?: string; password?: string }) {
+    this.assertProduct();
+    return this.authService().acceptInvite({ token: body.token ?? "", password: body.password ?? "" });
+  }
+
+  @Post("auth/revoke")
+  revoke(@Headers("x-desk-email") email?: string) {
+    this.assertProduct();
+    if (!email?.trim()) throw new UnauthorizedException("Sign in required");
+    return this.authService().revoke(email);
+  }
+
+  @Get("users")
+  users(@Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.authService().listUsers(requiredWorkspace(workspaceId));
+  }
+
+  @Post("users/invite")
+  inviteManager(@Headers("x-workspace-id") workspaceId: string | undefined, @Body() body: { email?: string }) {
+    this.assertProduct();
+    return this.authService().invite({ email: body.email ?? "", role: "manager", workspaceId: requiredWorkspace(workspaceId) });
+  }
+
+  @Post("users/:id/reset")
+  resetLink(@Headers("x-workspace-id") workspaceId: string | undefined, @Param("id") id: string) {
+    this.assertProduct();
+    return this.authService().resetLinkForUser({ userId: id, workspaceId: requiredWorkspace(workspaceId) });
+  }
+
+  @Delete("users/:id")
+  removeUser(
+    @Headers("x-workspace-id") workspaceId: string | undefined,
+    @Headers("x-desk-email") email: string | undefined,
+    @Param("id") id: string,
+  ) {
+    this.assertProduct();
+    return this.authService().removeUser({
+      userId: id,
+      workspaceId: requiredWorkspace(workspaceId),
+      actorEmail: email ?? "",
+    });
   }
 
   @Get("admin/workspaces")
@@ -391,12 +478,31 @@ export class DeskController {
   }
 
   @Post("admin/workspaces")
-  createWorkspace(
+  async createWorkspace(
     @Headers("x-superadmin") superadmin: string | undefined,
-    @Body() body: { name: string; slug: string; brandName: string },
+    @Body() body: { name: string; slug: string; brandName: string; ownerEmail?: string },
   ) {
     this.assertSuperadmin(superadmin);
-    return this.desk.createWorkspace(body);
+    const ownerEmail = body.ownerEmail?.trim().toLowerCase() ?? "";
+    if (productMode() && ownerEmail && !ownerEmail.includes("@")) throw new BadRequestException("Enter an email address");
+    const workspace = await this.desk.createWorkspace(body);
+    if (!productMode() || !ownerEmail) return workspace;
+    const invite = await this.authService().invite({ email: ownerEmail, role: "owner", workspaceId: workspace.id });
+    return { ...workspace, invite };
+  }
+
+  @Post("admin/invites")
+  inviteOwner(
+    @Headers("x-superadmin") superadmin: string | undefined,
+    @Body() body: { email?: string; workspaceId?: string },
+  ) {
+    this.assertSuperadmin(superadmin);
+    this.assertProduct();
+    return this.authService().invite({
+      email: body.email ?? "",
+      role: "owner",
+      workspaceId: body.workspaceId?.trim() ?? "",
+    });
   }
 
   @Post("admin/reset")
@@ -412,5 +518,29 @@ export class DeskController {
   private assertSuperadmin(flag?: string) {
     if (flag !== "1") throw new ForbiddenException("Superadmin only");
   }
+
+  private assertProduct() {
+    if (!productMode()) throw new NotFoundException();
+  }
+
+  private authService(): AuthService {
+    if (!this.auth) throw new NotFoundException();
+    return this.auth;
+  }
+}
+
+function requiredWorkspace(workspaceId?: string | null): string {
+  const key = workspaceId?.trim() ?? "";
+  if (!key) throw new UnauthorizedException("Workspace required");
+  return key;
+}
+
+function sessionBody(workspaceId: string, superadmin: boolean, role?: string, email?: string) {
+  return {
+    workspaceId,
+    superadmin,
+    ...(role ? { role } : {}),
+    ...(email ? { email } : {}),
+  };
 }
 

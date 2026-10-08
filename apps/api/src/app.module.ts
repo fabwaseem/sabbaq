@@ -3,8 +3,10 @@ import { APP_GUARD } from "@nestjs/core";
 import { DeskController } from "./desk.controller";
 import { AdminDemoDeskController } from "./admin-demo.controller";
 import { DemoRequestAdminController, PublicDemoController } from "./public-demo.controller";
+import { AuthService } from "./auth.service";
 import { DeskGuard } from "./desk.guard";
 import { DeskService } from "./desk.service";
+import { ProductAuthGuard } from "./product-auth.guard";
 import { GeminiService } from "./gemini";
 import { LlmService } from "./llm";
 import { OpenAIService } from "./openai";
@@ -25,8 +27,10 @@ import { WhatsAppService } from "./whatsapp";
     OpenAIService,
     LlmService,
     DeskService,
+    AuthService,
     SlaScheduler,
     { provide: APP_GUARD, useClass: DeskGuard },
+    { provide: APP_GUARD, useClass: ProductAuthGuard },
   ],
 })
 export class AppModule {}

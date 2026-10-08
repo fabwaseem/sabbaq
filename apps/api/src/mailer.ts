@@ -1,0 +1,60 @@
+export interface OutboundMail {
+  to: string;
+  subject: string;
+  text: string;
+}
+
+export function redactEmail(email: string): string {
+  const at = email.indexOf("@");
+  if (at <= 0) return "***";
+  return `${email.slice(0, 1)}***${email.slice(at)}`;
+}
+
+export function appOrigin(env: { APP_ORIGIN?: string } = process.env): string {
+  const raw = (env.APP_ORIGIN ?? "").trim().replace(/\/$/, "");
+  return raw || "http://127.0.0.1:3000";
+}
+
+export function inviteMail(input: { brokerage: string; link: string }): { subject: string; text: string } {
+  const brokerage = input.brokerage.trim() || "your brokerage";
+  return {
+    subject: "You're invited to Sabbaq",
+    text: `You're invited to ${brokerage} on Sabbaq.\n\nSet your password: ${input.link}\n\nThis link works once and expires in 7 days.`,
+  };
+}
+
+export function resetMail(input: { link: string }): { subject: string; text: string } {
+  return {
+    subject: "Reset your Sabbaq password",
+    text: `Reset your Sabbaq password: ${input.link}\n\nThis link works once and expires in 1 hour. If you didn't ask, you can ignore this email.`,
+  };
+}
+
+export function mailConfigured(env: { RESEND_API_KEY?: string; EMAIL_FROM?: string } = process.env): boolean {
+  return Boolean((env.RESEND_API_KEY ?? "").trim() && (env.EMAIL_FROM ?? "").trim());
+}
+
+/** Sends through Resend when configured. Otherwise logs a redacted line and skips the link. */
+export async function deliverAuthMail(
+  message: OutboundMail,
+  env: { RESEND_API_KEY?: string; EMAIL_FROM?: string } = process.env,
+  log: (line: string) => void = (line) => console.info(line),
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ emailed: boolean }> {
+  const apiKey = (env.RESEND_API_KEY ?? "").trim();
+  const from = (env.EMAIL_FROM ?? "").trim();
+  if (!apiKey || !from) {
+    log(`Sabbaq email not sent (RESEND_API_KEY or EMAIL_FROM unset) to ${redactEmail(message.to)} subject="${message.subject}"`);
+    return { emailed: false };
+  }
+  const response = await fetchImpl("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+    body: JSON.stringify({ from, to: [message.to], subject: message.subject, text: message.text }),
+  });
+  if (!response.ok) {
+    log(`Sabbaq email failed for ${redactEmail(message.to)} subject="${message.subject}"`);
+    return { emailed: false };
+  }
+  return { emailed: true };
+}

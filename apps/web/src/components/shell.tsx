@@ -19,6 +19,7 @@ import {
   Sun,
   Users,
 } from "lucide-react";
+import { canPerform } from "@awwal/core";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, ConversationSummary, Settings as DeskSettings } from "@/lib/types";
 import { agentsLine, copy } from "@/lib/i18n";
@@ -47,10 +48,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { locale, theme, setLocale, toggleTheme } = usePrefs();
   const product = useProductMode();
   const t = copy(locale);
-  const { data: settings } = usePoll<DeskSettings>("/api/desk/settings", 4000);
-  const { data: leads } = usePoll<ConversationSummary[]>("/api/desk/conversations", 2500);
-  const { data: agents } = usePoll<Agent[]>("/api/desk/agents", 8000);
-  const { data: session } = usePoll<{ superadmin: boolean }>("/api/desk/session", 30000);
+  const { data: session } = usePoll<DeskSession>("/api/desk/session", 30000);
+  const parked = product && (!session || (session.superadmin && !session.workspaceId));
+  const { data: settings } = usePoll<DeskSettings>(parked ? null : "/api/desk/settings", 4000);
+  const { data: leads } = usePoll<ConversationSummary[]>(parked ? null : "/api/desk/conversations", 2500);
+  const { data: agents } = usePoll<Agent[]>(parked ? null : "/api/desk/agents", 8000);
   const [q, setQ] = useState("");
   const tab = search.get("tab");
 
@@ -74,6 +76,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, [name, section]);
 
   useEffect(() => {
+    if (product && session?.superadmin && !session.workspaceId && !path.startsWith("/admin")) {
+      router.replace("/admin");
+    }
+  }, [product, session, path, router]);
+
+  useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -95,6 +103,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
     router.refresh();
   }
 
+  async function signOutEverywhere() {
+    await fetch("/api/desk/auth/revoke", { method: "POST" });
+    await logout();
+  }
+
+  const showBilling = !product || canPerform(session ?? {}, "billing");
+  const showUsers = product && canPerform(session ?? {}, "users");
   const links = [
     { href: "/", id: "inbox", label: t.inbox, icon: InboxIcon, count: counts.attention, live: counts.attention > 0 },
     { href: "/conversations", id: "conversations", label: t.conversations, icon: MessageCircle, count: counts.total, live: false },
@@ -103,7 +118,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     { href: "/settings#agents", id: "agents", label: t.agents, icon: Users, count: 0, live: false },
     { href: "/metrics", id: "leak", label: t.leak, icon: LineChart, count: 0, live: false },
     { href: "/costs", id: "costs", label: t.costsTitle, icon: Receipt, count: 0, live: false },
-  ].filter((link) => !(product && link.id === "simulator"));
+  ].filter((link) => !(product && link.id === "simulator") && !(link.id === "costs" && !showBilling));
 
   function active(id: string) {
     if (id === "inbox") return path === "/" && tab !== "booked";
@@ -148,6 +163,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {product ? null : (
               <NavLink href="/pilot" id="pilot" label={t.pilot} icon={Flag} count={0} live={false} on={path.startsWith("/pilot")} />
             )}
+            {showUsers ? (
+              <NavLink href="/users" id="users" label="People" icon={Users} count={0} live={false} on={path.startsWith("/users")} />
+            ) : null}
             {session?.superadmin ? (
               <NavLink href="/admin" id="admin" label="Workspaces" icon={Building2} count={0} live={false} on={path.startsWith("/admin")} />
             ) : null}
@@ -161,6 +179,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <button type="button" onClick={() => void logout()} className="text-[11.5px] text-text-muted hover:text-text">
                 {t.signOut}
               </button>
+              {product ? (
+                <button type="button" onClick={() => void signOutEverywhere()} className="block text-[11.5px] text-text-muted hover:text-text">
+                  Sign out everywhere
+                </button>
+              ) : null}
             </div>
           </div>
         </aside>
@@ -273,6 +296,13 @@ function NavLink({
   );
 }
 
+interface DeskSession {
+  superadmin: boolean;
+  role?: string;
+  email?: string;
+  workspaceId?: string;
+}
+
 function sectionLabel(path: string, tab: string | null, t: ReturnType<typeof copy>): string {
   if (path.startsWith("/conversations") || path.startsWith("/leads")) return t.sectionConversations;
   if (path.startsWith("/simulator")) return t.sectionSimulator;
@@ -281,6 +311,7 @@ function sectionLabel(path: string, tab: string | null, t: ReturnType<typeof cop
   if (path.startsWith("/settings")) return t.sectionSettings;
   if (path.startsWith("/pilot")) return t.sectionPilot;
   if (path.startsWith("/admin")) return "Workspaces";
+  if (path.startsWith("/users")) return "People";
   if (tab === "booked") return t.viewings;
   return t.sectionLeads;
 }

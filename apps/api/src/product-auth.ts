@@ -1,0 +1,156 @@
+import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
+import { canPerform, productMode, type DeskAction } from "@awwal/core";
+import { readDeskSession, type DeskSessionClaims } from "./signed-session";
+import { secretsEqual } from "./admin-demo";
+import { isAdminDemoDeskPath, isHealthPath, isPublicDemoPath, requestPath } from "./desk.guard";
+
+export type DeskPermission = DeskAction | "session";
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  role: string;
+  superadmin: boolean;
+  sessionVersion: number;
+  workspaceId: string | null;
+}
+
+export interface DeskActor {
+  userId: string;
+  email: string;
+  role: string;
+  superadmin: boolean;
+  workspaceId: string | null;
+  sessionVersion: number;
+}
+
+type HeaderBag = Record<string, string | string[] | undefined>;
+
+export interface ProductRequest {
+  method?: string;
+  path?: string;
+  url?: string;
+  headers?: HeaderBag;
+  header?: (name: string) => string | undefined;
+}
+
+export function permissionFor(method: string, rawPath: string): DeskPermission | "public" | "auth" | "deny" {
+  const path = stripPrefix(requestPath(rawPath));
+  const verb = method.toUpperCase();
+  if (isHealthPath(requestPath(rawPath)) || path.includes("/webhooks/whatsapp")) return "public";
+  if (isPublicDemoPath(requestPath(rawPath)) || isPublicDemoPath(path)) return "public";
+  if (isAdminDemoDeskPath(requestPath(rawPath)) || isAdminDemoDeskPath(path)) return "public";
+  if (verb === "POST" && (path === "/auth/login" || path === "/auth/forgot" || path === "/auth/reset" || path === "/auth/accept")) {
+    return "auth";
+  }
+  if (verb === "GET" && path === "/session") return "session";
+  if (verb === "POST" && path === "/auth/revoke") return "session";
+  if ((verb === "GET" || verb === "POST") && path === "/admin/workspaces") return "workspaces";
+  if (verb === "POST" && (path === "/admin/users" || path === "/admin/invites" || path === "/admin/sla-check")) return "workspaces";
+  if (verb === "GET" && path === "/costs") return "billing";
+  if (path === "/whatsapp/signup" || path === "/whatsapp/disconnect" || path === "/whatsapp/system-token") return "whatsapp";
+  if (path === "/whatsapp/templates/sync" || path === "/whatsapp/templates/submit") return "whatsapp";
+  if (verb === "GET" && (path === "/whatsapp/connection" || path === "/whatsapp/templates")) return "settings";
+  if (verb === "GET" && path === "/users") return "users";
+  if (verb === "POST" && path === "/users/invite") return "users";
+  if (verb === "POST" && /^\/users\/[^/]+\/reset$/.test(path)) return "users";
+  if (verb === "DELETE" && /^\/users\/[^/]+$/.test(path)) return "users";
+  if (verb === "POST" && /^\/conversations\/[^/]+\/(reply|approve|agent)$/.test(path)) return "reply";
+  if (path === "/conversations" || path.startsWith("/conversations/")) return "inbox";
+  if (
+    path === "/settings" ||
+    path === "/agents" ||
+    path.startsWith("/agents/") ||
+    path === "/listings" ||
+    path.startsWith("/listings/") ||
+    path === "/metrics" ||
+    path.startsWith("/metrics/") ||
+    path === "/simulator/inbound" ||
+    path === "/simulator/thread" ||
+    path === "/admin/reset"
+  ) {
+    return "settings";
+  }
+  return "deny";
+}
+
+export function roleAllows(actor: { role?: string | null; superadmin?: boolean | null }, permission: DeskPermission): boolean {
+  if (permission === "session") return true;
+  return canPerform(actor, permission);
+}
+
+export function workspaceRequired(permission: DeskPermission | "deny"): boolean {
+  return permission !== "session" && permission !== "workspaces";
+}
+
+export async function resolveProductActor(input: {
+  token: string | undefined;
+  secret: string;
+  now?: number;
+  loadUser: (email: string) => Promise<SessionUser | null>;
+}): Promise<DeskActor> {
+  const claims = readDeskSession(input.token, input.secret, input.now ?? Date.now());
+  if (!claims) throw new UnauthorizedException("Sign in required");
+  const user = await input.loadUser(claims.email);
+  if (!user) throw new UnauthorizedException("Sign in required");
+  if (!versionsMatch(claims, user)) throw new UnauthorizedException("Sign in required");
+  const superadmin = user.superadmin === true;
+  const workspaceId = superadmin ? claims.workspaceId.trim() || null : user.workspaceId?.trim() || null;
+  return {
+    userId: user.id,
+    email: user.email,
+    role: user.role,
+    superadmin,
+    workspaceId,
+    sessionVersion: user.sessionVersion ?? 0,
+  };
+}
+
+/** Product mode ignores x-workspace-id and x-superadmin. Demo mode leaves the request alone. */
+export async function authorizeProductRequest(
+  req: ProductRequest,
+  deps: {
+    secret: string;
+    now?: number;
+    loadUser: (email: string) => Promise<SessionUser | null>;
+  },
+): Promise<void> {
+  if (!productMode()) return;
+  const path = requestPath(req.path || req.url || "");
+  const kind = permissionFor(req.method || "GET", path);
+  if (kind === "public" || kind === "auth") return;
+  const actor = await resolveProductActor({
+    token: headerOf(req, "x-desk-session"),
+    secret: deps.secret,
+    now: deps.now,
+    loadUser: deps.loadUser,
+  });
+  writeActor(req, actor);
+  if (kind === "deny" || !roleAllows(actor, kind)) throw new ForbiddenException("Not allowed");
+  if (workspaceRequired(kind) && !actor.workspaceId) throw new UnauthorizedException("Workspace required");
+}
+
+function versionsMatch(claims: DeskSessionClaims, user: SessionUser): boolean {
+  return secretsEqual(String(claims.sessionVersion ?? 0), String(user.sessionVersion ?? 0));
+}
+
+function writeActor(req: ProductRequest, actor: DeskActor): void {
+  if (!req.headers) req.headers = {};
+  req.headers["x-workspace-id"] = actor.workspaceId ?? "";
+  req.headers["x-superadmin"] = actor.superadmin ? "1" : "0";
+  req.headers["x-desk-role"] = actor.role;
+  req.headers["x-desk-email"] = actor.email;
+}
+
+function headerOf(req: ProductRequest, name: string): string | undefined {
+  const direct = req.header?.(name) ?? req.header?.(name.toLowerCase());
+  if (typeof direct === "string" && direct) return direct;
+  const raw = req.headers?.[name] ?? req.headers?.[name.toLowerCase()];
+  if (Array.isArray(raw)) return raw[0];
+  return raw;
+}
+
+function stripPrefix(path: string): string {
+  if (path === "/v1") return "/";
+  return path.startsWith("/v1/") ? path.slice(3) : path;
+}
