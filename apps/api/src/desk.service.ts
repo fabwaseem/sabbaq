@@ -23,6 +23,7 @@ import {
   echoTimestamp,
   fabricatedLinkIssues,
   serviceWindowIsOpen,
+  templateForOutbound,
   type AgentGender,
   type DeskState,
   type EchoEvent,
@@ -199,8 +200,23 @@ export class DeskService implements OnModuleInit {
     return this.onboarding.status(workspaceId || DEMO_WORKSPACE_ID);
   }
 
-  completeSignup(input: { code: string; phoneNumberId: string; wabaId: string; businessId?: string }) {
-    return this.onboarding.complete(input);
+  completeSignup(
+    input: { code: string; phoneNumberId: string; wabaId: string; businessId?: string },
+    workspaceId?: string | null,
+  ) {
+    return this.onboarding.complete(input, workspaceId || DEMO_WORKSPACE_ID);
+  }
+
+  listTemplates(workspaceId?: string | null) {
+    return this.onboarding.listTemplates(workspaceId || DEMO_WORKSPACE_ID);
+  }
+
+  syncTemplates(workspaceId?: string | null) {
+    return this.onboarding.syncTemplates(workspaceId || DEMO_WORKSPACE_ID);
+  }
+
+  submitTemplates(workspaceId?: string | null) {
+    return this.onboarding.submitDefaultTemplates(workspaceId || DEMO_WORKSPACE_ID);
   }
 
   disconnectWhatsapp(workspaceId?: string | null) {
@@ -1077,15 +1093,16 @@ export class DeskService implements OnModuleInit {
     let meta: Prisma.InputJsonValue | undefined;
     if (!draft && input.channel === "whatsapp") {
       const ctx = await this.onboarding.context(input.workspaceId);
-      const lastInbound = input.audience === "lead" ? await this.lastLeadInbound(input.conversationId) : new Date();
-      const windowOpen = input.audience !== "lead" || serviceWindowIsOpen(lastInbound);
+      const lastInbound =
+        input.audience === "lead"
+          ? await this.lastLeadInbound(input.conversationId)
+          : await this.lastInboundForPhone(input.phone);
+      const windowOpen = serviceWindowIsOpen(lastInbound);
       if (!ctx) {
         status = "not_sent";
         meta = { reason: "no_whatsapp_connection" };
         this.log.warn(`WhatsApp reply not sent for conversation ${input.conversationId}: no_whatsapp_connection`);
-      } else if (!windowOpen) {
-        status = "window_closed";
-      } else {
+      } else if (windowOpen) {
         try {
           waMessageId = await this.whatsapp.sendOutbound(ctx, input.phone, outbound);
           await this.logWhatsApp(input.conversationId, input.phone, input.workspaceId);
@@ -1094,6 +1111,28 @@ export class DeskService implements OnModuleInit {
           this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
           status = "failed";
           meta = { reason };
+        }
+      } else {
+        const templateName = templateForOutbound(input.audience, outbound.text);
+        const language = await this.conversationLanguage(input.conversationId);
+        const workspaceId = input.workspaceId || DEMO_WORKSPACE_ID;
+        const approved = templateName ? await this.onboarding.approvedTemplate(workspaceId, templateName, language) : false;
+        if (templateName && approved) {
+          try {
+            waMessageId = await this.whatsapp.sendTemplate(ctx, input.phone, templateName, language, []);
+            await this.logWhatsApp(input.conversationId, input.phone, input.workspaceId);
+          } catch (error) {
+            const reason = sendFailureReason(error);
+            this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
+            status = "failed";
+            meta = { reason };
+          }
+        } else if (templateName) {
+          status = "not_sent";
+          meta = { reason: "window_closed_no_template" };
+          this.log.warn(`WhatsApp reply not sent for conversation ${input.conversationId}: window_closed_no_template`);
+        } else {
+          status = "window_closed";
         }
       }
     } else if (!draft) {
@@ -1129,6 +1168,20 @@ export class DeskService implements OnModuleInit {
         );
       }
     }
+  }
+
+  private async conversationLanguage(conversationId: string): Promise<"en" | "ar"> {
+    const row = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    return row?.language === "ar" ? "ar" : "en";
+  }
+
+  private async lastInboundForPhone(phone: string): Promise<Date | null> {
+    if (typeof this.prisma.message.findFirst !== "function") return null;
+    const message = await this.prisma.message.findFirst({
+      where: { phone, direction: "in" },
+      orderBy: { createdAt: "desc" },
+    });
+    return message?.createdAt ?? null;
   }
 
   private async lastLeadInbound(conversationId: string): Promise<Date | null> {

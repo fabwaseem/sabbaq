@@ -61,6 +61,21 @@ model Workspace {
   costs                CostEvent[]
   whatsapp             WhatsAppConnection?
   users                User[]
+  templates            WhatsAppTemplate[]
+}
+
+model WhatsAppTemplate {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  language    String
+  category    String
+  status      String
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([workspaceId, name, language])
+  @@index([workspaceId])
 }
 
 model User {

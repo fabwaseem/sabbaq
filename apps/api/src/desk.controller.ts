@@ -115,8 +115,24 @@ export class DeskController {
   @Post("whatsapp/signup")
   completeSignup(
     @Body() body: { code: string; phoneNumberId: string; wabaId: string; businessId?: string },
+    @Headers("x-workspace-id") workspaceId?: string,
   ) {
-    return this.desk.completeSignup(body);
+    return this.desk.completeSignup(body, workspaceId);
+  }
+
+  @Get("whatsapp/templates")
+  templates(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.listTemplates(workspaceId);
+  }
+
+  @Post("whatsapp/templates/sync")
+  syncTemplates(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.syncTemplates(workspaceId);
+  }
+
+  @Post("whatsapp/templates/submit")
+  submitTemplates(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.submitTemplates(workspaceId);
   }
 
   @Post("whatsapp/disconnect")

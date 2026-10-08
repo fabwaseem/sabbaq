@@ -20,6 +20,7 @@ export * from "./reply-guards";
 export * from "./conversation-language";
 export * from "./handoff-policy";
 export * from "./service-window";
+export * from "./templates";
 export * from "./token-expiry";
 export * from "./coexistence";
 export * from "./tools";

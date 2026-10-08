@@ -40,12 +40,12 @@ function WhatsAppConnect({ onNotice }: { onNotice: (text: string) => void }) {
   const connection = connectionPoll.data;
   const warn = connection?.tokenStatus === "expiring" || connection?.tokenStatus === "expired";
 
-  async function connect() {
+  async function connect(mode: "coexistence" | "new") {
     try {
-      const result = await launch();
+      const result = await launch(mode);
       if (!result) return;
       await deskSend("/api/desk/whatsapp/signup", "POST", result);
-      onNotice("WhatsApp connected. The token is stored encrypted and expires in 60 days.");
+      onNotice("WhatsApp connected. The token is stored encrypted.");
     } catch (error) {
       onNotice(error instanceof Error ? error.message : "WhatsApp signup failed");
     }
@@ -72,9 +72,24 @@ function WhatsAppConnect({ onNotice }: { onNotice: (text: string) => void }) {
             : `This token expires ${connection?.tokenExpiresAt ? new Date(connection.tokenExpiresAt).toLocaleDateString("en-GB") : "soon"}. Re-authorise before it lapses.`}
         </p>
       ) : null}
-      <button type="button" disabled={!configPoll.data?.available || !sdkReady || launching} onClick={() => void connect()} className={cn(btnPrimary, "self-start")}>
-        {launching ? t.openingMeta : connection?.connected ? t.reconnect : t.connect}
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={!configPoll.data?.available || !sdkReady || launching} onClick={() => void connect("coexistence")} className={cn(btnPrimary, "self-start")}>
+          {launching ? t.openingMeta : connection?.connected ? t.reconnect : t.connect}
+        </button>
+        <button type="button" disabled={!configPoll.data?.available || !sdkReady || launching} onClick={() => void connect("new")} className={cn(btnSecondary, "self-start")}>
+          Connect a new number
+        </button>
+      </div>
+      {connection?.connected ? (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={btnSecondary} onClick={() => void deskSend("/api/desk/whatsapp/templates/sync", "POST").then(() => onNotice("Template statuses synced."))}>
+            Sync template statuses
+          </button>
+          <button type="button" className={btnSecondary} onClick={() => void deskSend("/api/desk/whatsapp/templates/submit", "POST").then(() => onNotice("Default templates submitted."))}>
+            Submit default templates
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -29,6 +29,7 @@ export interface AppConfig {
   dataEncryptionKey: string;
   superadminEmail: string;
   superadminPassword: string;
+  publicWebhookBaseUrl: string;
 }
 
 export function loadConfig(): AppConfig {
@@ -63,6 +64,7 @@ export function loadConfig(): AppConfig {
     dataEncryptionKey: process.env.DATA_ENCRYPTION_KEY ?? "",
     superadminEmail: process.env.SUPERADMIN_EMAIL ?? "",
     superadminPassword: process.env.SUPERADMIN_PASSWORD ?? "",
+    publicWebhookBaseUrl: (process.env.PUBLIC_WEBHOOK_BASE_URL ?? "").replace(/\/$/, ""),
   };
 }
 

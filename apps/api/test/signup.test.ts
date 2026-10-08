@@ -1,0 +1,154 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { CryptoService } from "../src/crypto.service";
+import { OnboardingService } from "../src/onboarding";
+import type { PrismaService } from "../src/prisma.service";
+import { WhatsAppService } from "../src/whatsapp";
+
+const originalFetch = globalThis.fetch;
+const envKeys = ["META_APP_ID", "META_ES_CONFIG_ID", "WHATSAPP_APP_SECRET", "DATA_ENCRYPTION_KEY", "PUBLIC_WEBHOOK_BASE_URL", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_GRAPH_VERSION"] as const;
+const previous = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+  for (const key of envKeys) {
+    if (previous[key] === undefined) delete process.env[key];
+    else process.env[key] = previous[key];
+  }
+});
+
+describe("embedded signup", () => {
+  it("subscribes before the callback override and refuses a number owned by another workspace", async () => {
+    process.env.META_APP_ID = "app-id";
+    process.env.META_ES_CONFIG_ID = "config-id";
+    process.env.WHATSAPP_APP_SECRET = "unit-app-secret";
+    process.env.DATA_ENCRYPTION_KEY = "unit-test-key";
+    process.env.PUBLIC_WEBHOOK_BASE_URL = "https://example.com";
+    process.env.WHATSAPP_VERIFY_TOKEN = "unit-verify";
+    process.env.WHATSAPP_GRAPH_VERSION = "v21.0";
+
+    const db = signupDb();
+    db.connections.push({
+      id: "conn-other",
+      workspaceId: "other",
+      settingsId: null,
+      phoneNumberId: "pn-taken",
+      wabaId: "waba-taken",
+      accessTokenEnc: "enc",
+      pinEnc: null,
+    });
+    const calls: Array<{ url: string; method: string; body: string }> = [];
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      const body = typeof init?.body === "string" ? init.body : "";
+      calls.push({ url, method: init?.method ?? "GET", body });
+      if (url.includes("oauth/access_token")) return json({ access_token: "exchanged-not-real" });
+      if (url.includes("pn-1?")) return json({ display_phone_number: "+971 50 000 0000", verified_name: "Desk" });
+      if (url.includes("message_templates") && init?.method === "POST") return json({ status: "PENDING" });
+      if (url.includes("message_templates")) {
+        return json({ data: [{ name: "lead_assigned_v1", language: "en", status: "APPROVED", category: "UTILITY" }] });
+      }
+      return json({ success: true });
+    };
+    const onboarding = new OnboardingService(db as unknown as PrismaService, new CryptoService(), new WhatsAppService());
+
+    await expect(
+      onboarding.complete({ code: "unit-code", phoneNumberId: "pn-taken", wabaId: "waba-new" }, "demo"),
+    ).rejects.toThrow(/another workspace/);
+    expect(calls).toHaveLength(0);
+
+    await onboarding.complete({ code: "unit-code", phoneNumberId: "pn-1", wabaId: "waba-1" }, "demo");
+    const paths = calls.map((call) => `${call.method} ${call.url.split("?")[0]}`);
+    expect(paths).toEqual([
+      "GET https://graph.facebook.com/v21.0/oauth/access_token",
+      "GET https://graph.facebook.com/v21.0/pn-1",
+      "POST https://graph.facebook.com/v21.0/waba-1/subscribed_apps",
+      "POST https://graph.facebook.com/v21.0/waba-1/subscribed_apps",
+      "POST https://graph.facebook.com/v21.0/pn-1/register",
+    ]);
+    expect(calls[2].body).toContain("smb_message_echoes");
+    expect(calls[3].body).toContain("https://example.com/v1/webhooks/whatsapp/demo");
+    expect(calls[3].body).not.toContain("unit-app-secret");
+    expect(db.connections.some((row) => row.workspaceId === "demo" && row.phoneNumberId === "pn-1")).toBe(true);
+
+    calls.length = 0;
+    await onboarding.submitDefaultTemplates("demo");
+    expect(calls.filter((call) => call.url.includes("message_templates") && call.method === "POST")).toHaveLength(6);
+    expect(db.templates).toHaveLength(6);
+    await onboarding.syncTemplates("demo");
+    expect(await onboarding.approvedTemplate("demo", "lead_assigned_v1", "en")).toBe(true);
+  });
+});
+
+function json(body: unknown): Response {
+  return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+}
+
+function signupDb() {
+  const connections: Array<Record<string, unknown>> = [];
+  const templates: Array<Record<string, unknown>> = [];
+  const workspaces = [
+    { id: "demo", slug: "demo", webhookOverride: true },
+    { id: "other", slug: "other", webhookOverride: false },
+  ];
+  function findConnection(where: { id?: string; phoneNumberId?: string; wabaId?: string; workspaceId?: string; settingsId?: number }) {
+    return (
+      connections.find((row) => {
+        if (where.id) return row.id === where.id;
+        if (where.phoneNumberId) return row.phoneNumberId === where.phoneNumberId;
+        if (where.wabaId) return row.wabaId === where.wabaId;
+        if (where.workspaceId) return row.workspaceId === where.workspaceId;
+        if (where.settingsId != null) return row.settingsId === where.settingsId;
+        return false;
+      }) ?? null
+    );
+  }
+  return {
+    connections,
+    templates,
+    workspace: {
+      findUnique: async ({ where }: { where: { id: string } }) => workspaces.find((row) => row.id === where.id) ?? null,
+    },
+    whatsAppConnection: {
+      findUnique: async ({ where }: { where: { id?: string; phoneNumberId?: string; wabaId?: string; workspaceId?: string; settingsId?: number } }) =>
+        findConnection(where),
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row = { id: "conn-new", tokenExpiresAt: new Date(Date.now() + 86_400_000), connectedAt: new Date(), historyNote: null, businessId: null, displayNumber: null, verifiedName: null, source: "embedded_signup", ...data };
+        connections.push(row);
+        return row;
+      },
+      update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+        const row = findConnection(where);
+        if (!row) throw new Error("missing");
+        Object.assign(row, data);
+        return row;
+      },
+    },
+    whatsAppTemplate: {
+      findMany: async ({ where }: { where?: { workspaceId?: string } } = {}) =>
+        templates.filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId),
+      findUnique: async ({ where }: { where: { workspaceId_name_language: { workspaceId: string; name: string; language: string } } }) => {
+        const key = where.workspaceId_name_language;
+        return templates.find((row) => row.workspaceId === key.workspaceId && row.name === key.name && row.language === key.language) ?? null;
+      },
+      upsert: async ({
+        where,
+        update,
+        create,
+      }: {
+        where: { workspaceId_name_language: { workspaceId: string; name: string; language: string } };
+        update: Record<string, unknown>;
+        create: Record<string, unknown>;
+      }) => {
+        const key = where.workspaceId_name_language;
+        const existing = templates.find((row) => row.workspaceId === key.workspaceId && row.name === key.name && row.language === key.language);
+        if (existing) {
+          Object.assign(existing, update);
+          return existing;
+        }
+        const row = { id: `tpl-${templates.length + 1}`, ...create };
+        templates.push(row);
+        return row;
+      },
+    },
+  };
+}
