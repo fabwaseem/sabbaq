@@ -116,8 +116,8 @@ export function ConversationDesk({
       await deskSend(`/api/desk/conversations/${data.id}/reply`, "POST", { body: reply });
       setReply("");
       setToast(t.sentToast);
-    } catch {
-      setToast(t.failed);
+    } catch (error) {
+      setToast(error instanceof Error && error.message ? error.message : t.failed);
     } finally {
       setBusy(false);
     }
@@ -260,7 +260,9 @@ export function ConversationDesk({
                             void deskSend(`/api/desk/conversations/${data.id}/approve`, "POST", {
                               messageId: item.message.id,
                               body: drafts[item.message.id] ?? item.message.body,
-                            }).then(() => setToast(t.approvedToast))
+                            })
+                              .then(() => setToast(t.approvedToast))
+                              .catch((error: unknown) => setToast(error instanceof Error && error.message ? error.message : t.failed))
                           }
                         >
                           {t.approve}

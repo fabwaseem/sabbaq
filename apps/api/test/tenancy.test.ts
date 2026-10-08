@@ -596,6 +596,119 @@ describe("greeting and opt-out", () => {
   });
 });
 
+describe("opt-out sends", () => {
+  it("stores not_sent for confirm, decline, replies, voice notes, and approved drafts", async () => {
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    const db = tenantDb();
+    const sent: string[] = [];
+    const whatsapp = new WhatsAppService();
+    whatsapp.sendOutbound = async () => {
+      sent.push("outbound");
+      return "wa-out";
+    };
+    whatsapp.sendTemplate = async () => {
+      sent.push("template");
+      return "wa-template";
+    };
+    whatsapp.download = async () => ({ buffer: Buffer.from("audio"), mimeType: "audio/ogg" });
+    const onboarding = {
+      context: async () => ({ brokerageId: "north", phoneNumberId: "pn-north", accessToken: "token", label: "North" }),
+      approvedTemplate: async () => true,
+      markTokenInvalid: async () => undefined,
+    } as unknown as OnboardingService;
+    const llm = new GeminiService();
+    llm.transcribe = async () => ({ text: "", usage: null });
+    const desk = new DeskService(db as unknown as PrismaService, whatsapp, llm, onboarding);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    await desk.updateSettings({ areas: DEMO_AREAS, shadowMode: false }, String(other.id));
+    let windowOpen = true;
+    db.message.findFirst = async (args?: { where?: { id?: string; status?: string; conversationId?: string } }) => {
+      if (args?.where?.status === "draft" && args.where.id && args.where.conversationId) {
+        const conversation = await db.conversation.findUnique({
+          where: { id: args.where.conversationId },
+          include: { messages: true },
+        });
+        const messages = (conversation as { messages?: Array<Record<string, unknown>> } | null)?.messages ?? [];
+        return messages.find((message) => message.id === args.where?.id && message.status === "draft") ?? null;
+      }
+      return windowOpen ? { createdAt: new Date() } : null;
+    };
+    const stopped = {
+      ...emptyState(),
+      optedOut: true,
+      viewing: { slotId: "tomorrow-10", labelEn: "Tomorrow 10:00", labelAr: "غداً ١٠:٠٠", status: "pending" as const },
+    };
+    const confirm = await db.conversation.create({
+      data: { workspaceId: other.id, leadPhone: "+971551110081", channel: "whatsapp", status: "qualified", state: stopped },
+    });
+    const decline = await db.conversation.create({
+      data: { workspaceId: other.id, leadPhone: "+971551110082", channel: "whatsapp", status: "qualified", state: stopped },
+    });
+    const reply = await db.conversation.create({
+      data: { workspaceId: other.id, leadPhone: "+971551110083", channel: "whatsapp", status: "qualifying", state: { ...emptyState(), optedOut: true } },
+    });
+    const confirmed = await desk.agentAction(String(confirm.id), "confirm", String(other.id));
+    const declined = await desk.agentAction(String(decline.id), "decline", String(other.id));
+    await expect(desk.agentReply(String(reply.id), "Still here", String(other.id))).rejects.toThrow(
+      "This lead opted out",
+    );
+    const voice = await db.conversation.create({
+      data: { workspaceId: other.id, leadPhone: "+971551110084", channel: "whatsapp", status: "qualifying", state: { ...emptyState(), optedOut: true } },
+    });
+    await desk.ingest({
+      phone: "+971551110084",
+      mediaId: "media-1",
+      channel: "whatsapp",
+      workspaceId: String(other.id),
+    });
+    const draft = await db.message.create({
+      data: { conversationId: reply.id, audience: "lead", phone: "+971551110083", direction: "out", body: "Draft", status: "draft", kind: "text" },
+    });
+    await expect(desk.approve(String(reply.id), String(draft.id), "Draft", String(other.id))).rejects.toThrow("This lead opted out");
+
+    const leadOut = (conversation: { messages?: Array<Record<string, unknown>> }) =>
+      (conversation.messages ?? []).filter((message) => message.audience === "lead" && message.direction === "out");
+    expect(leadOut(confirmed).map((message) => message.status)).toEqual(["not_sent"]);
+    expect(leadOut(confirmed).map((message) => message.meta)).toEqual([{ reason: "opted_out" }]);
+    expect(leadOut(declined).map((message) => message.status)).toEqual(["not_sent"]);
+    const replied = await desk.getConversation(String(reply.id), String(other.id));
+    expect(leadOut(replied).every((message) => message.status === "not_sent" && (message.meta as { reason?: string }).reason === "opted_out")).toBe(true);
+    const heard = await desk.getConversation(String(voice.id), String(other.id));
+    expect(leadOut(heard).map((message) => (message.meta as { reason?: string }).reason)).toContain("opted_out");
+    expect(sent).toEqual([]);
+
+    windowOpen = false;
+    sent.length = 0;
+    const closed = await db.conversation.create({
+      data: { workspaceId: other.id, leadPhone: "+971551110085", channel: "whatsapp", status: "qualified", state: stopped },
+    });
+    const templated = await desk.agentAction(String(closed.id), "confirm", String(other.id));
+    expect(leadOut(templated).map((message) => message.meta)).toEqual([{ reason: "opted_out" }]);
+    expect(sent).toEqual([]);
+  });
+
+  it("lets START opt the lead back in and ignores any other new message", async () => {
+    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const stopped = await desk.ingest({ phone: "+971501006010", text: "STOP", channel: "whatsapp", workspaceId: "demo" });
+    expect(stopped?.state.optedOut).toBe(true);
+    const quiet = await desk.ingest({ phone: "+971501006010", text: "I want a 2 bed", channel: "whatsapp", workspaceId: "demo" });
+    expect(quiet?.state.optedOut).toBe(true);
+    expect((quiet?.messages ?? []).filter((message) => message.direction === "out").map((message) => message.body)).toEqual([
+      "You are opted out. We will not send further automated messages.",
+    ]);
+    const started = await desk.ingest({ phone: "+971501006010", text: "START", channel: "whatsapp", workspaceId: "demo" });
+    expect(started?.state.optedOut).toBe(false);
+    const resumed = (started?.messages ?? []).filter((message) => message.direction === "out").at(-1);
+    expect(resumed?.body).toBe("You are opted back in. We can message you again.");
+    expect(resumed?.meta).toEqual({ reason: "no_whatsapp_connection" });
+  });
+});
+
 describe("question flow", () => {
   it("reorders steps and answers an FAQ verbatim", async () => {
     delete process.env.WHATSAPP_PHONE_NUMBER_ID;
@@ -1098,6 +1211,12 @@ function tenantDb() {
         }
         const row = { id: next("msg"), createdAt: new Date(), ...data };
         messages.push(row);
+        return row;
+      },
+      update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+        const row = messages.find((item) => item.id === where.id);
+        if (!row) throw new Error("missing message");
+        Object.assign(row, data);
         return row;
       },
       deleteMany: async ({ where }: { where?: { conversation?: { workspaceId?: string } } } = {}) => {

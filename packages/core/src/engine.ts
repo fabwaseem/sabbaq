@@ -24,7 +24,7 @@ import { resolveReplyLanguage, shouldPersistLanguage } from "./conversation-lang
 import { assistantPaused, leadTurnReachesAssistant } from "./handoff-policy";
 import { detectLanguage } from "./language";
 import { faqAnswer, type FaqEntry } from "./faq";
-import { isOptOut, optOutConfirmation } from "./opt-out";
+import { isOptIn, isOptOut, optInConfirmation, optOutConfirmation } from "./opt-out";
 import { applyPatch, applySelection, isQualified, nextQuestion, type QuestionStep } from "./qualification";
 import { pickAgent } from "./routing";
 import type { WorkspaceArea } from "./areas";
@@ -93,6 +93,12 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     events.push(`language:${resolved}`);
   }
 
+  if (!args.input.selectionId && state.optedOut && isOptIn(text)) {
+    state.optedOut = false;
+    lead.push({ text: optInConfirmation(state.language), verbatim: true });
+    events.push("opt_in");
+    return done(state, lead, [], events, rrCursor);
+  }
   if (state.optedOut) return done(state, [], [], events, rrCursor);
   if (!args.input.selectionId && isOptOut(text)) {
     state.optedOut = true;

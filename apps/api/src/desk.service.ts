@@ -84,6 +84,8 @@ export { normalizePhone };
 
 type Channel = "simulator" | "whatsapp";
 
+const OPTED_OUT_MESSAGE = "This lead opted out. No further messages will be sent until they reply START.";
+
 interface Inbound {
   phone: string;
   text: string;
@@ -903,6 +905,13 @@ export class DeskService implements OnModuleInit {
     });
     if (!message) throw new NotFoundException("Draft not found");
     const text = body?.trim() || message.body;
+    if (asState(conversation.state).optedOut) {
+      await this.prisma.message.update({
+        where: { id: message.id },
+        data: { body: text, status: "not_sent", waMessageId: null, meta: { reason: "opted_out" } },
+      });
+      throw new BadRequestException(OPTED_OUT_MESSAGE);
+    }
     let waMessageId: string | null = null;
     let status = "sent";
     let meta: Prisma.InputJsonValue | undefined;
@@ -1023,6 +1032,7 @@ export class DeskService implements OnModuleInit {
       shadow: false,
       workspaceId: workspace.id,
     });
+    if (state.optedOut) throw new BadRequestException(OPTED_OUT_MESSAGE);
     await this.prisma.message.create({
       data: {
         conversationId: conversation.id,
@@ -1330,6 +1340,13 @@ export class DeskService implements OnModuleInit {
       }
     }
 
+    if (state.optedOut && turned.result.state.optedOut !== true) {
+      const optedIn = await this.persistState(conversation.id, turned.result.state, {
+        leadName: input.profileName ?? conversation.leadName,
+      });
+      if (!optedIn) return null;
+    }
+
     for (let i = 0; i < turned.result.lead.length; i += 1) {
       const outbound = turned.result.lead[i];
       if (await this.dropped(conversation.id)) return null;
@@ -1443,7 +1460,12 @@ export class DeskService implements OnModuleInit {
     let waMessageId: string | null = null;
     let status = draft ? "draft" : "sent";
     let meta: Prisma.InputJsonValue | undefined;
-    if (!draft && input.channel === "whatsapp") {
+    const optedOut = input.audience === "lead" && (await this.leadOptedOut(input.conversationId));
+    if (optedOut) {
+      status = "not_sent";
+      meta = { reason: "opted_out" };
+      this.log.warn(`WhatsApp reply not sent for conversation ${input.conversationId}: opted_out`);
+    } else if (!draft && input.channel === "whatsapp") {
       const ctx = await this.onboarding.context(input.workspaceId);
       const lastInbound =
         input.audience === "lead"
@@ -1538,6 +1560,11 @@ export class DeskService implements OnModuleInit {
       orderBy: { createdAt: "desc" },
     });
     return message?.createdAt ?? null;
+  }
+
+  private async leadOptedOut(conversationId: string): Promise<boolean> {
+    const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    return asState(conversation?.state).optedOut === true;
   }
 
   private async lastLeadInbound(conversationId: string): Promise<Date | null> {
