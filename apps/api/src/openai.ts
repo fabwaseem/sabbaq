@@ -315,12 +315,13 @@ export class OpenAIService {
   }
 
   private async tokensFromDb(): Promise<number> {
-    if (!this.prisma) return 0;
+    const prisma = this.prisma;
+    if (!prisma) return 0;
     const start = new Date();
     start.setUTCHours(0, 0, 0, 0);
     try {
       const rows = await withSystemScope(() =>
-        this.prisma.costEvent.findMany({
+        prisma.costEvent.findMany({
           where: { createdAt: { gte: start }, detail: { startsWith: "openai_" } },
           select: { inputTokens: true, outputTokens: true },
         }),

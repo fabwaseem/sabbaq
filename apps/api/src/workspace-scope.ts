@@ -135,9 +135,9 @@ async function scopeWorkspace(
     }
     return input.query(args);
   }
-  if (input.operation === "update" || input.operation === "delete") {
+    if (input.operation === "update" || input.operation === "delete") {
     if (where.id !== workspaceId) throw new NotFoundException("Not found");
-    return input.query({ ...args, data: withoutWorkspaceId(args.data) });
+    return input.query({ ...args, data: withoutWorkspaceData(args.data) });
   }
   throw new UnauthorizedException("Workspace required");
 }
@@ -150,7 +150,7 @@ async function scopeTenant(
   if (LIST_OPS.has(input.operation)) {
     const next: QueryArgs = { ...args, where: andWhere(args.where, { workspaceId }) };
     if (input.operation === "updateMany" || input.operation === "updateManyAndReturn") {
-      next.data = withoutWorkspaceId(args.data) as QueryArgs["data"];
+      next.data = withoutWorkspaceData(args.data);
     }
     return input.query(next);
   }
@@ -173,10 +173,10 @@ async function scopeUnique(
   }
   const rewritten = rewriteUniqueWorkspace(where, workspaceId);
   if (rewritten) {
-    const next = { ...args, where: rewritten, data: withoutWorkspaceId(args.data) };
+    const next = { ...args, where: rewritten, data: withoutWorkspaceData(args.data) };
     if (input.operation === "upsert") {
       next.create = forceWorkspaceRecord(args.create, workspaceId);
-      next.update = withoutWorkspaceId(args.update) as Record<string, unknown>;
+      next.update = args.update ? withoutWorkspaceRecord(args.update) : undefined;
     }
     return input.query(next);
   }
@@ -201,7 +201,7 @@ async function scopeUnique(
     return input.query({
       ...args,
       create: forceWorkspaceRecord(args.create, workspaceId),
-      update: withoutWorkspaceId(args.update) as Record<string, unknown>,
+      update: args.update ? withoutWorkspaceRecord(args.update) : undefined,
     });
   }
   const existing = await input.read(input.model, "findFirst", {
@@ -209,7 +209,7 @@ async function scopeUnique(
     select: { id: true },
   });
   if (!existing) throw new NotFoundException("Not found");
-  return input.query({ ...args, data: withoutWorkspaceId(args.data) });
+  return input.query({ ...args, data: withoutWorkspaceData(args.data) });
 }
 
 async function scopeMessage(
@@ -249,6 +249,7 @@ async function scopeMessage(
 
 function andWhere(where: unknown, extra: Record<string, unknown>): Record<string, unknown> {
   if (!where || typeof where !== "object" || Array.isArray(where)) return extra;
+  if (Object.keys(where).length === 0) return extra;
   return { AND: [where, extra] };
 }
 
@@ -264,11 +265,15 @@ function forceWorkspaceRecord(data: unknown, workspaceId: string): Record<string
   return { ...recordOf(data), workspaceId };
 }
 
-function withoutWorkspaceId(data: unknown): unknown {
-  if (Array.isArray(data)) return data.map((row) => withoutWorkspaceId(row));
-  const record = recordOf(data);
-  if (!record || !("workspaceId" in record)) return data;
-  const next = { ...record };
+function withoutWorkspaceData(data: QueryArgs["data"]): QueryArgs["data"] {
+  if (data === undefined) return undefined;
+  if (Array.isArray(data)) return data.map((row) => withoutWorkspaceRecord(row));
+  return withoutWorkspaceRecord(data);
+}
+
+function withoutWorkspaceRecord(data: Record<string, unknown>): Record<string, unknown> {
+  if (!("workspaceId" in data)) return data;
+  const next = { ...data };
   delete next.workspaceId;
   return next;
 }

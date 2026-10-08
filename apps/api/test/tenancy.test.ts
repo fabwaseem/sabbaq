@@ -1124,15 +1124,22 @@ describe("product route isolation", () => {
     } as unknown as WhatsAppService);
     const desk = new DeskService(db as unknown as PrismaService, {} as WhatsAppService, new GeminiService(), onboarding);
     const auth = new AuthService(db as unknown as PrismaService);
-    auth.newToken = () => "invite-token-not-stored-value";
+    let tokenN = 0;
+    auth.newToken = () => `invite-token-${++tokenN}`;
     auth.origin = () => "http://127.0.0.1:3000";
     auth.deliver = async () => ({ emailed: false });
     const controller = new DeskController(desk, {} as WhatsAppService, auth);
 
     const alpha = await desk.createWorkspace({ name: "Alpha Legal", slug: "alpha", brandName: "Alpha" });
     const beta = await desk.createWorkspace({ name: "Beta Legal", slug: "beta", brandName: "Beta" });
-    await desk.updateSettings({ areas: DEMO_AREAS, managerName: "Ada", managerPhone: "+971500000001" }, String(alpha.id));
-    await desk.updateSettings({ areas: DEMO_AREAS, managerName: "Bea", managerPhone: "+971500000002" }, String(beta.id));
+    await desk.updateSettings(
+      { areas: DEMO_AREAS, managerName: "Ada", managerPhone: "+971500000001", slaMinutes: 10 },
+      String(alpha.id),
+    );
+    await desk.updateSettings(
+      { areas: DEMO_AREAS, managerName: "Bea", managerPhone: "+971500000002", slaMinutes: 10 },
+      String(beta.id),
+    );
     expect(settingsReads).toBe(0);
     expect((await desk.getSettings(String(beta.id))).brokerageName).toBe("Beta");
     await desk.updateSettings({ brokerageName: "Alpha Renamed" }, String(alpha.id));
@@ -1184,7 +1191,7 @@ describe("product route isolation", () => {
       setHeader() {},
       send(body: string) {
         expect(body).not.toContain("+971551110099");
-        expect(body.split("\n").filter((line) => line.trim()).length).toBeLessThanOrEqual(3);
+        expect(body).toContain("leads,1");
       },
     } as unknown as Parameters<DeskController["exportMetrics"]>[5]);
     expect(exported).toBeUndefined();
@@ -1724,5 +1731,5 @@ function tenantDb() {
         authTokens.filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId),
     },
   };
-  return Object.assign(api, { templates, authTokens });
+  return Object.assign(api, { templates, authTokens, costs, conversations });
 }

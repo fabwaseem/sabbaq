@@ -90,9 +90,9 @@ describe("workspace scope", () => {
 
   it("refuses to switch workspace inside a request", async () => {
     process.env.PRODUCT_MODE = "1";
-    await expect(withWorkspace("", () => 1)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(() => withWorkspace("", () => 1)).toThrow(UnauthorizedException);
     await withWorkspace("alpha", async () => {
-      await expect(withWorkspace("beta", () => 1)).rejects.toBeInstanceOf(NotFoundException);
+      expect(() => withWorkspace("beta", () => 1)).toThrow(NotFoundException);
       const nested = await withWorkspace("alpha", () => capture("User", "count", {}));
       expect(nested.calls[0]?.where).toEqual({ workspaceId: "alpha" });
     });
