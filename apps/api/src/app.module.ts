@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { DeskController } from "./desk.controller";
+import { DemoRequestAdminController, PublicDemoController } from "./public-demo.controller";
 import { DeskGuard } from "./desk.guard";
 import { DeskService } from "./desk.service";
 import { GeminiService } from "./gemini";
@@ -13,7 +14,7 @@ import { SlaScheduler } from "./sla.scheduler";
 import { WhatsAppService } from "./whatsapp";
 
 @Module({
-  controllers: [DeskController],
+  controllers: [DeskController, PublicDemoController, DemoRequestAdminController],
   providers: [
     PrismaService,
     CryptoService,

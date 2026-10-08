@@ -248,3 +248,29 @@ model CostEvent {
   @@index([conversationId])
   @@index([workspaceId])
 }
+
+/// Sales enquiries from the Sabbaq marketing site (Sabbaq's own leads, not a brokerage's).
+model DemoRequest {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  name       String
+  brokerage  String
+  /// Normalised E.164, including the leading plus.
+  whatsapp   String
+  /// "1-10" | "11-30" | "31-75" | "76+"
+  agents     String
+  /// Portal leads per month. Optional free text.
+  leadVolume String?
+  /// "en" | "ar"
+  locale     String
+  source     String   @default("site")
+  pagePath   String?
+  utm        Json?
+  ipHash     String?
+  userAgent  String?
+  status     String   @default("new")
+
+  @@index([createdAt])
+  @@index([whatsapp, createdAt])
+  @@index([ipHash, createdAt])
+}

@@ -4,10 +4,11 @@ import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config";
 import { DeskGuard } from "../src/desk.guard";
 
-function context(path: string, url = path, key?: string): ExecutionContext {
+function context(path: string, url = path, key?: string, method = "GET"): ExecutionContext {
   return {
     switchToHttp: () => ({
       getRequest: () => ({
+        method,
         path,
         url,
         header: (name: string) => (name === "x-desk-key" ? key : undefined),
@@ -34,6 +35,30 @@ describe("DeskGuard", () => {
       expect(() => guard.canActivate(context(path))).toThrow(UnauthorizedException);
     },
   );
+
+  it("allows POST /v1/public/demo-request without a desk key", () => {
+    expect(guard.canActivate(context("/v1/public/demo-request", "/v1/public/demo-request", undefined, "POST"))).toBe(true);
+    expect(guard.canActivate(context("", "/v1/public/demo-request?ref=1", undefined, "POST"))).toBe(true);
+    expect(guard.canActivate(context("/public/demo-request", "/public/demo-request", undefined, "POST"))).toBe(true);
+  });
+
+  it("rejects GET on the demo-request path and every near miss", () => {
+    expect(() => guard.canActivate(context("/v1/public/demo-request", "/v1/public/demo-request", undefined, "GET"))).toThrow(
+      UnauthorizedException,
+    );
+    expect(() => guard.canActivate(context("/v1/public/demo-request/x", "/v1/public/demo-request/x", undefined, "POST"))).toThrow(
+      UnauthorizedException,
+    );
+    expect(() => guard.canActivate(context("/v1/public/demo-requestx", "/v1/public/demo-requestx", undefined, "POST"))).toThrow(
+      UnauthorizedException,
+    );
+    expect(() =>
+      guard.canActivate(context("/v1/leads", "/v1/leads?x=/v1/public/demo-request", undefined, "POST")),
+    ).toThrow(UnauthorizedException);
+    expect(() => guard.canActivate(context("/v1/admin/demo-requests", "/v1/admin/demo-requests", undefined, "GET"))).toThrow(
+      UnauthorizedException,
+    );
+  });
 
   it("keeps the WhatsApp webhook public and still requires the key elsewhere", () => {
     expect(guard.canActivate(context("/v1/webhooks/whatsapp"))).toBe(true);
