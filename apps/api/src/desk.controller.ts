@@ -251,9 +251,30 @@ export class DeskController {
     return this.desk.agentReply(id, body.body ?? "");
   }
 
+  @Get("metrics/export")
+  async exportMetrics(
+    @Headers("x-workspace-id") workspaceId: string | undefined,
+    @Query("from") from: string | undefined,
+    @Query("to") to: string | undefined,
+    @Query("phase") phase: string | undefined,
+    @Query("channel") channel: string | undefined,
+    @Res() res: Response,
+  ) {
+    const csv = await this.desk.metricsCsv(workspaceId, { from, to, phase, channel });
+    res.setHeader("content-type", "text/csv; charset=utf-8");
+    res.setHeader("content-disposition", 'attachment; filename="lead-leak-report.csv"');
+    res.send(csv);
+  }
+
   @Get("metrics")
-  metrics(@Headers("x-workspace-id") workspaceId?: string) {
-    return this.desk.metrics(workspaceId);
+  metrics(
+    @Headers("x-workspace-id") workspaceId: string | undefined,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
+    @Query("phase") phase?: string,
+    @Query("channel") channel?: string,
+  ) {
+    return this.desk.metrics(workspaceId, { from, to, phase, channel });
   }
 
   @Post("simulator/inbound")

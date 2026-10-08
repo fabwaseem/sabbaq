@@ -28,6 +28,22 @@ interface Metrics {
     leakageAed: number;
   };
   recoveredAed: number;
+  outcomes?: {
+    viewingsRequested: number;
+    viewingsConfirmed: number;
+    slaAlerts: number;
+    medianPickupMs: number | null;
+    handoffReasons: Record<string, number>;
+    agents: Array<{
+      agentId: string;
+      agentName: string;
+      leads: number;
+      medianPickupMs: number | null;
+      viewingsConfirmed: number;
+      slaAlerts: number;
+    }>;
+    days: Array<{ day: string; leads: number; viewingsConfirmed: number; slaAlerts: number }>;
+  };
 }
 
 const STATUS_RANK = ["new", "qualifying", "qualified", "handed_off", "viewing_booked", "lost"];
@@ -35,7 +51,14 @@ const STATUS_RANK = ["new", "qualifying", "qualified", "handed_off", "viewing_bo
 export function MetricsBoard() {
   const { locale } = usePrefs();
   const t = copy(locale);
-  const { data } = usePoll<Metrics>("/api/desk/metrics", 2000);
+  const [filters, setFilters] = useState({ from: "", to: "", phase: "", channel: "" });
+  const params = new URLSearchParams();
+  if (filters.from) params.set("from", filters.from);
+  if (filters.to) params.set("to", filters.to);
+  if (filters.phase) params.set("phase", filters.phase);
+  if (filters.channel) params.set("channel", filters.channel);
+  const query = params.toString();
+  const { data } = usePoll<Metrics>(`/api/desk/metrics${query ? `?${query}` : ""}`, 2000);
   const [form, setForm] = useState<Metrics["before"] | null>(null);
 
   useEffect(() => {
@@ -130,6 +153,87 @@ export function MetricsBoard() {
           </div>
         </div>
       </article>
+      {data.outcomes ? (
+        <article className="mt-4 overflow-hidden rounded-lg border border-border bg-surface">
+          <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border px-6 py-5">
+            <div>
+              <h2 className="text-xl font-semibold">{t.outcomes}</h2>
+              <p className="text-sm text-text-muted">{t.testExcluded}</p>
+            </div>
+            <a className="sb-chip rounded-md border border-border px-2 py-1 text-sm" href={`/api/desk/metrics/export${query ? `?${query}` : ""}`}>
+              {t.downloadReport}
+            </a>
+          </header>
+          <div className="grid gap-3 px-6 py-4 sm:grid-cols-4">
+            <label className={labelClass}>
+              {t.from}
+              <input className={`${inputClass} mt-1`} type="date" value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} />
+            </label>
+            <label className={labelClass}>
+              {t.to}
+              <input className={`${inputClass} mt-1`} type="date" value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} />
+            </label>
+            <label className={labelClass}>
+              {t.phase}
+              <select className={`${inputClass} mt-1`} value={filters.phase} onChange={(event) => setFilters({ ...filters, phase: event.target.value })}>
+                <option value="">{t.all}</option>
+                <option value="shadow">{t.shadowPhase}</option>
+                <option value="live">{t.livePhase}</option>
+              </select>
+            </label>
+            <label className={labelClass}>
+              {t.channel}
+              <select className={`${inputClass} mt-1`} value={filters.channel} onChange={(event) => setFilters({ ...filters, channel: event.target.value })}>
+                <option value="">{t.serverDefault}</option>
+                <option value="all">{t.all}</option>
+                <option value="whatsapp">{t.whatsapp}</option>
+                <option value="simulator">{t.simulator}</option>
+              </select>
+            </label>
+          </div>
+          <div className="grid gap-3 px-6 pb-4 md:grid-cols-4">
+            <Kpi label={t.pickup} value={data.outcomes.medianPickupMs == null ? "—" : formatSpeed(data.outcomes.medianPickupMs, locale)} />
+            <Kpi label={t.slaAlerts} value={String(data.outcomes.slaAlerts)} />
+            <Kpi label={t.viewingsRequested} value={String(data.outcomes.viewingsRequested)} />
+            <Kpi label={t.viewingsConfirmed} value={String(data.outcomes.viewingsConfirmed)} />
+          </div>
+          <div className="grid gap-8 px-6 pb-6 lg:grid-cols-3">
+            <div>
+              <h3 className="border-b border-border pb-1 font-semibold">{t.handoffReasons}</h3>
+              <ul className="mt-2 text-sm">
+                {Object.entries(data.outcomes.handoffReasons).map(([reason, count]) => (
+                  <li key={reason} className="flex justify-between border-b border-border py-1">
+                    <span>{reason.replace(/_/g, " ")}</span>
+                    <b className="font-mono tabular-nums">{count}</b>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3 className="border-b border-border pb-1 font-semibold">{t.perAgent}</h3>
+              <ul className="mt-2 text-sm">
+                {data.outcomes.agents.map((agent) => (
+                  <li key={agent.agentId || "none"} className="flex justify-between border-b border-border py-1">
+                    <span>{agent.agentName}</span>
+                    <b className="font-mono tabular-nums">{agent.leads}</b>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3 className="border-b border-border pb-1 font-semibold">{t.perDay}</h3>
+              <ul className="mt-2 text-sm">
+                {data.outcomes.days.map((day) => (
+                  <li key={day.day} className="flex justify-between border-b border-border py-1">
+                    <span className="font-mono">{day.day}</span>
+                    <b className="font-mono tabular-nums">{day.leads}</b>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </article>
+      ) : null}
     </div>
   );
 }

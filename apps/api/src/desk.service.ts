@@ -7,7 +7,9 @@ import {
   applyPatch,
   buildSummary,
   LISTING_TEMPLATE_CSV,
-  deskMetrics,
+  defaultMetricsChannel,
+  leadLeakCsv,
+  outcomeReport,
   planAgentImport,
   planListingImport,
   emptyState,
@@ -34,6 +36,9 @@ import {
   type Outbound,
   type Qualification,
   type RouteAgent,
+  type MetricsChannel,
+  type MetricsPhase,
+  type OutcomeLead,
   type StateSyncEvent,
 } from "@awwal/core";
 import { compare, hash } from "bcryptjs";
@@ -547,19 +552,23 @@ export class DeskService implements OnModuleInit {
     };
   }
 
-  async metrics(workspaceId?: string | null) {
+  async metrics(
+    workspaceId?: string | null,
+    query: { from?: string; to?: string; phase?: string; channel?: string } = {},
+  ) {
     const settings = await this.getSettings(workspaceId);
     const rows = await this.prisma.conversation.findMany({
       where: settings.legacy ? undefined : { workspaceId: settings.id },
+      include: { assignedAgent: true },
     });
-    const computed = deskMetrics(
-      rows.map((row) => ({
-        status: row.status,
-        firstInboundAt: row.firstInboundAt,
-        firstReplyAt: row.firstReplyAt,
-        viewingBooked: asState(row.state).viewing?.status === "confirmed" || row.status === "viewing_booked",
-      })),
-    );
+    const report = outcomeReport(rows.map((row) => this.outcomeLead(row)), {
+      from: parseMetricBound(query.from, false),
+      to: parseMetricBound(query.to, true),
+      phase: parseMetricPhase(query.phase),
+      channel: parseMetricChannel(query.channel, defaultMetricsChannel(settings.slug)),
+      liveSince: settings.liveSince,
+      timeZone: settings.timezone,
+    });
     const costs = await this.prisma.costEvent.aggregate({
       where: settings.legacy ? undefined : { workspaceId: settings.id },
       _sum: { usd: true },
@@ -572,8 +581,8 @@ export class DeskService implements OnModuleInit {
     );
     const afterLeak = leakageAed(
       settings.beforeLeadsPerMonth,
-      computed.noReplyPct,
-      computed.slowPct,
+      report.noReplyPct,
+      report.slowPct,
       settings.beforeCostPerLeadAed,
     );
     return {
@@ -585,10 +594,64 @@ export class DeskService implements OnModuleInit {
         costPerLeadAed: settings.beforeCostPerLeadAed,
         leakageAed: beforeLeak,
       },
-      after: { ...computed, leakageAed: afterLeak },
+      after: {
+        leads: report.leads,
+        medianFirstReplyMs: report.medianFirstReplyMs,
+        noReplyPct: report.noReplyPct,
+        slowPct: report.slowPct,
+        answeredUnderFiveMinPct: report.answeredUnderFiveMinPct,
+        viewingsBooked: report.viewingsBooked,
+        byStatus: report.byStatus,
+        leakageAed: afterLeak,
+      },
       recoveredAed: Math.max(0, beforeLeak - afterLeak),
       spendUsd: costs._sum.usd ?? 0,
       spendAed: usdToAed(costs._sum.usd ?? 0),
+      applied: {
+        from: query.from ?? null,
+        to: query.to ?? null,
+        phase: parseMetricPhase(query.phase),
+        channel: parseMetricChannel(query.channel, defaultMetricsChannel(settings.slug)),
+      },
+      outcomes: report,
+    };
+  }
+
+  metricsCsv(workspaceId?: string | null, query: { from?: string; to?: string; phase?: string; channel?: string } = {}) {
+    return this.metrics(workspaceId, query).then((report) => leadLeakCsv(report.outcomes));
+  }
+
+  private outcomeLead(row: {
+    status: string;
+    channel: string;
+    createdAt: Date;
+    firstInboundAt: Date | null;
+    firstReplyAt: Date | null;
+    handedOffAt: Date | null;
+    agentAckAt: Date | null;
+    slaAlertedAt: Date | null;
+    state: unknown;
+    isTest?: boolean;
+    assignedAgentId?: string | null;
+    assignedAgent?: { id: string; name: string } | null;
+  }): OutcomeLead {
+    const state = asState(row.state);
+    const viewing = state.viewing;
+    return {
+      status: row.status,
+      channel: row.channel,
+      isTest: row.isTest === true,
+      createdAt: row.createdAt,
+      firstInboundAt: row.firstInboundAt,
+      firstReplyAt: row.firstReplyAt,
+      handedOffAt: row.handedOffAt,
+      agentAckAt: row.agentAckAt,
+      slaAlerted: Boolean(row.slaAlertedAt),
+      viewingRequested: Boolean(viewing) || row.status === "viewing_booked",
+      viewingConfirmed: viewing?.status === "confirmed" || row.status === "viewing_booked",
+      handoffReason: state.handoffReason,
+      agentId: row.assignedAgent?.id ?? row.assignedAgentId ?? state.agentId,
+      agentName: row.assignedAgent?.name ?? state.agentName,
     };
   }
 
@@ -1715,6 +1778,28 @@ function seedAgentRow(agent: (typeof SEED_AGENTS)[number], workspaceId: string) 
     sortOrder: agent.sortOrder,
     gender: agent.gender ?? null,
   };
+}
+
+function parseMetricBound(value: string | undefined, end: boolean): Date | null {
+  if (!value?.trim()) return null;
+  const raw = value.trim();
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(raw)
+    ? new Date(`${raw}T${end ? "23:59:59.999" : "00:00:00.000"}Z`)
+    : new Date(raw);
+  if (Number.isNaN(date.getTime())) throw new BadRequestException("from and to must be dates");
+  return date;
+}
+
+function parseMetricPhase(value: string | undefined): MetricsPhase {
+  if (!value || value === "all") return "all";
+  if (value === "shadow" || value === "live") return value;
+  throw new BadRequestException("phase must be shadow, live, or all");
+}
+
+function parseMetricChannel(value: string | undefined, fallback: MetricsChannel): MetricsChannel {
+  if (!value) return fallback;
+  if (value === "whatsapp" || value === "simulator" || value === "all") return value;
+  throw new BadRequestException("channel must be whatsapp, simulator, or all");
 }
 
 function requireE164(raw: string): string {
