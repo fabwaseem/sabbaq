@@ -113,12 +113,14 @@ WHERE NOT EXISTS (SELECT 1 FROM "Workspace" WHERE "id" = 'demo');
 ALTER TABLE "Agent" ADD COLUMN "workspaceId" TEXT;
 UPDATE "Agent" SET "workspaceId" = 'demo' WHERE "workspaceId" IS NULL;
 ALTER TABLE "Agent" ALTER COLUMN "workspaceId" SET NOT NULL;
+ALTER TABLE "Agent" ALTER COLUMN "workspaceId" SET DEFAULT 'demo';
 CREATE INDEX "Agent_workspaceId_idx" ON "Agent"("workspaceId");
 ALTER TABLE "Agent" ADD CONSTRAINT "Agent_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "Listing" ADD COLUMN "workspaceId" TEXT;
 UPDATE "Listing" SET "workspaceId" = 'demo' WHERE "workspaceId" IS NULL;
 ALTER TABLE "Listing" ALTER COLUMN "workspaceId" SET NOT NULL;
+ALTER TABLE "Listing" ALTER COLUMN "workspaceId" SET DEFAULT 'demo';
 DROP INDEX "Listing_ref_key";
 CREATE UNIQUE INDEX "Listing_workspaceId_ref_key" ON "Listing"("workspaceId", "ref");
 CREATE INDEX "Listing_workspaceId_idx" ON "Listing"("workspaceId");
@@ -127,6 +129,7 @@ ALTER TABLE "Listing" ADD CONSTRAINT "Listing_workspaceId_fkey" FOREIGN KEY ("wo
 ALTER TABLE "Conversation" ADD COLUMN "workspaceId" TEXT;
 UPDATE "Conversation" SET "workspaceId" = 'demo' WHERE "workspaceId" IS NULL;
 ALTER TABLE "Conversation" ALTER COLUMN "workspaceId" SET NOT NULL;
+ALTER TABLE "Conversation" ALTER COLUMN "workspaceId" SET DEFAULT 'demo';
 DROP INDEX "Conversation_leadPhone_key";
 CREATE UNIQUE INDEX "Conversation_workspaceId_leadPhone_key" ON "Conversation"("workspaceId", "leadPhone");
 CREATE INDEX "Conversation_workspaceId_idx" ON "Conversation"("workspaceId");
@@ -139,12 +142,14 @@ FROM "Conversation" AS conversation
 WHERE cost."conversationId" = conversation."id" AND cost."workspaceId" IS NULL;
 UPDATE "CostEvent" SET "workspaceId" = 'demo' WHERE "workspaceId" IS NULL;
 ALTER TABLE "CostEvent" ALTER COLUMN "workspaceId" SET NOT NULL;
+ALTER TABLE "CostEvent" ALTER COLUMN "workspaceId" SET DEFAULT 'demo';
 CREATE INDEX "CostEvent_workspaceId_idx" ON "CostEvent"("workspaceId");
 ALTER TABLE "CostEvent" ADD CONSTRAINT "CostEvent_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "WhatsAppConnection" ADD COLUMN "workspaceId" TEXT;
 UPDATE "WhatsAppConnection" SET "workspaceId" = 'demo' WHERE "workspaceId" IS NULL;
 ALTER TABLE "WhatsAppConnection" ALTER COLUMN "workspaceId" SET NOT NULL;
+ALTER TABLE "WhatsAppConnection" ALTER COLUMN "workspaceId" SET DEFAULT 'demo';
 ALTER TABLE "WhatsAppConnection" ALTER COLUMN "settingsId" DROP NOT NULL;
 ALTER TABLE "WhatsAppConnection" ALTER COLUMN "settingsId" DROP DEFAULT;
 CREATE UNIQUE INDEX "WhatsAppConnection_workspaceId_key" ON "WhatsAppConnection"("workspaceId");
