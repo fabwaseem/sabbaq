@@ -131,6 +131,13 @@ export function SettingsForm() {
   const [form, setForm] = useState<Settings | null>(null);
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState<ListingPreview | null>(null);
+  const [agentPreview, setAgentPreview] = useState<{
+    csv: string;
+    valid: boolean;
+    errors: Array<{ row: number; message: string }>;
+    toCreate: string[];
+    toUpdate: string[];
+  } | null>(null);
 
   useEffect(() => {
     if (settingsPoll.data && !form) setForm(settingsPoll.data);
@@ -160,11 +167,14 @@ export function SettingsForm() {
     if (!file) return;
     const csv = await file.text();
     const preview = await deskSend("/api/desk/agents/import?mode=dry-run", "POST", { csv });
-    if (!preview.valid) {
-      setNotice(preview.errors?.[0]?.message || "Fix the agent file");
-      return;
-    }
-    const result = await deskSend("/api/desk/agents/import?mode=apply", "POST", { csv });
+    setAgentPreview({ ...preview, csv });
+    setNotice(preview.valid ? "Agent preview ready. Confirm to apply it." : preview.errors?.[0]?.message || "Fix the agent file");
+  }
+
+  async function applyAgents() {
+    if (!agentPreview?.csv || !agentPreview.valid) return;
+    const result = await deskSend("/api/desk/agents/import?mode=apply", "POST", { csv: agentPreview.csv, confirm: true });
+    setAgentPreview(null);
     setNotice(`Imported ${result.imported} agents.`);
   }
 
@@ -242,6 +252,25 @@ export function SettingsForm() {
           accept=".csv,text/csv"
           onChange={(event) => void importAgents(event.target.files?.[0] ?? null)}
         />
+        {agentPreview ? (
+          <div className="mt-2 text-sm">
+            <p>
+              Create {agentPreview.toCreate.length} · update {agentPreview.toUpdate.length}
+            </p>
+            {agentPreview.errors.length ? (
+              <ul className="mt-1 text-danger">
+                {agentPreview.errors.map((error) => (
+                  <li key={`${error.row}-${error.message}`}>
+                    Row {error.row}: {error.message}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <button type="button" className={cn(btnPrimary, "mt-2")} disabled={!agentPreview.valid} onClick={() => void applyAgents()}>
+              Confirm agent import
+            </button>
+          </div>
+        ) : null}
         <h2 className="mt-6 text-2xl font-semibold">{t.listings}</h2>
         <p className="text-sm text-text-muted">
           {listingsPoll.data?.length ?? 0} · ref, title, community, building, purpose, bedrooms, bathrooms, sizeSqft, priceAed, furnishing, description.

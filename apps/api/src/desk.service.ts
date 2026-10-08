@@ -395,7 +395,7 @@ export class DeskService implements OnModuleInit {
     });
   }
 
-  async importAgents(csv: string, options?: { workspaceId?: string | null; mode?: "dry-run" | "apply" }) {
+  async importAgents(csv: string, options?: { workspaceId?: string | null; mode?: "dry-run" | "apply"; confirm?: boolean }) {
     const workspace = await this.getSettings(options?.workspaceId);
     const existing = await this.listAgents(workspace.legacy ? undefined : workspace.id);
     const plan = planAgentImport(
@@ -406,6 +406,7 @@ export class DeskService implements OnModuleInit {
     );
     const summary = { valid: plan.valid, errors: plan.errors, toCreate: plan.toCreate, toUpdate: plan.toUpdate };
     if (options?.mode !== "apply") return summary;
+    if (options.confirm !== true) throw new BadRequestException("Confirm the dry run before applying the agent file");
     if (!plan.valid) throw new BadRequestException("Fix the agent file before applying it");
     for (const row of plan.rows) {
       const current = existing.find((agent) => agent.phone === row.phone);

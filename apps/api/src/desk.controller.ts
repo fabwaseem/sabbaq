@@ -177,13 +177,14 @@ export class DeskController {
 
   @Post("agents/import")
   importAgents(
-    @Body() body: { csv: string },
+    @Body() body: { csv: string; confirm?: boolean },
     @Query("mode") mode: string,
     @Headers("x-workspace-id") workspaceId?: string,
   ) {
     return this.desk.importAgents(body.csv ?? "", {
       workspaceId,
       mode: mode === "apply" ? "apply" : "dry-run",
+      confirm: body.confirm === true,
     });
   }
 

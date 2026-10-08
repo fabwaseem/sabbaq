@@ -277,6 +277,21 @@ describe("workspace isolation", () => {
     expect(LISTING_IMPORT_TX.timeout).toBe(60_000);
   });
 
+  it("requires an explicit confirm after the agent dry run", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const csv = "name,phone,languages,areas\nNora,+971501234567,en,JVC\n";
+    const dry = await desk.importAgents(csv, { workspaceId: "demo", mode: "dry-run" });
+    expect(dry.valid).toBe(true);
+    expect(dry.toCreate).toEqual(["+971501234567"]);
+    await expect(desk.importAgents(csv, { workspaceId: "demo", mode: "apply" })).rejects.toBeInstanceOf(BadRequestException);
+    const applied = await desk.importAgents(csv, { workspaceId: "demo", mode: "apply", confirm: true });
+    expect(applied.imported).toBe(1);
+    const agents = await desk.listAgents("demo");
+    expect(agents.some((agent) => agent.phone === "+971501234567")).toBe(true);
+  });
+
   it("routes webhooks by phone number id and drops unknown ids", async () => {
     delete process.env.WHATSAPP_PHONE_NUMBER_ID;
     const db = tenantDb();
@@ -479,6 +494,11 @@ function tenantDb() {
         const row = agents.find((item) => item.id === where.id);
         if (!row) throw new Error("missing agent");
         Object.assign(row, data);
+        return row;
+      },
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row = { id: next("agent"), active: true, sortOrder: agents.length + 1, ...data };
+        agents.push(row);
         return row;
       },
       createMany: async ({ data }: { data: Array<Record<string, unknown>> }) => {
