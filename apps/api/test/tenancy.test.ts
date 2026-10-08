@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
-import { DEMO_AREAS, emptyState } from "@awwal/core";
+import { DEFAULT_COMPLAINT_KEYWORDS, DEMO_AREAS, emptyState } from "@awwal/core";
 import { CryptoService } from "../src/crypto.service";
 import { DeskController } from "../src/desk.controller";
 import { DeskService } from "../src/desk.service";
@@ -839,17 +839,30 @@ describe("manager escalation", () => {
       channel: "whatsapp",
       workspaceId: "demo",
     });
-    expect(complaint?.summary).toContain("Escalation: complaint");
-    expect(complaint?.status).not.toBe("handed_off");
-    const notices = (complaint?.messages ?? []).filter((message) => message.audience === "manager");
-    expect(notices).toHaveLength(1);
-    const repeat = await desk.ingest({
+    expect(complaint?.summary ?? "").not.toContain("Escalation");
+    expect((complaint?.messages ?? []).filter((message) => message.audience === "manager")).toHaveLength(0);
+
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    expect((await desk.getSettings(String(other.id))).complaintKeywords).toEqual([...DEFAULT_COMPLAINT_KEYWORDS]);
+    await desk.updateSettings({ managerPhone: "+971500000099" }, String(other.id));
+    const north = await desk.ingest({
+      phone: "+971501008011",
+      text: "I have a complaint",
+      channel: "whatsapp",
+      workspaceId: String(other.id),
+    });
+    expect(north?.summary).toContain("Escalation: complaint");
+    expect((north?.messages ?? []).filter((message) => message.audience === "manager")).toHaveLength(1);
+
+    await desk.updateSettings({ complaintKeywords: ["complaint"] }, "demo");
+    const enabled = await desk.ingest({
       phone: "+971501008001",
       text: "still a complaint",
       channel: "whatsapp",
       workspaceId: "demo",
     });
-    expect((repeat?.messages ?? []).filter((message) => message.audience === "manager")).toHaveLength(1);
+    expect(enabled?.summary).toContain("Escalation: complaint");
+    expect((enabled?.messages ?? []).filter((message) => message.audience === "manager")).toHaveLength(1);
 
     await desk.updateSettings({ complaintKeywords: ["zebra"], vipBudgetAed: 3_000_000 }, "demo");
     const quiet = await desk.ingest({

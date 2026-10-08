@@ -27,6 +27,7 @@ import {
   monthlyLedger,
   dayKey,
   leadExportEvent,
+  DEFAULT_COMPLAINT_KEYWORDS,
   escalationUpdate,
   matchFaq,
   normalizeQuestionSteps,
@@ -1840,6 +1841,7 @@ export class DeskService implements OnModuleInit {
         fixedDemoSlots: false,
         simulatorEnabled: false,
         agentHint: true,
+        complaintKeywords: DEFAULT_COMPLAINT_KEYWORDS,
       },
     });
   }
@@ -1957,9 +1959,10 @@ export class DeskService implements OnModuleInit {
     text: string;
     state: DeskState;
   }) {
+    const demo = input.settings.legacy || input.settings.slug === "demo" || input.settings.id === DEMO_WORKSPACE_ID;
     const update = escalationUpdate({
       text: input.text,
-      keywords: input.settings.complaintKeywords,
+      keywords: demo ? (input.settings.complaintKeywords ?? []) : input.settings.complaintKeywords,
       budgetMinAed: input.state.qualification.budgetMinAed,
       budgetMaxAed: input.state.qualification.budgetMaxAed,
       vipBudgetAed: input.settings.vipBudgetAed,

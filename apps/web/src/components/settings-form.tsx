@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, Listing, Settings } from "@/lib/types";
-import { DEFAULT_COMPLAINT_KEYWORDS, DEFAULT_QUESTION_STEPS, type FaqEntry, type QuestionStep, type ReportRecipient } from "@awwal/core";
+import { DEFAULT_QUESTION_STEPS, type FaqEntry, type QuestionStep, type ReportRecipient } from "@awwal/core";
 import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useEmbeddedSignup, type EmbeddedSignupConfig } from "@/lib/use-embedded-signup";
@@ -159,7 +159,7 @@ export function SettingsForm() {
     if (settingsPoll.data && !form) setForm(settingsPoll.data);
     if (exportUrl === null && settingsPoll.data) setExportUrl(settingsPoll.data.leadExportUrl ?? "");
     if (complaintText === null && settingsPoll.data) {
-      setComplaintText((settingsPoll.data.complaintKeywords ?? DEFAULT_COMPLAINT_KEYWORDS).join(", "));
+      setComplaintText((settingsPoll.data.complaintKeywords ?? []).join(", "));
     }
     if (vipBudget === null && settingsPoll.data) setVipBudget(settingsPoll.data.vipBudgetAed ? String(settingsPoll.data.vipBudgetAed) : "");
     if (steps === null && settingsPoll.data) setSteps(settingsPoll.data.questionSteps ?? DEFAULT_QUESTION_STEPS);
@@ -306,6 +306,7 @@ export function SettingsForm() {
           Complaint keywords
           <textarea
             className={cn(inputClass, "mt-1 min-h-16")}
+            placeholder="Leave empty to keep escalation off"
             value={complaintText ?? ""}
             onChange={(event) => setComplaintText(event.target.value)}
           />
