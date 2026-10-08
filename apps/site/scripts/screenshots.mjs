@@ -96,7 +96,7 @@ for (const locale of ["en", "ar"]) {
   await ready(page);
   const phone = page.locator("#rq-phone");
   if ((await phone.getAttribute("dir")) !== "ltr") throw new Error(`phone dir on /${locale}`);
-  await page.locator("#request button[type=submit]").click();
+  await page.locator("#request button[type=submit]").click({ force: true });
   await page.locator(".summary").waitFor();
   await page.locator("#book").screenshot({ path: `${out}/site_${locale}_form-errors_390.png` });
   const html = await page.content();
