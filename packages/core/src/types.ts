@@ -6,7 +6,7 @@ export const AREAS = [
   "Dubai Hills",
 ] as const;
 
-export type Area = (typeof AREAS)[number];
+export type Area = string;
 
 export type Language = "en" | "ar";
 
@@ -36,7 +36,8 @@ export type QuestionId =
   | "bedrooms"
   | "timeline"
   | "financing"
-  | "purpose";
+  | "purpose"
+  | "uae";
 
 export type HandoffReason =
   | "qualified"
@@ -57,6 +58,7 @@ export interface Qualification {
   timeline: Timeline | null;
   financing: Financing | null;
   purpose: Purpose | null;
+  inUae?: boolean | null;
 }
 
 export interface Listing {
@@ -71,6 +73,7 @@ export interface Listing {
   priceAed: number;
   furnishing: string;
   description: string;
+  agentId?: string | null;
 }
 
 export interface RouteAgent {
@@ -82,6 +85,10 @@ export interface RouteAgent {
   active: boolean;
   sortOrder: number;
   gender?: AgentGender | null;
+  isFallback?: boolean;
+  maxOpenLeads?: number | null;
+  openLeadCount?: number;
+  workingHours?: Partial<Record<"sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat", { open: string; close: string } | null>> | null;
 }
 
 export interface ButtonOpt {
@@ -118,6 +125,7 @@ export interface DeskState {
   pendingQuestion: QuestionId | null;
   deflections: number;
   greeted: boolean;
+  optedOut?: boolean;
   offeredListingRefs: string[];
   slotsOffered: boolean;
   viewing: {
@@ -131,6 +139,7 @@ export interface DeskState {
   agentId: string | null;
   agentName: string | null;
   routeReason: string | null;
+  escalationReason: string | null;
   agentAcknowledged: boolean;
   /** Most informative recent free-text quote. Button taps are not stored. */
   leadQuote: string | null;
@@ -170,6 +179,7 @@ export function emptyState(language: Language = "en"): DeskState {
     pendingQuestion: null,
     deflections: 0,
     greeted: false,
+    optedOut: false,
     offeredListingRefs: [],
     slotsOffered: false,
     viewing: null,
@@ -178,6 +188,7 @@ export function emptyState(language: Language = "en"): DeskState {
     agentId: null,
     agentName: null,
     routeReason: null,
+    escalationReason: null,
     agentAcknowledged: false,
     leadQuote: null,
   };

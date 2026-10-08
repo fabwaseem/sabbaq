@@ -1,5 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import {
+  faqClassifyPrompt,
+  faqLabelFromModel,
   llmCostUsd,
   attachWawBeforeIsolate,
   finishModelReply,
@@ -93,6 +95,25 @@ export class GeminiService {
         usage: { ...usage, outcome: llmOutcome("gemini", "http_error"), usd: usage.usd },
       };
     }
+  }
+
+  async classifyFaq(
+    text: string,
+    labels: string[],
+    timeoutMs = this.config.geminiExtractTimeoutMs,
+  ): Promise<{ label: string | null; usage: LlmUsage | null }> {
+    if (!this.configured || labels.length === 0 || text.trim().length < 2) return { label: null, usage: null };
+    if (this.circuit.blocking() || timeoutMs <= 0) return { label: null, usage: null };
+    const result = await this.generate(this.config.geminiExtractModel, [{ text: faqClassifyPrompt(text, labels) }], false, timeoutMs);
+    if (!result.ok) {
+      this.note(this.config.geminiExtractModel, result);
+      return { label: null, usage: this.failed("extract", this.config.geminiExtractModel, result) };
+    }
+    this.circuit.success();
+    return {
+      label: faqLabelFromModel(result.text, labels),
+      usage: this.usage("extract", this.config.geminiExtractModel, result.inputTokens, result.outputTokens, 0, "ok"),
+    };
   }
 
   async polish(

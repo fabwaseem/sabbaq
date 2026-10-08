@@ -13,6 +13,20 @@ export const TOKEN_WARN_WITHIN_MS = 14 * 24 * 60 * 60 * 1000;
 
 export type TokenExpiryStatus = "missing" | "ok" | "expiring" | "expired";
 
+export type TokenHealth = "ok" | "expiring" | "expired" | "invalid" | "missing";
+
+export function tokenHealth(
+  input: { connected: boolean; expiresAt?: Date | null; isValid?: boolean | null; checkedAt?: Date | null },
+  now = new Date(),
+): TokenHealth {
+  if (!input.connected) return "missing";
+  if (input.isValid === false) return "invalid";
+  if (!input.expiresAt) return input.checkedAt ? "ok" : "ok";
+  const dated = tokenExpiryStatus(input.expiresAt, now);
+  if (dated === "missing") return "ok";
+  return dated;
+}
+
 export function tokenExpiresAt(from = new Date()): Date {
   return new Date(from.getTime() + BUSINESS_TOKEN_TTL_MS);
 }

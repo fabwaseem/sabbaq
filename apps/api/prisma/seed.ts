@@ -1,5 +1,5 @@
-import { PrismaClient } from "@prisma/client";
-import { SEED_AGENTS, SEED_LISTINGS, SEED_MANAGER } from "@awwal/core";
+import { Prisma, PrismaClient } from "@prisma/client";
+import { DEMO_AREAS, DEMO_BUSINESS_HOURS, DEMO_SLOT_RULES, SEED_AGENTS, SEED_LISTINGS, SEED_MANAGER } from "@awwal/core";
 
 const prisma = new PrismaClient();
 
@@ -17,6 +17,26 @@ async function main() {
     },
   });
 
+  await prisma.workspace.upsert({
+    where: { id: "demo" },
+    update: {},
+    create: {
+      id: "demo",
+      slug: "demo",
+      name: "Meridian Properties",
+      brandName: "Meridian Properties",
+      languages: ["en", "ar"],
+      timezone: "Asia/Dubai",
+      businessHours: DEMO_BUSINESS_HOURS as unknown as Prisma.InputJsonValue,
+      slotRules: DEMO_SLOT_RULES as unknown as Prisma.InputJsonValue,
+      managerName: SEED_MANAGER.name,
+      managerPhone: SEED_MANAGER.phone,
+      areas: DEMO_AREAS as unknown as Prisma.InputJsonValue,
+      fixedDemoSlots: true,
+      simulatorEnabled: true,
+    },
+  });
+
   for (const agent of SEED_AGENTS) {
     await prisma.agent.upsert({
       where: { id: agent.id },
@@ -28,19 +48,19 @@ async function main() {
         active: agent.active,
         sortOrder: agent.sortOrder,
         gender: agent.gender ?? null,
+        workspaceId: "demo",
       },
-      create: agent,
+      create: { ...agent, workspaceId: "demo" },
     });
   }
 
   for (const listing of SEED_LISTINGS) {
     await prisma.listing.upsert({
-      where: { ref: listing.ref },
-      update: listing,
-      create: listing,
+      where: { workspaceId_ref: { workspaceId: "demo", ref: listing.ref } },
+      update: { ...listing, workspaceId: "demo" },
+      create: { ...listing, workspaceId: "demo" },
     });
   }
-
 }
 
 main()

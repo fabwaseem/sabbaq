@@ -14,6 +14,7 @@ export function LoginForm({ brokerageName }: { brokerageName: string }) {
   const { locale, theme, setLocale, toggleTheme } = usePrefs();
   const t = copy(locale);
   const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -24,7 +25,7 @@ export function LoginForm({ brokerageName }: { brokerageName: string }) {
     const response = await fetch("/api/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ password }),
+      body: JSON.stringify(email.trim() ? { email: email.trim(), password } : { password }),
     });
     setBusy(false);
     if (!response.ok) {
@@ -69,7 +70,14 @@ export function LoginForm({ brokerageName }: { brokerageName: string }) {
           <p className="mt-3 text-sm text-text-muted">{t.loginBody}</p>
         </div>
         <div className="px-8 pb-8">
-          <label className={cn(labelClass, "mt-6")} htmlFor="password">
+          <details className="mt-6 text-sm text-text-muted">
+            <summary className="cursor-pointer">Workspace account</summary>
+            <label className={cn(labelClass, "mt-3")} htmlFor="email">
+              Email
+            </label>
+            <input id="email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} className={cn(inputClass, "mt-2")} />
+          </details>
+          <label className={cn(labelClass, "mt-4")} htmlFor="password">
             {t.password}
           </label>
           <input id="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} className={cn(inputClass, "mt-2")} autoFocus />

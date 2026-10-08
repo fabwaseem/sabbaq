@@ -28,6 +28,12 @@ const VIEWING_CONFIRM =
 const OFF_TOPIC =
   /\b(weather|joke|poem|python|javascript|write (me )?code|recipe|football|cricket|world cup|president|movie|song lyrics|bitcoin|capital of|translate|homework)\b|طقس|نكت|مطعم|وصفه|اغنيه|رئيس |دولار اليوم/;
 
+/** The whole message is AGENT, وكيل, موظف, or أبغى وكيل. A longer sentence is left alone. */
+export function isBareAgentRequest(normalized: string): boolean {
+  const n = normalized.replace(/[.!?؟]+$/g, "").trim();
+  return n === "agent" || n === "reply agent" || n === "وكيل" || n === "موظف" || n === "ابغي وكيل" || n === "ابغى وكيل";
+}
+
 export function isBareFinancingAnswer(text: string): boolean {
   const n = normalize(text);
   return /^(cash|mortgage|finance|financing|bank finance|كاش|نقد|نقدا|تمويل|قرض|رهن)( buyer| purchase| only)?$/.test(
@@ -42,6 +48,7 @@ export function classifyGuardrail(
   if (opts?.selectionId) return "ok";
   const n = normalize(text);
   if (!n) return "ok";
+  if (isBareAgentRequest(n)) return "human";
   if (isIdentityQuestion(text)) return "ok";
   if (HUMAN.test(n)) return "human";
   if (VIEWING_CONFIRM.test(n)) return "viewing_confirm";

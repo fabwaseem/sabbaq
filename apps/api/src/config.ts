@@ -3,7 +3,6 @@ export interface AppConfig {
   databaseUrl: string;
   internalKey: string;
   demoPassword: string;
-  sessionSecret: string;
   whatsappToken: string;
   whatsappPhoneNumberId: string;
   whatsappVerifyToken: string;
@@ -27,6 +26,9 @@ export interface AppConfig {
   metaAppId: string;
   metaEsConfigId: string;
   dataEncryptionKey: string;
+  superadminEmail: string;
+  superadminPassword: string;
+  publicWebhookBaseUrl: string;
 }
 
 export function loadConfig(): AppConfig {
@@ -35,7 +37,6 @@ export function loadConfig(): AppConfig {
     databaseUrl: process.env.DATABASE_URL ?? "",
     internalKey: process.env.DESK_INTERNAL_KEY || "dev-internal",
     demoPassword: process.env.DEMO_PASSWORD || "demo",
-    sessionSecret: process.env.SESSION_SECRET || "dev-session-secret",
     whatsappToken: process.env.WHATSAPP_TOKEN ?? "",
     whatsappPhoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID ?? "",
     whatsappVerifyToken: process.env.WHATSAPP_VERIFY_TOKEN ?? "",
@@ -59,6 +60,9 @@ export function loadConfig(): AppConfig {
     metaAppId: process.env.META_APP_ID ?? "",
     metaEsConfigId: process.env.META_ES_CONFIG_ID ?? "",
     dataEncryptionKey: process.env.DATA_ENCRYPTION_KEY ?? "",
+    superadminEmail: process.env.SUPERADMIN_EMAIL ?? "",
+    superadminPassword: process.env.SUPERADMIN_PASSWORD ?? "",
+    publicWebhookBaseUrl: (process.env.PUBLIC_WEBHOOK_BASE_URL ?? "").replace(/\/$/, ""),
   };
 }
 

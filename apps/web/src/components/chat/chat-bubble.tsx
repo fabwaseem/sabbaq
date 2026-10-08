@@ -51,9 +51,15 @@ export function ChatBubble({
         </div>
       ) : null}
       {message.status === "window_closed" ? <div className="mt-1 text-[11px] text-accent-text">{outside}</div> : null}
+      {message.status === "not_sent" || message.status === "failed" ? (
+        <div className="mt-1 text-[11px] text-danger">
+          {message.status === "failed" ? "Failed" : notSent}
+          {message.meta?.reason ? ` · ${message.meta.reason}` : ""}
+        </div>
+      ) : null}
       <div className="sb-bubble__meta">
-        {draft || message.status === "draft" ? (
-          <span>{notSent}</span>
+        {draft || message.status === "draft" || message.status === "not_sent" || message.status === "failed" ? (
+          <span>{message.status === "failed" ? "Failed" : notSent}</span>
         ) : (
           <>
             <time className="sb-ltr" dateTime={message.createdAt}>

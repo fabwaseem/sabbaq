@@ -5,9 +5,11 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Calendar,
+  Building2,
   Flag,
   Inbox as InboxIcon,
   LineChart,
+  Receipt,
   MessageCircle,
   Moon,
   Plus,
@@ -46,6 +48,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { data: settings } = usePoll<DeskSettings>("/api/desk/settings", 4000);
   const { data: leads } = usePoll<ConversationSummary[]>("/api/desk/conversations", 2500);
   const { data: agents } = usePoll<Agent[]>("/api/desk/agents", 8000);
+  const { data: session } = usePoll<{ superadmin: boolean }>("/api/desk/session", 30000);
   const [q, setQ] = useState("");
   const tab = search.get("tab");
 
@@ -97,6 +100,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     { href: "/?tab=booked", id: "viewings", label: t.viewings, icon: Calendar, count: counts.booked, live: false },
     { href: "/settings#agents", id: "agents", label: t.agents, icon: Users, count: 0, live: false },
     { href: "/metrics", id: "leak", label: t.leak, icon: LineChart, count: 0, live: false },
+    { href: "/costs", id: "costs", label: t.costsTitle, icon: Receipt, count: 0, live: false },
   ];
 
   function active(id: string) {
@@ -105,6 +109,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     if (id === "conversations") return path.startsWith("/conversations") || path.startsWith("/leads");
     if (id === "simulator") return path.startsWith("/simulator");
     if (id === "leak") return path.startsWith("/metrics");
+    if (id === "costs") return path.startsWith("/costs");
     return false;
   }
 
@@ -139,6 +144,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <nav className="flex flex-col gap-0.5">
             <NavLink href="/settings" id="settings" label={t.settings} icon={Settings} count={0} live={false} on={path.startsWith("/settings")} />
             <NavLink href="/pilot" id="pilot" label={t.pilot} icon={Flag} count={0} live={false} on={path.startsWith("/pilot")} />
+            {session?.superadmin ? (
+              <NavLink href="/admin" id="admin" label="Workspaces" icon={Building2} count={0} live={false} on={path.startsWith("/admin")} />
+            ) : null}
           </nav>
           <div className="mt-auto flex items-center gap-2.5 border-t border-border px-2.5 pt-3">
             <div className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface-sunken text-[12px] font-semibold">
@@ -265,8 +273,10 @@ function sectionLabel(path: string, tab: string | null, t: ReturnType<typeof cop
   if (path.startsWith("/conversations") || path.startsWith("/leads")) return t.sectionConversations;
   if (path.startsWith("/simulator")) return t.sectionSimulator;
   if (path.startsWith("/metrics")) return t.sectionLeak;
+  if (path.startsWith("/costs")) return t.costsTitle;
   if (path.startsWith("/settings")) return t.sectionSettings;
   if (path.startsWith("/pilot")) return t.sectionPilot;
+  if (path.startsWith("/admin")) return "Workspaces";
   if (tab === "booked") return t.viewings;
   return t.sectionLeads;
 }

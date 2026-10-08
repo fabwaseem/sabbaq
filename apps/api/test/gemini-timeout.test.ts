@@ -392,6 +392,141 @@ describe("webhook reply budget", () => {
   });
 });
 
+describe("whatsapp delivery when nothing is sent", () => {
+  it("stores not_sent when there is no connection and does not set firstReplyAt or a cost", async () => {
+    delete process.env.GEMINI_API_KEY;
+    const db = memoryDb();
+    const notes: string[] = [];
+    const sends: string[] = [];
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {
+        sendOutbound: async () => {
+          sends.push("sent");
+          return "wa";
+        },
+      } as unknown as WhatsAppService,
+      new GeminiService(),
+      { context: async () => null } as unknown as OnboardingService,
+    );
+    const log = (desk as unknown as { log: { warn: (message: unknown) => void; error: (message: unknown) => void } }).log;
+    log.warn = (message) => notes.push(String(message));
+    log.error = (message) => notes.push(String(message));
+
+    const result = await desk.ingest({
+      phone: "+971551110001",
+      text: "Hi",
+      channel: "whatsapp",
+    });
+    const reply = result?.messages.find((message) => message.direction === "out" && message.audience === "lead");
+    expect(reply?.status).toBe("not_sent");
+    expect((reply?.meta as { reason?: string } | null)?.reason).toBe("no_whatsapp_connection");
+    expect(result?.firstReplyAt).toBeNull();
+    expect(db.costCount()).toBe(0);
+    expect(sends).toEqual([]);
+    expect(notes.some((line) => line.includes("no_whatsapp_connection"))).toBe(true);
+    expect(notes.join("\n")).not.toMatch(/EAA|\+971/);
+  });
+
+  it("stores a redacted reason when the send fails", async () => {
+    delete process.env.GEMINI_API_KEY;
+    const db = memoryDb();
+    const notes: string[] = [];
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {
+        sendOutbound: async () => {
+          throw new Error("upstream EAAsupersecrettoken rejected");
+        },
+      } as unknown as WhatsAppService,
+      new GeminiService(),
+      {
+        context: async () => ({
+          brokerageId: "1",
+          phoneNumberId: "pnid",
+          accessToken: "EAAsupersecrettoken",
+          label: "line",
+        }),
+      } as unknown as OnboardingService,
+    );
+    const log = (desk as unknown as { log: { warn: (message: unknown) => void; error: (message: unknown) => void } }).log;
+    log.warn = (message) => notes.push(String(message));
+    log.error = (message) => notes.push(String(message));
+
+    const result = await desk.ingest({
+      phone: "+971551110002",
+      text: "Hi",
+      channel: "whatsapp",
+    });
+    const reply = result?.messages.find((message) => message.direction === "out" && message.audience === "lead");
+    expect(reply?.status).toBe("failed");
+    const reason = (reply?.meta as { reason?: string } | null)?.reason ?? "";
+    expect(reason).toContain("[redacted]");
+    expect(reason).not.toContain("EAAsupersecrettoken");
+    expect(result?.firstReplyAt).toBeNull();
+    expect(db.costCount()).toBe(0);
+    expect(notes.join("\n")).not.toContain("EAAsupersecrettoken");
+    expect(notes.join("\n")).not.toContain("+971");
+  });
+});
+
+describe("cost logging", () => {
+  it("still returns the reply when a cost write throws", async () => {
+    delete process.env.GEMINI_API_KEY;
+    const db = memoryDb();
+    db.costEvent.create = async () => {
+      throw new Error("disk full");
+    };
+    const notes: string[] = [];
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {} as WhatsAppService,
+      new GeminiService(),
+      {} as OnboardingService,
+    );
+    const log = (desk as unknown as { log: { warn: (message: unknown) => void } }).log;
+    log.warn = (message) => notes.push(String(message));
+    const result = await desk.ingest({
+      phone: "+971551110003",
+      text: "Hi",
+      channel: "simulator",
+    });
+    expect(result?.messages.some((message) => message.direction === "out")).toBe(true);
+    expect(notes.some((line) => line.startsWith("Cost log failed"))).toBe(true);
+    expect(notes.join("\n")).not.toContain("disk full");
+  });
+
+  it("does not throw when the conversation was deleted and the cost row hits a foreign key", async () => {
+    delete process.env.GEMINI_API_KEY;
+    const db = memoryDb();
+    db.costEvent.create = async () => {
+      db.drop();
+      const error = new Error("Foreign key constraint failed on the field: CostEvent_conversationId_fkey") as Error & {
+        code: string;
+      };
+      error.code = "P2003";
+      throw error;
+    };
+    const notes: string[] = [];
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {} as WhatsAppService,
+      new GeminiService(),
+      {} as OnboardingService,
+    );
+    const log = (desk as unknown as { log: { warn: (message: unknown) => void } }).log;
+    log.warn = (message) => notes.push(String(message));
+    await expect(
+      desk.ingest({
+        phone: "+971551110004",
+        text: "Hi",
+        channel: "simulator",
+      }),
+    ).resolves.toBeNull();
+    expect(notes.some((line) => line.includes("skipping a cost write"))).toBe(true);
+  });
+});
+
 function memoryDb() {
   const settings = {
     id: 1,
@@ -423,6 +558,9 @@ function memoryDb() {
   return {
     drop() {
       conversations.clear();
+    },
+    costCount() {
+      return costs.length;
     },
     outboundCount() {
       return messages.filter((message) => message.direction === "out").length;
@@ -516,6 +654,26 @@ function memoryDb() {
     },
     message: {
       findUnique: async () => null,
+      findFirst: async ({
+        where,
+        orderBy,
+      }: {
+        where: { conversationId?: string; audience?: string; direction?: string };
+        orderBy?: { createdAt?: "asc" | "desc" };
+      }) => {
+        const rows = messages
+          .filter((message) => {
+            if (where.conversationId && message.conversationId !== where.conversationId) return false;
+            if (where.audience && message.audience !== where.audience) return false;
+            if (where.direction && message.direction !== where.direction) return false;
+            return true;
+          })
+          .sort((a, b) => {
+            const delta = new Date(String(a.createdAt)).getTime() - new Date(String(b.createdAt)).getTime();
+            return orderBy?.createdAt === "desc" ? -delta : delta;
+          });
+        return rows[0] ?? null;
+      },
       create: async ({ data }: { data: Record<string, unknown> }) => {
         if (!findConversation({ id: String(data.conversationId) })) throw missing("P2003");
         const row = { id: `msg-${messages.length + 1}`, createdAt: new Date(), ...data };

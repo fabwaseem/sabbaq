@@ -1,5 +1,7 @@
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import {
+  faqClassifyPrompt,
+  faqLabelFromModel,
   attachWawBeforeIsolate,
   finishModelReply,
   keepsConfiguredNames,
@@ -115,6 +117,27 @@ export class OpenAIService {
       this.log.warn(llmFailureLine("OpenAI", this.config.openaiExtractModel, "5xx", result.elapsedMs));
       return { patch: {}, usage: { ...usage, outcome: llmOutcome("openai", "http_error"), usd: 0 } };
     }
+  }
+
+  async classifyFaq(
+    text: string,
+    labels: string[],
+    timeoutMs = this.config.openaiExtractTimeoutMs,
+  ): Promise<{ label: string | null; usage: LlmUsage | null }> {
+    if (!this.configured || labels.length === 0 || text.trim().length < 2) return { label: null, usage: null };
+    if (this.circuit.blocking() || timeoutMs <= 0) return { label: null, usage: null };
+    if (await this.capReached()) return { label: null, usage: null };
+    const result = await this.complete(this.config.openaiExtractModel, faqClassifyPrompt(text, labels), false, timeoutMs);
+    if (!result.ok) {
+      this.note(this.config.openaiExtractModel, result);
+      return { label: null, usage: this.failed("extract", this.config.openaiExtractModel, result) };
+    }
+    this.circuit.success();
+    this.noteTokens(result.inputTokens, result.outputTokens);
+    return {
+      label: faqLabelFromModel(result.text, labels),
+      usage: this.usage("extract", this.config.openaiExtractModel, result.inputTokens, result.outputTokens, "ok"),
+    };
   }
 
   async polish(

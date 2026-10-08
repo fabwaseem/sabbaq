@@ -218,6 +218,31 @@ export class WhatsAppService {
     return { buffer: Buffer.from(await fileRes.arrayBuffer()), mimeType: meta.mime_type };
   }
 
+  async debugToken(inputToken: string): Promise<{ isValid: boolean; expiresAt: Date | null; scopes: string } | null> {
+    if (!this.config.metaAppId || !this.config.whatsappAppSecret || !inputToken) return null;
+    const proof = createHmac("sha256", this.config.whatsappAppSecret).update(inputToken).digest("hex");
+    const url = new URL(`${this.base()}/debug_token`);
+    url.searchParams.set("input_token", inputToken);
+    url.searchParams.set("appsecret_proof", proof);
+    try {
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${this.config.metaAppId}|${this.config.whatsappAppSecret}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!res.ok) return null;
+      const body = (await res.json().catch(() => null)) as { data?: { is_valid?: boolean; expires_at?: number; scopes?: string[] } } | null;
+      if (!body?.data) return null;
+      const expiresAt = body.data.expires_at ? new Date(body.data.expires_at * 1000) : null;
+      return {
+        isValid: Boolean(body.data.is_valid),
+        expiresAt,
+        scopes: (body.data.scopes ?? []).join(" "),
+      };
+    } catch {
+      return null;
+    }
+  }
+
   async verifyNumber(
     phoneNumberId: string,
     accessToken: string,
@@ -244,6 +269,104 @@ export class WhatsAppService {
    * selection. The lead desk also asks for history, contact sync, and message
    * echoes so an agent reply from the WhatsApp Business app is visible here.
    */
+  /** Best-effort. The caller logs and continues when Meta refuses. */
+  async unsubscribeAppFromWaba(wabaId: string, accessToken: string): Promise<void> {
+    const res = await fetch(`${this.base()}/${wabaId}/subscribed_apps`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (res.ok) return;
+    const body = safeJson(await res.text());
+    const detail = redactTokens(body?.error?.message) ?? `HTTP ${res.status}`;
+    throw new WhatsappPermanentError(body?.error?.code ?? res.status, detail);
+  }
+
+  async sendTemplate(
+    ctx: WhatsappContext,
+    to: string,
+    name: string,
+    language: string,
+    params: string[] = [],
+  ): Promise<string> {
+    const recipient = toWhatsappNumber(to, "AE") ?? to.replace(/\D/g, "");
+    const result = await this.sendMessage(ctx, {
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      to: recipient,
+      type: "template",
+      template: {
+        name,
+        language: { code: language },
+        ...(params.length
+          ? { components: [{ type: "body", parameters: params.map((text) => ({ type: "text", text })) }] }
+          : {}),
+      },
+    });
+    return result.waMessageId ?? `wa_${Date.now()}`;
+  }
+
+  /** Call only after subscribeAppToWaba. Meta ignores the override if it arrives first. */
+  async overrideCallback(wabaId: string, accessToken: string, callbackUrl: string, verifyToken: string): Promise<void> {
+    const res = await fetch(`${this.base()}/${wabaId}/subscribed_apps`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ override_callback_uri: callbackUrl, verify_token: verifyToken }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (res.ok) return;
+    const body = safeJson(await res.text());
+    const detail = redactTokens(body?.error?.message) ?? `HTTP ${res.status}`;
+    throw new WhatsappPermanentError(body?.error?.code ?? res.status, detail);
+  }
+
+  async listMessageTemplates(wabaId: string, accessToken: string): Promise<Array<{ name: string; language: string; status: string; category: string }>> {
+    const res = await fetch(`${this.base()}/${wabaId}/message_templates?limit=100`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) {
+      const body = safeJson(await res.text());
+      throw new WhatsappPermanentError(body?.error?.code ?? res.status, redactTokens(body?.error?.message) ?? `HTTP ${res.status}`);
+    }
+    const body = (await res.json()) as { data?: Array<{ name?: string; language?: string; status?: string; category?: string }> };
+    return (body.data ?? []).map((row) => ({
+      name: row.name ?? "",
+      language: row.language ?? "",
+      status: row.status ?? "",
+      category: row.category ?? "",
+    }));
+  }
+
+  async createMessageTemplate(
+    wabaId: string,
+    accessToken: string,
+    template: { name: string; language: string; category: string; body: string },
+  ): Promise<string> {
+    const res = await fetch(`${this.base()}/${wabaId}/message_templates`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: template.name,
+        language: template.language,
+        category: template.category,
+        components: [{ type: "BODY", text: template.body }],
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const body = (await res.json().catch(() => null)) as { status?: string; error?: { code?: number; message?: string } } | null;
+    if (!res.ok) {
+      throw new WhatsappPermanentError(body?.error?.code ?? res.status, redactTokens(body?.error?.message) ?? `HTTP ${res.status}`);
+    }
+    return body?.status ?? "PENDING";
+  }
+
   async subscribeAppToWaba(wabaId: string, accessToken: string): Promise<void> {
     const res = await fetch(`${this.base()}/${wabaId}/subscribed_apps`, {
       method: "POST",

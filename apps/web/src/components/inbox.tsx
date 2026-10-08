@@ -227,7 +227,17 @@ export function Inbox() {
                         <AgentName name={lead.agent?.name ?? t.none} />
                       </td>
                       <td className="px-1">
-                        <StatusBadge status={lead.status} locale={locale} />
+                        <div className="flex flex-wrap items-center gap-1">
+                          <StatusBadge status={lead.status} locale={locale} />
+                          {lead.deliveryWarning ? (
+                            <span
+                              className="inline-flex h-[22px] items-center rounded-full bg-danger-tint px-2 text-[12px] font-medium text-danger"
+                              title={lead.deliveryWarning.reason || undefined}
+                            >
+                              {lead.deliveryWarning.status === "failed" ? "Failed" : t.notSent}
+                            </span>
+                          ) : null}
+                        </div>
                       </td>
                       <td className="px-0">
                         <SlaBadge state={sla.state} ms={tickSla(sla, now, fetchedAt)} locale={locale} />

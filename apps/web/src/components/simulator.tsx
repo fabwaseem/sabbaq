@@ -443,7 +443,16 @@ function leadRole(message: ChatMessage, all: ChatMessage[]): BubbleRole {
 }
 
 function tickFor(message: ChatMessage, laterInbound: boolean): Tick {
-  if (message.direction !== "out" || message.status === "draft" || message.status === "sending" || message.status === "failed") return "none";
+  if (
+    message.direction !== "out" ||
+    message.status === "draft" ||
+    message.status === "sending" ||
+    message.status === "failed" ||
+    message.status === "not_sent" ||
+    message.status === "window_closed"
+  ) {
+    return "none";
+  }
   return laterInbound ? "read" : "sent";
 }
 

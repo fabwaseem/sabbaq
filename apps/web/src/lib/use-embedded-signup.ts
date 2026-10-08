@@ -106,7 +106,14 @@ export function useEmbeddedSignup(config: EmbeddedSignupConfig | undefined) {
       }
       if (payload.event === "CANCEL") {
         selection.current = null;
-        pending.current?.resolve(null);
+        pending.current?.reject(new Error("WhatsApp signup was cancelled"));
+        pending.current = null;
+        return;
+      }
+      if (payload.event === "ERROR") {
+        selection.current = null;
+        const detail = payload.data?.error_message || payload.data?.error_id || "WhatsApp signup failed";
+        pending.current?.reject(new Error(String(detail)));
         pending.current = null;
       }
     }
@@ -114,7 +121,7 @@ export function useEmbeddedSignup(config: EmbeddedSignupConfig | undefined) {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  const launch = useCallback((): Promise<EmbeddedSignupResult | null> => {
+  const launch = useCallback((mode: "coexistence" | "new" = "coexistence"): Promise<EmbeddedSignupResult | null> => {
     if (!window.FB || !config?.configId) {
       return Promise.reject(new Error("The Facebook SDK is not loaded yet"));
     }
@@ -142,11 +149,10 @@ export function useEmbeddedSignup(config: EmbeddedSignupConfig | undefined) {
           config_id: config.configId,
           response_type: "code",
           override_default_response_type: true,
-          extras: {
-            setup: {},
-            featureType: "whatsapp_business_app_onboarding",
-            sessionInfoVersion: "3",
-          },
+          extras:
+            mode === "coexistence"
+              ? { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" }
+              : { setup: {}, sessionInfoVersion: "3" },
         },
       );
     }).finally(() => setLaunching(false));

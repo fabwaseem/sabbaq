@@ -33,6 +33,7 @@ interface Detail {
     viewing: { labelEn: string; labelAr: string; status: string } | null;
     routeReason: string | null;
     handoffReason: string | null;
+    escalationReason?: string | null;
     agentName: string | null;
     offeredListingRefs?: string[];
   };
@@ -115,8 +116,8 @@ export function ConversationDesk({
       await deskSend(`/api/desk/conversations/${data.id}/reply`, "POST", { body: reply });
       setReply("");
       setToast(t.sentToast);
-    } catch {
-      setToast(t.failed);
+    } catch (error) {
+      setToast(error instanceof Error && error.message ? error.message : t.failed);
     } finally {
       setBusy(false);
     }
@@ -259,7 +260,9 @@ export function ConversationDesk({
                             void deskSend(`/api/desk/conversations/${data.id}/approve`, "POST", {
                               messageId: item.message.id,
                               body: drafts[item.message.id] ?? item.message.body,
-                            }).then(() => setToast(t.approvedToast))
+                            })
+                              .then(() => setToast(t.approvedToast))
+                              .catch((error: unknown) => setToast(error instanceof Error && error.message ? error.message : t.failed))
                           }
                         >
                           {t.approve}
@@ -349,6 +352,9 @@ export function ConversationDesk({
                   : t.notRequested}
               </p>
             </div>
+            {data.state.escalationReason ? (
+              <p className="text-[13px] leading-5 text-danger">Escalation: {data.state.escalationReason}</p>
+            ) : null}
             <p className="text-[13px] leading-5 text-text-muted">
               {locale === "ar" ? (
                 <TextParts parts={summaryParts(data.state.qualification, data.state.handoffReason)} />
@@ -438,7 +444,14 @@ function threadItems(data: Detail, messages: ChatMessage[], assistant: string, a
     );
     const draft = message.status === "draft";
     let tick: Tick = "none";
-    if (message.direction === "out" && !draft && message.status !== "failed" && message.status !== "window_closed" && message.status !== "sending") {
+    if (
+      message.direction === "out" &&
+      !draft &&
+      message.status !== "failed" &&
+      message.status !== "not_sent" &&
+      message.status !== "window_closed" &&
+      message.status !== "sending"
+    ) {
       tick = laterInbound ? "read" : "sent";
     }
     return {

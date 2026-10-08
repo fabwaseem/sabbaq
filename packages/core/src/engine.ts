@@ -8,6 +8,7 @@ import {
   identityAnswer,
   lostReply,
   matchesMessage,
+  type CopyContext,
   noMatchMessage,
   offTopicReply,
   questionMessage,
@@ -22,9 +23,12 @@ import { classifyGuardrail, type GuardrailKind } from "./guardrails";
 import { resolveReplyLanguage, shouldPersistLanguage } from "./conversation-language";
 import { assistantPaused, leadTurnReachesAssistant } from "./handoff-policy";
 import { detectLanguage } from "./language";
-import { applyPatch, applySelection, isQualified, nextQuestion } from "./qualification";
+import { faqAnswer, type FaqEntry } from "./faq";
+import { isOptIn, isOptOut, optInConfirmation, optOutConfirmation } from "./opt-out";
+import { applyPatch, applySelection, isQualified, nextQuestion, type QuestionStep } from "./qualification";
 import { pickAgent } from "./routing";
-import { slotById } from "./slots";
+import type { WorkspaceArea } from "./areas";
+import { slotById, type ViewingSlot } from "./slots";
 import type {
   AgentGender,
   DeskState,
@@ -47,6 +51,19 @@ export interface TurnArgs {
   leadPhone: string;
   /** Model extraction for this turn. Kept when the local parse is clearly lower. */
   modelBudget?: { min: number | null; max: number | null } | null;
+  areas?: WorkspaceArea[];
+  slots?: ViewingSlot[];
+  areaLabels?: Record<string, string>;
+  listingCounts?: Record<string, number>;
+  now?: Date;
+  timeZone?: string;
+  questionSteps?: QuestionStep[] | null;
+  faq?: FaqEntry | null;
+  greetingEn?: string | null;
+  greetingAr?: string | null;
+  optOutEn?: string | null;
+  optOutAr?: string | null;
+  agentHint?: boolean;
 }
 
 export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: number } {
@@ -76,15 +93,30 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     events.push(`language:${resolved}`);
   }
 
+  if (!args.input.selectionId && state.optedOut && isOptIn(text)) {
+    state.optedOut = false;
+    lead.push({ text: optInConfirmation(state.language), verbatim: true });
+    events.push("opt_in");
+    return done(state, lead, [], events, rrCursor);
+  }
+  if (state.optedOut) return done(state, [], [], events, rrCursor);
+  if (!args.input.selectionId && isOptOut(text)) {
+    state.optedOut = true;
+    const custom = state.language === "ar" ? args.optOutAr : args.optOutEn;
+    lead.push({ text: optOutConfirmation(state.language, custom, args.brokerageName), verbatim: true });
+    events.push("opt_out");
+    return done(state, lead, [], events, rrCursor);
+  }
+
   let locked: Array<keyof Qualification> = [];
   if (args.input.selectionId) {
-    const applied = applySelection(state.qualification, args.input.selectionId);
+    const applied = applySelection(state.qualification, args.input.selectionId, args.areas);
     state.qualification = applied.qualification;
     locked = applied.locked;
   }
 
   const guard = classifyGuardrail(text, { selectionId: args.input.selectionId });
-  const extraction = extractFromText(text);
+  const extraction = extractFromText(text, args.areas);
   const patch = extractionPatch(extraction);
   if (guard === "negotiate") {
     patch.budgetMinAed = null;
@@ -122,7 +154,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     return done(state, lead, agent, events, rrCursor);
   }
 
-  if (guard === "off_topic") {
+  if (guard === "off_topic" && !args.faq) {
     state.qualification = qualificationBefore;
     const redirect = offTopicReply(state.language, args.brokerageName);
     if (state.pendingQuestion && state.status === "qualifying") {
@@ -132,6 +164,8 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
         state.qualification,
         args.brokerageName,
         false,
+        undefined,
+        copyContext(args),
       );
       lead.push({
         text: `${redirect.text}\n\n${again.text}`,
@@ -166,9 +200,9 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
   }
 
   if (isIdentityQuestion(text) && !args.input.selectionId) {
-    const next = nextQuestion(state.qualification);
+    const next = nextQuestion(state.qualification, args.questionSteps);
     const extra = next
-      ? questionMessage(next, state.language, state.qualification, args.brokerageName, false)
+      ? questionMessage(next, state.language, state.qualification, args.brokerageName, false, undefined, copyContext(args))
       : null;
     lead.push({
       text: [identityAnswer(state.language, args.brokerageName), extra?.text]
@@ -198,7 +232,14 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
   }
 
   const pendingBefore = args.state.pendingQuestion;
-  const upcoming = nextQuestion(state.qualification);
+  const upcoming = nextQuestion(state.qualification, args.questionSteps);
+  if (args.faq && !args.input.selectionId) {
+    const answer = faqAnswer(args.faq, state.language);
+    if (answer) {
+      lead.push({ text: answer, verbatim: true });
+      events.push("faq");
+    }
+  }
   if (pendingBefore && upcoming === pendingBefore && !args.input.selectionId) {
     state.deflections += 1;
   } else {
@@ -232,6 +273,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
         args.brokerageName,
         !state.greeted,
         fact,
+        copyContext(args),
       ),
     );
     state.greeted = true;
@@ -259,6 +301,9 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
         args.brokerageName,
         !state.greeted,
         assignedGender(state, args.agents),
+        args.slots,
+        args.areaLabels,
+        copyContext(args),
       ),
     );
     state.slotsOffered = true;
@@ -315,7 +360,7 @@ function takeSlot(
   agent: Outbound[],
   events: string[],
 ): { rrCursor: number } | null {
-  const slot = slotById(args.input.selectionId ?? "");
+  const slot = slotById(args.input.selectionId ?? "", args.slots);
   if (!slot) return null;
   if (state.viewing?.status === "confirmed") {
     lead.push(
@@ -339,7 +384,7 @@ function takeSlot(
   lead.push(slotPendingMessage(state.language, label, agentName, assignedGender(state, args.agents)));
   state.slotsOffered = true;
   if (!state.handoffSent) {
-    state.status = isQualified(state.qualification) ? "handed_off" : state.status;
+    state.status = isQualified(state.qualification, args.questionSteps) ? "handed_off" : state.status;
     state.handoffReason = state.handoffReason ?? "qualified";
   }
   pushHandoff(state, args, agent, events, state.handoffReason ?? "qualified");
@@ -359,11 +404,16 @@ function assignAgent(
       return { rrCursor };
     }
   }
+  const offered = new Set(state.offeredListingRefs);
+  const listingAgentId = args.listings.find((listing) => offered.has(listing.ref) && listing.agentId)?.agentId ?? null;
   const decision = pickAgent({
     agents: args.agents,
     area: state.qualification.area,
     language: state.language,
     cursor: rrCursor,
+    now: args.now,
+    timeZone: args.timeZone,
+    listingAgentId,
   });
   if (decision.agent) {
     state.agentId = decision.agent.id;
@@ -463,6 +513,19 @@ function isGuardrailHandoff(guard: GuardrailKind): boolean {
     guard === "human" ||
     guard === "viewing_confirm"
   );
+}
+
+function copyContext(args: TurnArgs): CopyContext | undefined {
+  if (!args.areas && !args.slots && !args.areaLabels && !args.listingCounts && !args.greetingEn && !args.greetingAr && !args.agentHint) return undefined;
+  return {
+    areas: args.areas,
+    slots: args.slots,
+    areaLabels: args.areaLabels,
+    listingCounts: args.listingCounts,
+    greetingEn: args.greetingEn,
+    greetingAr: args.greetingAr,
+    agentHint: args.agentHint,
+  };
 }
 
 function clone<T>(value: T): T {

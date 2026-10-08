@@ -36,7 +36,7 @@ export interface ChatMessage {
   interactive?: Interactive | null;
   kind: string;
   status: string;
-  meta?: { voice?: boolean; transcript?: string; echo?: boolean; history?: boolean } | null;
+  meta?: { voice?: boolean; transcript?: string; echo?: boolean; history?: boolean; reason?: string } | null;
   createdAt: string;
 }
 
@@ -48,6 +48,16 @@ export interface Agent {
   areas: string[];
   active: boolean;
   sortOrder: number;
+  gender?: string | null;
+  brn?: string | null;
+  isFallback?: boolean;
+  maxOpenLeads?: number | null;
+}
+
+export interface SettingsArea {
+  name: string;
+  nameAr?: string;
+  aliases?: string[];
 }
 
 export interface Settings {
@@ -61,6 +71,22 @@ export interface Settings {
   beforeSlowPct: number;
   beforeLeadsPerMonth: number;
   beforeCostPerLeadAed: number;
+  areas?: SettingsArea[];
+  leadExportUrl?: string | null;
+  leadExportSecretSet?: boolean;
+  leadExportStatus?: string | null;
+  leadExportError?: string | null;
+  leadExportAt?: string | null;
+  complaintKeywords?: string[] | null;
+  vipBudgetAed?: number | null;
+  questionSteps?: Array<{ id: "intent" | "budget" | "area" | "bedrooms" | "timeline" | "financing" | "purpose" | "uae"; enabled: boolean }> | null;
+  faqs?: Array<{ label: string; answerEn: string; answerAr: string; keywords: string[] }> | null;
+  greetingEn?: string | null;
+  greetingAr?: string | null;
+  optOutEn?: string | null;
+  optOutAr?: string | null;
+  agentHint?: boolean;
+  reportRecipients?: Array<{ name: string; contact: string; weekday: number; time: string }>;
 }
 
 export interface ConversationSummary {
@@ -75,12 +101,14 @@ export interface ConversationSummary {
   qualification: Qualification;
   viewing: { slotId: string; labelEn: string; labelAr: string; status: string } | null;
   handoffReason: string | null;
+  escalationReason?: string | null;
   firstReplyMs: number | null;
   waitingMs: number | null;
   slaRemainingMs: number | null;
   slaAlertedAt: string | null;
   agentAckAt: string | null;
   lastMessage: { body: string; direction: string; audience: string; createdAt: string } | null;
+  deliveryWarning?: { status: string; reason: string } | null;
   updatedAt: string;
 }
 

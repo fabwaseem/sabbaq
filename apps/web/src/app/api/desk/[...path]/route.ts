@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { readSession } from "@/lib/session";
 
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
@@ -8,6 +9,11 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
   headers.set("x-desk-key", process.env.DESK_INTERNAL_KEY || "dev-internal");
+  const session = readSession(request.cookies.get("awwal_session")?.value);
+  if (session) {
+    headers.set("x-workspace-id", session.workspaceId);
+    if (session.superadmin) headers.set("x-superadmin", "1");
+  }
   const response = await fetch(target, {
     method: request.method,
     headers,

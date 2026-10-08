@@ -24,12 +24,96 @@ model Settings {
   whatsapp             WhatsAppConnection?
 }
 
+/// One brokerage. The seed row keeps id and slug `demo` and today's settings.
+model Workspace {
+  id                   String    @id @default(cuid())
+  slug                 String    @unique
+  name                 String
+  brandName            String
+  languages            String[]  @default(["en", "ar"])
+  timezone             String    @default("Asia/Dubai")
+  businessHours        Json
+  slotRules            Json
+  slaMinutes           Float     @default(10)
+  shadowMode           Boolean   @default(false)
+  managerName          String
+  managerPhone         String
+  approverName         String?
+  approverPhone        String?
+  liveSince            DateTime?
+  llmMonthlyCapUsd     Float?
+  llmCapNotifiedAt     DateTime?
+  rrCursor             Int       @default(0)
+  beforeMedianMinutes  Float     @default(78)
+  beforeUnansweredPct  Float     @default(19)
+  beforeSlowPct        Float     @default(30)
+  beforeLeadsPerMonth  Int       @default(600)
+  beforeCostPerLeadAed Float     @default(60)
+  areas                Json
+  fixedDemoSlots       Boolean   @default(false)
+  simulatorEnabled     Boolean   @default(false)
+  webhookOverride      Boolean   @default(false)
+  leadExportUrl        String?
+  leadExportSecretEnc  String?
+  leadExportStatus     String?
+  leadExportError      String?
+  leadExportAt         DateTime?
+  complaintKeywords    Json?
+  vipBudgetAed         Int?
+  questionSteps        Json?
+  faqs                 Json?
+  greetingEn           String?
+  greetingAr           String?
+  agentHint            Boolean   @default(false)
+  optOutEn             String?
+  optOutAr             String?
+  reportRecipients     Json?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  agents               Agent[]
+  listings             Listing[]
+  conversations        Conversation[]
+  costs                CostEvent[]
+  whatsapp             WhatsAppConnection?
+  users                User[]
+  templates            WhatsAppTemplate[]
+}
+
+model WhatsAppTemplate {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  language    String
+  category    String
+  status      String
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([workspaceId, name, language])
+  @@index([workspaceId])
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  role         String
+  superadmin   Boolean   @default(false)
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt    DateTime  @default(now())
+
+  @@index([workspaceId])
+}
+
 /// One brokerage (the settings row) owns at most one WABA and one phone number.
 /// The access token and registration PIN are AES-256-GCM ciphertext, never plaintext.
 model WhatsAppConnection {
-  id              String   @id @default(cuid())
-  settingsId      Int      @unique @default(1)
-  settings        Settings @relation(fields: [settingsId], references: [id], onDelete: Cascade)
+  id              String     @id @default(cuid())
+  settingsId      Int?       @unique
+  settings        Settings?  @relation(fields: [settingsId], references: [id], onDelete: Cascade)
+  workspaceId     String     @unique @default("demo")
+  workspace       Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   phoneNumberId   String   @unique
   wabaId          String   @unique
   businessId      String?
@@ -38,15 +122,24 @@ model WhatsAppConnection {
   displayNumber   String?
   verifiedName    String?
   source          String   @default("embedded_signup")
-  connectedAt     DateTime @default(now())
-  tokenExpiresAt  DateTime
-  connectedByName String?
+  connectedAt         DateTime  @default(now())
+  tokenExpiresAt      DateTime?
+  tokenIsValid        Boolean?
+  tokenScopes         String?
+  tokenCheckedAt      DateTime?
+  tokenInvalid        Boolean   @default(false)
+  tokenAlertedAt      DateTime?
+  systemUserTokenEnc  String?
+  systemUserTokenLast4 String?
+  connectedByName     String?
   appState        Json?
   historyNote     String?
 }
 
 model Agent {
   id            String         @id @default(cuid())
+  workspaceId   String         @default("demo")
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   name          String
   phone         String
   languages     String[]
@@ -54,12 +147,20 @@ model Agent {
   active        Boolean        @default(true)
   sortOrder     Int            @default(0)
   gender        String?
+  brn           String?
+  isFallback    Boolean        @default(false)
+  maxOpenLeads  Int?
+  workingHours  Json?
   conversations Conversation[]
+
+  @@index([workspaceId])
 }
 
 model Listing {
-  id          String  @id @default(cuid())
-  ref         String  @unique
+  id          String    @id @default(cuid())
+  workspaceId String    @default("demo")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  ref         String
   title       String
   community   String
   building    String
@@ -71,11 +172,17 @@ model Listing {
   furnishing  String
   description String
   active      Boolean @default(true)
+  agentId     String?
+
+  @@unique([workspaceId, ref])
+  @@index([workspaceId])
 }
 
 model Conversation {
   id              String      @id @default(cuid())
-  leadPhone       String      @unique
+  workspaceId     String      @default("demo")
+  workspace       Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  leadPhone       String
   leadName        String?
   channel         String      @default("simulator")
   state           Json
@@ -88,10 +195,15 @@ model Conversation {
   handedOffAt     DateTime?
   agentAckAt      DateTime?
   slaAlertedAt    DateTime?
+  isTest          Boolean     @default(false)
+  systemThread    Boolean     @default(false)
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
   messages        Message[]
   costs           CostEvent[]
+
+  @@unique([workspaceId, leadPhone])
+  @@index([workspaceId])
 }
 
 model Message {
@@ -115,6 +227,8 @@ model Message {
 
 model CostEvent {
   id             String       @id @default(cuid())
+  workspaceId    String       @default("demo")
+  workspace      Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   conversationId String
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   kind           String
@@ -124,7 +238,13 @@ model CostEvent {
   audioSeconds   Float        @default(0)
   usd            Float
   detail         String?
+  category       String?
+  billable       Boolean?
+  estimated      Boolean      @default(false)
+  waMessageId    String?      @unique
+  phoneNumberId  String?
   createdAt      DateTime     @default(now())
 
   @@index([conversationId])
+  @@index([workspaceId])
 }

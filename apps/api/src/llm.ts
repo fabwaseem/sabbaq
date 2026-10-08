@@ -47,6 +47,16 @@ export class LlmService {
     return this.active?.extractTimeoutMs ?? 0;
   }
 
+  classifyFaq(
+    text: string,
+    labels: string[],
+    timeoutMs?: number,
+  ): Promise<{ label: string | null; usage: LlmUsage | null }> {
+    const client = this.active;
+    if (!client) return Promise.resolve({ label: null, usage: null });
+    return client.classifyFaq(text, labels, timeoutMs);
+  }
+
   extract(text: string, timeoutMs?: number): Promise<{ patch: Partial<Qualification>; usage: LlmUsage | null }> {
     const client = this.active;
     if (!client) return Promise.resolve({ patch: {}, usage: null });

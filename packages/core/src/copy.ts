@@ -1,7 +1,9 @@
+import { areaPickerRows, DEMO_AREAS, type WorkspaceArea } from "./areas";
+import { clampTitle } from "./clamp";
 import { embedLatin, isolateQuote } from "./bidi";
 import { wordCount } from "./language";
 import { formatBudgetRange, formatPriceShort } from "./money";
-import { VIEWING_SLOTS } from "./slots";
+import { VIEWING_SLOTS, type ViewingSlot } from "./slots";
 import type {
   AgentGender,
   HandoffReason,
@@ -15,10 +17,17 @@ import type {
 import { formatListingLine, type RankedListing } from "./listings";
 import { fabricatedLinkIssues } from "./reply-guards";
 
-export function clampTitle(title: string, max: number): string {
-  const chars = Array.from(title);
-  if (chars.length <= max) return title;
-  return `${chars.slice(0, max - 1).join("")}…`;
+export { clampTitle } from "./clamp";
+
+export interface CopyContext {
+  areas?: WorkspaceArea[];
+  listingCounts?: Record<string, number>;
+  slots?: ViewingSlot[];
+  areaLabels?: Record<string, string>;
+  greetingEn?: string | null;
+  greetingAr?: string | null;
+  /** When true, the default greeting tells the lead they can reply AGENT. Demo stays off. */
+  agentHint?: boolean;
 }
 
 export function questionMessage(
@@ -28,18 +37,24 @@ export function questionMessage(
   brokerageName: string,
   includeIntro: boolean,
   preface?: string,
+  copy?: CopyContext,
 ): Outbound {
-  const intro = includeIntro ? identityLine(language, brokerageName) : "";
+  const intro = includeIntro ? identityLine(language, brokerageName, copy) : "";
   const prompt = qualificationPrompt(id, language, q);
   const text = [intro, preface, prompt].filter(Boolean).join("\n\n");
-  return { text, interactive: questionInteractive(id, language, q), verbatim: true };
+  return { text, interactive: questionInteractive(id, language, q, copy), verbatim: true };
 }
 
-export function identityLine(language: Language, brokerageName: string): string {
-  if (language === "ar") {
-    return `أهلاً، أنا المساعد في ${embedLatin(brokerageName)}. أساعد في الاستفسارات عن عقارات المكتب وحجز المعاينات. السعر والموعد يؤكدهما وكيل مرخّص من ريرا.`;
-  }
-  return `Hello, I'm the assistant for ${brokerageName}. I help with this brokerage's listings and with booking viewings. A RERA-registered agent confirms the price and the appointment.`;
+export function identityLine(language: Language, brokerageName: string, copy?: CopyContext): string {
+  const custom = (language === "ar" ? copy?.greetingAr : copy?.greetingEn)?.trim();
+  if (custom) return custom.split("{brand}").join(brokerageName);
+  const base =
+    language === "ar"
+      ? `أهلاً، أنا المساعد في ${embedLatin(brokerageName)}. أساعد في الاستفسارات عن عقارات المكتب وحجز المعاينات. السعر والموعد يؤكدهما وكيل مرخّص من ريرا.`
+      : `Hello, I'm the assistant for ${brokerageName}. I help with this brokerage's listings and with booking viewings. A RERA-registered agent confirms the price and the appointment.`;
+  if (!copy?.agentHint) return base;
+  if (language === "ar") return `${base} Reply ${embedLatin("AGENT")} للتحويل لشخص.`;
+  return `${base} Reply AGENT to reach a person.`;
 }
 
 export function identityAnswer(language: Language, brokerageName: string): string {
@@ -75,6 +90,8 @@ export function qualificationPrompt(id: QuestionId, language: Language, q: Quali
       return ar ? "الدفع كاش أم تمويل عقاري؟" : "Will you pay cash, or with a mortgage?";
     case "purpose":
       return ar ? "هل للسكن أم للاستثمار؟" : "Is this to live in, or an investment?";
+    case "uae":
+      return ar ? "هل أنت موجود في الإمارات حالياً؟" : "Are you already in the UAE?";
   }
 }
 
@@ -82,6 +99,7 @@ function questionInteractive(
   id: QuestionId,
   language: Language,
   q: Qualification,
+  copy?: CopyContext,
 ): Interactive | undefined {
   const ar = language === "ar";
   if (id === "intent") {
@@ -99,6 +117,15 @@ function questionInteractive(
       buttons: [
         { id: "finance:cash", title: ar ? "كاش" : "Cash" },
         { id: "finance:mortgage", title: ar ? "تمويل" : "Mortgage" },
+      ],
+    };
+  }
+  if (id === "uae") {
+    return {
+      kind: "buttons",
+      buttons: [
+        { id: "uae:yes", title: ar ? "نعم" : "Yes" },
+        { id: "uae:no", title: ar ? "لا" : "No" },
       ],
     };
   }
@@ -139,13 +166,7 @@ function questionInteractive(
       sections: [
         {
           title: ar ? "المنطقة" : "Area",
-          rows: [
-            { id: "area:jvc", title: "JVC" },
-            { id: "area:marina", title: ar ? "دبي مارينا" : "Dubai Marina" },
-            { id: "area:downtown", title: ar ? "وسط المدينة" : "Downtown" },
-            { id: "area:business_bay", title: ar ? "الخليج التجاري" : "Business Bay" },
-            { id: "area:dubai_hills", title: ar ? "دبي هيلز" : "Dubai Hills" },
-          ],
+          rows: areaPickerRows(copy?.areas ?? DEMO_AREAS, language, copy?.listingCounts),
         },
       ],
     };
@@ -276,10 +297,13 @@ export function matchesMessage(
   brokerageName: string,
   includeIntro: boolean,
   agentGender: AgentGender | null = null,
+  slots: ViewingSlot[] = VIEWING_SLOTS,
+  areaLabels?: Record<string, string>,
+  copy?: CopyContext,
 ): Outbound {
   const ar = language === "ar";
   const lines = listings.map((row) =>
-    formatListingLine(row.listing, language, row.alternative, Boolean(row.overBudget)),
+    formatListingLine(row.listing, language, row.alternative, Boolean(row.overBudget), areaLabels),
   );
   const name = ar ? embedLatin(agentName) : agentName;
   const office = ar ? embedLatin(brokerageName) : brokerageName;
@@ -287,13 +311,13 @@ export function matchesMessage(
   const body = ar
     ? `هذه أقرب العقارات من قائمة ${office}:\n${listed}\n\nما أقدر أؤكد المعاينة بنفسي. ${confirmLine(name, agentGender)}`
     : `These are the closest matches from ${englishPossessive(office)} list:\n${listed}\n\nI can't confirm a viewing myself. Pick a time and ${name} will confirm it.`;
-  const intro = includeIntro ? identityLine(language, brokerageName) : "";
+  const intro = includeIntro ? identityLine(language, brokerageName, copy) : "";
   return {
     text: [intro, body].filter(Boolean).join("\n\n"),
     verbatim: true,
     interactive: {
       kind: "buttons",
-      buttons: VIEWING_SLOTS.map((slot) => ({
+      buttons: (slots.length > 0 ? slots : VIEWING_SLOTS).map((slot) => ({
         id: slot.id,
         title: clampTitle(ar ? slot.titleAr : slot.titleEn, 20),
       })),
