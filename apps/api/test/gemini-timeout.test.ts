@@ -470,6 +470,63 @@ describe("whatsapp delivery when nothing is sent", () => {
   });
 });
 
+describe("cost logging", () => {
+  it("still returns the reply when a cost write throws", async () => {
+    delete process.env.GEMINI_API_KEY;
+    const db = memoryDb();
+    db.costEvent.create = async () => {
+      throw new Error("disk full");
+    };
+    const notes: string[] = [];
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {} as WhatsAppService,
+      new GeminiService(),
+      {} as OnboardingService,
+    );
+    const log = (desk as unknown as { log: { warn: (message: unknown) => void } }).log;
+    log.warn = (message) => notes.push(String(message));
+    const result = await desk.ingest({
+      phone: "+971551110003",
+      text: "Hi",
+      channel: "simulator",
+    });
+    expect(result?.messages.some((message) => message.direction === "out")).toBe(true);
+    expect(notes.some((line) => line.startsWith("Cost log failed"))).toBe(true);
+    expect(notes.join("\n")).not.toContain("disk full");
+  });
+
+  it("does not throw when the conversation was deleted and the cost row hits a foreign key", async () => {
+    delete process.env.GEMINI_API_KEY;
+    const db = memoryDb();
+    db.costEvent.create = async () => {
+      db.drop();
+      const error = new Error("Foreign key constraint failed on the field: CostEvent_conversationId_fkey") as Error & {
+        code: string;
+      };
+      error.code = "P2003";
+      throw error;
+    };
+    const notes: string[] = [];
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {} as WhatsAppService,
+      new GeminiService(),
+      {} as OnboardingService,
+    );
+    const log = (desk as unknown as { log: { warn: (message: unknown) => void } }).log;
+    log.warn = (message) => notes.push(String(message));
+    await expect(
+      desk.ingest({
+        phone: "+971551110004",
+        text: "Hi",
+        channel: "simulator",
+      }),
+    ).resolves.toBeNull();
+    expect(notes.some((line) => line.includes("skipping a cost write"))).toBe(true);
+  });
+});
+
 function memoryDb() {
   const settings = {
     id: 1,

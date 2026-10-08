@@ -765,7 +765,7 @@ export class DeskService implements OnModuleInit {
     }
 
     for (const usage of usages) {
-      const saved = await this.writeRow(conversation.id, () =>
+      await this.logCost(conversation.id, () =>
         this.prisma.costEvent.create({
           data: {
             conversationId: conversation.id,
@@ -779,7 +779,6 @@ export class DeskService implements OnModuleInit {
           },
         }),
       );
-      if (!saved) return null;
     }
 
     const persisted = await this.persistState(conversation.id, turned.result.state, {
@@ -991,7 +990,7 @@ export class DeskService implements OnModuleInit {
   }
 
   private async logWhatsApp(conversationId: string, phone: string) {
-    await this.writeRow(conversationId, () =>
+    await this.logCost(conversationId, () =>
       this.prisma.costEvent.create({
         data: {
           conversationId,
@@ -1001,6 +1000,27 @@ export class DeskService implements OnModuleInit {
         },
       }),
     );
+  }
+
+  /** Cost rows are advisory. A missing conversation or a database error must not fail the reply. */
+  private async logCost(conversationId: string, write: () => Promise<unknown>) {
+    try {
+      const existing = await this.prisma.conversation.findUnique({
+        where: { id: conversationId },
+        select: { id: true },
+      });
+      if (!existing) {
+        this.log.warn(`Conversation ${conversationId} was reset; skipping a cost write`);
+        return;
+      }
+      await write();
+    } catch (error) {
+      if (isMissingRow(error)) {
+        this.log.warn(`Conversation ${conversationId} was reset; skipping a cost write`);
+        return;
+      }
+      this.log.warn(`Cost log failed for conversation ${conversationId}`);
+    }
   }
 
   private async persistState(
