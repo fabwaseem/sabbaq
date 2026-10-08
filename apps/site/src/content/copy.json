@@ -1,0 +1,548 @@
+{
+ "en": {
+  "dir": "ltr",
+  "title": "Sabbaq · Not one enquiry left unanswered.",
+  "desc": "Sabbaq answers every portal lead on WhatsApp in under five minutes, in Arabic or English, then qualifies it and hands it to the right agent. Pilot: AED 990 for 30 days.",
+  "og_locale": "en_AE",
+  "path": "/",
+  "other_path": "/ar",
+  "other_label": "عربي",
+  "lang_aria": "Switch to Arabic",
+  "nav": [
+   "The problem",
+   "How it works",
+   "Demo",
+   "Pilot"
+  ],
+  "nav_cta": "Book a call",
+  "kick": "WhatsApp lead desk for Dubai brokerages",
+  "h1": "Not one enquiry left <em>unanswered.</em>",
+  "sub": "Sabbaq replies to every portal lead on WhatsApp in under five minutes, in Arabic or English, day and night. It qualifies the lead and hands it to the right agent, in your brokerage's name.",
+  "cta1": "Book a call",
+  "cta2": "Watch the demo",
+  "offer": "<b>Pilot: AED 990 for 30 days</b> · 5-minute guarantee or your money back",
+  "facts": [
+   [
+    "24/7",
+    "every enquiry,<br>nights and weekends"
+   ],
+   [
+    "AR · EN",
+    "replies and<br>voice notes"
+   ],
+   [
+    "5:00",
+    "SLA alarm if no<br>agent picks it up"
+   ]
+  ],
+  "phone": {
+   "name": "Palm Crest Properties",
+   "status": "Business account · demo",
+   "msgs": [
+    [
+     "in",
+     "Hi, is the 2BR in Dubai Hills still available?",
+     "21:14"
+    ],
+    [
+     "ai",
+     "Palm Crest assistant",
+     "Hi Priya, yes it is: 1,312 sq ft, AED 2.45M. Are you buying to live in or to invest?",
+     "21:14"
+    ],
+    [
+     "quick",
+     [
+      "Live in",
+      "Invest"
+     ]
+    ],
+    [
+     "in",
+     "Live in. Cash buyer, ready this month.",
+     "21:15"
+    ],
+    [
+     "ai",
+     "Palm Crest assistant",
+     "Perfect. I’m passing you to Omar, our Dubai Hills specialist. Would Saturday 11:00 or 16:00 suit a viewing?",
+     "21:15"
+    ],
+    [
+     "sys",
+     "Handed to Omar · qualified · cash"
+    ]
+   ]
+  },
+  "f1_lbl": "New lead · Bayut",
+  "f1_txt": "Replied in seconds, at 21:14 on a Friday.",
+  "f2_lbl": "Agent SLA",
+  "s1": {
+   "kick": "The lead leak",
+   "h": "Portal leads go cold while they wait for a reply.",
+   "lede": "Enquiries from Property Finder, Bayut and Dubizzle land on agents' personal WhatsApp. Nobody watches the clock, and nobody owns the leads that never get an answer.",
+   "stats": [
+    [
+     "78",
+     " min",
+     "median first reply to a portal enquiry.",
+     1
+    ],
+    [
+     "19",
+     "%",
+     "of leads never got an answer at all.",
+     1
+    ],
+    [
+     "35–90",
+     " AED",
+     "what the brokerage valued each portal enquiry at.",
+     1
+    ]
+   ],
+   "hot": [
+    "32%",
+    "vs 12%",
+    "close rate for leads contacted in under 5 minutes, vs 12% for leads first contacted after 24 hours or more."
+   ],
+   "src": {
+    "1": "One 32-agent Dubai brokerage · vendor-written case study",
+    "2": "939-company B2B dataset · directional"
+   },
+   "after": [
+    "3 min 47 s",
+    "Same brokerage, after it put a WhatsApp lead-response system in place: median first reply."
+   ],
+   "notes": [
+    "<sup>1</sup> Vendor-written case study of one 32-agent Dubai brokerage: <a href=\"https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook\">omidsaffari.com</a>. Treat as one documented example, not a market average.",
+    "<sup>2</sup> Optifai lead-response benchmark, 939 B2B companies: <a href=\"https://optif.ai/learn/questions/lead-response-time-benchmark\">optif.ai</a>. B2B data, not Dubai real estate: directional only."
+   ]
+  },
+  "s2": {
+   "kick": "How it works",
+   "h": "Three steps. Under five minutes.",
+   "lede": "Your number, your brokerage name, your agents. Sabbaq does the first five minutes so nobody has to watch their phone at midnight.",
+   "steps": [
+    [
+     "Answer instantly",
+     "Every enquiry gets a WhatsApp reply within minutes, 24/7, in Arabic or English, from your number and in your brokerage’s name. Voice notes understood."
+    ],
+    [
+     "Qualify in a few messages",
+     "Four to six short questions: buy or rent, budget, area, bedrooms, timing, cash or mortgage. The answers land in your sheet."
+    ],
+    [
+     "Hand off and book",
+     "The right agent gets the lead with a summary, by area, language or listing. No pickup in 5:00 and the SLA alarm fires. The assistant offers slots; your agent confirms."
+    ]
+   ],
+   "v1": [
+    [
+     "in",
+     "Is this still available? 🏠"
+    ],
+    [
+     "ai",
+     "Yes. Buying to live in or to invest?"
+    ]
+   ],
+   "v2": [
+    [
+     "Buy",
+     1
+    ],
+    [
+     "AED 2–2.5M",
+     1
+    ],
+    [
+     "Dubai Hills",
+     1
+    ],
+    [
+     "2 BR",
+     1
+    ],
+    [
+     "Cash",
+     1
+    ],
+    [
+     "Timing",
+     0
+    ]
+   ],
+   "v3": {
+    "agent": "Omar K.",
+    "role": "Dubai Hills · EN/AR",
+    "sla": "3:12",
+    "slots": [
+     "Sat 11:00",
+     "Sat 16:00",
+     "Sun 10:00"
+    ]
+   },
+   "guard": "<b>Guardrails in code, not in a prompt.</b> <span>No price negotiation, no legal or mortgage advice, no confirmed viewing without an agent. The assistant says it’s an assistant and hands over on request.</span>"
+  },
+  "s3": {
+   "kick": "Demo",
+   "h": "Watch a lead go from first message to booked viewing.",
+   "lede": "A 90-second walkthrough of the desk: the WhatsApp side your lead sees, and the inbox your agents work from.",
+   "cap": "From enquiry to booked viewing",
+   "capsub": "Sabbaq demo workspace · Palm Crest Properties (fictional)",
+   "dur": "1:30",
+   "ph": "Placeholder video",
+   "poster": "assets/demo-poster_en.png",
+   "alt": "Sabbaq inbox showing a qualified lead and its SLA timer"
+  },
+  "s4": {
+   "kick": "The pilot",
+   "h": "30 days. AED 990. Your reply time, guaranteed.",
+   "lede": "Run Sabbaq on one WhatsApp number for a month. See your own before-and-after numbers, then decide.",
+   "tier": "Pilot · one number",
+   "cur": "AED",
+   "amt": "990",
+   "per": "for 30 days · setup included",
+   "tl": [
+    [
+     "Days 1–7",
+     "Shadow mode: AI drafts, your agent approves"
+    ],
+    [
+     "Days 8–30",
+     "Live: Sabbaq replies first"
+    ]
+   ],
+   "btn": "Start with a call",
+   "after_pilot": "After the pilot: plans from AED 2,990/month + AED 3,500 setup.",
+   "incl_h": "What’s included",
+   "incl": [
+    "1 WhatsApp number · up to 10 agents",
+    "300 lead conversations",
+    "Arabic + English replies, voice notes understood",
+    "Qualification, routing, SLA alarm, viewing booking",
+    "Basic listing-aware answers from your CSV",
+    "Leads logged in Google Sheets",
+    "Lead Leak Report, before and after",
+    "Same-day support, UAE business hours"
+   ],
+   "g_badge": "5:00",
+   "g_small": "guarantee",
+   "g_h": "The 5-minute guarantee",
+   "g_p": "If the median first reply on leads we handle during the live phase is not under 5 minutes, you get the AED 990 back. It covers the reply time we control. It doesn’t promise sales.",
+   "terms": [
+    [
+     "Credit toward setup",
+     "Continue within 14 days of the pilot ending and the AED 990 counts toward your setup fee."
+    ],
+    [
+     "No lock-in",
+     "Your number, your Meta account, your data. Export any time."
+    ]
+   ],
+   "fine": "Prices in AED, excluding VAT. Meta’s WhatsApp fees are billed by Meta directly to your account, at cost, with no markup. After the pilot: 3-month initial term, then month to month with 30 days’ notice."
+  },
+  "s5": {
+   "kick": "Book a call",
+   "h": "Your next enquiry is already typing.",
+   "lede": "Book a 15-minute call or message us on WhatsApp. We’ll walk you through the desk and the pilot.",
+   "wa": "Message us on WhatsApp",
+   "cal": "Book a 15-min call",
+   "alt": "Or reply <b>PILOT</b> on WhatsApp to start."
+  },
+  "foot": {
+   "tag": "Not one enquiry left unanswered.",
+   "tag2": "ولا استفسار بلا رد.",
+   "h1": "Product",
+   "l1": [
+    "How it works",
+    "Demo",
+    "Pilot · AED 990",
+    "Book a call"
+   ],
+   "h2": "Company",
+   "l2": [
+    "WhatsApp",
+    "Privacy",
+    "Terms",
+    "عربي"
+   ],
+   "copy": "© 2026 Sabbaq",
+   "vat": "Prices in AED, excl. VAT. Figures on this page are sourced; see notes in “The lead leak”."
+  }
+ },
+ "ar": {
+  "dir": "rtl",
+  "title": "سبّاق · ولا استفسار بلا رد.",
+  "desc": "يرد سبّاق على كل عميل من البوابات العقارية عبر واتساب خلال أقل من خمس دقائق، بالعربية أو الإنجليزية، ثم يؤهّله ويحيله إلى الوكيل المناسب. التجربة: 990 درهماً لمدة 30 يوماً.",
+  "og_locale": "ar_AE",
+  "path": "/ar",
+  "other_path": "/",
+  "other_label": "English",
+  "lang_aria": "التبديل إلى الإنجليزية",
+  "nav": [
+   "المشكلة",
+   "كيف يعمل",
+   "العرض",
+   "التجربة"
+  ],
+  "nav_cta": "احجزوا مكالمة",
+  "kick": "مكتب عملاء واتساب لوكالات العقارات في دبي",
+  "h1": "ولا استفسار <em>بلا رد.</em>",
+  "sub": "يرد سبّاق على كل عميل من البوابات العقارية عبر واتساب خلال أقل من خمس دقائق، بالعربية أو الإنجليزية، ليلاً ونهاراً. يؤهّل العميل ويحيله إلى الوكيل المناسب، باسم وكالتكم.",
+  "cta1": "احجزوا مكالمة",
+  "cta2": "شاهدوا العرض",
+  "offer": "<b>التجربة: <bdi dir=\"ltr\">990</bdi> درهماً لمدة <bdi dir=\"ltr\">30</bdi> يوماً</b> · ضمان الدقائق الخمس أو نعيد المبلغ",
+  "facts": [
+   [
+    "<bdi dir=\"ltr\">24/7</bdi>",
+    "لكل استفسار،<br>ليلاً وفي العطلات"
+   ],
+   [
+    "عربي · EN",
+    "ردود وفهم<br>للرسائل الصوتية"
+   ],
+   [
+    "<bdi dir=\"ltr\">5:00</bdi>",
+    "تنبيه المهلة إن لم<br>يستلمه وكيل"
+   ]
+  ],
+  "phone": {
+   "name": "بالم كريست العقارية",
+   "status": "حساب أعمال · عرض توضيحي",
+   "msgs": [
+    [
+     "in",
+     "مرحباً، هل الشقة بغرفتين في دبي هيلز ما زالت متاحة؟",
+     "21:14"
+    ],
+    [
+     "ai",
+     "مساعد بالم كريست",
+     "أهلاً بريا، نعم متاحة: <bdi dir=\"ltr\">1,312</bdi> قدماً مربعاً بسعر <bdi dir=\"ltr\">2.45</bdi> مليون درهم. هل الشراء للسكن أم للاستثمار؟",
+     "21:14"
+    ],
+    [
+     "quick",
+     [
+      "للسكن",
+      "للاستثمار"
+     ]
+    ],
+    [
+     "in",
+     "للسكن. الدفع نقداً، وجاهزة هذا الشهر.",
+     "21:15"
+    ],
+    [
+     "ai",
+     "مساعد بالم كريست",
+     "ممتاز. سأحيلك إلى عمر، المختص بدبي هيلز. هل يناسبك موعد للمعاينة يوم السبت الساعة <bdi dir=\"ltr\">11:00</bdi> أو <bdi dir=\"ltr\">16:00</bdi>؟",
+     "21:15"
+    ],
+    [
+     "sys",
+     "أُحيل إلى عمر · مؤهَّل · نقداً"
+    ]
+   ]
+  },
+  "f1_lbl": "عميل جديد · Bayut",
+  "f1_txt": "رد خلال ثوانٍ، الساعة <bdi dir=\"ltr\">21:14</bdi> مساء الجمعة.",
+  "f2_lbl": "مهلة الوكيل",
+  "s1": {
+   "kick": "تسرّب العملاء",
+   "h": "عملاء البوابات يفقدون اهتمامهم وهم ينتظرون الرد.",
+   "lede": "تصل استفسارات بروبرتي فايندر وبيوت ودوبيزل إلى أرقام واتساب الشخصية للوكلاء. لا أحد يراقب الوقت، ولا أحد مسؤول عن الاستفسارات التي تبقى بلا رد.",
+   "stats": [
+    [
+     "<bdi dir=\"ltr\">78</bdi>",
+     " دقيقة",
+     "متوسط أول رد على استفسار من البوابات.",
+     1
+    ],
+    [
+     "<bdi dir=\"ltr\">19%</bdi>",
+     "",
+     "من العملاء لم يحصلوا على أي رد.",
+     1
+    ],
+    [
+     "<bdi dir=\"ltr\">35–90</bdi>",
+     " درهماً",
+     "قيمة كل استفسار من البوابات بحسب تقدير الوكالة.",
+     1
+    ]
+   ],
+   "hot": [
+    "<bdi dir=\"ltr\">32%</bdi>",
+    "مقابل <bdi dir=\"ltr\">12%</bdi>",
+    "نسبة الإغلاق عند التواصل مع العميل خلال أقل من <bdi dir=\"ltr\">5</bdi> دقائق، مقابل <bdi dir=\"ltr\">12%</bdi> عند أول تواصل بعد <bdi dir=\"ltr\">24</bdi> ساعة أو أكثر."
+   ],
+   "src": {
+    "1": "وكالة في دبي تضم <bdi dir=\"ltr\">32</bdi> وكيلاً · دراسة حالة كتبها مزوّد الخدمة",
+    "2": "بيانات <bdi dir=\"ltr\">939</bdi> شركة B2B · مؤشر تقريبي"
+   },
+   "after": [
+    "<bdi dir=\"ltr\">3</bdi> دقائق و<bdi dir=\"ltr\">47</bdi> ثانية",
+    "الوكالة نفسها بعد اعتماد نظام للرد على العملاء عبر واتساب: متوسط أول رد."
+   ],
+   "notes": [
+    "<sup>1</sup> دراسة حالة كتبها مزوّد الخدمة عن وكالة واحدة في دبي تضم <bdi dir=\"ltr\">32</bdi> وكيلاً: <a href=\"https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook\" dir=\"ltr\">omidsaffari.com</a>. مثال موثّق واحد، وليس متوسطاً للسوق.",
+    "<sup>2</sup> مؤشر Optifai لزمن الرد على العملاء، <bdi dir=\"ltr\">939</bdi> شركة B2B: <a href=\"https://optif.ai/learn/questions/lead-response-time-benchmark\" dir=\"ltr\">optif.ai</a>. بيانات B2B وليست من سوق العقارات في دبي، لذا فهي مؤشر تقريبي فقط."
+   ]
+  },
+  "s2": {
+   "kick": "كيف يعمل",
+   "h": "ثلاث خطوات. أقل من خمس دقائق.",
+   "lede": "رقمكم، واسم وكالتكم، ووكلاؤكم. يتولى سبّاق الدقائق الخمس الأولى، فلا يضطر أحد إلى مراقبة هاتفه في منتصف الليل.",
+   "steps": [
+    [
+     "رد فوري",
+     "يحصل كل استفسار على رد عبر واتساب خلال دقائق، على مدار الساعة، بالعربية أو الإنجليزية، من رقمكم وباسم وكالتكم. مع فهم الرسائل الصوتية."
+    ],
+    [
+     "تأهيل في رسائل قليلة",
+     "من <bdi dir=\"ltr\">4</bdi> إلى <bdi dir=\"ltr\">6</bdi> أسئلة قصيرة: شراء أم إيجار، الميزانية، المنطقة، عدد الغرف، الموعد، نقداً أم تمويل. وتُسجَّل الإجابات في جدولكم."
+    ],
+    [
+     "إحالة وحجز",
+     "يصل العميل إلى الوكيل المناسب مع ملخص المحادثة، بحسب المنطقة أو اللغة أو العقار. وإن لم يستلمه أحد خلال <bdi dir=\"ltr\">5:00</bdi> ينطلق تنبيه المهلة. يقترح المساعد المواعيد، ويؤكدها وكيلكم."
+    ]
+   ],
+   "v1": [
+    [
+     "in",
+     "هل ما زالت متاحة؟ 🏠"
+    ],
+    [
+     "ai",
+     "نعم. هل الشراء للسكن أم للاستثمار؟"
+    ]
+   ],
+   "v2": [
+    [
+     "شراء",
+     1
+    ],
+    [
+     "<bdi dir=\"ltr\">2–2.5</bdi> مليون",
+     1
+    ],
+    [
+     "دبي هيلز",
+     1
+    ],
+    [
+     "غرفتان",
+     1
+    ],
+    [
+     "نقداً",
+     1
+    ],
+    [
+     "الموعد",
+     0
+    ]
+   ],
+   "v3": {
+    "agent": "عمر ك.",
+    "role": "دبي هيلز · عربي/EN",
+    "sla": "3:12",
+    "slots": [
+     "السبت <bdi dir=\"ltr\">11:00</bdi>",
+     "السبت <bdi dir=\"ltr\">16:00</bdi>",
+     "الأحد <bdi dir=\"ltr\">10:00</bdi>"
+    ]
+   },
+   "guard": "<b>ضوابط مكتوبة في النظام، لا مجرد تعليمات.</b> <span>لا تفاوض على الأسعار، ولا استشارات قانونية أو تمويلية، ولا تأكيد لمعاينة دون وكيل. يعرّف المساعد بنفسه أنه مساعد، ويحوّل المحادثة إلى وكيل عند الطلب.</span>"
+  },
+  "s3": {
+   "kick": "العرض",
+   "h": "شاهدوا العميل من أول رسالة حتى حجز المعاينة.",
+   "lede": "جولة في <bdi dir=\"ltr\">90</bdi> ثانية: واجهة واتساب التي يراها العميل، وصندوق الوارد الذي يعمل منه وكلاؤكم.",
+   "cap": "من الاستفسار إلى حجز المعاينة",
+   "capsub": "مساحة عرض سبّاق · بالم كريست العقارية (وكالة افتراضية)",
+   "dur": "1:30",
+   "ph": "فيديو مؤقت",
+   "poster": "assets/demo-poster_ar.png",
+   "alt": "صندوق وارد سبّاق يعرض عميلاً مؤهلاً ومؤقت المهلة"
+  },
+  "s4": {
+   "kick": "التجربة",
+   "h": "<bdi dir=\"ltr\">30</bdi> يوماً. <bdi dir=\"ltr\">990</bdi> درهماً. وزمن الرد مضمون.",
+   "lede": "شغّلوا سبّاق على رقم واتساب واحد لمدة شهر. اطّلعوا على أرقامكم قبل التجربة وبعدها، ثم قرّروا.",
+   "tier": "التجربة · رقم واحد",
+   "cur": "درهم",
+   "amt": "990",
+   "per": "لمدة <bdi dir=\"ltr\">30</bdi> يوماً · الإعداد مشمول",
+   "tl": [
+    [
+     "الأيام <bdi dir=\"ltr\">1–7</bdi>",
+     "وضع المراجعة: يكتب المساعد المسودة ويعتمدها وكيلكم"
+    ],
+    [
+     "الأيام <bdi dir=\"ltr\">8–30</bdi>",
+     "تشغيل فعلي: سبّاق يرد أولاً"
+    ]
+   ],
+   "btn": "ابدأوا بمكالمة",
+   "after_pilot": "بعد التجربة: باقات تبدأ من <bdi dir=\"ltr\">2,990</bdi> درهماً شهرياً + <bdi dir=\"ltr\">3,500</bdi> درهم للإعداد.",
+   "incl_h": "ما تشمله التجربة",
+   "incl": [
+    "رقم واتساب واحد · حتى <bdi dir=\"ltr\">10</bdi> وكلاء",
+    "<bdi dir=\"ltr\">300</bdi> محادثة مع العملاء",
+    "ردود بالعربية والإنجليزية وفهم الرسائل الصوتية",
+    "تأهيل وتوجيه وتنبيه المهلة وحجز المعاينات",
+    "إجابات أساسية عن عقاراتكم من ملف CSV",
+    "تسجيل العملاء في Google Sheets",
+    "تقرير تسرّب العملاء قبل التجربة وبعدها",
+    "دعم في اليوم نفسه خلال ساعات العمل في الإمارات"
+   ],
+   "g_badge": "5:00",
+   "g_small": "ضمان",
+   "g_h": "ضمان الدقائق الخمس",
+   "g_p": "إذا لم يكن متوسط أول رد على العملاء الذين نتولاهم خلال مرحلة التشغيل الفعلي أقل من <bdi dir=\"ltr\">5</bdi> دقائق، نعيد لكم <bdi dir=\"ltr\">990</bdi> درهماً. يغطي الضمان زمن الرد الذي نتحكم فيه، ولا يَعِد بمبيعات.",
+   "terms": [
+    [
+     "رصيد من رسوم الإعداد",
+     "إذا استمررتم خلال <bdi dir=\"ltr\">14</bdi> يوماً من انتهاء التجربة، تُحتسب <bdi dir=\"ltr\">990</bdi> درهماً من رسوم الإعداد."
+    ],
+    [
+     "بلا التزام",
+     "الرقم رقمكم، وحساب Meta حسابكم، والبيانات بياناتكم. صدّروها متى شئتم."
+    ]
+   ],
+   "fine": "الأسعار بالدرهم الإماراتي ولا تشمل ضريبة القيمة المضافة. تُفوتَر رسوم واتساب من Meta مباشرة على حسابكم بسعر التكلفة ودون أي هامش. بعد التجربة: مدة أولى <bdi dir=\"ltr\">3</bdi> أشهر، ثم شهراً بشهر مع إشعار قبل <bdi dir=\"ltr\">30</bdi> يوماً."
+  },
+  "s5": {
+   "kick": "احجزوا مكالمة",
+   "h": "استفساركم التالي يُكتب الآن.",
+   "lede": "احجزوا مكالمة مدتها <bdi dir=\"ltr\">15</bdi> دقيقة أو راسلونا عبر واتساب، وسنعرض لكم المنصة وتفاصيل التجربة.",
+   "wa": "راسلونا عبر واتساب",
+   "cal": "احجزوا مكالمة <bdi dir=\"ltr\">15</bdi> دقيقة",
+   "alt": "أو أرسلوا كلمة <b>«تجربة»</b> عبر واتساب للبدء."
+  },
+  "foot": {
+   "tag": "ولا استفسار بلا رد.",
+   "tag2": "Not one enquiry left unanswered.",
+   "h1": "المنتج",
+   "l1": [
+    "كيف يعمل",
+    "العرض",
+    "التجربة · <bdi dir=\"ltr\">990</bdi> درهماً",
+    "احجزوا مكالمة"
+   ],
+   "h2": "الشركة",
+   "l2": [
+    "واتساب",
+    "الخصوصية",
+    "الشروط",
+    "English"
+   ],
+   "copy": "© <bdi dir=\"ltr\">2026</bdi> سبّاق",
+   "vat": "الأسعار بالدرهم الإماراتي ولا تشمل الضريبة. الأرقام في هذه الصفحة موثّقة المصدر؛ راجعوا الملاحظات في قسم «تسرّب العملاء»."
+  }
+ }
+}

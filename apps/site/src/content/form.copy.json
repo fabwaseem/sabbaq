@@ -1,0 +1,183 @@
+{
+ "en": {
+  "kick": "Book a demo",
+  "h": "Your next enquiry is already typing.",
+  "lede": "Tell us about your brokerage and we’ll message you on WhatsApp to set up a 15-minute demo: your numbers, the live desk, and the pilot.",
+  "next": [
+   [
+    "You send the form",
+    "Name, brokerage, WhatsApp number and team size."
+   ],
+   [
+    "We message you on WhatsApp",
+    "To agree a time that suits you."
+   ],
+   [
+    "15 minutes, live",
+    "Your lead flow, the desk answering on WhatsApp, and the AED 990 pilot."
+   ]
+  ],
+  "alt_h": "Prefer WhatsApp?",
+  "wa": "Message us on WhatsApp",
+  "cal": "Pick a time in our calendar",
+  "pilot_line": "Or reply <b>PILOT</b> on WhatsApp to start.",
+  "card_h": "Request a 15-min demo",
+  "card_sub": "We’ll reply on WhatsApp to agree a time.",
+  "l_name": "Your name",
+  "l_brok": "Brokerage",
+  "l_phone": "WhatsApp number",
+  "l_team": "Number of agents",
+  "l_leads": "Portal leads a month",
+  "opt": "(optional)",
+  "ph_phone": "+971 50 123 4567",
+  "help_phone": "UAE or international. We’ll only use it to arrange your demo.",
+  "team": [
+   "1–10",
+   "11–30",
+   "31–75",
+   "76+"
+  ],
+  "leads": [
+   [
+    "",
+    "Choose…"
+   ],
+   [
+    "<300",
+    "Under 300"
+   ],
+   [
+    "300-800",
+    "300–800"
+   ],
+   [
+    "800-2000",
+    "800–2,000"
+   ],
+   [
+    "2000+",
+    "2,000+"
+   ],
+   [
+    "unsure",
+    "Not sure"
+   ]
+  ],
+  "submit": "Request my demo",
+  "sending": "Sending…",
+  "privacy": "We’ll only use these details to contact you about your demo. <a href=\"/privacy\">Privacy policy</a>",
+  "sum_h": "Please check the highlighted fields.",
+  "e_name": "Please enter your name.",
+  "e_name_short": "Please enter at least 2 characters.",
+  "e_brok": "Please enter your brokerage’s name.",
+  "e_phone": "Please enter a WhatsApp number.",
+  "e_phone_bad": "That number doesn’t look right. Try 050 123 4567 or +971 50 123 4567.",
+  "e_team": "Please choose your team size.",
+  "e_long": "That’s too long. Please shorten it.",
+  "ok_h": "Request received.",
+  "ok_p": "Thanks, <b>{name}</b>. We’ll message you on WhatsApp at <span class=\"tel-out\">{phone}</span> to agree a time for your 15-minute demo.",
+  "ok_cta": "Or message us on WhatsApp now",
+  "err_h": "We couldn’t send your request.",
+  "err_p": "Please try again, or message us on WhatsApp.",
+  "err_p_nowa": "Please try again in a moment.",
+  "rate_h": "Too many attempts from this connection.",
+  "rate_p": "Please wait a few minutes and try again, or message us on WhatsApp.",
+  "off_h": "You seem to be offline.",
+  "off_p": "Check your connection and try again. Your details are still here.",
+  "retry": "Try again",
+  "wa_fb": "Send it on WhatsApp instead",
+  "wa_prefill": "Hi Sabbaq, I’d like a 15-min demo. Name: {name} · Brokerage: {brokerage} · Agents: {team}",
+  "not_conn": "PLACEHOLDER · form not connected yet"
+ },
+ "ar": {
+  "kick": "احجزوا عرضاً توضيحياً",
+  "h": "استفساركم التالي يُكتب الآن.",
+  "lede": "أخبرونا عن وكالتكم وسنراسلكم عبر واتساب لترتيب عرض توضيحي مدته <bdi dir=\"ltr\">15</bdi> دقيقة: أرقامكم، والمنصة وهي تعمل مباشرة، وتفاصيل التجربة.",
+  "next": [
+   [
+    "ترسلون النموذج",
+    "الاسم، واسم الوكالة، ورقم واتساب، وعدد الوكلاء."
+   ],
+   [
+    "نراسلكم عبر واتساب",
+    "لنتفق على موعد يناسبكم."
+   ],
+   [
+    "<bdi dir=\"ltr\">15</bdi> دقيقة، مباشرة",
+    "تدفق العملاء لديكم، والمنصة وهي ترد عبر واتساب، وتفاصيل التجربة بـ <bdi dir=\"ltr\">990</bdi> درهماً."
+   ]
+  ],
+  "alt_h": "تفضّلون واتساب؟",
+  "wa": "راسلونا عبر واتساب",
+  "cal": "اختاروا موعداً من التقويم",
+  "pilot_line": "أو أرسلوا كلمة <b>«تجربة»</b> عبر واتساب للبدء.",
+  "pilot_line_latin": "أو أرسلوا كلمة <b><bdi dir=\"ltr\">PILOT</bdi></b> عبر واتساب للبدء.",
+  "card_h": "اطلبوا عرضاً توضيحياً مدته <bdi dir=\"ltr\">15</bdi> دقيقة",
+  "card_sub": "سنرد عليكم عبر واتساب لنتفق على موعد.",
+  "l_name": "الاسم",
+  "l_brok": "اسم الوكالة",
+  "l_phone": "رقم واتساب",
+  "l_team": "عدد الوكلاء",
+  "l_leads": "عملاء البوابات شهرياً",
+  "opt": "(اختياري)",
+  "ph_phone": "+971 50 123 4567",
+  "help_phone": "رقم إماراتي أو دولي. نستخدمه فقط لترتيب العرض التوضيحي.",
+  "team": [
+   "1–10",
+   "11–30",
+   "31–75",
+   "76+"
+  ],
+  "leads": [
+   [
+    "",
+    "اختاروا…"
+   ],
+   [
+    "<300",
+    "أقل من 300"
+   ],
+   [
+    "300-800",
+    "⁦300–800⁩"
+   ],
+   [
+    "800-2000",
+    "⁦800–2,000⁩"
+   ],
+   [
+    "2000+",
+    "أكثر من 2,000"
+   ],
+   [
+    "unsure",
+    "غير محدد"
+   ]
+  ],
+  "submit": "اطلبوا العرض التوضيحي",
+  "sending": "جارٍ الإرسال…",
+  "privacy": "نستخدم هذه البيانات فقط للتواصل معكم بخصوص العرض التوضيحي. <a href=\"/ar/privacy\">سياسة الخصوصية</a>",
+  "sum_h": "يرجى مراجعة الحقول المحددة.",
+  "e_name": "يرجى إدخال الاسم.",
+  "e_name_short": "يرجى إدخال حرفين على الأقل.",
+  "e_brok": "يرجى إدخال اسم الوكالة.",
+  "e_phone": "يرجى إدخال رقم واتساب.",
+  "e_phone_bad": "يبدو أن الرقم غير صحيح. جرّبوا مثلاً <bdi dir=\"ltr\">050 123 4567</bdi> أو <bdi dir=\"ltr\">+971 50 123 4567</bdi>.",
+  "e_team": "يرجى اختيار عدد الوكلاء.",
+  "e_long": "النص أطول من المسموح، يرجى اختصاره.",
+  "ok_h": "وصلنا طلبكم.",
+  "ok_p": "شكراً <b>{name}</b>. سنراسلكم عبر واتساب على الرقم <span class=\"tel-out\">{phone}</span> لنتفق على موعد العرض التوضيحي.",
+  "ok_cta": "أو راسلونا الآن عبر واتساب",
+  "err_h": "تعذّر إرسال طلبكم.",
+  "err_p": "يرجى المحاولة مرة أخرى، أو مراسلتنا عبر واتساب.",
+  "err_p_nowa": "يرجى المحاولة مرة أخرى بعد قليل.",
+  "rate_h": "محاولات كثيرة من هذا الاتصال.",
+  "rate_p": "يرجى الانتظار بضع دقائق ثم المحاولة مجدداً، أو مراسلتنا عبر واتساب.",
+  "off_h": "يبدو أنكم غير متصلين بالإنترنت.",
+  "off_p": "تحققوا من الاتصال وحاولوا مرة أخرى. بياناتكم ما زالت محفوظة في النموذج.",
+  "retry": "حاولوا مرة أخرى",
+  "wa_fb": "أرسلوا الطلب عبر واتساب",
+  "wa_prefill": "مرحباً سبّاق، أود حجز عرض توضيحي مدته 15 دقيقة. الاسم: {name} · الوكالة: {brokerage} · عدد الوكلاء: {team}",
+  "not_conn": "بيانات مؤقتة · النموذج غير مربوط بعد"
+ }
+}
