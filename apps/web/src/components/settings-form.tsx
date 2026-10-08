@@ -418,6 +418,7 @@ function AgentRow({ agent, areaNames, onChange }: { agent: Agent; areaNames: str
   const [areas, setAreas] = useState(agent.areas);
   const [active, setActive] = useState(agent.active);
   const [gender, setGender] = useState(agent.gender ?? "");
+  const [brn, setBrn] = useState(agent.brn ?? "");
   const [isFallback, setFallback] = useState(Boolean(agent.isFallback));
   const [maxOpenLeads, setMaxOpenLeads] = useState(agent.maxOpenLeads == null ? "" : String(agent.maxOpenLeads));
 
@@ -461,12 +462,16 @@ function AgentRow({ agent, areaNames, onChange }: { agent: Agent; areaNames: str
           fallback
         </label>
         <label className="flex items-center gap-1">
+          BRN
+          <input className={cn(inputClass, "w-24 font-mono")} dir="ltr" value={brn} onChange={(event) => setBrn(event.target.value)} />
+        </label>
+        <label className="flex items-center gap-1">
           max open
           <input className={cn(inputClass, "w-16 font-mono")} value={maxOpenLeads} onChange={(event) => setMaxOpenLeads(event.target.value)} />
         </label>
       </div>
       <div className="mt-2 flex gap-2">
-        <button type="button" className={cn(btnPrimary, "h-[30px] px-3 text-xs")} onClick={() => void deskSend(`/api/desk/agents/${agent.id}`, "PATCH", { name, phone, languages, areas, active, gender: gender || null, isFallback, maxOpenLeads: maxOpenLeads.trim() ? Number(maxOpenLeads) : null }).then(onChange)}>
+        <button type="button" className={cn(btnPrimary, "h-[30px] px-3 text-xs")} onClick={() => void deskSend(`/api/desk/agents/${agent.id}`, "PATCH", { name, phone, languages, areas, active, gender: gender || null, brn: brn.trim() || null, isFallback, maxOpenLeads: maxOpenLeads.trim() ? Number(maxOpenLeads) : null }).then(onChange)}>
           {t.saveAgent}
         </button>
         <button type="button" className={cn(btnSecondary, "h-[30px] px-3 text-xs")} onClick={() => void deskSend(`/api/desk/agents/${agent.id}`, "DELETE").then(onChange)}>

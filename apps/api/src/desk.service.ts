@@ -357,6 +357,8 @@ export class DeskService implements OnModuleInit {
       gender?: string | null;
       isFallback?: boolean;
       maxOpenLeads?: number | null;
+      active?: boolean;
+      brn?: string | null;
     },
     workspaceId?: string | null,
   ) {
@@ -373,6 +375,8 @@ export class DeskService implements OnModuleInit {
         areas: input.areas.filter((area) => allowed.has(area)),
         sortOrder,
         gender: input.gender === "female" || input.gender === "male" ? input.gender : null,
+        brn: input.brn?.trim() || null,
+        active: input.active !== false,
         isFallback: Boolean(input.isFallback),
         maxOpenLeads: typeof input.maxOpenLeads === "number" ? Math.max(0, Math.round(input.maxOpenLeads)) : null,
       },
@@ -399,6 +403,7 @@ export class DeskService implements OnModuleInit {
         active: typeof patch.active === "boolean" ? patch.active : undefined,
         gender:
           patch.gender === "female" || patch.gender === "male" ? patch.gender : patch.gender === null ? null : undefined,
+        brn: typeof patch.brn === "string" ? patch.brn.trim() || null : patch.brn === null ? null : undefined,
         isFallback: typeof patch.isFallback === "boolean" ? patch.isFallback : undefined,
         maxOpenLeads:
           typeof patch.maxOpenLeads === "number"

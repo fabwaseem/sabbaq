@@ -290,6 +290,16 @@ describe("workspace isolation", () => {
     expect(applied.imported).toBe(1);
     const agents = await desk.listAgents("demo");
     expect(agents.some((agent) => agent.phone === "+971501234567")).toBe(true);
+    const roster = [
+      "name,whatsapp,languages,communities,gender,active,brn",
+      "Lina,+971509990001,en;ar,JVC;marina,female,true,BRN-9",
+    ].join("\n");
+    const imported = await desk.importAgents(roster, { workspaceId: "demo", mode: "apply", confirm: true });
+    expect(imported.imported).toBe(1);
+    const lina = (await desk.listAgents("demo")).find((agent) => agent.phone === "+971509990001");
+    expect(lina?.brn).toBe("BRN-9");
+    expect(lina?.areas).toEqual(["JVC", "Dubai Marina"]);
+    expect(lina?.active).toBe(true);
   });
 
   it("clears a delivery warning after a later successful send", async () => {

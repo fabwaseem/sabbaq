@@ -49,6 +49,7 @@ export interface Agent {
   active: boolean;
   sortOrder: number;
   gender?: string | null;
+  brn?: string | null;
   isFallback?: boolean;
   maxOpenLeads?: number | null;
 }

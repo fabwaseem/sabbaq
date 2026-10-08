@@ -76,4 +76,24 @@ describe("agent csv import", () => {
     expect(plan.errors.map((error) => error.field)).toEqual(["phone", "languages", "areas", "gender"]);
     expect(plan.toUpdate).toEqual(["+971501112233"]);
   });
+
+  it("accepts whatsapp, communities, semicolon lists, and an optional brn", () => {
+    const csv = [
+      "name,whatsapp,languages,communities,gender,active,brn",
+      "Lina,+971501110000,en;ar,JVC;marina,female,true,12345",
+      "Omar,+971501110001,ar,Downtown,male,false,",
+    ].join("\n");
+    const plan = planAgentImport(csv, DEMO_AREAS, []);
+    expect(plan.valid).toBe(true);
+    expect(plan.rows[0]).toMatchObject({
+      name: "Lina",
+      phone: "+971501110000",
+      languages: ["en", "ar"],
+      areas: ["JVC", "Dubai Marina"],
+      gender: "female",
+      active: true,
+      brn: "12345",
+    });
+    expect(plan.rows[1]).toMatchObject({ phone: "+971501110001", active: false, brn: null, areas: ["Downtown"] });
+  });
 });

@@ -137,6 +137,7 @@ model Agent {
   active        Boolean        @default(true)
   sortOrder     Int            @default(0)
   gender        String?
+  brn           String?
   isFallback    Boolean        @default(false)
   maxOpenLeads  Int?
   workingHours  Json?
