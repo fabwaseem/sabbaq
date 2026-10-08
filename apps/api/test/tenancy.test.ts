@@ -823,6 +823,11 @@ describe("lead export", () => {
     await expect(desk.updateSettings({ leadExportUrl: "http://example.test/hook" }, "demo")).rejects.toBeInstanceOf(
       BadRequestException,
     );
+    const { setHostLookupForTests } = await import("../src/safe-url");
+    setHostLookupForTests(async (hostname) => (hostname === "rebind.test" ? ["10.0.0.1"] : ["203.0.113.10"]));
+    try {
+    await expect(desk.updateSettings({ leadExportUrl: "https://127.0.0.1/hook" }, "demo")).rejects.toThrow("not allowed");
+    await expect(desk.updateSettings({ leadExportUrl: "https://rebind.test/hook" }, "demo")).rejects.toThrow("not allowed");
     const calls: Array<{ url: string; headers: Record<string, string>; body: string }> = [];
     const original = globalThis.fetch;
     globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
@@ -866,6 +871,9 @@ describe("lead export", () => {
       expect(String(workspace?.leadExportError)).not.toContain("https://");
     } finally {
       globalThis.fetch = original;
+    }
+    } finally {
+      setHostLookupForTests(null);
     }
   });
 

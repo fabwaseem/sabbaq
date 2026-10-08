@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { leadExportBody, postLeadExport, signLeadExport } from "../src/lead-export";
 import { fetchListingCsv } from "../src/listing-csv-url";
+import type { HostLookup } from "../src/safe-url";
+
+const publicLookup: HostLookup = async () => ["203.0.113.10"];
 
 describe("lead export delivery", () => {
   it("rejects a non-https URL before any request", async () => {
@@ -37,6 +40,7 @@ describe("lead export delivery", () => {
       url: "https://example.test/hook",
       secret: "shared-secret",
       body,
+      lookup: publicLookup,
       sleep: async (ms) => {
         sleeps.push(ms);
       },
@@ -60,6 +64,7 @@ describe("lead export delivery", () => {
       url: "https://example.test/hook",
       secret: null,
       body: "{}",
+      lookup: publicLookup,
       sleep: async () => undefined,
       fetchImpl: (async () => {
         throw new Error("connect https://example.test/hook refused");
@@ -69,6 +74,103 @@ describe("lead export delivery", () => {
     expect(result.attempts).toBe(3);
     expect(result.error).toBe("network");
     expect(JSON.stringify(result)).not.toContain("https://");
+  });
+
+  it("reports an http failure as a category, without the status code", async () => {
+    const result = await postLeadExport({
+      url: "https://example.test/hook",
+      secret: null,
+      body: "{}",
+      lookup: publicLookup,
+      sleep: async () => undefined,
+      fetchImpl: (async () => new Response("no", { status: 500 })) as typeof fetch,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).toBe("http");
+    expect(result.status).toBeNull();
+    expect(JSON.stringify(result)).not.toContain("500");
+  });
+
+  it.each(["https://127.0.0.1/hook", "https://169.254.169.254/latest", "https://10.0.0.1/hook", "https://[::1]/hook"])(
+    "blocks %s before any request",
+    async (url) => {
+      let called = false;
+      const result = await postLeadExport({
+        url,
+        secret: null,
+        body: "{}",
+        lookup: async () => {
+          called = true;
+          return ["203.0.113.10"];
+        },
+        fetchImpl: (async () => {
+          called = true;
+          return new Response("no");
+        }) as typeof fetch,
+      });
+      expect(result).toMatchObject({ ok: false, error: "blocked" });
+      expect(called).toBe(false);
+      expect(JSON.stringify(result)).not.toContain("127");
+      expect(JSON.stringify(result)).not.toContain("169");
+    },
+  );
+
+  it("blocks a hostname that resolves to a private or mapped address", async () => {
+    let called = false;
+    const fetchImpl = (async () => {
+      called = true;
+      return new Response("no");
+    }) as typeof fetch;
+    const privateResult = await postLeadExport({
+      url: "https://rebind.test/hook",
+      secret: null,
+      body: "{}",
+      lookup: async () => ["10.1.2.3"],
+      fetchImpl,
+    });
+    const mapped = await postLeadExport({
+      url: "https://rebind.test/hook",
+      secret: null,
+      body: "{}",
+      lookup: async () => ["::ffff:10.0.0.1"],
+      fetchImpl,
+    });
+    expect(privateResult.error).toBe("blocked");
+    expect(mapped.error).toBe("blocked");
+    expect(called).toBe(false);
+    expect(JSON.stringify(privateResult)).not.toContain("rebind");
+  });
+
+  it("blocks a redirect onto a private address and treats an Apps Script redirect as delivered", async () => {
+    const calls: string[] = [];
+    const redirected = await postLeadExport({
+      url: "https://example.test/hook",
+      secret: null,
+      body: "{}",
+      lookup: publicLookup,
+      sleep: async () => undefined,
+      fetchImpl: (async (url: string) => {
+        calls.push(String(url));
+        return new Response(null, { status: 302, headers: { location: "https://127.0.0.1/secret" } });
+      }) as typeof fetch,
+    });
+    expect(redirected.error).toBe("blocked");
+    expect(calls).toHaveLength(1);
+    expect(JSON.stringify(redirected)).not.toContain("127.0.0.1");
+
+    let scriptCalls = 0;
+    const script = await postLeadExport({
+      url: "https://script.google.com/macros/s/abc/exec",
+      secret: null,
+      body: "{}",
+      lookup: publicLookup,
+      fetchImpl: (async () => {
+        scriptCalls += 1;
+        return new Response(null, { status: 302, headers: { location: "https://script.googleusercontent.com/macros/echo" } });
+      }) as typeof fetch,
+    });
+    expect(script.ok).toBe(true);
+    expect(scriptCalls).toBe(1);
   });
 });
 

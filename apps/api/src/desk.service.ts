@@ -72,6 +72,7 @@ import {
 } from "./tenancy";
 import { CryptoService } from "./crypto.service";
 import { leadExportBody, postLeadExport } from "./lead-export";
+import { checkedAddress, SafeUrlError } from "./safe-url";
 import { fetchListingCsv } from "./listing-csv-url";
 import { LISTING_IMPORT_TX } from "./listing-tx";
 import { LlmService } from "./llm";
@@ -322,7 +323,7 @@ export class DeskService implements OnModuleInit {
             ? Math.round(patch.vipBudgetAed)
             : null
           : undefined;
-    const exportUrl = leadExportUrlPatch(patch.leadExportUrl);
+    const exportUrl = await leadExportUrlPatch(patch.leadExportUrl);
     const exportSecret =
       typeof patch.leadExportSecret === "string"
         ? patch.leadExportSecret.trim()
@@ -2253,17 +2254,18 @@ function incomingFaqs(value: unknown[]): FaqEntry[] {
   return faqs;
 }
 
-function leadExportUrlPatch(value: unknown): string | null | undefined {
+async function leadExportUrlPatch(value: unknown): Promise<string | null | undefined> {
   if (typeof value !== "string") return undefined;
   const trimmed = value.trim();
   if (!trimmed) return null;
-  let parsed: URL;
   try {
-    parsed = new URL(trimmed);
-  } catch {
-    throw new BadRequestException("Lead export URL must be https");
+    await checkedAddress(trimmed);
+  } catch (error) {
+    if (error instanceof SafeUrlError && error.code === "https") {
+      throw new BadRequestException("Lead export URL must be https");
+    }
+    throw new BadRequestException("Lead export URL is not allowed");
   }
-  if (parsed.protocol !== "https:") throw new BadRequestException("Lead export URL must be https");
   return trimmed;
 }
 

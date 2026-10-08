@@ -1,0 +1,144 @@
+import * as dns from "node:dns/promises";
+import { isIP } from "node:net";
+import { Agent } from "undici";
+
+export type HostLookup = (hostname: string) => Promise<string[]>;
+
+export class SafeUrlError extends Error {
+  constructor(readonly code: "https" | "blocked" | "network") {
+    super(code);
+  }
+}
+
+let lookupOverride: HostLookup | null = null;
+
+/** Tests use this so a public hostname does not need a live resolver. */
+export function setHostLookupForTests(lookup: HostLookup | null) {
+  lookupOverride = lookup;
+}
+
+export async function defaultLookup(hostname: string): Promise<string[]> {
+  if (lookupOverride) return lookupOverride(hostname);
+  const records = await dns.lookup(hostname, { all: true, verbatim: true });
+  return records.map((record) => record.address);
+}
+
+/** True for an address literal, including a decimal integer such as 2130706433. */
+export function isIpLiteral(hostname: string): boolean {
+  return isIP(hostname) !== 0 || /^\d+$/.test(hostname);
+}
+
+/** Private, loopback, link-local, CGNAT, and IPv4-mapped forms of those ranges. */
+export function isBlockedAddress(address: string): boolean {
+  const mapped = ipv4Parts(address);
+  if (mapped) return blockedV4(mapped);
+  if (isIP(address) === 6) return blockedV6(address);
+  return true;
+}
+
+export async function checkedAddress(raw: string, resolve: HostLookup = defaultLookup): Promise<{ url: URL; address: string }> {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new SafeUrlError("https");
+  }
+  if (url.protocol !== "https:") throw new SafeUrlError("https");
+  const hostname = bareHost(url.hostname);
+  if (isIpLiteral(hostname)) throw new SafeUrlError("blocked");
+  let addresses: string[];
+  try {
+    addresses = await resolve(hostname);
+  } catch {
+    throw new SafeUrlError("network");
+  }
+  if (addresses.length === 0 || addresses.some((address) => isBlockedAddress(address))) {
+    throw new SafeUrlError("blocked");
+  }
+  return { url, address: addresses[0] };
+}
+
+/** Connect to the address we already checked, so a later DNS answer cannot swap in a private IP. */
+export function pinnedAgent(address: string): Agent {
+  const family = isIP(address) === 6 ? 6 : 4;
+  return new Agent({
+    connect: {
+      lookup: (_hostname, _options, callback) => {
+        callback(null, address, family);
+      },
+    },
+  });
+}
+
+export async function cancelBody(response: Response): Promise<void> {
+  try {
+    await response.body?.cancel();
+  } catch {
+    // The body is already closed.
+  }
+}
+
+function bareHost(hostname: string): string {
+  if (hostname.startsWith("[") && hostname.endsWith("]")) return hostname.slice(1, -1);
+  return hostname;
+}
+
+function ipv4Parts(address: string): number[] | null {
+  if (isIP(address) === 4) return address.split(".").map((part) => Number(part));
+  if (isIP(address) !== 6) return null;
+  const lower = address.toLowerCase();
+  const dotted = lower.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+  if (dotted?.[1] && isIP(dotted[1]) === 4) return dotted[1].split(".").map((part) => Number(part));
+  const groups = expandV6(lower);
+  if (!groups) return null;
+  const mapped = groups.slice(0, 5).every((part) => part === 0) && groups[5] === 0xffff;
+  if (!mapped) return null;
+  const hi = groups[6] ?? 0;
+  const lo = groups[7] ?? 0;
+  return [(hi >> 8) & 0xff, hi & 0xff, (lo >> 8) & 0xff, lo & 0xff];
+}
+
+function blockedV4(parts: number[]): boolean {
+  const a = parts[0] ?? 0;
+  const b = parts[1] ?? 0;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  return false;
+}
+
+function blockedV6(address: string): boolean {
+  const groups = expandV6(address);
+  if (!groups) return true;
+  if (groups.every((part) => part === 0)) return true;
+  if (groups.slice(0, 7).every((part) => part === 0) && groups[7] === 1) return true;
+  const first = groups[0] ?? 0;
+  if ((first & 0xfe00) === 0xfc00) return true;
+  if ((first & 0xffc0) === 0xfe80) return true;
+  return false;
+}
+
+function expandV6(address: string): number[] | null {
+  const lower = address.toLowerCase().split("%")[0] ?? "";
+  if (lower.includes(".")) return null;
+  const halves = lower.split("::");
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(":") : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  if (halves.length === 1) return left.length === 8 ? parseGroups(left) : null;
+  const missing = 8 - left.length - right.length;
+  if (missing < 0) return null;
+  return parseGroups([...left, ...Array.from({ length: missing }, () => "0"), ...right]);
+}
+
+function parseGroups(groups: string[]): number[] | null {
+  if (groups.length !== 8) return null;
+  const parts: number[] = [];
+  for (const group of groups) {
+    if (!/^[0-9a-f]{1,4}$/i.test(group)) return null;
+    parts.push(Number.parseInt(group, 16));
+  }
+  return parts;
+}

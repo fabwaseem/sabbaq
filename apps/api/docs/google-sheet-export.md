@@ -15,7 +15,9 @@ If the workspace has a shared secret, the body is signed with HMAC-SHA256. The h
 - Header `X-Awwal-Signature: sha256=<hex>`
 - Query parameter `sig=<hex>`
 
-The signature is of the raw JSON body only. A failed delivery is retried up to three times and never blocks the WhatsApp reply. Settings shows the last status.
+The signature is of the raw JSON body only. A failed delivery is retried up to three times and never blocks the WhatsApp reply. Settings shows `delivered` or `failed` with a reason category (`blocked`, `network`, `http`, or `redirect`). It does not show the upstream status code.
+
+An Apps Script web app answers the POST with a 302 to `script.googleusercontent.com` after the script has run. That 302 or 303 from `script.google.com` counts as delivered and is not followed. Any other redirect is checked again, for at most two hops. Loopback, private, link-local, and literal IP addresses are rejected when the URL is saved and again before every send.
 
 ## Setup
 
