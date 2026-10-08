@@ -187,6 +187,53 @@ describe("workspace isolation", () => {
     expect((await desk.getSettings(other.id)).areas.length).toBeGreaterThan(0);
   });
 
+  it("counts only open leads and asks the database to group them", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    await db.conversation.create({
+      data: { workspaceId: "demo", leadPhone: "+971501000001", status: "lost", assignedAgentId: "agent_layla", state: {}, channel: "whatsapp" },
+    });
+    await db.conversation.create({
+      data: {
+        workspaceId: "demo",
+        leadPhone: "+971501000002",
+        status: "viewing_booked",
+        assignedAgentId: "agent_layla",
+        state: {},
+        channel: "whatsapp",
+      },
+    });
+    await db.conversation.create({
+      data: {
+        workspaceId: "demo",
+        leadPhone: "+971501000003",
+        status: "qualified",
+        assignedAgentId: "agent_layla",
+        state: {},
+        channel: "whatsapp",
+      },
+    });
+    await db.conversation.create({
+      data: {
+        workspaceId: "demo",
+        leadPhone: "system:+971500000099",
+        status: "new",
+        assignedAgentId: "agent_layla",
+        systemThread: true,
+        state: {},
+        channel: "whatsapp",
+      },
+    });
+    await db.agent.update({ where: { id: "agent_layla" }, data: { maxOpenLeads: 1 } });
+    const lead = await desk.ingest({ phone: "+971501000009", text: "2 bed in JVC to buy", channel: "whatsapp", workspaceId: "demo" });
+    expect(db.lastGroupBy?.by).toEqual(["assignedAgentId"]);
+    expect(db.lastGroupBy?.where?.status?.in?.slice().sort()).toEqual(["handed_off", "new", "qualified", "qualifying"]);
+    expect(db.lastGroupBy?.where?.systemThread).toBe(false);
+    expect(db.lastGroupBy?.where?.workspaceId).toBe("demo");
+    expect(lead?.state.agentId).not.toBe("agent_layla");
+  });
+
   it("routes webhooks by phone number id and drops unknown ids", async () => {
     delete process.env.WHATSAPP_PHONE_NUMBER_ID;
     const db = tenantDb();
@@ -321,6 +368,7 @@ function tenantDb() {
   const api = {
     users,
     connections,
+    lastGroupBy: null as null | { by?: string[]; where?: { workspaceId?: string; systemThread?: boolean; status?: { in?: string[] } } },
     settings: {
       findUnique: async () => settings,
       findUniqueOrThrow: async () => settings,
@@ -383,6 +431,12 @@ function tenantDb() {
           .filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId)
           .sort((a, b) => Number(a.sortOrder) - Number(b.sortOrder)),
       findUnique: async ({ where }: { where: { id: string } }) => agents.find((row) => row.id === where.id) ?? null,
+      update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+        const row = agents.find((item) => item.id === where.id);
+        if (!row) throw new Error("missing agent");
+        Object.assign(row, data);
+        return row;
+      },
       createMany: async ({ data }: { data: Array<Record<string, unknown>> }) => {
         for (const row of data) agents.push({ ...row });
         return { count: data.length };
@@ -499,6 +553,22 @@ function tenantDb() {
           if (!where?.workspaceId || conversations[i].workspaceId === where.workspaceId) conversations.splice(i, 1);
         }
         return { count: 0 };
+      },
+      groupBy: async (args: {
+        by?: string[];
+        where?: { workspaceId?: string; systemThread?: boolean; status?: { in?: string[] }; assignedAgentId?: { not: null } };
+      }) => {
+        api.lastGroupBy = args;
+        const rows = conversations.filter((row) => {
+          if (args.where?.workspaceId && row.workspaceId !== args.where.workspaceId) return false;
+          if (args.where?.systemThread === false && row.systemThread === true) return false;
+          if (args.where?.status?.in && !args.where.status.in.includes(String(row.status))) return false;
+          if (!row.assignedAgentId) return false;
+          return true;
+        });
+        const counts = new Map<string, number>();
+        for (const row of rows) counts.set(String(row.assignedAgentId), (counts.get(String(row.assignedAgentId)) ?? 0) + 1);
+        return [...counts.entries()].map(([assignedAgentId, count]) => ({ assignedAgentId, _count: { _all: count } }));
       },
     },
     message: {

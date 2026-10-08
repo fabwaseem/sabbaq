@@ -1500,12 +1500,31 @@ export class DeskService implements OnModuleInit {
 
   private async openLeadCounts(settings: ResolvedWorkspace): Promise<Map<string, number>> {
     const counts = new Map<string, number>();
+    const open = ["new", "qualifying", "qualified", "handed_off"];
+    if (typeof this.prisma.conversation.groupBy === "function") {
+      const rows = await this.prisma.conversation.groupBy({
+        by: ["assignedAgentId"],
+        where: {
+          ...(settings.legacy ? {} : { workspaceId: settings.id }),
+          status: { in: open },
+          systemThread: false,
+          assignedAgentId: { not: null },
+        },
+        _count: { _all: true },
+      });
+      for (const row of rows) {
+        if (!row.assignedAgentId) continue;
+        const count = typeof row._count === "number" ? row._count : (row._count?._all ?? 0);
+        counts.set(row.assignedAgentId, count);
+      }
+      return counts;
+    }
     if (typeof this.prisma.conversation.findMany !== "function") return counts;
     const rows = await this.prisma.conversation.findMany({
       where: settings.legacy ? undefined : { workspaceId: settings.id },
     });
     for (const row of rows) {
-      if (!row.assignedAgentId || row.status === "lost") continue;
+      if (row.systemThread === true || !row.assignedAgentId || !open.includes(row.status)) continue;
       counts.set(row.assignedAgentId, (counts.get(row.assignedAgentId) ?? 0) + 1);
     }
     return counts;
