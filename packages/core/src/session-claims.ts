@@ -3,6 +3,7 @@ export interface WorkspaceSessionClaims {
   role: string;
   email: string;
   superadmin: boolean;
+  sessionVersion?: number;
 }
 
 /** A superadmin may open another workspace. The demo password cookie is not a session. */
@@ -13,5 +14,11 @@ export function switchWorkspaceClaims(
   if (!claims.superadmin) return null;
   const next = workspaceId.trim();
   if (!next) return null;
-  return { workspaceId: next, role: claims.role, email: claims.email, superadmin: true };
+  return {
+    workspaceId: next,
+    role: claims.role,
+    email: claims.email,
+    superadmin: true,
+    ...(typeof claims.sessionVersion === "number" ? { sessionVersion: claims.sessionVersion } : {}),
+  };
 }

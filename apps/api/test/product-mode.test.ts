@@ -66,7 +66,7 @@ describe("PRODUCT_MODE on", () => {
     expect(db.workspaces).toHaveLength(0);
   });
 
-  it("bootstraps the superadmin onto a blank workspace with no demo numbers", async () => {
+  it("bootstraps a superadmin with no brokerage workspace and no demo numbers", async () => {
     process.env.PRODUCT_MODE = "1";
     process.env.SUPERADMIN_EMAIL = "owner@example.com";
     process.env.SUPERADMIN_PASSWORD = "test-only-password";
@@ -76,22 +76,9 @@ describe("PRODUCT_MODE on", () => {
     expect(db.settingsRows).toHaveLength(0);
     expect(db.agents).toHaveLength(0);
     expect(db.listings).toHaveLength(0);
-    expect(db.workspaces).toHaveLength(1);
-    expect(db.workspaces[0]).toMatchObject({
-      slug: "home",
-      name: "Home",
-      simulatorEnabled: false,
-      fixedDemoSlots: false,
-      beforeMedianMinutes: 0,
-      beforeUnansweredPct: 0,
-      beforeSlowPct: 0,
-      beforeLeadsPerMonth: 0,
-      beforeCostPerLeadAed: 0,
-    });
-    expect(db.workspaces[0]?.name).not.toBe("Meridian Properties");
+    expect(db.workspaces).toHaveLength(0);
     const session = await desk.loginUser("owner@example.com", "test-only-password");
-    expect(session).toMatchObject({ email: "owner@example.com", superadmin: true, role: "owner" });
-    expect(session?.workspaceId).toBe(db.workspaces[0]?.id);
+    expect(session).toMatchObject({ email: "owner@example.com", superadmin: true, role: "owner", workspaceId: "", sessionVersion: 0 });
     expect(session?.workspaceId).not.toBe("demo");
   });
 

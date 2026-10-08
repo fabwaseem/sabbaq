@@ -17,16 +17,29 @@ export async function POST(request: Request) {
     });
     return response;
   }
+  const forwarded = request.headers.get("x-forwarded-for");
+  const ip = forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
   const upstream = await fetch(`${process.env.API_URL || "http://127.0.0.1:3001"}/v1/auth/login`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       "x-desk-key": process.env.DESK_INTERNAL_KEY || "dev-internal",
+      "x-forwarded-for": ip,
     },
     body: JSON.stringify({ email, password: body.password ?? "" }),
   });
-  if (!upstream.ok) return NextResponse.json({ error: "Wrong password" }, { status: 401 });
-  const user = (await upstream.json()) as { workspaceId: string; role: string; email: string; superadmin: boolean };
+  if (!upstream.ok) {
+    const payload = (await upstream.json().catch(() => ({}))) as { message?: string };
+    const status = upstream.status === 429 ? 429 : 401;
+    return NextResponse.json({ error: payload.message || "Wrong password" }, { status });
+  }
+  const user = (await upstream.json()) as {
+    workspaceId: string;
+    role: string;
+    email: string;
+    superadmin: boolean;
+    sessionVersion?: number;
+  };
   const response = NextResponse.json({ ok: true });
   response.cookies.set(
     "awwal_session",
@@ -35,6 +48,7 @@ export async function POST(request: Request) {
       role: user.role,
       email: user.email,
       superadmin: user.superadmin,
+      sessionVersion: user.sessionVersion ?? 0,
     }),
     {
       httpOnly: true,

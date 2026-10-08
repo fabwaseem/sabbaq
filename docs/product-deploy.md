@@ -13,7 +13,7 @@ Generate these for the product deployment. Do not reuse the demo values.
 | `DATABASE_URL` | API. New Postgres 18 database |
 | `DATA_ENCRYPTION_KEY` | API. Long random string. Encrypts WhatsApp tokens and PINs |
 | `DESK_INTERNAL_KEY` | API and dashboard. Same value on both. Not a user password |
-| `SESSION_SECRET` | Dashboard. At least 32 characters. Signs the session cookie |
+| `SESSION_SECRET` | API and dashboard. The same value on both. At least 32 characters. Signs the session cookie |
 | `SUPERADMIN_PASSWORD` | API. First superadmin password. Hashed before it is stored |
 
 `SUPERADMIN_EMAIL` is the superadmin's email address (not a generated secret). Set it on the API together with `SUPERADMIN_PASSWORD`.
@@ -25,7 +25,8 @@ Generate these for the product deployment. Do not reuse the demo values.
 | `DATABASE_URL` | Product database. Newly generated |
 | `PRODUCT_MODE` | `1` |
 | `SCHEDULER_ENABLED` | `true` on the single API process that should run the SLA and token-health timer. `false` on every extra replica. Unset means `true` |
-| `DESK_INTERNAL_KEY` | Newly generated. Same value as the dashboard |
+| `DESK_INTERNAL_KEY` | Newly generated. Same value as the dashboard. The dashboard still sends it. In product mode it is not enough on its own: the API also requires a signed session |
+| `SESSION_SECRET` | Same newly generated value as the dashboard. The API verifies the session cookie |
 | `DATA_ENCRYPTION_KEY` | Newly generated |
 | `SUPERADMIN_EMAIL` | Bootstrap login |
 | `SUPERADMIN_PASSWORD` | Newly generated |
@@ -54,8 +55,13 @@ Generate these for the product deployment. Do not reuse the demo values.
 | `GEMINI_REPLY_TIMEOUT_MS` | Default `4000` |
 | `GEMINI_EXTRACT_TIMEOUT_MS` | Default `3000` |
 | `SITE_ORIGINS` | Leave blank unless this API should accept the marketing-site demo form |
+| `APP_ORIGIN` | Public dashboard origin, no trailing slash. Example shape: `https://app.getsabbaq.com`. Invite and reset links use it. When unset, links point at `http://127.0.0.1:3000` |
+| `RESEND_API_KEY` | Resend API key for invite and password-reset email. When unset, the API does not send mail |
+| `EMAIL_FROM` | From address Resend will accept, for example `Sabbaq <desk@getsabbaq.com>`. Both this and `RESEND_API_KEY` must be set or mail is skipped |
 
 `DEMO_PASSWORD` is ignored while `PRODUCT_MODE=1`.
+
+When `RESEND_API_KEY` or `EMAIL_FROM` is unset, the API logs a redacted line (no link, no full address) and the workspace screen shows the invite or reset link so concierge onboarding still works. Login attempts are limited in memory on each API process: 8 failures per email and 30 per IP in 15 minutes.
 
 ## Dashboard environment
 
@@ -64,7 +70,7 @@ Generate these for the product deployment. Do not reuse the demo values.
 | `PRODUCT_MODE` | `1` |
 | `API_URL` | Coolify internal URL of the product API. Not the public URL |
 | `DESK_INTERNAL_KEY` | Same newly generated value as the API |
-| `SESSION_SECRET` | Newly generated. At least 32 characters |
+| `SESSION_SECRET` | Same newly generated value as the API. At least 32 characters |
 | `PORT` | Dashboard port. Default `3000` |
 
 Leave `DEMO_PASSWORD` unset. The shared password login is refused.
@@ -89,10 +95,25 @@ pnpm db:migrate
 
 `pnpm db:migrate` is `prisma migrate deploy` for the API. Do not run `pnpm db:seed` or `prisma migrate reset`. In product mode the seed script returns without writing Meridian Properties. The API also skips `ensureSeed()` on boot and on `getSettings()`.
 
-On API start, if both `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` are set and that user does not exist, the API creates the superadmin. `User.workspaceId` is required, so the first boot also creates one blank workspace (`slug` `home`, name `Home`) with no agents, no listings, simulator off, fixed demo slots off, and leak-report numbers at 0. It is not the demo brokerage. Sign in on the dashboard with that email and password, then create real brokerages from Workspaces. A second boot does not create another user or another home workspace.
+On API start, if both `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` are set and that user does not exist, the API creates the superadmin. A superadmin has no brokerage workspace until they open one. The first boot does not create a blank `home` workspace. Sign in on the dashboard with that email and password, create a brokerage from Workspaces, and invite its owner. A second boot does not create another user.
+
+Changing a password, removing a user, or choosing Sign out everywhere bumps `User.sessionVersion` and invalidates that user's signed sessions.
 
 There is no separate bootstrap command.
 
 ## Public routes
 
-Later, only `/v1/webhooks/*` and health (`/health`, `/v1/health`) should be reachable from the public internet. The dashboard API stays on Coolify's internal network. This deploy does not enforce that. M1 will. Until then, do not publish the API host beyond what the webhook needs, and keep `DESK_INTERNAL_KEY` off any browser.
+With `PRODUCT_MODE=1`, a request that only carries `DESK_INTERNAL_KEY` plus `x-workspace-id` or `x-superadmin` is rejected. The dashboard forwards the signed session cookie as `x-desk-session`. The API reads the user from that signature and from the database. Workspace, role, and superadmin do not come from those headers. A workspace route with no workspace returns 401.
+
+These stay reachable without a session:
+
+- `/health` and `/v1/health`
+- `/v1/webhooks/whatsapp` and `/v1/webhooks/whatsapp/:slug`
+- `POST /v1/public/demo-request`
+- `/v1/admin/demo-desk`, which still requires `ADMIN_API_KEY`
+
+`POST /v1/auth/login`, `/v1/auth/forgot`, `/v1/auth/reset`, and `/v1/auth/accept` also skip the session check. They still require `DESK_INTERNAL_KEY`, and the dashboard is the only caller. Forgot-password never returns the link. When mail is not configured, a signed-in owner or superadmin can copy a reset or invite link from the desk.
+
+Roles are enforced on the API. An owner can manage billing, WhatsApp connect, and users. A manager can use the inbox, replies, and the rest of settings. A superadmin can open any workspace, create workspaces, and invite owners. The dashboard hides actions the role cannot perform.
+
+The network split is unchanged: prefer to keep the dashboard API on Coolify's internal network, and publish only what the webhook needs. `DESK_INTERNAL_KEY` still must not reach a browser.

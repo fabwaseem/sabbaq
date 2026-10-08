@@ -94,16 +94,36 @@ model WhatsAppTemplate {
 }
 
 model User {
-  id           String    @id @default(cuid())
-  email        String    @unique
-  passwordHash String
-  role         String
-  superadmin   Boolean   @default(false)
-  workspaceId  String
-  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  createdAt    DateTime  @default(now())
+  id             String     @id @default(cuid())
+  email          String     @unique
+  passwordHash   String
+  role           String
+  superadmin     Boolean    @default(false)
+  /// Bumped to revoke every signed session for this user.
+  sessionVersion Int        @default(0)
+  /// Null only for a superadmin who is not a member of one brokerage.
+  workspaceId    String?
+  workspace      Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt      DateTime   @default(now())
 
   @@index([workspaceId])
+}
+
+/// Hashed invite (7 days) and password-reset (1 hour) tokens. The raw token is never stored.
+model AuthToken {
+  id          String    @id @default(cuid())
+  email       String
+  userId      String?
+  workspaceId String?
+  role        String?
+  /// "invite" | "reset"
+  kind        String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([email, kind])
 }
 
 /// One brokerage (the settings row) owns at most one WABA and one phone number.

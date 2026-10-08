@@ -1,4 +1,5 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
+import { secretsEqual } from "./admin-demo";
 import { loadConfig } from "./config";
 
 @Injectable()
@@ -17,7 +18,10 @@ export class DeskGuard implements CanActivate {
     if (req.method === "POST" && isPublicDemoPath(path)) return true;
     // The demo desk uses ADMIN_API_KEY on its own controller. It does not accept the desk key.
     if (isAdminDemoDeskPath(path)) return true;
-    if (req.header("x-desk-key") === this.key) return true;
+    const presented = req.header("x-desk-key") ?? "";
+    const match = presented ? secretsEqual(presented, this.key) : false;
+    if (!presented) secretsEqual("missing-desk-key", this.key);
+    if (match) return true;
     throw new UnauthorizedException("Missing desk key");
   }
 }

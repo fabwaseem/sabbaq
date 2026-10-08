@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
+import { useProductMode } from "@/components/product-mode";
 import { btnPrimary, inputClass, labelClass } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
@@ -16,24 +17,42 @@ interface WorkspaceRow {
 }
 
 export default function AdminPage() {
+  const product = useProductMode();
   const poll = usePoll<WorkspaceRow[]>("/api/desk/admin/workspaces", 8000);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [brandName, setBrandName] = useState("");
   const [notice, setNotice] = useState("");
+  const [link, setLink] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [ownerPassword, setOwnerPassword] = useState("");
-  const [ownerWorkspace, setOwnerWorkspace] = useState("demo");
+  const [ownerWorkspace, setOwnerWorkspace] = useState(product ? "" : "demo");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteWorkspace, setInviteWorkspace] = useState("");
 
   async function create(event: React.FormEvent) {
     event.preventDefault();
     setNotice("");
+    setLink("");
     try {
-      await deskSend("/api/desk/admin/workspaces", "POST", { name, slug, brandName });
+      const created = await deskSend("/api/desk/admin/workspaces", "POST", {
+        name,
+        slug,
+        brandName,
+        ...(product && ownerEmail.trim() ? { ownerEmail: ownerEmail.trim() } : {}),
+      });
       setName("");
       setSlug("");
       setBrandName("");
-      setNotice("Workspace created.");
+      setOwnerEmail("");
+      if (created.invite?.link) {
+        setLink(created.invite.link);
+        setNotice("Workspace created. Mail isn't configured, so send this owner invite yourself. It works once and expires in 7 days.");
+      } else if (created.invite?.emailed) {
+        setNotice("Workspace created. The owner invite was emailed.");
+      } else {
+        setNotice("Workspace created.");
+      }
       poll.reload();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not create the workspace");
@@ -70,7 +89,9 @@ export default function AdminPage() {
   return (
     <div className="h-full overflow-auto p-5 sm:p-6">
       <h1 className="text-[28px] font-semibold tracking-tight">Workspaces</h1>
-      <p className="mt-1 text-sm text-text-muted">Superadmin only. The demo workspace stays on the Palm Crest seed.</p>
+      <p className="mt-1 text-sm text-text-muted">
+        {product ? "Superadmin only. Create a brokerage and invite its owner." : "Superadmin only. The demo workspace stays on the Palm Crest seed."}
+      </p>
       {poll.error ? <p className="mt-4 text-sm text-danger">{poll.error}</p> : null}
       <ul className="mt-4 flex max-w-2xl flex-col gap-2">
         {(poll.data ?? []).map((row) => (
@@ -102,10 +123,64 @@ export default function AdminPage() {
           Slug
           <input className={cn(inputClass, "mt-1 font-mono")} value={slug} onChange={(event) => setSlug(event.target.value)} required />
         </label>
+        {product ? (
+          <label className={labelClass}>
+            Owner email
+            <input className={cn(inputClass, "mt-1")} type="email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} placeholder="Optional" />
+          </label>
+        ) : null}
         <button type="submit" className={cn(btnPrimary, "self-start")}>
           Create workspace
         </button>
       </form>
+      {product ? (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            setNotice("");
+            setLink("");
+            void deskSend("/api/desk/admin/invites", "POST", { email: inviteEmail, workspaceId: inviteWorkspace })
+              .then((result) => {
+                setInviteEmail("");
+                if (result.link) {
+                  setLink(result.link);
+                  setNotice("Mail isn't configured. Send this owner invite. It works once and expires in 7 days.");
+                } else {
+                  setNotice("Owner invite sent.");
+                }
+              })
+              .catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Could not invite the owner"));
+          }}
+          className="mt-8 flex max-w-md flex-col gap-3"
+        >
+          <h2 className="text-2xl font-semibold">Invite an owner</h2>
+          <label className={labelClass}>
+            Email
+            <input className={cn(inputClass, "mt-1")} type="email" required value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} />
+          </label>
+          <label className={labelClass}>
+            Workspace
+            <select className={cn(inputClass, "mt-1")} required value={inviteWorkspace} onChange={(event) => setInviteWorkspace(event.target.value)}>
+              <option value="">Choose</option>
+              {(poll.data ?? []).map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.slug}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className={cn(btnPrimary, "self-start")}>
+            Send invite
+          </button>
+        </form>
+      ) : null}
+      {link ? (
+        <label className={cn(labelClass, "mt-4 block max-w-xl")}>
+          Invite link
+          <input className={cn(inputClass, "mt-1 font-mono text-[13px]")} readOnly value={link} onFocus={(event) => event.currentTarget.select()} />
+        </label>
+      ) : null}
+      {product ? null : (
       <form onSubmit={(event) => void createOwner(event)} className="mt-8 flex max-w-md flex-col gap-3">
         <h2 className="text-2xl font-semibold">Owner login</h2>
         <p className="text-sm text-text-muted">Creates a brokerage owner. The demo password still signs in to the demo desk.</p>
@@ -133,6 +208,8 @@ export default function AdminPage() {
         </button>
         {notice ? <p className="text-sm">{notice}</p> : null}
       </form>
+      )}
+      {product && notice ? <p className="mt-4 max-w-xl text-sm">{notice}</p> : null}
     </div>
   );
 }

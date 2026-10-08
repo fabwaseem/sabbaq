@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { productMode, resolveSessionSecret } from "@awwal/core";
+import { isOpenAppPath } from "./lib/open-paths";
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (pathname.startsWith("/login") || pathname.startsWith("/api/login")) {
+  if (isOpenAppPath(pathname)) {
     return NextResponse.next();
   }
   const expected = await token();

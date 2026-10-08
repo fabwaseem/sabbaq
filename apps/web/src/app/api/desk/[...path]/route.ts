@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { productMode } from "@awwal/core";
 import { readSession } from "@/lib/session";
 
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
@@ -9,8 +10,13 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
   headers.set("x-desk-key", process.env.DESK_INTERNAL_KEY || "dev-internal");
-  const session = readSession(request.cookies.get("awwal_session")?.value);
-  if (session) {
+  const raw = request.cookies.get("awwal_session")?.value;
+  const session = readSession(raw);
+  if (productMode()) {
+    if (raw?.startsWith("v1.")) headers.set("x-desk-session", raw);
+    const forwarded = request.headers.get("x-forwarded-for");
+    if (forwarded) headers.set("x-forwarded-for", forwarded);
+  } else if (session) {
     headers.set("x-workspace-id", session.workspaceId);
     if (session.superadmin) headers.set("x-superadmin", "1");
   }

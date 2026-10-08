@@ -13,4 +13,12 @@ describe("workspace switch", () => {
     expect(switchWorkspaceClaims(owner, "north")).toBeNull();
     expect(switchWorkspaceClaims(admin, "  ")).toBeNull();
   });
+
+  it("keeps the session version when a superadmin switches workspace", () => {
+    expect(switchWorkspaceClaims({ ...admin, sessionVersion: 3 }, "north")).toEqual({
+      ...admin,
+      workspaceId: "north",
+      sessionVersion: 3,
+    });
+  });
 });

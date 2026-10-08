@@ -1,0 +1,246 @@
+import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
+import type { ExecutionContext } from "@nestjs/common";
+import { signDeskSession } from "../src/signed-session";
+import { afterEach, describe, expect, it } from "vitest";
+import type { AuthService } from "../src/auth.service";
+import { DeskGuard } from "../src/desk.guard";
+import { loadConfig } from "../src/config";
+import { ProductAuthGuard } from "../src/product-auth.guard";
+import {
+  authorizeProductRequest,
+  permissionFor,
+  roleAllows,
+  type SessionUser,
+} from "../src/product-auth";
+
+const secret = "product-session-secret-32-characters";
+const envKeys = ["PRODUCT_MODE", "SESSION_SECRET"] as const;
+const previous = Object.fromEntries(envKeys.map((key) => [key, process.env[key]])) as Record<string, string | undefined>;
+
+afterEach(() => {
+  for (const key of envKeys) {
+    if (previous[key] === undefined) delete process.env[key];
+    else process.env[key] = previous[key];
+  }
+});
+
+const manager: SessionUser = {
+  id: "user-manager",
+  email: "manager@broker.example",
+  role: "manager",
+  superadmin: false,
+  sessionVersion: 1,
+  workspaceId: "ws-own",
+};
+
+const owner: SessionUser = { ...manager, id: "user-owner", email: "owner@broker.example", role: "owner" };
+const root: SessionUser = {
+  id: "user-root",
+  email: "root@sabbaq.example",
+  role: "owner",
+  superadmin: true,
+  sessionVersion: 4,
+  workspaceId: null,
+};
+
+function users(rows: SessionUser[]) {
+  return async (email: string) => rows.find((row) => row.email === email) ?? null;
+}
+
+function tokenFor(user: SessionUser, extra?: { workspaceId?: string; role?: string; superadmin?: boolean; sessionVersion?: number }) {
+  return signDeskSession(
+    {
+      workspaceId: extra?.workspaceId ?? user.workspaceId ?? "",
+      role: extra?.role ?? user.role,
+      email: user.email,
+      superadmin: extra?.superadmin ?? user.superadmin,
+      sessionVersion: extra?.sessionVersion ?? user.sessionVersion,
+    },
+    secret,
+    5_000_000,
+  );
+}
+
+function request(method: string, path: string, headers: Record<string, string> = {}) {
+  return { method, path, headers, header: (name: string) => headers[name] };
+}
+
+describe("header spoofing", () => {
+  it("rejects a desk key that also sends a workspace and superadmin header", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const guard = new DeskGuard();
+    const key = loadConfig().internalKey;
+    const ctx = {
+      switchToHttp: () => ({
+        getRequest: () => ({
+          method: "GET",
+          path: "/v1/settings",
+          url: "/v1/settings",
+          header: (name: string) => (name === "x-desk-key" ? key : name === "x-superadmin" ? "1" : "victim"),
+        }),
+      }),
+    } as unknown as ExecutionContext;
+    expect(guard.canActivate(ctx)).toBe(true);
+
+    const req = request("GET", "/v1/settings", { "x-workspace-id": "victim", "x-superadmin": "1" });
+    await expect(authorizeProductRequest(req, { secret, loadUser: users([owner]), now: 1 })).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(req.headers["x-workspace-id"]).toBe("victim");
+  });
+
+  it("keeps a manager inside their own workspace when the headers say otherwise", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const req = request("GET", "/v1/costs", {
+      "x-workspace-id": "victim",
+      "x-superadmin": "1",
+      "x-desk-role": "owner",
+      "x-desk-session": tokenFor(manager, { workspaceId: "victim", role: "owner", superadmin: true }),
+    });
+    await expect(authorizeProductRequest(req, { secret, loadUser: users([manager]), now: 1 })).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(req.headers["x-workspace-id"]).toBe("ws-own");
+    expect(req.headers["x-superadmin"]).toBe("0");
+    expect(req.headers["x-desk-role"]).toBe("manager");
+  });
+
+  it("uses the database role, not the role written into the signed cookie", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const req = request("POST", "/v1/whatsapp/signup", {
+      "x-workspace-id": "victim",
+      "x-desk-session": tokenFor(manager, { role: "owner", superadmin: true, workspaceId: "victim" }),
+    });
+    await expect(authorizeProductRequest(req, { secret, loadUser: users([manager]), now: 1 })).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(req.headers["x-workspace-id"]).toBe("ws-own");
+  });
+
+  it("lets a superadmin open the workspace named in the signed session", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const req = request("GET", "/v1/settings", {
+      "x-workspace-id": "victim",
+      "x-superadmin": "0",
+      "x-desk-session": tokenFor(root, { workspaceId: "ws-north" }),
+    });
+    await authorizeProductRequest(req, { secret, loadUser: users([root]), now: 1 });
+    expect(req.headers["x-workspace-id"]).toBe("ws-north");
+    expect(req.headers["x-superadmin"]).toBe("1");
+  });
+
+  it("returns 401 when a signed superadmin has not chosen a workspace", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const req = request("GET", "/v1/conversations", {
+      "x-workspace-id": "victim",
+      "x-desk-session": tokenFor(root, { workspaceId: "" }),
+    });
+    await expect(authorizeProductRequest(req, { secret, loadUser: users([root]), now: 1 })).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+  });
+
+  it("rejects a session after sessionVersion changes", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const req = request("GET", "/v1/session", { "x-desk-session": tokenFor(owner, { sessionVersion: 0 }) });
+    await expect(authorizeProductRequest(req, { secret, loadUser: users([owner]), now: 1 })).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+  });
+
+  it("does not apply product checks while PRODUCT_MODE is unset", async () => {
+    delete process.env.PRODUCT_MODE;
+    const req = request("GET", "/v1/settings", { "x-workspace-id": "demo", "x-superadmin": "1" });
+    await authorizeProductRequest(req, { secret, loadUser: async () => null, now: 1 });
+    expect(req.headers["x-workspace-id"]).toBe("demo");
+    const guard = new ProductAuthGuard({} as AuthService);
+    const ctx = { switchToHttp: () => ({ getRequest: () => req }) } as unknown as ExecutionContext;
+    await expect(guard.canActivate(ctx)).resolves.toBe(true);
+  });
+});
+
+describe("role enforcement per endpoint", () => {
+  const rows: Array<[string, string, "manager" | "owner" | "superadmin", boolean]> = [
+    ["GET", "/v1/conversations", "manager", true],
+    ["GET", "/v1/conversations/lead-1", "manager", true],
+    ["POST", "/v1/conversations/lead-1/reply", "manager", true],
+    ["POST", "/v1/conversations/lead-1/approve", "manager", true],
+    ["POST", "/v1/conversations/lead-1/agent", "manager", true],
+    ["GET", "/v1/settings", "manager", true],
+    ["PUT", "/v1/settings", "manager", true],
+    ["GET", "/v1/agents", "manager", true],
+    ["POST", "/v1/agents", "manager", true],
+    ["PATCH", "/v1/agents/agent-1", "manager", true],
+    ["DELETE", "/v1/agents/agent-1", "manager", true],
+    ["POST", "/v1/agents/import", "manager", true],
+    ["GET", "/v1/listings", "manager", true],
+    ["POST", "/v1/listings/import", "manager", true],
+    ["POST", "/v1/listings/import-url", "manager", true],
+    ["GET", "/v1/metrics", "manager", true],
+    ["GET", "/v1/metrics/export", "manager", true],
+    ["GET", "/v1/whatsapp/connection", "manager", true],
+    ["GET", "/v1/whatsapp/templates", "manager", true],
+    ["GET", "/v1/costs", "manager", false],
+    ["GET", "/v1/costs", "owner", true],
+    ["GET", "/v1/whatsapp/signup", "manager", false],
+    ["POST", "/v1/whatsapp/signup", "manager", false],
+    ["POST", "/v1/whatsapp/signup", "owner", true],
+    ["POST", "/v1/whatsapp/disconnect", "manager", false],
+    ["POST", "/v1/whatsapp/disconnect", "owner", true],
+    ["POST", "/v1/whatsapp/system-token", "manager", false],
+    ["POST", "/v1/whatsapp/templates/sync", "owner", true],
+    ["POST", "/v1/whatsapp/templates/submit", "manager", false],
+    ["GET", "/v1/users", "manager", false],
+    ["GET", "/v1/users", "owner", true],
+    ["POST", "/v1/users/invite", "manager", false],
+    ["POST", "/v1/users/invite", "owner", true],
+    ["DELETE", "/v1/users/user-2", "manager", false],
+    ["DELETE", "/v1/users/user-2", "owner", true],
+    ["POST", "/v1/users/user-2/reset", "manager", false],
+    ["POST", "/v1/users/user-2/reset", "owner", true],
+    ["GET", "/v1/admin/workspaces", "owner", false],
+    ["GET", "/v1/admin/workspaces", "superadmin", true],
+    ["POST", "/v1/admin/workspaces", "owner", false],
+    ["POST", "/v1/admin/workspaces", "superadmin", true],
+    ["POST", "/v1/admin/users", "owner", false],
+    ["POST", "/v1/admin/invites", "manager", false],
+    ["POST", "/v1/admin/invites", "superadmin", true],
+    ["POST", "/v1/admin/sla-check", "owner", false],
+    ["GET", "/v1/session", "manager", true],
+    ["POST", "/v1/auth/revoke", "manager", true],
+    ["GET", "/v1/health", "manager", true],
+    ["POST", "/v1/webhooks/whatsapp", "manager", true],
+    ["POST", "/v1/public/demo-request", "manager", true],
+    ["GET", "/v1/admin/demo-desk", "manager", true],
+  ];
+
+  it.each(rows)("%s %s for %s is %s", (method, path, who, allowed) => {
+    const kind = permissionFor(method, path);
+    if (kind === "public" || kind === "auth") {
+      expect(allowed).toBe(true);
+      return;
+    }
+    const actor = who === "manager" ? manager : who === "owner" ? owner : root;
+    expect(roleAllows(actor, kind)).toBe(allowed);
+  });
+
+  it("blocks an owner from listing workspaces even with a spoofed superadmin header", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const req = request("GET", "/admin/workspaces", {
+      "x-superadmin": "1",
+      "x-desk-session": tokenFor(owner),
+    });
+    await expect(authorizeProductRequest(req, { secret, loadUser: users([owner]), now: 1 })).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
+  it("allows public auth routes without a session", async () => {
+    process.env.PRODUCT_MODE = "1";
+    for (const path of ["/v1/auth/login", "/v1/auth/forgot", "/v1/auth/reset", "/v1/auth/accept"]) {
+      const req = request("POST", path, { "x-workspace-id": "victim", "x-superadmin": "1" });
+      await authorizeProductRequest(req, { secret, loadUser: async () => null, now: 1 });
+      expect(req.headers["x-superadmin"]).toBe("1");
+    }
+  });
+});
