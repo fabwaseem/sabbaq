@@ -12,6 +12,7 @@ import { copy } from "@/lib/i18n";
 import { formatReplyTime, slaOf, slaRank, tickSla } from "@/lib/sla";
 import { cn } from "@/lib/utils";
 import { previewText } from "@/lib/digits";
+import { useProductMode } from "./product-mode";
 import { usePrefs } from "./preferences";
 import { useDeskQuery } from "./shell";
 import { LangChip, LeadAvatar, ReplyBadge, SlaBadge, SourceChip, StatusBadge } from "./badges";
@@ -33,6 +34,7 @@ type Tab = "all" | "needs" | "risk" | "booked";
 
 export function Inbox() {
   const { locale } = usePrefs();
+  const product = useProductMode();
   const t = copy(locale);
   const { q } = useDeskQuery();
   const search = useSearchParams();
@@ -160,9 +162,11 @@ export function Inbox() {
             <Seal />
             <h3 className="text-base font-semibold">{rows.length === 0 ? t.emptyTitle : t.noLeads}</h3>
             <p className="max-w-xs text-[13.5px] text-text-muted">{t.emptyBody}</p>
-            <Link href="/simulator" className={cn(btnSecondary, "mt-1")}>
-              {t.openSimulator}
-            </Link>
+            {product ? null : (
+              <Link href="/simulator" className={cn(btnSecondary, "mt-1")}>
+                {t.openSimulator}
+              </Link>
+            )}
           </div>
         ) : null}
         {filtered.length > 0 ? (

@@ -1,5 +1,10 @@
+import { notFound } from "next/navigation";
+import { productMode } from "@awwal/core";
 import { Simulator } from "@/components/simulator";
 
+export const dynamic = "force-dynamic";
+
 export default function SimulatorPage() {
+  if (productMode()) notFound();
   return <Simulator />;
 }

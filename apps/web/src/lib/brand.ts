@@ -1,3 +1,5 @@
+import { productMode } from "@awwal/core";
+
 const API = process.env.API_URL || "http://127.0.0.1:3001";
 
 async function loadBrokerageName(): Promise<string | null> {
@@ -16,6 +18,7 @@ async function loadBrokerageName(): Promise<string | null> {
 }
 
 export async function brokerageName(): Promise<string> {
+  if (productMode()) return "Sabbaq";
   return (await loadBrokerageName()) ?? "Sabbaq";
 }
 

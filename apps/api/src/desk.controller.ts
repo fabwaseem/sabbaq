@@ -17,7 +17,7 @@ import {
 } from "@nestjs/common";
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { parseCloudWebhook } from "@awwal/core";
+import { parseCloudWebhook, productMode } from "@awwal/core";
 import { DeskService } from "./desk.service";
 import { WhatsAppService } from "./whatsapp";
 
@@ -360,6 +360,7 @@ export class DeskController {
 
   @Get("session")
   session(@Headers("x-workspace-id") workspaceId?: string, @Headers("x-superadmin") superadmin?: string) {
+    if (productMode() && !workspaceId?.trim()) throw new UnauthorizedException("Workspace required");
     return { workspaceId: workspaceId || "demo", superadmin: superadmin === "1" };
   }
 

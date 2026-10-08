@@ -1,5 +1,5 @@
 import { createHmac } from "crypto";
-import { resolveSessionSecret } from "@awwal/core";
+import { resolveSessionSecret, sharedDemoPasswordAccepted } from "@awwal/core";
 
 export interface SessionClaims {
   workspaceId: string;
@@ -14,7 +14,7 @@ export function sessionToken(): string {
 }
 
 export function passwordOk(password: string): boolean {
-  return password === (process.env.DEMO_PASSWORD || "demo");
+  return sharedDemoPasswordAccepted(password, process.env);
 }
 
 export function signSession(claims: Omit<SessionClaims, "exp">, maxAgeSec = 60 * 60 * 24 * 14): string {

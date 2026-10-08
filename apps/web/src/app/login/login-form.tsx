@@ -7,11 +7,13 @@ import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { usePrefs } from "@/components/preferences";
 import { StackedMark } from "@/components/logo";
+import { useProductMode } from "@/components/product-mode";
 import { btnGhost, btnPrimary, inputClass, labelClass } from "@/components/ui";
 
 export function LoginForm({ brokerageName }: { brokerageName: string }) {
   const router = useRouter();
   const { locale, theme, setLocale, toggleTheme } = usePrefs();
+  const productMode = useProductMode();
   const t = copy(locale);
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
@@ -32,7 +34,7 @@ export function LoginForm({ brokerageName }: { brokerageName: string }) {
       setError(t.badPassword);
       return;
     }
-    router.push("/simulator");
+    router.push(productMode ? "/" : "/simulator");
     router.refresh();
   }
 
@@ -70,13 +72,22 @@ export function LoginForm({ brokerageName }: { brokerageName: string }) {
           <p className="mt-3 text-sm text-text-muted">{t.loginBody}</p>
         </div>
         <div className="px-8 pb-8">
-          <details className="mt-6 text-sm text-text-muted">
-            <summary className="cursor-pointer">Workspace account</summary>
-            <label className={cn(labelClass, "mt-3")} htmlFor="email">
-              Email
-            </label>
-            <input id="email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} className={cn(inputClass, "mt-2")} />
-          </details>
+          {productMode ? (
+            <>
+              <label className={cn(labelClass, "mt-6")} htmlFor="email">
+                Email
+              </label>
+              <input id="email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} className={cn(inputClass, "mt-2")} />
+            </>
+          ) : (
+            <details className="mt-6 text-sm text-text-muted">
+              <summary className="cursor-pointer">Workspace account</summary>
+              <label className={cn(labelClass, "mt-3")} htmlFor="email">
+                Email
+              </label>
+              <input id="email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} className={cn(inputClass, "mt-2")} />
+            </details>
+          )}
           <label className={cn(labelClass, "mt-4")} htmlFor="password">
             {t.password}
           </label>
