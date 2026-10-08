@@ -32,6 +32,16 @@ export class DeskController {
     return this.desk.health();
   }
 
+  @Get("webhooks/whatsapp/:slug")
+  verifyWebhookForWorkspace(
+    @Query("hub.mode") mode: string,
+    @Query("hub.verify_token") token: string,
+    @Query("hub.challenge") challenge: string,
+    @Res() res: Response,
+  ) {
+    this.verifyWebhook(mode, token, challenge, res);
+  }
+
   @Get("webhooks/whatsapp")
   verifyWebhook(
     @Query("hub.mode") mode: string,

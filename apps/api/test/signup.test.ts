@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { CryptoService } from "../src/crypto.service";
+import { DeskController } from "../src/desk.controller";
+import type { DeskService } from "../src/desk.service";
 import { OnboardingService } from "../src/onboarding";
 import type { PrismaService } from "../src/prisma.service";
 import { WhatsAppService } from "../src/whatsapp";
@@ -81,6 +83,47 @@ describe("embedded signup", () => {
     expect(db.templates).toHaveLength(6);
     await onboarding.syncTemplates("demo");
     expect(await onboarding.approvedTemplate("demo", "lead_assigned_v1", "en")).toBe(true);
+  });
+
+  it("answers a per-workspace verify challenge and saves the connection when the override fails", async () => {
+    process.env.META_APP_ID = "app-id";
+    process.env.META_ES_CONFIG_ID = "config-id";
+    process.env.WHATSAPP_APP_SECRET = "unit-app-secret";
+    process.env.DATA_ENCRYPTION_KEY = "unit-test-key";
+    process.env.PUBLIC_WEBHOOK_BASE_URL = "https://example.com";
+    process.env.WHATSAPP_VERIFY_TOKEN = "unit-verify";
+    process.env.WHATSAPP_GRAPH_VERSION = "v21.0";
+    const sent: { status?: number; body?: string } = {};
+    const res = {
+      status(code: number) {
+        sent.status = code;
+        return this;
+      },
+      send(body: string) {
+        sent.body = body;
+      },
+    };
+    const controller = new DeskController({} as DeskService, new WhatsAppService());
+    controller.verifyWebhookForWorkspace("subscribe", "unit-verify", "challenge-1", res as never);
+    expect(sent).toEqual({ status: 200, body: "challenge-1" });
+
+    const db = signupDb();
+    let overrides = 0;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes("debug_token")) return json({ data: { is_valid: true, expires_at: 0, scopes: [] } });
+      if (url.includes("oauth/access_token")) return json({ access_token: "exchanged-not-real" });
+      if (url.includes("pn-1?")) return json({ display_phone_number: "+971 50 000 0000", verified_name: "Desk" });
+      if (url.includes("subscribed_apps")) {
+        overrides += 1;
+        if (overrides > 1) return new Response("no", { status: 400 });
+      }
+      return json({ success: true });
+    };
+    const onboarding = new OnboardingService(db as unknown as PrismaService, new CryptoService(), new WhatsAppService());
+    const status = await onboarding.complete({ code: "unit-code", phoneNumberId: "pn-1", wabaId: "waba-1" }, "demo");
+    expect(status.connected).toBe(true);
+    expect(db.connections.some((row) => row.workspaceId === "demo")).toBe(true);
   });
 });
 

@@ -186,9 +186,14 @@ export class OnboardingService {
 
     try {
       await this.whatsapp.subscribeAppToWaba(wabaId, accessToken);
-      await this.overrideWebhook(workspaceId, wabaId, accessToken);
     } catch (err) {
       throw new BadRequestException(`Meta would not send webhooks for this account: ${(err as Error).message}`);
+    }
+    try {
+      await this.overrideWebhook(workspaceId, wabaId, accessToken);
+    } catch (err) {
+      const detail = redactTokens(err instanceof Error ? err.message : "override failed");
+      this.log.warn(`Webhook override failed for workspace ${workspaceId}: ${detail ?? "override failed"}`);
     }
 
     const existing = await this.prisma.whatsAppConnection.findUnique({ where: { workspaceId } });
