@@ -75,6 +75,8 @@ const WEEKDAY_FROM_SHORT: Record<string, WeekdayKey> = {
   Fri: "fri",
   Sat: "sat",
 };
+const AR_MONTH = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+
 const AR_WEEKDAY: Record<WeekdayKey, string> = {
   sun: "الأحد",
   mon: "الاثنين",
@@ -123,14 +125,29 @@ export function generateViewingSlots(input: {
   let cursor = alignToSlot(start, slotMinutes, input.timeZone);
   const step = slotMinutes * 60_000;
   let guard = 0;
+  let lastDay = "";
   while (cursor <= horizon && slots.length < maxOffered && guard < 24 * 60) {
     guard += 1;
     if (insideHours(cursor, input.hours, input.timeZone)) {
-      slots.push(slotAt(cursor, input.timeZone));
+      const parts = localParts(new Date(cursor), input.timeZone);
+      const day = `${parts.year}-${parts.month}-${parts.day}`;
+      if (day !== lastDay) {
+        slots.push(slotAt(cursor, input.timeZone));
+        lastDay = day;
+        cursor = nextLocalMidnight(cursor, input.timeZone);
+        continue;
+      }
     }
     cursor += step;
   }
   return slots;
+}
+
+function nextLocalMidnight(ms: number, timeZone: string): number {
+  const parts = localParts(new Date(ms), timeZone);
+  const rolled = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)));
+  rolled.setUTCDate(rolled.getUTCDate() + 1);
+  return zonedTimeToUtc(rolled.getUTCFullYear(), rolled.getUTCMonth() + 1, rolled.getUTCDate(), 0, 0, timeZone).getTime();
 }
 
 function alignToSlot(startMs: number, slotMinutes: number, timeZone: string): number {
@@ -183,14 +200,16 @@ function slotAt(ms: number, timeZone: string): ViewingSlot {
   const hh = parts.hour.padStart(2, "0");
   const mm = parts.minute.padStart(2, "0");
   const id = `slot:${parts.year}${parts.month}${parts.day}T${hh}${mm}`;
-  const titleEn = `${EN_WEEKDAY[key].slice(0, 3)} ${Number(parts.day)} ${monthShort(Number(parts.month))} ${hh}:${mm}`;
-  const titleAr = `${AR_WEEKDAY[key]} ${hh}:${mm}`;
+  const day = Number(parts.day);
+  const month = Number(parts.month);
+  const titleEn = `${EN_WEEKDAY[key].slice(0, 3)} ${day} ${monthShort(month)} ${hh}:${mm}`;
+  const titleAr = `${AR_WEEKDAY[key]} ${day} ${AR_MONTH[month - 1] ?? ""} ${hh}:${mm}`;
   return {
     id,
     titleEn,
     titleAr,
-    labelEn: `${EN_WEEKDAY[key]} at ${hh}:${mm}`,
-    labelAr: `${AR_WEEKDAY[key]} الساعة ${hh}:${mm}`,
+    labelEn: `${EN_WEEKDAY[key]} ${day} ${monthShort(month)} at ${hh}:${mm}`,
+    labelAr: `${AR_WEEKDAY[key]} ${day} ${AR_MONTH[month - 1] ?? ""} الساعة ${hh}:${mm}`,
   };
 }
 
@@ -208,9 +227,9 @@ function parseSlotId(id: string): ViewingSlot | null {
   return {
     id,
     titleEn: `${EN_WEEKDAY[weekday].slice(0, 3)} ${day} ${monthShort(month)} ${hh}:${mm}`,
-    titleAr: `${AR_WEEKDAY[weekday]} ${hh}:${mm}`,
-    labelEn: `${EN_WEEKDAY[weekday]} at ${hh}:${mm}`,
-    labelAr: `${AR_WEEKDAY[weekday]} الساعة ${hh}:${mm}`,
+    titleAr: `${AR_WEEKDAY[weekday]} ${day} ${AR_MONTH[month - 1] ?? ""} ${hh}:${mm}`,
+    labelEn: `${EN_WEEKDAY[weekday]} ${day} ${monthShort(month)} at ${hh}:${mm}`,
+    labelAr: `${AR_WEEKDAY[weekday]} ${day} ${AR_MONTH[month - 1] ?? ""} الساعة ${hh}:${mm}`,
   };
 }
 

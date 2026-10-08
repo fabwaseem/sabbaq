@@ -100,15 +100,22 @@ describe("viewing slots", () => {
     expect(slots.map((slot) => slot.id)).toEqual(VIEWING_SLOTS.map((slot) => slot.id));
   });
 
-  it("offers the next three open hours and skips a closed Friday", () => {
+  it("offers one slot on each of the next open days, with a date in both languages", () => {
     const slots = generateViewingSlots({
       now: new Date("2026-10-09T06:00:00Z"),
       timeZone: "Asia/Dubai",
       hours: DEMO_BUSINESS_HOURS,
       rules: { slotMinutes: 60, minNoticeMinutes: 60, maxDaysAhead: 14, maxOffered: 3 },
     });
-    expect(slots.map((slot) => slot.id)).toEqual(["slot:20261010T1000", "slot:20261010T1100", "slot:20261010T1200"]);
-    expect(slots[0]?.labelEn).toBe("Saturday at 10:00");
-    expect(slots[0]?.titleAr).toContain("السبت");
+    expect(slots.map((slot) => slot.id)).toEqual(["slot:20261010T1000", "slot:20261011T0900", "slot:20261012T0900"]);
+    expect(slots[0]?.labelEn).toBe("Saturday 10 Oct at 10:00");
+    expect(slots[0]?.labelAr).toBe("السبت 10 أكتوبر الساعة 10:00");
+    expect(slots[1]?.labelEn).toContain("Sunday 11");
+    expect(slots[2]?.titleAr).toContain("الاثنين");
+    expect(VIEWING_SLOTS.map((slot) => slot.labelEn)).toEqual([
+      "tomorrow at 10:00 GST",
+      "tomorrow at 16:00 GST",
+      "Saturday at 11:00 GST",
+    ]);
   });
 });
