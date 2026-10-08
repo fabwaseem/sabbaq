@@ -214,7 +214,7 @@ export class DeskService implements OnModuleInit {
   }
 
   async health() {
-    const line = await this.onboarding.context();
+    const line = await this.onboarding.context("demo");
     return {
       ok: true,
       llm: this.llm.provider,
@@ -907,7 +907,7 @@ export class DeskService implements OnModuleInit {
     let status = "sent";
     let meta: Prisma.InputJsonValue | undefined;
     if (conversation.channel === "whatsapp") {
-      const ctx = await this.onboarding.context((conversation as { workspaceId?: string }).workspaceId);
+      const ctx = await this.onboarding.context(workspace.id);
       if (!ctx) {
         status = "not_sent";
         meta = { reason: "no_whatsapp_connection" };
@@ -925,7 +925,7 @@ export class DeskService implements OnModuleInit {
         }
       }
     } else {
-      await this.logWhatsApp(conversation.id, message.phone, (conversation as { workspaceId?: string }).workspaceId);
+      await this.logWhatsApp(conversation.id, message.phone, workspace.id);
     }
     await this.prisma.message.update({
       where: { id: message.id },
@@ -990,6 +990,7 @@ export class DeskService implements OnModuleInit {
           outbound,
           channel: conversation.channel as Channel,
           shadow: settings.shadowMode,
+          workspaceId: settings.id,
         });
       }
       await this.maybeExportLead({
@@ -1020,6 +1021,7 @@ export class DeskService implements OnModuleInit {
       outbound: { text: body.trim() },
       channel: conversation.channel as Channel,
       shadow: false,
+      workspaceId: workspace.id,
     });
     await this.prisma.message.create({
       data: {
@@ -1111,7 +1113,7 @@ export class DeskService implements OnModuleInit {
         outbound,
         channel: row.channel as Channel,
         shadow: false,
-        workspaceId: settings.legacy ? undefined : settings.id,
+        workspaceId: settings.id,
       });
       await this.prisma.conversation.update({
         where: { id: row.id },
@@ -1153,7 +1155,7 @@ export class DeskService implements OnModuleInit {
     }
 
     if (input.mediaId && input.channel === "whatsapp") {
-      const ctx = await this.onboarding.context(settings.legacy ? undefined : settings.id);
+      const ctx = await this.onboarding.context(settings.id);
       if (!ctx) {
         text = input.transcriptHint || text;
       } else {
@@ -1210,6 +1212,7 @@ export class DeskService implements OnModuleInit {
         },
         channel: input.channel,
         shadow: settings.shadowMode,
+        workspaceId: settings.id,
       });
       return this.conversationOrNull(conversation.id, settings.id);
     }
@@ -1337,7 +1340,7 @@ export class DeskService implements OnModuleInit {
         outbound: { ...outbound, text: allowLlm ? (polished[i]?.text ?? outbound.text) : outbound.text },
         channel: input.channel,
         shadow: settings.shadowMode,
-        workspaceId: settings.legacy ? undefined : settings.id,
+        workspaceId: settings.id,
       });
     }
 
@@ -1354,7 +1357,7 @@ export class DeskService implements OnModuleInit {
         outbound,
         channel: input.channel,
         shadow: false,
-        workspaceId: settings.legacy ? undefined : settings.id,
+        workspaceId: settings.id,
       });
     }
 
@@ -1427,7 +1430,7 @@ export class DeskService implements OnModuleInit {
     outbound: Outbound;
     channel: Channel;
     shadow: boolean;
-    workspaceId?: string;
+    workspaceId: string;
   }) {
     const draft = input.audience === "lead" && input.shadow;
     let outbound = input.outbound;
@@ -1459,12 +1462,12 @@ export class DeskService implements OnModuleInit {
           this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
           status = "failed";
           meta = { reason };
-          if (error instanceof WhatsappUnauthorizedError) await this.onboarding.markTokenInvalid(input.workspaceId || DEMO_WORKSPACE_ID);
+          if (error instanceof WhatsappUnauthorizedError) await this.onboarding.markTokenInvalid(input.workspaceId);
         }
       } else {
         const templateName = templateForOutbound(input.audience, outbound.text);
         const language = await this.conversationLanguage(input.conversationId);
-        const workspaceId = input.workspaceId || DEMO_WORKSPACE_ID;
+        const workspaceId = input.workspaceId;
         const approved = templateName ? await this.onboarding.approvedTemplate(workspaceId, templateName, language) : false;
         if (templateName && approved) {
           try {
@@ -1474,7 +1477,7 @@ export class DeskService implements OnModuleInit {
             this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
             status = "failed";
             meta = { reason };
-            if (error instanceof WhatsappUnauthorizedError) await this.onboarding.markTokenInvalid(input.workspaceId || DEMO_WORKSPACE_ID);
+            if (error instanceof WhatsappUnauthorizedError) await this.onboarding.markTokenInvalid(input.workspaceId);
           }
         } else if (templateName) {
           status = "not_sent";
@@ -1950,7 +1953,7 @@ export class DeskService implements OnModuleInit {
         },
         channel: input.channel,
         shadow: false,
-        workspaceId: input.settings.legacy ? undefined : input.settings.id,
+        workspaceId: input.settings.id,
       });
     } catch {
       this.log.warn(`Escalation notice failed for workspace ${input.settings.id}`);

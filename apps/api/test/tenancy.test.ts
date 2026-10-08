@@ -1,12 +1,13 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
-import { DEMO_AREAS } from "@awwal/core";
+import { DEMO_AREAS, emptyState } from "@awwal/core";
+import { CryptoService } from "../src/crypto.service";
 import { DeskService } from "../src/desk.service";
 import { LISTING_IMPORT_TX } from "../src/listing-tx";
 import { GeminiService } from "../src/gemini";
-import type { OnboardingService } from "../src/onboarding";
+import { OnboardingService } from "../src/onboarding";
 import type { PrismaService } from "../src/prisma.service";
-import type { WhatsAppService } from "../src/whatsapp";
+import { WhatsAppService, type WhatsappContext } from "../src/whatsapp";
 
 const envPhone = process.env.WHATSAPP_PHONE_NUMBER_ID;
 const envEmail = process.env.SUPERADMIN_EMAIL;
@@ -407,6 +408,116 @@ describe("workspace isolation", () => {
     expect(await desk.workspaceForWebhook("pn-env")).toBe("demo");
     expect(await desk.workspaceForWebhook("pn-env", "north")).toBeNull();
     expect(await desk.workspaceForWebhook("pn-env", "demo")).toBe("demo");
+  });
+
+  it("sends confirm, decline, agent reply, and voice fallback on the lead's own number", async () => {
+    const previousToken = process.env.WHATSAPP_TOKEN;
+    const previousPhone = process.env.WHATSAPP_PHONE_NUMBER_ID;
+    const previousKey = process.env.DATA_ENCRYPTION_KEY;
+    process.env.WHATSAPP_TOKEN = "env-token";
+    process.env.WHATSAPP_PHONE_NUMBER_ID = "pn-env";
+    process.env.DATA_ENCRYPTION_KEY = "unit-test-key";
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    try {
+      const db = tenantDb();
+      const crypto = new CryptoService();
+      const used: string[] = [];
+      const whatsapp = new WhatsAppService();
+      whatsapp.sendOutbound = async (ctx: WhatsappContext) => {
+        used.push(ctx.phoneNumberId);
+        return "wa-test";
+      };
+      whatsapp.download = async (ctx: WhatsappContext) => {
+        used.push(ctx.phoneNumberId);
+        return { buffer: Buffer.from("audio"), mimeType: "audio/ogg" };
+      };
+      const onboarding = new OnboardingService(db as unknown as PrismaService, crypto, whatsapp);
+      const asked: string[] = [];
+      const readContext = onboarding.context.bind(onboarding);
+      onboarding.context = async (workspaceId: string) => {
+        asked.push(workspaceId);
+        return readContext(workspaceId);
+      };
+      const llm = new GeminiService();
+      llm.transcribe = async () => ({ text: "", usage: null });
+      const desk = new DeskService(db as unknown as PrismaService, whatsapp, llm, onboarding);
+      await desk.ensureSeed();
+      const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+      db.connections.push({
+        id: "conn-demo",
+        settingsId: 1,
+        workspaceId: "demo",
+        phoneNumberId: "pn-demo",
+        wabaId: "w-demo",
+        accessTokenEnc: crypto.encrypt("demo-token"),
+      });
+      expect(await onboarding.context(String(other.id))).toBeNull();
+      expect((await onboarding.context("demo"))?.phoneNumberId).toBe("pn-demo");
+      db.connections.push({
+        id: "conn-north",
+        workspaceId: other.id,
+        phoneNumberId: "pn-north",
+        wabaId: "w-north",
+        accessTokenEnc: crypto.encrypt("north-token"),
+      });
+      expect((await onboarding.context(String(other.id)))?.phoneNumberId).toBe("pn-north");
+
+      await desk.updateSettings({ areas: DEMO_AREAS, shadowMode: false }, String(other.id));
+      db.message.findFirst = async () => ({ createdAt: new Date(), audience: "lead", direction: "in" });
+      const viewing = {
+        ...emptyState(),
+        viewing: { slotId: "tomorrow-10", labelEn: "Tomorrow 10:00", labelAr: "غداً ١٠:٠٠", status: "pending" as const },
+      };
+      const confirmed = await db.conversation.create({
+        data: {
+          workspaceId: other.id,
+          leadPhone: "+971551110071",
+          channel: "whatsapp",
+          status: "qualified",
+          state: viewing,
+        },
+      });
+      const declined = await db.conversation.create({
+        data: {
+          workspaceId: other.id,
+          leadPhone: "+971551110072",
+          channel: "whatsapp",
+          status: "qualified",
+          state: viewing,
+        },
+      });
+      const replied = await db.conversation.create({
+        data: {
+          workspaceId: other.id,
+          leadPhone: "+971551110073",
+          channel: "whatsapp",
+          status: "qualifying",
+          state: emptyState(),
+        },
+      });
+      asked.length = 0;
+      used.length = 0;
+      await desk.agentAction(String(confirmed.id), "confirm", String(other.id));
+      await desk.agentAction(String(declined.id), "decline", String(other.id));
+      await desk.agentReply(String(replied.id), "See you then", String(other.id));
+      await desk.ingest({
+        phone: "+971551110074",
+        mediaId: "media-1",
+        channel: "whatsapp",
+        workspaceId: String(other.id),
+      });
+      expect(used.length).toBeGreaterThanOrEqual(4);
+      expect(new Set(used)).toEqual(new Set(["pn-north"]));
+      expect(asked.every((id) => id === other.id)).toBe(true);
+    } finally {
+      if (previousToken === undefined) delete process.env.WHATSAPP_TOKEN;
+      else process.env.WHATSAPP_TOKEN = previousToken;
+      if (previousPhone === undefined) delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+      else process.env.WHATSAPP_PHONE_NUMBER_ID = previousPhone;
+      if (previousKey === undefined) delete process.env.DATA_ENCRYPTION_KEY;
+      else process.env.DATA_ENCRYPTION_KEY = previousKey;
+    }
   });
 
   it("logs a superadmin in with the hashed password and rejects a wrong one", async () => {
@@ -1016,10 +1127,24 @@ function tenantDb() {
     },
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(api),
     whatsAppConnection: {
-      findUnique: async ({ where }: { where: { phoneNumberId?: string; workspaceId?: string } }) =>
-        connections.find((row) =>
-          where.phoneNumberId ? row.phoneNumberId === where.phoneNumberId : row.workspaceId === where.workspaceId,
-        ) ?? null,
+      findUnique: async ({
+        where,
+      }: {
+        where: { id?: string; phoneNumberId?: string; workspaceId?: string; settingsId?: number };
+      }) =>
+        connections.find((row) => {
+          if (where.id) return row.id === where.id;
+          if (where.phoneNumberId) return row.phoneNumberId === where.phoneNumberId;
+          if (typeof where.settingsId === "number") return row.settingsId === where.settingsId;
+          if (where.workspaceId) return row.workspaceId === where.workspaceId;
+          return false;
+        }) ?? null,
+      update: async ({ where, data }: { where: { id?: string; workspaceId?: string }; data: Record<string, unknown> }) => {
+        const row = connections.find((item) => (where.id ? item.id === where.id : item.workspaceId === where.workspaceId));
+        if (!row) throw new Error("missing connection");
+        Object.assign(row, data);
+        return row;
+      },
     },
   };
   return api;

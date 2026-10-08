@@ -114,22 +114,29 @@ export class OnboardingService {
     };
   }
 
-  /** Live Cloud API context. The stored brokerage token wins over the env test token. */
-  async context(workspaceId?: string | null): Promise<WhatsappContext | null> {
-    const scoped = workspaceId
-      ? await this.prisma.whatsAppConnection.findUnique({ where: { workspaceId } })
-      : null;
-    const row = scoped ?? (await this.prisma.whatsAppConnection.findUnique({ where: { settingsId: 1 } }));
-    if (workspaceId && workspaceId !== "demo" && !scoped) return null;
+  /**
+   * Live Cloud API context for one workspace.
+   * Only the demo id may use the settings row or the env test token.
+   * Any other id returns that workspace's connection, or null.
+   */
+  async context(workspaceId: string): Promise<WhatsappContext | null> {
+    if (!workspaceId) return null;
+    const scoped = await this.prisma.whatsAppConnection.findUnique({ where: { workspaceId } });
+    const row =
+      scoped ??
+      (workspaceId === "demo"
+        ? await this.prisma.whatsAppConnection.findUnique({ where: { settingsId: 1 } })
+        : null);
     if (row) {
       return {
-        brokerageId: workspaceId || row.workspaceId || "1",
+        brokerageId: workspaceId,
         phoneNumberId: row.phoneNumberId,
         accessToken: this.crypto.decrypt(row.systemUserTokenEnc || row.accessTokenEnc),
         label: row.displayNumber || row.phoneNumberId,
       };
     }
-    return this.whatsapp.envContext();
+    if (workspaceId === "demo") return this.whatsapp.envContext();
+    return null;
   }
 
   async acceptsPhoneNumber(phoneNumberId: string): Promise<boolean> {
