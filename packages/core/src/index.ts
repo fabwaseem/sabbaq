@@ -3,6 +3,7 @@ export * from "./lead-export";
 export * from "./escalation";
 export * from "./faq";
 export * from "./opt-out";
+export * from "./report-recipients";
 export * from "./session-claims";
 export * from "./types";
 export * from "./areas";

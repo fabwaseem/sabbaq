@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
+import type { Settings } from "@/lib/types";
 import { copy, statusText } from "@/lib/i18n";
 import { formatSpeed } from "@/lib/sla";
 import { formatMoney } from "@/lib/utils";
@@ -59,6 +60,7 @@ export function MetricsBoard() {
   if (filters.channel) params.set("channel", filters.channel);
   const query = params.toString();
   const { data } = usePoll<Metrics>(`/api/desk/metrics${query ? `?${query}` : ""}`, 2000);
+  const settings = usePoll<Settings>("/api/desk/settings", 8000);
   const [form, setForm] = useState<Metrics["before"] | null>(null);
 
   useEffect(() => {
@@ -160,9 +162,16 @@ export function MetricsBoard() {
               <h2 className="text-xl font-semibold">{t.outcomes}</h2>
               <p className="text-sm text-text-muted">{t.testExcluded}</p>
             </div>
-            <a className="sb-chip rounded-md border border-border px-2 py-1 text-sm" href={`/api/desk/metrics/export${query ? `?${query}` : ""}`}>
-              {t.downloadReport}
-            </a>
+            <div className="flex flex-col items-end gap-1">
+              <a className="sb-chip rounded-md border border-border px-2 py-1 text-sm" href={`/api/desk/metrics/export${query ? `?${query}` : ""}`}>
+                {t.downloadReport}
+              </a>
+              {(settings.data?.reportRecipients ?? []).length ? (
+                <p className="text-end text-xs text-text-muted">
+                  {(settings.data?.reportRecipients ?? []).map((recipient) => `${recipient.name} ${recipient.time}`).join(" · ")}
+                </p>
+              ) : null}
+            </div>
           </header>
           <div className="grid gap-3 px-6 py-4 sm:grid-cols-4">
             <label className={labelClass}>

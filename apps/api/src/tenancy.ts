@@ -5,11 +5,13 @@ import {
   DEMO_SLOT_RULES,
   SEED_MANAGER,
   areaLabels,
+  normalizeReportRecipients,
   viewingSlotsFor,
   type BusinessHours,
   type SlotRules,
   type FaqEntry,
   type QuestionStep,
+  type ReportRecipient,
   type ViewingSlot,
   type WorkspaceArea,
 } from "@awwal/core";
@@ -57,6 +59,7 @@ export interface ResolvedWorkspace {
   greetingAr: string | null;
   optOutEn: string | null;
   optOutAr: string | null;
+  reportRecipients: ReportRecipient[];
   businessHours: BusinessHours;
   slotRules: SlotRules;
 }
@@ -101,6 +104,7 @@ type WorkspaceRow = {
   greetingAr?: string | null;
   optOutEn?: string | null;
   optOutAr?: string | null;
+  reportRecipients?: unknown;
 };
 
 type SettingsRow = {
@@ -167,6 +171,7 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     greetingAr: null,
     optOutEn: null,
     optOutAr: null,
+    reportRecipients: [],
     businessHours: DEMO_BUSINESS_HOURS,
     slotRules: DEMO_SLOT_RULES,
   };
@@ -217,6 +222,7 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     greetingAr: row.greetingAr ?? null,
     optOutEn: row.optOutEn ?? null,
     optOutAr: row.optOutAr ?? null,
+    reportRecipients: normalizeReportRecipients(row.reportRecipients),
     businessHours: hours,
     slotRules: rules,
   };

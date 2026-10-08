@@ -437,6 +437,24 @@ describe("workspace isolation", () => {
   });
 });
 
+describe("report recipients", () => {
+  it("stores who should receive the weekly CSV and does not require a send", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const saved = await desk.updateSettings(
+      {
+        reportRecipients: [
+          { name: "Hana", contact: "hana@example.com", weekday: 1, time: "09:00" },
+          { name: "Bad", contact: "x", weekday: 1, time: "morning" },
+        ],
+      },
+      "demo",
+    );
+    expect(saved.reportRecipients).toEqual([{ name: "Hana", contact: "hana@example.com", weekday: 1, time: "09:00" }]);
+  });
+});
+
 describe("greeting and opt-out", () => {
   it("uses a greeting override and sends one opt-out confirmation", async () => {
     delete process.env.WHATSAPP_PHONE_NUMBER_ID;

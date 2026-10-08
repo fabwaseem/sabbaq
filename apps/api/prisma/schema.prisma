@@ -66,6 +66,7 @@ model Workspace {
   greetingAr           String?
   optOutEn             String?
   optOutAr             String?
+  reportRecipients     Json?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
   agents               Agent[]

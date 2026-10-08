@@ -30,6 +30,7 @@ import {
   escalationUpdate,
   matchFaq,
   normalizeQuestionSteps,
+  normalizeReportRecipients,
   type FaqEntry,
   type QuestionStep,
   type LeadExportPayload,
@@ -306,6 +307,7 @@ export class DeskService implements OnModuleInit {
     const greetingAr = optionalText(patch.greetingAr);
     const optOutEn = optionalText(patch.optOutEn);
     const optOutAr = optionalText(patch.optOutAr);
+    const reportRecipients = Array.isArray(patch.reportRecipients) ? normalizeReportRecipients(patch.reportRecipients) : undefined;
     const complaintKeywords = Array.isArray(patch.complaintKeywords)
       ? patch.complaintKeywords.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean)
       : undefined;
@@ -365,6 +367,7 @@ export class DeskService implements OnModuleInit {
           ...(greetingAr !== undefined ? { greetingAr } : {}),
           ...(optOutEn !== undefined ? { optOutEn } : {}),
           ...(optOutAr !== undefined ? { optOutAr } : {}),
+          ...(reportRecipients !== undefined ? { reportRecipients: reportRecipients as unknown as Prisma.InputJsonValue } : {}),
         },
       });
       if (workspace.slug === "demo") {

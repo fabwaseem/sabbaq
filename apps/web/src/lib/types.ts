@@ -85,6 +85,7 @@ export interface Settings {
   greetingAr?: string | null;
   optOutEn?: string | null;
   optOutAr?: string | null;
+  reportRecipients?: Array<{ name: string; contact: string; weekday: number; time: string }>;
 }
 
 export interface ConversationSummary {

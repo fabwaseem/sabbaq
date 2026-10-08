@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, Listing, Settings } from "@/lib/types";
-import { DEFAULT_COMPLAINT_KEYWORDS, DEFAULT_QUESTION_STEPS, type FaqEntry, type QuestionStep } from "@awwal/core";
+import { DEFAULT_COMPLAINT_KEYWORDS, DEFAULT_QUESTION_STEPS, type FaqEntry, type QuestionStep, type ReportRecipient } from "@awwal/core";
 import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useEmbeddedSignup, type EmbeddedSignupConfig } from "@/lib/use-embedded-signup";
@@ -143,6 +143,8 @@ export function SettingsForm() {
   const [greetingAr, setGreetingAr] = useState<string | null>(null);
   const [optOutEn, setOptOutEn] = useState<string | null>(null);
   const [optOutAr, setOptOutAr] = useState<string | null>(null);
+  const [recipients, setRecipients] = useState<ReportRecipient[] | null>(null);
+  const [recipientDraft, setRecipientDraft] = useState({ name: "", contact: "", weekday: "1", time: "09:00" });
   const [preview, setPreview] = useState<ListingPreview | null>(null);
   const [agentPreview, setAgentPreview] = useState<{
     csv: string;
@@ -165,7 +167,8 @@ export function SettingsForm() {
     if (greetingAr === null && settingsPoll.data) setGreetingAr(settingsPoll.data.greetingAr ?? "");
     if (optOutEn === null && settingsPoll.data) setOptOutEn(settingsPoll.data.optOutEn ?? "");
     if (optOutAr === null && settingsPoll.data) setOptOutAr(settingsPoll.data.optOutAr ?? "");
-  }, [settingsPoll.data, form, exportUrl, complaintText, vipBudget, steps, faqs, greetingEn, greetingAr, optOutEn, optOutAr]);
+    if (recipients === null && settingsPoll.data) setRecipients(settingsPoll.data.reportRecipients ?? []);
+  }, [settingsPoll.data, form, exportUrl, complaintText, vipBudget, steps, faqs, greetingEn, greetingAr, optOutEn, optOutAr, recipients]);
 
   async function save() {
     if (!form) return;
@@ -188,6 +191,7 @@ export function SettingsForm() {
     if (greetingAr !== null) payload.greetingAr = greetingAr;
     if (optOutEn !== null) payload.optOutEn = optOutEn;
     if (optOutAr !== null) payload.optOutAr = optOutAr;
+    if (recipients) payload.reportRecipients = recipients;
     await deskSend("/api/desk/settings", "PUT", payload);
     setNotice(t.saved);
   }
@@ -441,6 +445,48 @@ export function SettingsForm() {
               Clear secret
             </button>
           ) : null}
+        </div>
+        <div className="flex flex-col gap-2 text-sm">
+          <p className="font-medium">Weekly report recipients</p>
+          {(recipients ?? []).map((recipient) => (
+            <div key={`${recipient.contact}-${recipient.weekday}-${recipient.time}`} className="flex items-center justify-between gap-2">
+              <span>
+                {recipient.name} · <span dir="ltr">{recipient.contact}</span> · {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][recipient.weekday]} {recipient.time}
+              </span>
+              <button type="button" className={btnSecondary} onClick={() => setRecipients((current) => (current ?? []).filter((item) => item !== recipient))}>
+                Remove
+              </button>
+            </div>
+          ))}
+          <div className="grid grid-cols-2 gap-2">
+            <input className={inputClass} placeholder="Name" value={recipientDraft.name} onChange={(event) => setRecipientDraft({ ...recipientDraft, name: event.target.value })} />
+            <input className={cn(inputClass, "font-mono")} dir="ltr" placeholder="Email or phone" value={recipientDraft.contact} onChange={(event) => setRecipientDraft({ ...recipientDraft, contact: event.target.value })} />
+            <select className={inputClass} value={recipientDraft.weekday} onChange={(event) => setRecipientDraft({ ...recipientDraft, weekday: event.target.value })}>
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, index) => (
+                <option key={day} value={index}>
+                  {day}
+                </option>
+              ))}
+            </select>
+            <input className={cn(inputClass, "font-mono")} dir="ltr" type="time" value={recipientDraft.time} onChange={(event) => setRecipientDraft({ ...recipientDraft, time: event.target.value })} />
+          </div>
+          <button
+            type="button"
+            className={btnSecondary}
+            onClick={() => {
+              const name = recipientDraft.name.trim();
+              const contact = recipientDraft.contact.trim();
+              if (!name || !contact || !recipientDraft.time) return;
+              setRecipients((current) => [
+                ...(current ?? []),
+                { name, contact, weekday: Number(recipientDraft.weekday), time: recipientDraft.time },
+              ]);
+              setRecipientDraft({ name: "", contact: "", weekday: "1", time: "09:00" });
+            }}
+          >
+            Add recipient
+          </button>
+          <p className="text-text-muted">Stored here only. Download the weekly CSV from the report. Nothing is sent.</p>
         </div>
         <div className="flex gap-2">
           <button type="button" onClick={() => void save()} className={btnPrimary}>
