@@ -526,7 +526,7 @@ export class DeskService implements OnModuleInit {
   }
 
   async getConversation(id: string, workspaceId?: string | null) {
-    const workspace = workspaceId ? await this.getSettings(workspaceId) : null;
+    const workspace = await this.getSettings(workspaceId);
     const row = await this.prisma.conversation.findUnique({
       where: { id },
       include: {
@@ -536,7 +536,7 @@ export class DeskService implements OnModuleInit {
       },
     });
     if (!row) throw new NotFoundException("Lead not found");
-    if (workspace) assertWorkspaceMatch(workspace, (row as { workspaceId?: string }).workspaceId);
+    assertWorkspaceMatch(workspace, (row as { workspaceId?: string }).workspaceId);
     const state = asState(row.state);
     const usd = row.costs.reduce((sum, cost) => sum + cost.usd, 0);
     return {
@@ -795,12 +795,15 @@ export class DeskService implements OnModuleInit {
     return this.withLock(lock, () => this.ingestLocked({ ...input, phone }));
   }
 
-  async approve(conversationId: string, messageId: string, body?: string) {
+  async approve(conversationId: string, messageId: string, body?: string, workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (!conversation) throw new NotFoundException("Lead not found");
+    assertWorkspaceMatch(workspace, (conversation as { workspaceId?: string }).workspaceId);
     const message = await this.prisma.message.findFirst({
       where: { id: messageId, conversationId, status: "draft" },
     });
     if (!message) throw new NotFoundException("Draft not found");
-    const conversation = await this.prisma.conversation.findUniqueOrThrow({ where: { id: conversationId } });
     const text = body?.trim() || message.body;
     let waMessageId: string | null = null;
     let status = "sent";
@@ -836,17 +839,19 @@ export class DeskService implements OnModuleInit {
         data: { firstReplyAt: new Date() },
       });
     }
-    return this.getConversation(conversationId);
+    return this.getConversation(conversationId, workspace.id);
   }
 
-  async agentAction(conversationId: string, action: "ack" | "confirm" | "decline") {
+  async agentAction(conversationId: string, action: "ack" | "confirm" | "decline", workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
     return this.withLock(`conv:${conversationId}`, async () => {
       const conversation = await this.prisma.conversation.findUnique({
         where: { id: conversationId },
         include: { assignedAgent: true },
       });
       if (!conversation) throw new NotFoundException("Lead not found");
-      const settings = await this.getSettings();
+      assertWorkspaceMatch(workspace, (conversation as { workspaceId?: string }).workspaceId);
+      const settings = workspace;
       const state = asState(conversation.state);
       const result = handleAgentAction({
         state,
@@ -854,7 +859,7 @@ export class DeskService implements OnModuleInit {
         agentName: conversation.assignedAgent?.name ?? state.agentName ?? "Agent",
         agentGender: agentGender(conversation.assignedAgent?.gender),
       });
-      if (result.error) return { error: result.error, conversation: await this.getConversation(conversationId) };
+      if (result.error) return { error: result.error, conversation: await this.getConversation(conversationId, workspace.id) };
       await this.persistState(conversation.id, result.state, {
         agentAckAt: conversation.agentAckAt ?? new Date(),
       });
@@ -885,13 +890,15 @@ export class DeskService implements OnModuleInit {
           shadow: settings.shadowMode,
         });
       }
-      return this.getConversation(conversationId);
+      return this.getConversation(conversationId, workspace.id);
     });
   }
 
-  async agentReply(conversationId: string, body: string) {
+  async agentReply(conversationId: string, body: string, workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
     const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
     if (!conversation) throw new NotFoundException("Lead not found");
+    assertWorkspaceMatch(workspace, (conversation as { workspaceId?: string }).workspaceId);
     const state = asState(conversation.state);
     state.agentAcknowledged = true;
     await this.persistState(conversation.id, state, { agentAckAt: conversation.agentAckAt ?? new Date() });
@@ -914,7 +921,7 @@ export class DeskService implements OnModuleInit {
         status: "sent",
       },
     });
-    return this.getConversation(conversationId);
+    return this.getConversation(conversationId, workspace.id);
   }
 
   async runTokenHealth() {
@@ -1108,7 +1115,7 @@ export class DeskService implements OnModuleInit {
         channel: input.channel,
         shadow: settings.shadowMode,
       });
-      return this.conversationOrNull(conversation.id);
+      return this.conversationOrNull(conversation.id, settings.id);
     }
 
     if (await this.dropped(conversation.id)) return null;
@@ -1254,7 +1261,7 @@ export class DeskService implements OnModuleInit {
       leadName: input.profileName ?? conversation.leadName,
     });
     if (!persisted) return null;
-    return this.conversationOrNull(conversation.id);
+    return this.conversationOrNull(conversation.id, settings.id);
   }
 
   private polishLead(
@@ -1755,9 +1762,9 @@ export class DeskService implements OnModuleInit {
     return true;
   }
 
-  private async conversationOrNull(id: string) {
+  private async conversationOrNull(id: string, workspaceId?: string | null) {
     try {
-      return await this.getConversation(id);
+      return await this.getConversation(id, workspaceId);
     } catch (error) {
       if (error instanceof NotFoundException) return null;
       throw error;

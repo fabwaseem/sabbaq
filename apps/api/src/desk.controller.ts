@@ -239,18 +239,27 @@ export class DeskController {
   approve(
     @Param("id") id: string,
     @Body() body: { messageId: string; body?: string },
+    @Headers("x-workspace-id") workspaceId?: string,
   ) {
-    return this.desk.approve(id, body.messageId, body.body);
+    return this.desk.approve(id, body.messageId, body.body, workspaceId);
   }
 
   @Post("conversations/:id/agent")
-  agentAction(@Param("id") id: string, @Body() body: { action: "ack" | "confirm" | "decline" }) {
-    return this.desk.agentAction(id, body.action);
+  agentAction(
+    @Param("id") id: string,
+    @Body() body: { action: "ack" | "confirm" | "decline" },
+    @Headers("x-workspace-id") workspaceId?: string,
+  ) {
+    return this.desk.agentAction(id, body.action, workspaceId);
   }
 
   @Post("conversations/:id/reply")
-  reply(@Param("id") id: string, @Body() body: { body: string }) {
-    return this.desk.agentReply(id, body.body ?? "");
+  reply(
+    @Param("id") id: string,
+    @Body() body: { body: string },
+    @Headers("x-workspace-id") workspaceId?: string,
+  ) {
+    return this.desk.agentReply(id, body.body ?? "", workspaceId);
   }
 
   @Get("metrics/export")

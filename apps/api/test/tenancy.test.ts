@@ -1,4 +1,4 @@
-import { ForbiddenException } from "@nestjs/common";
+import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEMO_AREAS } from "@awwal/core";
 import { DeskService } from "../src/desk.service";
@@ -73,6 +73,24 @@ describe("workspace isolation", () => {
     expect((await desk.listConversations(other.id)).map((row) => row.leadPhone)).toEqual([phone]);
     expect((await desk.listListings(other.id)).map((row) => row.ref)).toEqual(["SAME-1"]);
     expect((await desk.listListings("demo")).some((row) => row.ref === "JVC-S-2-01")).toBe(true);
+  });
+
+  it("hides another workspace's lead when the session has no header or the wrong workspace", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    const lead = await desk.ingest({ phone: "+971551110088", text: "Hi", channel: "whatsapp", workspaceId: other.id });
+    const id = lead?.id ?? "";
+    await expect(desk.getConversation(id)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(desk.getConversation(id, "demo")).rejects.toBeInstanceOf(NotFoundException);
+    await expect(desk.approve(id, "missing")).rejects.toBeInstanceOf(NotFoundException);
+    await expect(desk.approve(id, "missing", "ok", "demo")).rejects.toBeInstanceOf(NotFoundException);
+    await expect(desk.agentAction(id, "ack")).rejects.toBeInstanceOf(NotFoundException);
+    await expect(desk.agentAction(id, "ack", "demo")).rejects.toBeInstanceOf(NotFoundException);
+    await expect(desk.agentReply(id, "hello")).rejects.toBeInstanceOf(NotFoundException);
+    await expect(desk.agentReply(id, "hello", "demo")).rejects.toBeInstanceOf(NotFoundException);
+    expect((await desk.getConversation(id, other.id)).id).toBe(id);
   });
 
   it("routes webhooks by phone number id and drops unknown ids", async () => {
