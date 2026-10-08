@@ -1,6 +1,5 @@
 "use client";
 
-import { LazyMotion, MotionConfig, domAnimation } from "motion/react";
 import { useLayoutEffect, type ReactNode } from "react";
 
 export function MotionRoot({ children }: { children: ReactNode }) {
@@ -9,9 +8,5 @@ export function MotionRoot({ children }: { children: ReactNode }) {
     if (reduce) document.documentElement.removeAttribute("data-motion");
     else document.documentElement.setAttribute("data-motion", "on");
   }, []);
-  return (
-    <LazyMotion features={domAnimation} strict>
-      <MotionConfig reducedMotion="user">{children}</MotionConfig>
-    </LazyMotion>
-  );
+  return children;
 }

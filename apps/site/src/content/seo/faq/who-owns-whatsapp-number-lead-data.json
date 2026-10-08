@@ -1,0 +1,72 @@
+{
+  "kind": "faq",
+  "id": "F16",
+  "slug": "who-owns-whatsapp-number-lead-data",
+  "group": "trust",
+  "related": [
+    "is-ai-whatsapp-assistant-legal-dubai-rera",
+    "agents-personal-whatsapp-vs-shared-number",
+    "ai-whatsapp-lead-desk-cost-dubai"
+  ],
+  "compare": "sabbaq-vs-wati-respond-io",
+  "lastChecked": "2026-10-08",
+  "verify": [
+    "A lawyer should confirm how Federal Decree-Law No. 45 of 2021 applies, and the official text URL, before this page is published. The data-processing terms are not final."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "Who owns the WhatsApp number and lead data when you use a lead desk?",
+    "description": "You should. With Sabbaq the WhatsApp Business account sits in your Meta portfolio, Meta bills you directly, and you can export leads and conversations. If you stop, the number stays with the brokerage.",
+    "h1": "Who owns the WhatsApp number and lead data when you use a lead desk?",
+    "answer": "You should. With Sabbaq the WhatsApp Business Account and number sit in your own Meta Business portfolio, Meta bills your card directly, and you can export every lead and conversation at any time. If you stop, the number and history stay with the brokerage. Ask any vendor to confirm this in writing.",
+    "sections": [
+      {
+        "h2": "What the pilot terms say",
+        "paragraphs": [
+          "Your number, your Meta account, your data. You can export at any time. There is no lock-in on the pilot. Meta's WhatsApp fees are billed by Meta to your account, at cost, with no markup from Sabbaq.",
+          "Leads on the pilot are logged in Google Sheets as well as the desk."
+        ]
+      },
+      {
+        "h2": "What is not finished",
+        "paragraphs": [
+          "The written privacy notice and the data-processing terms are still being prepared. Whether Federal Decree-Law No. 45 of 2021 applies to your brokerage is a question for a UAE lawyer. This page does not call Sabbaq the legal controller of your buyers' data. The brokerage keeps the account."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Dubai Land Department (for brokerage regulation, not a data-law text)",
+        "href": "https://dubailand.gov.ae/"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "من يملك رقم واتساب وبيانات العملاء عند استخدام مكتب استقبال الاستفسارات؟",
+    "description": "ينبغي أن تملكوها أنتم. مع سبّاق يبقى حساب واتساب في محفظتكم لدى Meta، وتفوتركم Meta مباشرة، ويمكنكم تصدير العملاء والمحادثات. إذا توقفتم يبقى الرقم مع الوكالة.",
+    "h1": "من يملك رقم واتساب وبيانات العملاء عند استخدام مكتب استقبال الاستفسارات؟",
+    "answer": "ينبغي أن تملكوها أنتم. مع سبّاق يبقى حساب واتساب للأعمال ورقمه في محفظة <bdi dir=\"ltr\">Meta</bdi> الخاصة بكم، وتفوتر <bdi dir=\"ltr\">Meta</bdi> بطاقتكم مباشرة، ويمكنكم تصدير كل عميل ومحادثة في أي وقت. إذا توقفتم يبقى الرقم والسجل مع الوكالة. اطلبوا من أي مزوّد أن يؤكد ذلك كتابة.",
+    "sections": [
+      {
+        "h2": "ماذا تقول شروط التجربة",
+        "paragraphs": [
+          "رقمكم، وحسابكم لدى <bdi dir=\"ltr\">Meta</bdi>، وبياناتكم. يمكنكم التصدير في أي وقت. لا التزام قفل في التجربة. رسوم واتساب من <bdi dir=\"ltr\">Meta</bdi> تُفوتر على حسابكم بسعر التكلفة ومن دون هامش من سبّاق.",
+          "يُسجَّل العملاء في التجربة في <bdi dir=\"ltr\">Google</bdi> <bdi dir=\"ltr\">Sheets</bdi> وإلى جانب المكتب."
+        ]
+      },
+      {
+        "h2": "ما لم يكتمل",
+        "paragraphs": [
+          "إشعار الخصوصية المكتوب وشروط معالجة البيانات ما زالا قيد الإعداد. هل ينطبق المرسوم بقانون اتحادي رقم <bdi dir=\"ltr\">45</bdi> لسنة <bdi dir=\"ltr\">2021</bdi> على وكالتكم، فهذا سؤال لمحامٍ في الإمارات. لا تصف هذه الصفحة سبّاق بأنه المتحكم القانوني ببيانات المشترين. الحساب يبقى للوكالة."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "دائرة الأراضي والأملاك (لتنظيم الوساطة، وليس نص قانون البيانات)",
+        "href": "https://dubailand.gov.ae/"
+      }
+    ]
+  }
+}

@@ -2,18 +2,21 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { getCopy } from "@/lib/copy";
-import { isLocale, site } from "@/lib/config";
+import { isLocale } from "@/lib/config";
+import { pageMetadata } from "@/lib/seo";
 import { text, type Dict } from "@/lib/types";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale: raw } = await params;
   const locale = isLocale(raw) ? raw : "en";
   const ui = getCopy(locale).ui as Dict;
-  return {
+  return pageMetadata({
+    locale,
+    path: "/privacy",
     title: text(ui.legal_h),
-    robots: { index: false, follow: false },
-    alternates: { canonical: `/${locale}/privacy`, languages: { en: "/en/privacy", ar: "/ar/privacy", "x-default": "/en/privacy" } },
-  };
+    description: text(ui.legal_p),
+    index: false,
+  });
 }
 
 export default async function Privacy({ params }: { params: Promise<{ locale: string }> }) {

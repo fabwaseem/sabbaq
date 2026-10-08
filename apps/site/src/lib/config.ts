@@ -42,6 +42,7 @@ export const site = {
   siteUrl: siteConfig.siteUrl,
   siteUrlIsFinal: siteConfig.siteUrlIsFinal,
   allowIndexing: siteConfig.allowIndexing && siteConfig.siteUrlIsFinal,
+  contentPreview: siteConfig.contentPreview,
   bookingUrl: validBooking(siteConfig.bookingUrl),
   whatsappNumber: validWhatsapp(siteConfig.whatsappNumber),
   videoUrl: videoId ? siteConfig.videoUrl : null,

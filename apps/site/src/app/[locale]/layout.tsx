@@ -4,9 +4,7 @@ import Script from "next/script";
 import { notFound } from "next/navigation";
 import { MotionRoot } from "@/components/MotionRoot";
 import { geist, geistMono, readex } from "@/fonts";
-import { getCopy } from "@/lib/copy";
 import { isLocale, site } from "@/lib/config";
-import { text } from "@/lib/types";
 import "@/styles/sabbaq.css";
 import "@/styles/landing.css";
 import "@/styles/request-form.css";
@@ -25,39 +23,10 @@ export function generateStaticParams() {
   return [{ locale: "en" }, { locale: "ar" }];
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
-  const { locale: raw } = await params;
-  const locale = isLocale(raw) ? raw : "en";
-  const copy = getCopy(locale);
-  const title = text(copy.title);
-  const description = text(copy.desc);
+export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(site.siteUrl),
-    title,
-    description,
-    alternates: {
-      canonical: `/${locale}`,
-      languages: { en: "/en", ar: "/ar", "x-default": "/en" },
-    },
     robots: site.allowIndexing ? { index: true, follow: true } : { index: false, follow: false },
-    openGraph: {
-      type: "website",
-      siteName: "Sabbaq",
-      locale: locale === "ar" ? "ar_AE" : "en_AE",
-      alternateLocale: locale === "ar" ? ["en_AE"] : ["ar_AE"],
-      url: `/${locale}`,
-      title,
-      description,
-      images: [
-        {
-          url: locale === "ar" ? "/og-image-ar.png" : "/og-image.png",
-          width: 1200,
-          height: 630,
-          alt: title,
-        },
-      ],
-    },
-    twitter: { card: "summary_large_image", title, description },
   };
 }
 
@@ -74,7 +43,7 @@ export default async function LocaleLayout({
     <html
       lang={locale}
       dir={locale === "ar" ? "rtl" : "ltr"}
-      className={`${geist.variable} ${geistMono.variable} ${readex.variable}`}
+      className={`${geist.variable} ${geistMono.variable}${locale === "ar" ? ` ${readex.variable}` : ""}`}
       suppressHydrationWarning
     >
       <body>

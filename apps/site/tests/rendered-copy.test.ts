@@ -8,6 +8,11 @@ const pages = [
   ".next/server/app/ar/privacy.html",
   ".next/server/app/en/terms.html",
   ".next/server/app/ar/terms.html",
+  ".next/server/app/en/faq.html",
+  ".next/server/app/en/faq/does-meta-charge-for-ai-replies-whatsapp.html",
+  ".next/server/app/en/faq/route-property-leads-by-area-language.html",
+  ".next/server/app/en/faq/what-is-shadow-mode-ai-whatsapp.html",
+  ".next/server/app/en/faq/ai-assistant-wrong-answer-guardrails.html",
   ".next/server/app/_not-found.html",
 ];
 

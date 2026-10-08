@@ -12,10 +12,10 @@ export const geist = localFont({
 export const geistMono = localFont({
   src: "./fonts/GeistMono.woff2",
   variable: "--font-geist-mono",
-  display: "swap",
+  display: "optional",
   weight: "400 600",
   adjustFontFallback: false,
-  preload: true,
+  preload: false,
 });
 
 export const readex = localFont({
@@ -24,5 +24,5 @@ export const readex = localFont({
   display: "swap",
   weight: "400 700",
   adjustFontFallback: "Arial",
-  preload: true,
+  preload: false,
 });

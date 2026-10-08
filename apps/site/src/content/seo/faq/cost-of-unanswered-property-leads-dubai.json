@@ -1,0 +1,72 @@
+{
+  "kind": "faq",
+  "id": "F2",
+  "slug": "cost-of-unanswered-property-leads-dubai",
+  "group": "speed",
+  "related": [
+    "reply-time-property-finder-bayut-leads",
+    "measure-lead-response-time",
+    "ai-whatsapp-lead-desk-cost-dubai"
+  ],
+  "compare": "personal-whatsapp-vs-shared-lead-desk",
+  "lastChecked": "2026-10-08",
+  "verify": [
+    "Do not quote Property Finder or Bayut listing prices unless they are on the portal's own rate card."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "What does an unanswered property lead cost a Dubai brokerage?",
+    "description": "One vendor-written Dubai case study valued each portal enquiry at AED 35–90. Unanswered leads are spend you already paid, before any lost commission.",
+    "h1": "What does an unanswered property lead cost a Dubai brokerage?",
+    "answer": "One published Dubai case study valued each portal enquiry at AED 35–90. Multiply your monthly portal leads by the share that gets no reply, then by that cost, and you have the lead spend you're wasting before any lost commission. At 300 leads a month, as an example, and 19% unanswered, that's 57 leads.",
+    "sections": [
+      {
+        "h2": "Use your own numbers",
+        "paragraphs": [
+          "The formula is monthly portal leads, times the share with no reply, times the cost of each enquiry. The AED 35–90 range and the 19% unanswered share come from one vendor-written case study, not from Sabbaq's customers. There are no Sabbaq customer results to quote.",
+          "300 leads in a month is an example input so the sum is easy to follow. It is also the conversation allowance on the Sabbaq pilot, not a claim about a typical brokerage."
+        ]
+      },
+      {
+        "h2": "A demo figure stays a demo figure",
+        "paragraphs": [
+          "A Sabbaq demo with the fictional brokerage Palm Crest Properties logged an illustrative leak figure. If you see AED 17,640, that is a demo with made-up inputs, logged by the app. It is not a customer result."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Vendor-written case study: AED 35–90 per portal enquiry, 19% unanswered",
+        "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "كم يكلّف الاستفسار العقاري الذي لا يُرد عليه وكالةً في دبي؟",
+    "description": "قدّرت دراسة حالة واحدة في دبي كتبها مزوّد الخدمة كل استفسار من البوابات بين 35 و90 درهماً. الاستفسار بلا رد إنفاق سبق أن دفعتموه.",
+    "h1": "كم يكلّف الاستفسار العقاري الذي لا يُرد عليه وكالةً في دبي؟",
+    "answer": "قدّرت دراسة حالة منشورة في دبي كل استفسار من البوابات بين <bdi dir=\"ltr\">35</bdi> و<bdi dir=\"ltr\">90</bdi> درهماً. اضربوا عدد استفساراتكم الشهرية في نسبة ما بقي بلا رد، ثم في تلك التكلفة، فتحصلون على الإنفاق الضائع قبل أي عمولة فائتة. عند <bdi dir=\"ltr\">300</bdi> استفسار في الشهر، كمثال، ومع <bdi dir=\"ltr\">19%</bdi> بلا رد، يكون الناتج <bdi dir=\"ltr\">57</bdi> استفساراً.",
+    "sections": [
+      {
+        "h2": "استخدموا أرقامكم",
+        "paragraphs": [
+          "المعادلة هي استفسارات الشهر، مضروبة في نسبة بلا رد، مضروبة في تكلفة الاستفسار. نطاق <bdi dir=\"ltr\">35–90</bdi> درهماً ونسبة <bdi dir=\"ltr\">19%</bdi> من دراسة حالة واحدة كتبها مزوّد الخدمة، وليست من عملاء سبّاق. لا توجد نتائج عملاء لسبّاق تُقتبس.",
+          "ثلاثمئة استفسار في الشهر مثال لتوضيح الحساب. وهو أيضاً حد محادثات تجربة سبّاق، وليس وصفاً لوكالة نموذجية."
+        ]
+      },
+      {
+        "h2": "رقم العرض التوضيحي يبقى توضيحاً",
+        "paragraphs": [
+          "سجّل عرض سبّاق، مع الوكالة الافتراضية بالم كريست، رقماً توضيحياً للتسرب. إذا ظهر <bdi dir=\"ltr\">17640</bdi> درهماً فهو عرض بمدخلات مصطنعة سجّله التطبيق، وليس نتيجة عميل."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "دراسة حالة كتبها مزوّد الخدمة: <bdi dir=\"ltr\">35–90</bdi> درهماً للاستفسار، و<bdi dir=\"ltr\">19%</bdi> بلا رد",
+        "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
+      }
+    ]
+  }
+}

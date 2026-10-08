@@ -1,0 +1,255 @@
+{
+  "kind": "compare",
+  "id": "C2",
+  "slug": "sabbaq-vs-whatsapp-chatbot-builders",
+  "group": "compare",
+  "related": [
+    "ai-assistant-wrong-answer-guardrails",
+    "does-whatsapp-allow-ai-chatbots-business",
+    "route-property-leads-by-area-language"
+  ],
+  "lastChecked": "2026-10-08",
+  "verify": [
+    "Do not name a chatbot builder or describe a named product's Arabic, AI or pricing. Any such cell stays 'check with the vendor' until that vendor's current docs are cited."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "Sabbaq vs a generic WhatsApp chatbot builder",
+    "description": "A builder is a canvas. You design the flows. Sabbaq is a lead desk for a Dubai brokerage: qualification, routing, guardrails and an SLA alarm are already the product. A builder is the better tool when you have someone to maintain it.",
+    "h1": "Sabbaq vs a generic WhatsApp chatbot builder: build your own flows, or use a lead desk built for Dubai brokerages?",
+    "answer": "Choose a chatbot builder if you have someone technical and the job is a simple menu or many workflows that are not real estate. Choose Sabbaq if you want a brokerage lead desk: a first reply, a fixed qualification, routing by area and language, and an agent hand-off, without assembling that yourself.",
+    "sections": [
+      {
+        "h2": "What a builder gives you",
+        "paragraphs": [
+          "A builder is a canvas for flows, buttons and integrations. What it can do in Arabic, with free text, or with an AI add-on varies by product. Check the vendor. This page does not name one."
+        ]
+      },
+      {
+        "h2": "What you still have to build",
+        "paragraphs": [
+          "For a brokerage you still need the qualification (buy or rent, budget, area, bedrooms, timing, cash or mortgage), routing by area and language, hard stops on price negotiation and on legal or mortgage advice, an SLA alarm, and a report of missed replies. Sabbaq ships those. A generic builder leaves them as your project.",
+          "Someone has to change the flows when listings, agents or Meta's rules change. On Sabbaq that maintenance sits with the product. On a builder it sits with whoever owns the canvas."
+        ]
+      },
+      {
+        "h2": "Cost",
+        "paragraphs": [
+          "A builder's subscription is whatever that vendor charges, plus your time, plus Meta's message fees. Sabbaq's published price is AED 990 for a 30-day pilot, then plans from AED 2,990 a month plus AED 3,500 setup, excluding VAT. Meta bills you directly, with no Sabbaq markup. The number stays in your Meta account."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Meta WhatsApp pricing",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/"
+      }
+    ],
+    "table": {
+      "caption": "Lead desk or a canvas",
+      "columns": [
+        "",
+        "Sabbaq",
+        "Generic chatbot builder"
+      ],
+      "rows": [
+        {
+          "label": "Real-estate qualification ready to use",
+          "cells": [
+            "Yes. Four to six short questions",
+            "You build it"
+          ]
+        },
+        {
+          "label": "Routing by area and language",
+          "cells": [
+            "Yes. Area and language, then area, then language, then round-robin",
+            "You build it"
+          ]
+        },
+        {
+          "label": "Hard stops on price, legal advice and viewing confirmation",
+          "cells": [
+            "Yes, in code",
+            "Varies. Check with the vendor"
+          ]
+        },
+        {
+          "label": "Free-text Arabic and English",
+          "cells": [
+            "Yes. Follows the buyer's language",
+            "Varies. Check with the vendor"
+          ]
+        },
+        {
+          "label": "Voice notes",
+          "cells": [
+            "Transcribed",
+            "Varies. Check with the vendor"
+          ]
+        },
+        {
+          "label": "SLA alarm",
+          "cells": [
+            "Yes, at 5:00",
+            "You build it"
+          ]
+        },
+        {
+          "label": "Lead Leak Report",
+          "cells": [
+            "Included on the pilot",
+            "You build it"
+          ]
+        },
+        {
+          "label": "Shadow mode",
+          "cells": [
+            "First 7 days of the pilot",
+            "Varies. Check with the vendor"
+          ]
+        },
+        {
+          "label": "Setup",
+          "cells": [
+            "Included in the pilot",
+            "Your time"
+          ]
+        },
+        {
+          "label": "Who owns the number",
+          "cells": [
+            "Your Meta account",
+            "Check with the vendor"
+          ]
+        }
+      ]
+    },
+    "fair": {
+      "h2": "When a builder is the better choice",
+      "paragraphs": [
+        "Use a builder if an in-house person will maintain the flows, the bot is a short FAQ, or you have many workflows that are not property leads. Sabbaq is narrow on purpose. It is a lead desk for a brokerage, not a general canvas."
+      ]
+    }
+  },
+  "ar": {
+    "status": "draft",
+    "title": "سبّاق مقابل أداة بناء روبوت واتساب عامة",
+    "description": "أداة البناء لوحة. أنتم تصممون المسارات. سبّاق مكتب استقبال لوكالة في دبي: التأهيل والتوجيه والضوابط وتنبيه المهلة هي المنتج. أداة البناء أنسب إذا كان لديكم من يصونها.",
+    "h1": "سبّاق مقابل أداة بناء روبوت واتساب عامة: تبنون المسارات بأنفسكم، أم تستخدمون مكتب استقبال مبنياً لوكالات دبي؟",
+    "answer": "اختاروا أداة البناء إذا كان لديكم شخص تقني والمطلوب قائمة بسيطة أو أعمال كثيرة ليست عقاراً. اختاروا سبّاق إذا أردتم مكتب استقبال للوكالة: رداً أولاً، وتأهيلاً ثابتاً، وتوجيهاً حسب المنطقة واللغة، وإحالة إلى وكيل، من دون أن تركّبوا ذلك بأنفسكم.",
+    "sections": [
+      {
+        "h2": "ماذا تعطيكم أداة البناء",
+        "paragraphs": [
+          "أداة البناء لوحة للمسارات والأزرار والربط. ما تستطيعه بالعربية، أو بالنص الحر، أو بإضافة ذكاء اصطناعي، يختلف من منتج إلى منتج. اسألوا المزوّد. هذه الصفحة لا تسمّي أحداً."
+        ]
+      },
+      {
+        "h2": "ما يبقى عليكم أن تبنوه",
+        "paragraphs": [
+          "للوكالة ما زلتم تحتاجون التأهيل (شراء أم إيجار، الميزانية، المنطقة، الغرف، الموعد، نقداً أم تمويل)، والتوجيه حسب المنطقة واللغة، ومنعاً صارماً للتفاوض على السعر وللاستشارة القانونية أو التمويلية، وتنبيه مهلة، وتقريراً للردود الفائتة. سبّاق يأتي بها. والأداة العامة تتركها مشروعاً لكم.",
+          "شخص ما يغيّر المسارات عندما تتغير العقارات أو الوكلاء أو قواعد <bdi dir=\"ltr\">Meta.</bdi> عند سبّاق تقع هذه الصيانة على المنتج. وعند أداة البناء تقع على من يملك اللوحة."
+        ]
+      },
+      {
+        "h2": "التكلفة",
+        "paragraphs": [
+          "اشتراك أداة البناء هو ما يفرضه مزوّدها، إضافة إلى وقتكم، ورسوم رسائل <bdi dir=\"ltr\">Meta.</bdi> السعر المنشور لسبّاق <bdi dir=\"ltr\">990</bdi> درهماً لتجربة <bdi dir=\"ltr\">30</bdi> يوماً، ثم باقات من <bdi dir=\"ltr\">2990</bdi> درهماً شهرياً إضافة إلى <bdi dir=\"ltr\">3500</bdi> درهم للإعداد، من دون الضريبة. تفوتركم <bdi dir=\"ltr\">Meta</bdi> مباشرة ومن دون هامش. ويبقى الرقم في حسابكم لدى <bdi dir=\"ltr\">Meta.</bdi>"
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "تسعير واتساب من <bdi dir=\"ltr\">Meta</bdi>",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/"
+      }
+    ],
+    "table": {
+      "caption": "مكتب استقبال أم لوحة",
+      "columns": [
+        "",
+        "سبّاق",
+        "أداة بناء عامة"
+      ],
+      "rows": [
+        {
+          "label": "تأهيل عقاري جاهز",
+          "cells": [
+            "نعم. من أربعة إلى ستة أسئلة قصيرة",
+            "تبنيها أنت"
+          ]
+        },
+        {
+          "label": "التوجيه حسب المنطقة واللغة",
+          "cells": [
+            "نعم. المنطقة واللغة، ثم المنطقة، ثم اللغة، ثم التناوب",
+            "تبنيه أنت"
+          ]
+        },
+        {
+          "label": "منع السعر والاستشارة القانونية وتأكيد المعاينة",
+          "cells": [
+            "نعم، في النظام",
+            "يختلف. اسألوا المزوّد"
+          ]
+        },
+        {
+          "label": "نص حر بالعربية والإنجليزية",
+          "cells": [
+            "نعم. يتبع لغة المشتري",
+            "يختلف. اسألوا المزوّد"
+          ]
+        },
+        {
+          "label": "الرسائل الصوتية",
+          "cells": [
+            "تُفرَّغ نصاً",
+            "يختلف. اسألوا المزوّد"
+          ]
+        },
+        {
+          "label": "تنبيه المهلة",
+          "cells": [
+            "نعم، عند <bdi dir=\"ltr\">5:00</bdi>",
+            "تبنيه أنت"
+          ]
+        },
+        {
+          "label": "تقرير تسرب العملاء",
+          "cells": [
+            "مشمول في التجربة",
+            "تبنيه أنت"
+          ]
+        },
+        {
+          "label": "وضع الظل",
+          "cells": [
+            "أول <bdi dir=\"ltr\">7</bdi> أيام من التجربة",
+            "يختلف. اسألوا المزوّد"
+          ]
+        },
+        {
+          "label": "الإعداد",
+          "cells": [
+            "مشمول في التجربة",
+            "وقتكم"
+          ]
+        },
+        {
+          "label": "من يملك الرقم",
+          "cells": [
+            "حسابكم لدى <bdi dir=\"ltr\">Meta</bdi>",
+            "اسألوا المزوّد"
+          ]
+        }
+      ]
+    },
+    "fair": {
+      "h2": "متى تكون أداة البناء الخيار الأنسب",
+      "paragraphs": [
+        "استخدموا أداة البناء إذا كان شخص في الفريق سيصون المسارات، أو كان الروبوت أسئلة قصيرة، أو كانت لديكم أعمال كثيرة ليست استفسارات عقار. سبّاق ضيق عن قصد. هو مكتب استقبال لوكالة، لا لوحة عامة."
+      ]
+    }
+  }
+}

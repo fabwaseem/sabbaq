@@ -1,0 +1,92 @@
+{
+  "kind": "faq",
+  "id": "F1",
+  "slug": "reply-time-property-finder-bayut-leads",
+  "group": "speed",
+  "related": [
+    "cost-of-unanswered-property-leads-dubai",
+    "answer-whatsapp-leads-nights-weekends",
+    "whatsapp-property-enquiries-dubai"
+  ],
+  "compare": "sabbaq-vs-night-shift-agent",
+  "lastChecked": "2026-10-08",
+  "verify": [
+    "Check whether Property Finder or Bayut publish a recommended reply time, or rank agents on reply time, in the Property Finder Partner Hub and Bayut Pro help. Leave that claim out if it is not on their pages."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "How fast should a Dubai agency reply to Property Finder and Bayut leads?",
+    "description": "Aim for a first WhatsApp reply in under five minutes, day and night. One vendor-written Dubai case study measured a 78-minute median.",
+    "h1": "How fast should a Dubai real estate agency reply to Property Finder and Bayut leads?",
+    "answer": "Aim for under five minutes, day and night. Buyers often enquire about the same unit with several agencies and talk to whoever answers first. One Dubai brokerage measured a 78-minute median first reply, with 19% of leads never answered. B2B data links replies within five minutes to 32% close rates, against 12% after a day.",
+    "sections": [
+      {
+        "h2": "What one Dubai brokerage measured",
+        "paragraphs": [
+          "A vendor-written case study of one 32-agent Dubai brokerage reported a 78-minute median first reply to portal enquiries, and 19% of leads that never got an answer. Treat it as one documented example, not a market average.",
+          "The same write-up says that after a WhatsApp lead-response system, the median first reply was 3 minutes 47 seconds. That result is vendor-reported."
+        ]
+      },
+      {
+        "h2": "The five-minute figure is directional",
+        "paragraphs": [
+          "An Optifai benchmark of 939 B2B companies links a first reply within five minutes to a 32% close rate, against 12% when the first contact is after 24 hours or more. It is B2B data, not Dubai real estate, so use it as a direction, not a promise of sales."
+        ]
+      },
+      {
+        "h2": "What Sabbaq commits to in the pilot",
+        "paragraphs": [
+          "Once the pilot is live, Sabbaq replies in about 1–2 seconds, 24/7, in Arabic or English, from the brokerage's number. The guarantee is narrower than that: if the median first reply on leads Sabbaq handles during the live phase is not under five minutes, the AED 990 pilot fee is returned. It covers reply time, not sales."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Vendor-written case study of one 32-agent Dubai brokerage",
+        "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
+      },
+      {
+        "label": "Optifai lead-response benchmark, 939 B2B companies (directional)",
+        "href": "https://optif.ai/learn/questions/lead-response-time-benchmark"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "كم يجب أن تستغرق الوكالة العقارية في دبي للرد على استفسارات Property Finder وBayut؟",
+    "description": "استهدفوا رداً أول عبر واتساب خلال أقل من خمس دقائق، ليلاً ونهاراً. دراسة حالة واحدة كتبها مزوّد الخدمة قاست متوسطاً قدره 78 دقيقة.",
+    "h1": "كم يجب أن تستغرق الوكالة العقارية في دبي للرد على استفسارات <bdi dir=\"ltr\">Property</bdi> <bdi dir=\"ltr\">Finder</bdi> و<bdi dir=\"ltr\">Bayut</bdi>؟",
+    "answer": "استهدفوا أقل من خمس دقائق، ليلاً ونهاراً. كثيراً ما يسأل المشتري عن الوحدة نفسها لدى عدة وكالات ويتحدث مع من يرد أولاً. قاست وكالة واحدة في دبي متوسط أول رد عند <bdi dir=\"ltr\">78</bdi> دقيقة، و<bdi dir=\"ltr\">19%</bdi> من العملاء لم يحصلوا على أي رد. تربط بيانات شركات الأعمال الرد خلال خمس دقائق بنسبة إغلاق <bdi dir=\"ltr\">32%</bdi>، مقابل <bdi dir=\"ltr\">12%</bdi> بعد يوم.",
+    "sections": [
+      {
+        "h2": "ما قاسته وكالة واحدة في دبي",
+        "paragraphs": [
+          "دراسة حالة كتبها مزوّد الخدمة عن وكالة واحدة في دبي تضم <bdi dir=\"ltr\">32</bdi> وكيلاً ذكرت متوسط أول رد قدره <bdi dir=\"ltr\">78</bdi> دقيقة، و<bdi dir=\"ltr\">19%</bdi> من الاستفسارات بلا أي رد. هذا مثال موثّق واحد، وليس متوسطاً للسوق.",
+          "تقول الدراسة نفسها إن المتوسط أصبح <bdi dir=\"ltr\">3</bdi> دقائق و<bdi dir=\"ltr\">47</bdi> ثانية بعد اعتماد نظام للرد عبر واتساب. هذه نتيجة يذكرها المزوّد."
+        ]
+      },
+      {
+        "h2": "رقم الدقائق الخمس مؤشر تقريبي",
+        "paragraphs": [
+          "مؤشر <bdi dir=\"ltr\">Optifai</bdi> لـ <bdi dir=\"ltr\">939</bdi> شركة أعمال يربط الرد خلال خمس دقائق بنسبة إغلاق <bdi dir=\"ltr\">32%</bdi>، مقابل <bdi dir=\"ltr\">12%</bdi> إذا كان أول تواصل بعد <bdi dir=\"ltr\">24</bdi> ساعة أو أكثر. البيانات من قطاع الأعمال وليست من عقارات دبي، فهي اتجاه فقط وليست وعداً بمبيعات."
+        ]
+      },
+      {
+        "h2": "ما يلتزمه سبّاق في التجربة",
+        "paragraphs": [
+          "بعد التشغيل الفعلي للتجربة، يرد سبّاق خلال ثانية إلى ثانيتين تقريباً، على مدار الساعة، بالعربية أو الإنجليزية، ومن رقم الوكالة. الضمان أضيق من ذلك: إذا لم يكن متوسط أول رد على العملاء الذين يتولاهم سبّاق في مرحلة التشغيل أقل من خمس دقائق، تُعاد رسوم التجربة البالغة <bdi dir=\"ltr\">990</bdi> درهماً. الضمان لزمن الرد، لا للمبيعات."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "دراسة حالة كتبها مزوّد الخدمة عن وكالة واحدة في دبي تضم <bdi dir=\"ltr\">32</bdi> وكيلاً",
+        "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
+      },
+      {
+        "label": "مؤشر <bdi dir=\"ltr\">Optifai</bdi> لزمن الرد، <bdi dir=\"ltr\">939</bdi> شركة أعمال (تقريبي)",
+        "href": "https://optif.ai/learn/questions/lead-response-time-benchmark"
+      }
+    ]
+  }
+}

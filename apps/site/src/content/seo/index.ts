@@ -1,0 +1,90 @@
+import { plain } from "@/components/Rich";
+import type { Locale } from "@/lib/config";
+import { site } from "@/lib/config";
+import { documents } from "./catalog";
+import hubsJson from "./hubs.json";
+import type { HubCopy, HubFile, PageStatus, SeoDocument, SeoKind } from "./types";
+
+const hubs = hubsJson as HubFile;
+
+export function allDocuments(): SeoDocument[] {
+  return documents;
+}
+
+export function faqs(): SeoDocument[] {
+  return documents.filter((doc) => doc.kind === "faq");
+}
+
+export function comparisons(): SeoDocument[] {
+  return documents.filter((doc) => doc.kind === "compare");
+}
+
+export function bySlug(slug: string): SeoDocument | undefined {
+  return documents.find((doc) => doc.slug === slug);
+}
+
+export function isViewable(status: PageStatus): boolean {
+  return status === "published" || site.contentPreview;
+}
+
+export function hubCopy(kind: SeoKind, locale: Locale): HubCopy {
+  return kind === "faq" ? hubs.faq[locale] : hubs.compare[locale];
+}
+
+export function hubGroups(): HubFile["faq"]["groups"] {
+  return hubs.faq.groups;
+}
+
+export function publishedIn(kind: SeoKind, locale: Locale): SeoDocument[] {
+  return documents.filter((doc) => doc.kind === kind && doc[locale].status === "published");
+}
+
+export function pathFor(doc: SeoDocument): string {
+  return `/${doc.kind === "faq" ? "faq" : "compare"}/${doc.slug}`;
+}
+
+export function relatedFaqs(doc: SeoDocument, locale: Locale): SeoDocument[] {
+  const pool = faqs();
+  const picked = doc.related
+    .map((slug) => pool.find((item) => item.slug === slug))
+    .filter((item): item is SeoDocument => Boolean(item && isViewable(item[locale].status)));
+  if (picked.length >= 3) return picked.slice(0, 3);
+  const extra = pool.filter((item) => item.slug !== doc.slug && isViewable(item[locale].status) && !picked.includes(item));
+  return [...picked, ...extra].slice(0, 3);
+}
+
+export function linkedComparison(doc: SeoDocument, locale: Locale): SeoDocument | undefined {
+  if (!doc.compare) return undefined;
+  const match = bySlug(doc.compare);
+  if (!match || match.kind !== "compare" || !isViewable(match[locale].status)) return undefined;
+  return match;
+}
+
+export function answerText(doc: SeoDocument, locale: Locale): string {
+  return plain(doc[locale].answer);
+}
+
+const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+
+export function lastCheckedLine(locale: Locale, iso: string): string {
+  const [year, month, day] = iso.split("-");
+  const index = Number(month) - 1;
+  if (locale === "ar") {
+    return `آخر تحقق: <bdi dir="ltr">${Number(day)}</bdi> ${MONTHS_AR[index]} <bdi dir="ltr">${year}</bdi>`;
+  }
+  return `Last checked: ${Number(day)} ${MONTHS_EN[index]} ${year}`;
+}
+
+export function renderedBlob(doc: SeoDocument, locale: Locale): string {
+  const copy = doc[locale];
+  const parts = [copy.title, copy.description, copy.h1, copy.answer];
+  for (const section of copy.sections) parts.push(section.h2, ...section.paragraphs);
+  for (const source of copy.sources) parts.push(source.label);
+  if (copy.table) {
+    parts.push(copy.table.caption, ...copy.table.columns);
+    for (const row of copy.table.rows) parts.push(row.label, ...row.cells);
+  }
+  if (copy.fair) parts.push(copy.fair.h2, ...copy.fair.paragraphs);
+  return parts.join("\n");
+}

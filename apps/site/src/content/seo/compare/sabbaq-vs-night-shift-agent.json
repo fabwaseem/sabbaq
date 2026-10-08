@@ -1,0 +1,253 @@
+{
+  "kind": "compare",
+  "id": "C1",
+  "slug": "sabbaq-vs-night-shift-agent",
+  "group": "compare",
+  "related": [
+    "answer-whatsapp-leads-nights-weekends",
+    "reply-time-property-finder-bayut-leads",
+    "what-is-shadow-mode-ai-whatsapp"
+  ],
+  "lastChecked": "2026-10-08",
+  "verify": [
+    "Do not publish a Dubai night-shift salary, visa or commission range until it comes from a named salary source such as a current Hays, Michael Page, Bayt or GulfTalent guide."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "Sabbaq vs a night-shift agent",
+    "description": "A night-shift hire can judge, negotiate and host a viewing. Sabbaq sends the first reply at night and hands the lead to your own agent in the morning. It does not replace that agent.",
+    "h1": "Sabbaq vs a night-shift agent: who should answer your WhatsApp leads after hours?",
+    "answer": "A night-shift agent is the better fit when you want a person awake who can negotiate and host viewings. Sabbaq is the better fit when the gap is the first reply: it answers in about 1–2 seconds once the pilot is live, qualifies the lead, and leaves price and the viewing confirmation to your agent.",
+    "sections": [
+      {
+        "h2": "What after-hours coverage actually needs",
+        "paragraphs": [
+          "The buyer needs a first reply, a few qualification questions, and a hand-off that is waiting in the morning. A person on a night rota can do all of that, including judgement. An assistant can do the first minutes every night, including Fridays and holidays, and then stop."
+        ]
+      },
+      {
+        "h2": "Cost",
+        "paragraphs": [
+          "A night-shift hire has salary, visa and commission. This page does not quote a Dubai salary. Ask your HR, or a current UAE salary guide, for a range.",
+          "Sabbaq's published pilot is AED 990 for 30 days on one number, up to 10 agents, then plans from AED 2,990 a month plus AED 3,500 setup, excluding VAT. Meta bills message fees to you, at cost, with no Sabbaq markup."
+        ]
+      },
+      {
+        "h2": "Speed at 3 am",
+        "paragraphs": [
+          "Once live, Sabbaq's stated reply is about 1–2 seconds, in Arabic or English. A person matches that only if they are at the phone. Sick days and handovers are on the person. The assistant has no sick day, and it also cannot build rapport or negotiate."
+        ]
+      },
+      {
+        "h2": "The hybrid",
+        "paragraphs": [
+          "The pattern the product is built for: the assistant sends the first reply and the qualification, and an agent takes over. Days 1 to 7 of the pilot are shadow mode, so an agent still approves every draft."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Meta WhatsApp pricing (message fees, separate from either option)",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/"
+      }
+    ],
+    "table": {
+      "caption": "After hours, side by side",
+      "columns": [
+        "",
+        "Sabbaq",
+        "Night-shift agent"
+      ],
+      "rows": [
+        {
+          "label": "First reply at night",
+          "cells": [
+            "About 1–2 seconds once the pilot is live",
+            "Depends on the person on shift"
+          ]
+        },
+        {
+          "label": "Weekends and holidays",
+          "cells": [
+            "Covered while the number is live",
+            "Only if the rota covers them"
+          ]
+        },
+        {
+          "label": "Languages",
+          "cells": [
+            "Arabic and English",
+            "Whatever that person speaks"
+          ]
+        },
+        {
+          "label": "Monthly cost",
+          "cells": [
+            "Pilot AED 990 for 30 days, then plans from AED 2,990 a month, plus Meta's fees",
+            "Salary, visa and commission. Ask HR for a range"
+          ]
+        },
+        {
+          "label": "Qualification",
+          "cells": [
+            "Same short question set each time",
+            "Varies with the person"
+          ]
+        },
+        {
+          "label": "Negotiate or confirm a viewing",
+          "cells": [
+            "No. An agent confirms the viewing",
+            "Yes, if you trust them to"
+          ]
+        },
+        {
+          "label": "Sick days",
+          "cells": [
+            "No sick day for the first reply",
+            "The rota has to cover them"
+          ]
+        },
+        {
+          "label": "Manager visibility",
+          "cells": [
+            "SLA timer if nobody picks up within 5:00",
+            "Only if you measure it separately"
+          ]
+        },
+        {
+          "label": "Setup",
+          "cells": [
+            "Days 1–7 shadow mode, then live",
+            "Hiring and a visa"
+          ]
+        }
+      ]
+    },
+    "fair": {
+      "h2": "When a night-shift hire is the better choice",
+      "paragraphs": [
+        "Hire the person if buyers expect a negotiation, a viewing, or a relationship at night, and you can staff the rota including Fridays and sick days. Sabbaq does not replace that person. It covers the first minutes so the lead is still warm when your agent starts."
+      ]
+    }
+  },
+  "ar": {
+    "status": "draft",
+    "title": "سبّاق مقابل موظف المناوبة الليلية",
+    "description": "موظف المناوبة يستطيع التقدير والتفاوض واستضافة المعاينة. سبّاق يرسل الرد الأول ليلاً ويحيل العميل إلى وكيلكم في الصباح. وهو لا يحل محل ذلك الوكيل.",
+    "h1": "سبّاق مقابل موظف المناوبة الليلية: من يرد على استفسارات واتساب بعد الدوام؟",
+    "answer": "موظف المناوبة الليلية أنسب إذا أردتم شخصاً مستيقظاً يتفاوض ويستضيف المعاينات. سبّاق أنسب إذا كانت الفجوة هي الرد الأول: يرد خلال ثانية إلى ثانيتين تقريباً بعد تشغيل التجربة، ويؤهّل العميل، ويترك السعر وتأكيد المعاينة لوكيلكم.",
+    "sections": [
+      {
+        "h2": "ماذا تحتاج التغطية بعد الدوام",
+        "paragraphs": [
+          "يحتاج المشتري رداً أولاً، وبضعة أسئلة تأهيل، وإحالة تكون بانتظاره في الصباح. شخص في التناوب الليلي يستطيع ذلك كله، بما فيه التقدير. والمساعد يستطيع الدقائق الأولى كل ليلة، بما فيها الجمعة والعطل، ثم يتوقف."
+        ]
+      },
+      {
+        "h2": "التكلفة",
+        "paragraphs": [
+          "لموظف المناوبة راتب وتأشيرة وعمولة. لا تذكر هذه الصفحة راتباً في دبي. اسألوا مواردكم البشرية، أو دليل رواتب حالياً في الإمارات.",
+          "تجربة سبّاق المنشورة <bdi dir=\"ltr\">990</bdi> درهماً لثلاثين يوماً على رقم واحد وحتى <bdi dir=\"ltr\">10</bdi> وكلاء، ثم باقات من <bdi dir=\"ltr\">2990</bdi> درهماً شهرياً إضافة إلى <bdi dir=\"ltr\">3500</bdi> درهم للإعداد، من دون الضريبة. وتفوتر <bdi dir=\"ltr\">Meta</bdi> رسوم الرسائل عليكم بسعر التكلفة ومن دون هامش."
+        ]
+      },
+      {
+        "h2": "السرعة عند الثالثة فجراً",
+        "paragraphs": [
+          "بعد التشغيل، الرد المذكور لسبّاق نحو ثانية إلى ثانيتين، بالعربية أو الإنجليزية. يضاهي الشخص ذلك فقط إذا كان عند الهاتف. الإجازة المرضية وتسليم المناوبة على الشخص. المساعد بلا إجازة مرضية، وهو أيضاً لا يبني علاقة ولا يتفاوض."
+        ]
+      },
+      {
+        "h2": "الجمع بين الاثنين",
+        "paragraphs": [
+          "النمط الذي بُني له المنتج: المساعد يرسل الرد الأول والتأهيل، والوكيل يكمل. الأيام من <bdi dir=\"ltr\">1</bdi> إلى <bdi dir=\"ltr\">7</bdi> في التجربة وضع ظل، فيعتمد الوكيل كل مسودة."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "تسعير واتساب من <bdi dir=\"ltr\">Meta</bdi> (رسوم الرسائل منفصلة عن الخيارين)",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/"
+      }
+    ],
+    "table": {
+      "caption": "بعد الدوام، جنباً إلى جنب",
+      "columns": [
+        "",
+        "سبّاق",
+        "موظف المناوبة"
+      ],
+      "rows": [
+        {
+          "label": "الرد الأول ليلاً",
+          "cells": [
+            "نحو ثانية إلى ثانيتين بعد تشغيل التجربة",
+            "يعتمد على الشخص في المناوبة"
+          ]
+        },
+        {
+          "label": "العطل ونهاية الأسبوع",
+          "cells": [
+            "مغطاة ما دام الرقم يعمل",
+            "فقط إذا شملها التناوب"
+          ]
+        },
+        {
+          "label": "اللغات",
+          "cells": [
+            "العربية والإنجليزية",
+            "ما يتحدثه ذلك الشخص"
+          ]
+        },
+        {
+          "label": "التكلفة الشهرية",
+          "cells": [
+            "التجربة <bdi dir=\"ltr\">990</bdi> درهماً لثلاثين يوماً، ثم من <bdi dir=\"ltr\">2990</bdi> درهماً شهرياً، إضافة إلى رسوم <bdi dir=\"ltr\">Meta</bdi>",
+            "راتب وتأشيرة وعمولة. اسألوا الموارد البشرية"
+          ]
+        },
+        {
+          "label": "التأهيل",
+          "cells": [
+            "مجموعة الأسئلة القصيرة نفسها كل مرة",
+            "يختلف من شخص إلى شخص"
+          ]
+        },
+        {
+          "label": "التفاوض أو تأكيد المعاينة",
+          "cells": [
+            "لا. الوكيل يؤكد المعاينة",
+            "نعم، إذا وثقتم به"
+          ]
+        },
+        {
+          "label": "الإجازة المرضية",
+          "cells": [
+            "لا إجازة للرد الأول",
+            "التناوب يغطّيها"
+          ]
+        },
+        {
+          "label": "ما يراه المدير",
+          "cells": [
+            "مؤقت مهلة إذا لم يستلم أحد خلال <bdi dir=\"ltr\">5:00</bdi>",
+            "فقط إذا قستموه بأنفسكم"
+          ]
+        },
+        {
+          "label": "الإعداد",
+          "cells": [
+            "الأيام <bdi dir=\"ltr\">1–7</bdi> وضع ظل، ثم تشغيل",
+            "توظيف وتأشيرة"
+          ]
+        }
+      ]
+    },
+    "fair": {
+      "h2": "متى يكون موظف المناوبة الخيار الأنسب",
+      "paragraphs": [
+        "وظّفوا الشخص إذا كان المشتري ينتظر تفاوضاً أو معاينة أو علاقة في الليل، وتستطيعون تغطية التناوب بما فيه الجمعة والمرض. سبّاق لا يحل محل ذلك الشخص. هو يغطي الدقائق الأولى ليبقى العميل دافئاً عندما يبدأ وكيلكم."
+      ]
+    }
+  }
+}

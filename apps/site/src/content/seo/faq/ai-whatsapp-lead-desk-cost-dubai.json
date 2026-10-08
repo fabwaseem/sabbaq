@@ -1,0 +1,94 @@
+{
+  "kind": "faq",
+  "id": "F17",
+  "slug": "ai-whatsapp-lead-desk-cost-dubai",
+  "group": "how",
+  "related": [
+    "whatsapp-business-api-cost-uae",
+    "does-meta-charge-for-ai-replies-whatsapp",
+    "cost-of-unanswered-property-leads-dubai"
+  ],
+  "compare": "sabbaq-vs-custom-whatsapp-ai-build",
+  "lastChecked": "2026-10-08",
+  "verify": [
+    "Waseem confirms public prices before this page is published. The live site already shows AED 990 for 30 days, then plans from AED 2,990 a month plus AED 3,500 setup.",
+    "Do not publish a seat count for the monthly plan until it is confirmed. The pilot on the site is up to 10 agents.",
+    "Do not name other local tools or quote AED 299–3,999 a month until each vendor page has been checked."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "How much does an AI WhatsApp lead desk cost for a Dubai agency?",
+    "description": "Expect a monthly fee, sometimes a setup fee, plus Meta's per-message charges, paid to Meta. Sabbaq's pilot is AED 990 for 30 days. Later plans on the site start at AED 2,990 a month.",
+    "h1": "How much does an AI WhatsApp lead desk cost for a Dubai agency?",
+    "answer": "Expect a monthly fee, sometimes a setup fee, plus Meta's per-message charges, which you pay Meta directly. Sabbaq starts with a 30-day pilot at AED 990 for one WhatsApp number and up to 10 agents. Plans after that start at AED 2,990 a month, plus AED 3,500 setup. One published Dubai custom build cost AED 22,000 up front plus AED 3,400 a month.",
+    "sections": [
+      {
+        "h2": "What the Sabbaq pilot includes",
+        "paragraphs": [
+          "AED 990 for 30 days, setup included, prices excluding VAT. One WhatsApp number, up to 10 agents, 300 lead conversations, Arabic and English, qualification, routing, an SLA alarm, viewing slots the agent confirms, listing answers from your CSV, leads in Google Sheets, and a Lead Leak Report. Days 1 to 7 are shadow mode. Days 8 to 30 are live.",
+          "The five-minute guarantee: if the median first reply on leads Sabbaq handles in the live phase is not under five minutes, the AED 990 is returned. It does not promise sales. Meta's message fees are extra, billed by Meta with no markup."
+        ]
+      },
+      {
+        "h2": "The custom-build figure is someone else's case study",
+        "paragraphs": [
+          "AED 22,000 up front and AED 3,400 a month come from a vendor-written case study of one 32-agent Dubai brokerage, plus Meta's own fees. It is not a Sabbaq quote, and it is not a market rate."
+        ]
+      },
+      {
+        "h2": "An estimate of Meta's share",
+        "paragraphs": [
+          "Using the UAE service rate of about AED 0.0576 per delivered reply, eight replies is about AED 0.46 for one lead conversation. That is an estimate, not an invoice."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Vendor-written case study: custom build cost",
+        "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
+      },
+      {
+        "label": "Meta WhatsApp pricing",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "كم تكلفة مكتب استقبال استفسارات واتساب بالذكاء الاصطناعي لوكالة في دبي؟",
+    "description": "توقعوا رسماً شهرياً، وأحياناً رسوم إعداد، إضافة إلى رسوم Meta لكل رسالة وتدفعونها لـ Meta. تجربة سبّاق 990 درهماً لثلاثين يوماً. والباقات بعدها على الموقع تبدأ من 2990 درهماً شهرياً.",
+    "h1": "كم تكلفة مكتب استقبال استفسارات واتساب بالذكاء الاصطناعي لوكالة في دبي؟",
+    "answer": "توقعوا رسماً شهرياً، وأحياناً رسوم إعداد، إضافة إلى رسوم <bdi dir=\"ltr\">Meta</bdi> لكل رسالة، وتدفعونها لـ <bdi dir=\"ltr\">Meta</bdi> مباشرة. يبدأ سبّاق بتجربة <bdi dir=\"ltr\">30</bdi> يوماً مقابل <bdi dir=\"ltr\">990</bdi> درهماً لرقم واتساب واحد وحتى <bdi dir=\"ltr\">10</bdi> وكلاء. الباقات بعد ذلك تبدأ من <bdi dir=\"ltr\">2990</bdi> درهماً في الشهر، إضافة إلى <bdi dir=\"ltr\">3500</bdi> درهم للإعداد. بلغت تكلفة بناء خاص منشور في دبي <bdi dir=\"ltr\">22000</bdi> درهم مقدماً و<bdi dir=\"ltr\">3400</bdi> درهم في الشهر.",
+    "sections": [
+      {
+        "h2": "ماذا تشمل تجربة سبّاق",
+        "paragraphs": [
+          "<bdi dir=\"ltr\">990</bdi> درهماً لثلاثين يوماً، والإعداد مشمول، والأسعار من دون ضريبة القيمة المضافة. رقم واتساب واحد، وحتى <bdi dir=\"ltr\">10</bdi> وكلاء، و<bdi dir=\"ltr\">300</bdi> محادثة، والعربية والإنجليزية، والتأهيل والتوجيه وتنبيه المهلة ومواعيد معاينة يؤكدها الوكيل، وإجابات من ملف <bdi dir=\"ltr\">CSV</bdi>، وتسجيل في <bdi dir=\"ltr\">Google</bdi> <bdi dir=\"ltr\">Sheets</bdi>، وتقرير تسرب العملاء. الأيام من <bdi dir=\"ltr\">1</bdi> إلى <bdi dir=\"ltr\">7</bdi> وضع الظل. والأيام من <bdi dir=\"ltr\">8</bdi> إلى <bdi dir=\"ltr\">30</bdi> تشغيل فعلي.",
+          "ضمان الدقائق الخمس: إذا لم يكن متوسط أول رد على العملاء الذين يتولاهم سبّاق في مرحلة التشغيل أقل من خمس دقائق، تُعاد <bdi dir=\"ltr\">990</bdi> درهماً. لا يعد الضمان بمبيعات. رسوم رسائل <bdi dir=\"ltr\">Meta</bdi> إضافية، وتفوترها <bdi dir=\"ltr\">Meta</bdi> من دون هامش."
+        ]
+      },
+      {
+        "h2": "رقم البناء الخاص من دراسة حالة لجهة أخرى",
+        "paragraphs": [
+          "<bdi dir=\"ltr\">22000</bdi> درهم مقدماً و<bdi dir=\"ltr\">3400</bdi> درهم شهرياً من دراسة حالة كتبها مزوّد الخدمة عن وكالة واحدة في دبي تضم <bdi dir=\"ltr\">32</bdi> وكيلاً، إضافة إلى رسوم <bdi dir=\"ltr\">Meta.</bdi> ليس عرض سعر من سبّاق، وليس سعر السوق."
+        ]
+      },
+      {
+        "h2": "تقدير لحصة <bdi dir=\"ltr\">Meta</bdi>",
+        "paragraphs": [
+          "باستخدام سعر الخدمة في الإمارات، نحو <bdi dir=\"ltr\">0.0576</bdi> درهم لكل رد مُسلَّم، فإن ثمانية ردود نحو <bdi dir=\"ltr\">0.46</bdi> درهم لمحادثة عميل واحدة. هذا تقدير وليس فاتورة."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "دراسة حالة كتبها مزوّد الخدمة: تكلفة البناء الخاص",
+        "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
+      },
+      {
+        "label": "تسعير واتساب من <bdi dir=\"ltr\">Meta</bdi>",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/"
+      }
+    ]
+  }
+}

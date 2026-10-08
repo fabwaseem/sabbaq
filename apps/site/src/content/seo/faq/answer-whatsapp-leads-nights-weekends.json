@@ -1,0 +1,71 @@
+{
+  "kind": "faq",
+  "id": "F12",
+  "slug": "answer-whatsapp-leads-nights-weekends",
+  "group": "speed",
+  "related": [
+    "reply-time-property-finder-bayut-leads",
+    "route-property-leads-by-area-language",
+    "measure-lead-response-time"
+  ],
+  "compare": "sabbaq-vs-night-shift-agent",
+  "verify": [
+    "The line that agencies are slow after 8 pm and on weekends is sales framing, not a measured statistic. Do not present it as market data. A demo frame at 3:38 am is a demo, not a customer night shift."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "How can a Dubai agency answer WhatsApp leads at night and on weekends?",
+    "description": "Three options: a night-shift person, a rota that pings agents, or an assistant that sends the first reply and holds the lead until morning. The first reply should not depend on who is holding the phone.",
+    "h1": "How can a Dubai agency answer WhatsApp leads at night and on weekends?",
+    "answer": "You have three options: a night-shift person, a rota that pings agents' phones, or an assistant that sends the first reply in seconds and books the lead for the morning. Brokerages often say they are fast in office hours and slower after 8 pm and on weekends. That is what we hear, not a measured market statistic. The first reply should not depend on who is holding the phone.",
+    "sections": [
+      {
+        "h2": "What the assistant covers",
+        "paragraphs": [
+          "Once a Sabbaq pilot is live, replies run 24/7, including nights and weekends, in Arabic or English, from the brokerage's number. A demo frame showed a first reply at 3:38 am. That is a demo with a fictional brokerage, not a customer night shift.",
+          "The SLA alarm still fires if no agent picks the lead up within 5:00, so the morning agent can see it."
+        ]
+      },
+      {
+        "h2": "What a person still does",
+        "paragraphs": [
+          "The assistant does not negotiate, and it does not confirm the viewing. An agent does. See the comparison with a night-shift hire for when a person on the night rota is the better fit."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Sabbaq demo video (fictional brokerage)",
+        "href": "https://youtu.be/4TG__7X-3-k"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "كيف ترد الوكالة العقارية في دبي على استفسارات واتساب ليلاً وفي عطلة نهاية الأسبوع؟",
+    "description": "ثلاثة خيارات: موظف مناوبة ليلية، أو تناوب ينبّه الوكلاء، أو مساعد يرسل الرد الأول ويبقي العميل إلى الصباح. لا ينبغي أن يعتمد الرد الأول على من يمسك الهاتف.",
+    "h1": "كيف ترد الوكالة العقارية في دبي على استفسارات واتساب ليلاً وفي عطلة نهاية الأسبوع؟",
+    "answer": "أمامكم ثلاثة خيارات: موظف للمناوبة الليلية، أو تناوب ينبّه هواتف الوكلاء، أو مساعد يرسل الرد الأول خلال ثوانٍ ويبقي العميل للصباح. كثيراً ما تقول الوكالات إنها سريعة في ساعات الدوام وأبطأ بعد الثامنة مساءً وفي عطلة الأسبوع. هذا ما نسمعه، وليس إحصاءً للسوق. لا ينبغي أن يعتمد الرد الأول على من يمسك الهاتف.",
+    "sections": [
+      {
+        "h2": "ماذا يغطي المساعد",
+        "paragraphs": [
+          "بعد تشغيل تجربة سبّاق، تسير الردود على مدار الساعة، بما في ذلك الليل وعطلة الأسبوع، بالعربية أو الإنجليزية، ومن رقم الوكالة. أظهرت لقطة في العرض رداً أولاً عند <bdi dir=\"ltr\">3:38</bdi> فجراً. هذا عرض لوكالة افتراضية، وليس مناوبة عميل.",
+          "يبقى تنبيه المهلة إذا لم يستلم وكيل العميل خلال <bdi dir=\"ltr\">5:00</bdi>، فيراه وكيل الصباح."
+        ]
+      },
+      {
+        "h2": "ما يبقى للشخص",
+        "paragraphs": [
+          "لا يتفاوض المساعد، ولا يؤكد المعاينة. الوكيل يفعل ذلك. راجعوا المقارنة مع موظف المناوبة الليلية لتعرفوا متى يكون الشخص الأنسب."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "فيديو عرض سبّاق (وكالة افتراضية)",
+        "href": "https://youtu.be/4TG__7X-3-k"
+      }
+    ]
+  }
+}

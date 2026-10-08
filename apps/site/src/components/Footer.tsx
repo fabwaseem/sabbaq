@@ -1,5 +1,6 @@
 import { LogoArabic, LogoPrimary } from "./brand/Logo";
 import { Rich } from "./Rich";
+import { hubCopy, isViewable } from "@/content/seo";
 import { legalHref, type Locale } from "@/lib/config";
 import { site } from "@/lib/config";
 import { waLink } from "@/lib/wa";
@@ -59,6 +60,11 @@ export function Footer({ locale, copy, suffix = "" }: { locale: Locale; copy: Di
                 {l2[3]}
               </a>
             </li>
+            {isViewable(hubCopy("faq", locale).status) ? (
+              <li>
+                <a href={`/${locale}/faq`}>{locale === "ar" ? "الأسئلة" : "FAQ"}</a>
+              </li>
+            ) : null}
           </ul>
         </div>
       </div>

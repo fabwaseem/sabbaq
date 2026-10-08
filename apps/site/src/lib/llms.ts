@@ -1,0 +1,65 @@
+import { brand } from "./brand-facts";
+import { allDocuments, hubCopy, pathFor, publishedIn } from "@/content/seo";
+import type { Locale } from "./config";
+
+function pageLines(siteUrl: string, full: boolean): string[] {
+  const lines: string[] = [];
+  const locales: Locale[] = ["en", "ar"];
+  lines.push(`- [Home (English)](${siteUrl}/en): ${brand.description}`);
+  lines.push(`- [Home (Arabic)](${siteUrl}/ar): ${brand.descriptionAr}`);
+  for (const kind of ["faq", "compare"] as const) {
+    for (const locale of locales) {
+      const hub = hubCopy(kind, locale);
+      if (hub.status !== "published") continue;
+      const path = kind === "faq" ? "faq" : "compare";
+      lines.push(`- [${hub.title}](${siteUrl}/${locale}/${path}): ${hub.description}`);
+    }
+  }
+  for (const doc of allDocuments()) {
+    for (const locale of locales) {
+      if (doc[locale].status !== "published") continue;
+      const url = `${siteUrl}/${locale}${pathFor(doc)}`;
+      const summary = full ? doc[locale].answer.replace(/<[^>]+>/g, "") : doc[locale].description;
+      lines.push(`- [${doc[locale].title}](${url}): ${summary}`);
+    }
+  }
+  return lines;
+}
+
+export function llmsText(siteUrl: string): string {
+  return [
+    `# ${brand.name} (${brand.nameAr})`,
+    `> ${brand.description}`,
+    "",
+    `- Name: ${brand.name}`,
+    `- Arabic name: ${brand.nameAr}`,
+    `- Slogan: ${brand.slogan}`,
+    `- Arabic slogan: ${brand.sloganAr}`,
+    `- Audience: ${brand.audience}`,
+    `- Location: ${brand.location}`,
+    `- Contact: ${brand.contact}`,
+    "",
+    "## Pages",
+    ...pageLines(siteUrl, false),
+    "",
+  ].join("\n");
+}
+
+export function llmsFullText(siteUrl: string): string {
+  const published = publishedIn("faq", "en").length + publishedIn("compare", "en").length;
+  return [
+    `# ${brand.name} (${brand.nameAr})`,
+    `> ${brand.description}`,
+    "",
+    "Published pages only. Draft pages are omitted until their status is published.",
+    `Published English FAQ and comparison pages in this file: ${published}.`,
+    "",
+    `- Audience: ${brand.audience}`,
+    `- Location: ${brand.location}`,
+    `- Contact: ${brand.contact}`,
+    "",
+    "## Pages",
+    ...pageLines(siteUrl, true),
+    "",
+  ].join("\n");
+}

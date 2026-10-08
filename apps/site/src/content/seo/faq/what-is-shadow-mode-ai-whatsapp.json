@@ -1,0 +1,69 @@
+{
+  "kind": "faq",
+  "id": "F9",
+  "slug": "what-is-shadow-mode-ai-whatsapp",
+  "group": "trust",
+  "related": [
+    "ai-assistant-wrong-answer-guardrails",
+    "do-buyers-know-its-an-ai-assistant",
+    "is-ai-whatsapp-assistant-legal-dubai-rera"
+  ],
+  "compare": "sabbaq-vs-whatsapp-chatbot-builders",
+  "verify": [],
+  "en": {
+    "status": "published",
+    "title": "What is shadow mode for an AI WhatsApp assistant?",
+    "description": "Shadow mode means the assistant drafts every reply and nothing reaches the buyer until an agent approves it. A Sabbaq pilot runs this way for the first 7 days.",
+    "h1": "What is shadow mode for an AI WhatsApp assistant?",
+    "answer": "Shadow mode means the assistant drafts every reply but nothing reaches the buyer until one of your agents approves it. You see exactly how it writes, in Arabic and English, on your real leads, before you let it reply alone. In a Sabbaq pilot the first 7 days run this way.",
+    "sections": [
+      {
+        "h2": "Drafts first, live replies later",
+        "paragraphs": [
+          "Days 1 to 7 of the pilot are shadow mode: the assistant writes a draft and an agent approves it. Days 8 to 30 are live: Sabbaq replies first.",
+          "In shadow mode the speed of the first reply depends on the person approving it. The five-minute guarantee covers the live phase only. If the median first reply on leads Sabbaq handles in that live phase is not under five minutes, the AED 990 comes back. It does not promise sales."
+        ]
+      },
+      {
+        "h2": "What you are checking",
+        "paragraphs": [
+          "You are reading real wording, in the buyer's language, before a buyer sees it. The assistant still will not negotiate price, give legal or mortgage advice, or confirm a viewing. An agent does that."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Sabbaq demo video (fictional brokerage)",
+        "href": "https://youtu.be/4TG__7X-3-k"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "ما هو «وضع الظل» لمساعد واتساب الذكي؟",
+    "description": "وضع الظل يعني أن المساعد يكتب المسودة ولا يصل شيء إلى المشتري حتى يعتمدها وكيل. تجربة سبّاق تسير هكذا في الأيام السبعة الأولى.",
+    "h1": "ما هو «وضع الظل» لمساعد واتساب الذكي؟",
+    "answer": "وضع الظل يعني أن المساعد يكتب كل رد، لكن لا يصل شيء إلى المشتري حتى يعتمده أحد وكلائكم. ترون كيف يكتب، بالعربية والإنجليزية، على استفساراتكم الحقيقية، قبل أن يرد وحده. في تجربة سبّاق تسير الأيام السبعة الأولى على هذا النحو.",
+    "sections": [
+      {
+        "h2": "مسودات أولاً، ثم رد فعلي",
+        "paragraphs": [
+          "الأيام من <bdi dir=\"ltr\">1</bdi> إلى <bdi dir=\"ltr\">7</bdi> في التجربة هي وضع الظل: يكتب المساعد مسودة ويعتمدها الوكيل. الأيام من <bdi dir=\"ltr\">8</bdi> إلى <bdi dir=\"ltr\">30</bdi> تشغيل فعلي: سبّاق يرد أولاً.",
+          "في وضع الظل تعتمد سرعة الرد الأول على من يعتمد المسودة. ضمان الدقائق الخمس يغطي مرحلة التشغيل فقط. إذا لم يكن متوسط أول رد على العملاء الذين يتولاهم سبّاق في تلك المرحلة أقل من خمس دقائق، تُعاد <bdi dir=\"ltr\">990</bdi> درهماً. الضمان لا يعد بمبيعات."
+        ]
+      },
+      {
+        "h2": "ماذا تراجعون",
+        "paragraphs": [
+          "تقرأون الصياغة الفعلية بلغة المشتري قبل أن يراها. ويبقى المساعد بلا تفاوض على السعر، وبلا استشارة قانونية أو تمويلية، وبلا تأكيد للمعاينة. ذلك للوكيل."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "فيديو عرض سبّاق (وكالة افتراضية)",
+        "href": "https://youtu.be/4TG__7X-3-k"
+      }
+    ]
+  }
+}

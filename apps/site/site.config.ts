@@ -15,6 +15,10 @@ export const siteConfig = {
   termsUrl: process.env.NEXT_PUBLIC_TERMS_URL || "/terms",
   replyKeywordAr: process.env.NEXT_PUBLIC_REPLY_KEYWORD_AR || "PILOT",
   apiUrl: process.env.NEXT_PUBLIC_API_URL || null,
-  allowIndexing: process.env.NEXT_PUBLIC_ALLOW_INDEXING === "true",
+  // SITE_INDEXING=true is the cutover switch. NEXT_PUBLIC_ALLOW_INDEXING is the older name.
+  // Indexing also requires NEXT_PUBLIC_SITE_URL (see allowIndexing in src/lib/config.ts).
+  // Both flags are read at build time. Draft pages stay hidden unless CONTENT_PREVIEW=true.
+  allowIndexing: process.env.SITE_INDEXING === "true" || process.env.NEXT_PUBLIC_ALLOW_INDEXING === "true",
+  contentPreview: process.env.CONTENT_PREVIEW === "true",
   showPlaceholderBanner: process.env.NEXT_PUBLIC_SHOW_PLACEHOLDERS !== "false",
 } as const;

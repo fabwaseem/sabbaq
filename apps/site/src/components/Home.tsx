@@ -8,13 +8,14 @@ import { Book } from "./Book";
 import { JsonLd } from "./JsonLd";
 import { getCopy, getFormCopy } from "@/lib/copy";
 import { site, type Locale } from "@/lib/config";
+import { homeGraph } from "@/lib/seo";
 
 export function Home({ locale }: { locale: Locale }) {
   const copy = getCopy(locale);
   const form = getFormCopy(locale);
   return (
     <Shell locale={locale} copy={copy}>
-      <JsonLd url={`${site.siteUrl}/${locale}`} />
+      <JsonLd graph={homeGraph(site.siteUrl)} />
       <main id="content">
         <Hero locale={locale} copy={copy} />
         <LeadLeak copy={copy} />

@@ -1,0 +1,71 @@
+{
+  "kind": "faq",
+  "id": "F15",
+  "slug": "measure-lead-response-time",
+  "group": "speed",
+  "related": [
+    "reply-time-property-finder-bayut-leads",
+    "cost-of-unanswered-property-leads-dubai",
+    "answer-whatsapp-leads-nights-weekends"
+  ],
+  "compare": "personal-whatsapp-vs-shared-lead-desk",
+  "verify": [
+    "Do not offer a free 3-enquiry check, and do not link this page from social posts, before that offer is approved. Do not name a brokerage that was tested."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "How do you measure your agency's lead response time?",
+    "description": "Send a few ordinary enquiries through the portals at different times, including one in Arabic, and log the minutes to the first reply. Repeat monthly.",
+    "h1": "How do you measure your agency's lead response time?",
+    "answer": "Send a few normal enquiries through the portals at different times (a weekday, a weekend evening, one in Arabic) and log the minutes to the first reply. Track three numbers: median first reply, the share with no reply in 72 hours, and the share answered under five minutes. Repeat monthly.",
+    "sections": [
+      {
+        "h2": "Three numbers, your own leads",
+        "paragraphs": [
+          "Median first reply, the share with no reply, and the share answered in under five minutes are enough to see a leak. The product reports median first reply, the no-reply share, the share that waited more than an hour, and the share answered in under five minutes.",
+          "A Lead Leak Report in the Sabbaq demo shows a before and after. Palm Crest Properties in that demo is fictional. The numbers on that screen are demo numbers."
+        ]
+      },
+      {
+        "h2": "Do not treat one brokerage as the market",
+        "paragraphs": [
+          "The 78-minute median and the 19% unanswered share come from one vendor-written case study. They are not Sabbaq's customers, and they are not a Dubai average."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Vendor-written case study (one brokerage, not a market average)",
+        "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "كيف تقيس زمن الرد على الاستفسارات في وكالتك؟",
+    "description": "أرسلوا بضعة استفسارات عادية عبر البوابات في أوقات مختلفة، منها واحد بالعربية، وسجّلوا الدقائق حتى أول رد. أعيدوا ذلك شهرياً.",
+    "h1": "كيف تقيس زمن الرد على الاستفسارات في وكالتك؟",
+    "answer": "أرسلوا بضعة استفسارات عادية عبر البوابات في أوقات مختلفة (يوم عمل، ومساء عطلة، وواحد بالعربية) وسجّلوا الدقائق حتى أول رد. تتبعوا ثلاثة أرقام: متوسط أول رد، ونسبة من بلا رد خلال <bdi dir=\"ltr\">72</bdi> ساعة، ونسبة من رُد عليه خلال أقل من خمس دقائق. أعيدوا ذلك كل شهر.",
+    "sections": [
+      {
+        "h2": "ثلاثة أرقام، من استفساراتكم",
+        "paragraphs": [
+          "متوسط أول رد، ونسبة بلا رد، ونسبة الرد خلال أقل من خمس دقائق كافية لرؤية التسرب. يعرض المنتج متوسط أول رد، ونسبة بلا رد، ونسبة من انتظر أكثر من ساعة، ونسبة من رُد عليه خلال أقل من خمس دقائق.",
+          "يعرض تقرير تسرب العملاء في عرض سبّاق صورة قبل وبعد. بالم كريست في ذلك العرض وكالة افتراضية. الأرقام على تلك الشاشة أرقام عرض."
+        ]
+      },
+      {
+        "h2": "لا تجعلوا وكالة واحدة هي السوق",
+        "paragraphs": [
+          "متوسط <bdi dir=\"ltr\">78</bdi> دقيقة ونسبة <bdi dir=\"ltr\">19%</bdi> بلا رد من دراسة حالة واحدة كتبها مزوّد الخدمة. ليست عملاء سبّاق، وليست متوسط دبي."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "دراسة حالة كتبها مزوّد الخدمة (وكالة واحدة، لا متوسط سوق)",
+        "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
+      }
+    ]
+  }
+}
