@@ -170,6 +170,23 @@ describe("workspace isolation", () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it("refuses to go live or leave shadow mode with no areas", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    expect(other.shadowMode).toBe(true);
+    await expect(desk.updateSettings({ shadowMode: false }, other.id)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(desk.updateSettings({ liveSince: new Date().toISOString(), shadowMode: true }, other.id)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await desk.updateSettings({ areas: DEMO_AREAS }, other.id);
+    const live = await desk.updateSettings({ shadowMode: false }, other.id);
+    expect(live.shadowMode).toBe(false);
+    await expect(desk.updateSettings({ areas: [] }, other.id)).rejects.toBeInstanceOf(BadRequestException);
+    expect((await desk.getSettings(other.id)).areas.length).toBeGreaterThan(0);
+  });
+
   it("routes webhooks by phone number id and drops unknown ids", async () => {
     delete process.env.WHATSAPP_PHONE_NUMBER_ID;
     const db = tenantDb();

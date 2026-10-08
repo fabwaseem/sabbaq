@@ -1,3 +1,5 @@
+import { clampTitle } from "./clamp";
+
 export interface WorkspaceArea {
   name: string;
   nameAr?: string;
@@ -44,8 +46,12 @@ export function areaSlug(area: WorkspaceArea): string {
   return DEMO_SLUG[area.name] ?? slugify(area.name);
 }
 
+/** "Other" in the area picker. Any community, so the question is not asked again. */
+export const ANY_AREA = "*";
+
 export function areaFromSlug(id: string | undefined, areas: WorkspaceArea[] = DEMO_AREAS): string | null {
-  if (!id || id === "other") return null;
+  if (!id) return null;
+  if (id === "other") return ANY_AREA;
   const match = areas.find((area) => areaSlug(area) === id);
   return match?.name ?? null;
 }
@@ -88,7 +94,7 @@ export function areaPickerRows(
 
 function pickerRow(area: WorkspaceArea, language: "en" | "ar"): AreaPickerRow {
   const title = language === "ar" && area.nameAr ? area.nameAr : area.name;
-  return { id: `area:${areaSlug(area)}`, title };
+  return { id: `area:${areaSlug(area)}`, title: clampTitle(title, 24) };
 }
 
 export function slugify(value: string): string {

@@ -280,6 +280,14 @@ export class DeskService implements OnModuleInit {
       if (typeof patch[key] === "number") data[key] = patch[key] as number;
     }
     if (typeof patch.beforeLeadsPerMonth === "number") data.beforeLeadsPerMonth = Math.round(patch.beforeLeadsPerMonth);
+    const nextAreas = Array.isArray(patch.areas) ? parseAreas(patch.areas) : workspace.areas;
+    const nextShadow = typeof patch.shadowMode === "boolean" ? patch.shadowMode : workspace.shadowMode;
+    const leavingShadow = workspace.shadowMode && nextShadow === false;
+    const clearingWhileLive = !nextShadow && Array.isArray(patch.areas) && nextAreas.length === 0;
+    const markingLive = patch.liveSince != null && String(patch.liveSince).trim() !== "";
+    if (nextAreas.length === 0 && (leavingShadow || clearingWhileLive || markingLive)) {
+      throw new BadRequestException("Add at least one area before going live");
+    }
     if (!workspace.legacy) {
       const areas = Array.isArray(patch.areas) ? parseAreas(patch.areas) : undefined;
       await this.prisma.workspace.update({
@@ -1636,6 +1644,7 @@ export class DeskService implements OnModuleInit {
         managerName: "",
         managerPhone: "",
         areas: [],
+        shadowMode: true,
         fixedDemoSlots: false,
         simulatorEnabled: false,
       },

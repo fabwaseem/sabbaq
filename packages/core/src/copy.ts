@@ -1,4 +1,5 @@
 import { areaPickerRows, DEMO_AREAS, type WorkspaceArea } from "./areas";
+import { clampTitle } from "./clamp";
 import { embedLatin, isolateQuote } from "./bidi";
 import { wordCount } from "./language";
 import { formatBudgetRange, formatPriceShort } from "./money";
@@ -16,11 +17,7 @@ import type {
 import { formatListingLine, type RankedListing } from "./listings";
 import { fabricatedLinkIssues } from "./reply-guards";
 
-export function clampTitle(title: string, max: number): string {
-  const chars = Array.from(title);
-  if (chars.length <= max) return title;
-  return `${chars.slice(0, max - 1).join("")}…`;
-}
+export { clampTitle } from "./clamp";
 
 export interface CopyContext {
   areas?: WorkspaceArea[];

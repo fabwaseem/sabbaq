@@ -1,3 +1,4 @@
+import { ANY_AREA } from "./areas";
 import { embedLatin, isolateLtr } from "./bidi";
 import { normalize } from "./language";
 import { formatAed } from "./money";
@@ -36,7 +37,7 @@ const BUDGET_SLACK = 1.1;
 export function rankListings(q: Qualification, listings: Listing[], limit = 3): RankedListing[] {
   const pool = listings.filter((listing) => fitsPurpose(q, listing));
   const same = pool.filter((listing) => inArea(q, listing));
-  const other = q.area ? pool.filter((listing) => listing.community !== q.area) : [];
+  const other = q.area && q.area !== ANY_AREA ? pool.filter((listing) => listing.community !== q.area) : [];
   const rows: RankedListing[] = [];
   const take = (list: Listing[], alternative: boolean, overBudget: boolean) => {
     for (const listing of list) {
@@ -63,7 +64,7 @@ function fitsPurpose(q: Qualification, listing: Listing): boolean {
 }
 
 function inArea(q: Qualification, listing: Listing): boolean {
-  return !q.area || listing.community === q.area;
+  return !q.area || q.area === ANY_AREA || listing.community === q.area;
 }
 
 function withinBudget(q: Qualification, price: number): boolean {

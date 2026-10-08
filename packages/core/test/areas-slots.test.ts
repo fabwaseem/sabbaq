@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  ANY_AREA,
   DEMO_AREAS,
   DEMO_BUSINESS_HOURS,
   VIEWING_SLOTS,
+  applySelection,
   areaPickerRows,
   generateViewingSlots,
   matchArea,
+  nextQuestion,
+  rankListings,
   viewingSlotsFor,
+  type Listing,
   type WorkspaceArea,
 } from "../src";
 
@@ -44,6 +49,35 @@ describe("workspace areas", () => {
     expect(rows[8]?.title).toBe("Area 4");
     expect(rows[9]).toEqual({ id: "area:other", title: "Other" });
     expect(areaPickerRows(areas, "ar", counts)[9]?.title).toBe("أخرى");
+  });
+
+  it("clamps a row title to 24 characters and treats Other as any area", () => {
+    const title = areaPickerRows([{ name: "Business Bay Residences North", aliases: [] }], "en")[0]?.title ?? "";
+    expect(Array.from(title)).toHaveLength(24);
+    expect(title.endsWith("…")).toBe(true);
+    const picked = applySelection(
+      { intent: "buy", budgetMinAed: 0, budgetMaxAed: 2_000_000 },
+      "area:other",
+    );
+    expect(picked.qualification.area).toBe(ANY_AREA);
+    expect(nextQuestion(picked.qualification)).toBe("bedrooms");
+    const flat = (community: string, ref: string): Listing => ({
+      ref,
+      title: ref,
+      community,
+      building: "Crest",
+      purpose: "sale",
+      bedrooms: 1,
+      bathrooms: 1,
+      sizeSqft: 800,
+      priceAed: 900_000,
+      furnishing: "Furnished",
+      description: "A flat",
+    });
+    expect(rankListings(picked.qualification, [flat("JVC", "A"), flat("Downtown", "B")]).map((row) => row.listing.ref).sort()).toEqual([
+      "A",
+      "B",
+    ]);
   });
 
   it("matches the demo aliases and a custom area without mixing them", () => {
