@@ -51,12 +51,8 @@ describe("SCHEDULER_ENABLED", () => {
 
 function schedulerOf(calls: string[]) {
   return new SlaScheduler({
-    runSlaCheck: async () => {
-      calls.push("sla");
-      return { alerts: 0 };
-    },
-    runTokenHealth: async () => {
-      calls.push("token");
+    runSchedulerTick: async () => {
+      calls.push("tick");
     },
   } as unknown as DeskService);
 }

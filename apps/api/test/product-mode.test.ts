@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import { ForbiddenException, Logger, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { SEED_LISTINGS, VIEWING_SLOTS } from "@awwal/core";
 import { DeskController } from "../src/desk.controller";
@@ -151,7 +151,142 @@ describe("PRODUCT_MODE on", () => {
     expect(await onboarding.context("demo")).toMatchObject({ accessToken: "env-token" });
     expect(envCalls).toBe(1);
   });
+
+  it("removes an empty demo workspace and keeps one that already has rows", async () => {
+    process.env.PRODUCT_MODE = "1";
+    delete process.env.SUPERADMIN_EMAIL;
+    delete process.env.SUPERADMIN_PASSWORD;
+    const lines: string[] = [];
+    const original = Logger.prototype.log;
+    Logger.prototype.log = function (message: unknown) {
+      lines.push(String(message));
+    };
+    try {
+      const empty = emptyDb();
+      empty.workspaces.push({ id: "demo", slug: "demo", name: "Meridian Properties" });
+      await deskOf(empty).onModuleInit();
+      expect(empty.workspaces).toHaveLength(0);
+      expect(lines).toContain("Removed empty demo workspace");
+
+      const dependents: Array<(db: ReturnType<typeof emptyDb>) => void> = [
+        (db) => db.users.push({ email: "owner@example.com", workspaceId: "demo" }),
+        (db) => db.agents.push({ id: "agent-1", workspaceId: "demo" }),
+        (db) => db.listings.push({ id: "lst-1", workspaceId: "demo", ref: "JVC-1" }),
+        (db) => db.conversations.push({ id: "conv-1", workspaceId: "demo" }),
+        (db) => db.costs.push({ id: "cost-1", workspaceId: "demo" }),
+        (db) => db.connections.push({ id: "conn-1", workspaceId: "demo" }),
+        (db) => db.templates.push({ id: "tpl-1", workspaceId: "demo" }),
+        (db) => db.authTokens.push({ id: "tok-1", workspaceId: "demo" }),
+      ];
+      for (const seed of dependents) {
+        lines.length = 0;
+        const db = emptyDb();
+        db.workspaces.push({ id: "demo", slug: "demo", name: "Meridian Properties" });
+        seed(db);
+        await deskOf(db).onModuleInit();
+        expect(db.workspaces.map((row) => row.id)).toContain("demo");
+        expect(lines).not.toContain("Removed empty demo workspace");
+      }
+    } finally {
+      Logger.prototype.log = original;
+    }
+  });
+
+  it("does not fall back to the demo workspace when a cost write has no workspace", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const costs: Array<Record<string, unknown>> = [];
+    const desk = statusDesk(costs);
+    await desk.applyStatus(statusEvent(), undefined);
+    expect(costs).toHaveLength(0);
+
+    delete process.env.PRODUCT_MODE;
+    await statusDesk(costs).applyStatus(statusEvent(), undefined);
+    expect(costs).toHaveLength(1);
+    expect(costs[0]?.workspaceId).toBe("demo");
+  });
+
+  it("refuses template and signup writes that omit a workspace when product mode is on", async () => {
+    const onboarding = new OnboardingService(
+      { whatsAppTemplate: {} } as unknown as PrismaService,
+      {} as never,
+      {} as never,
+    );
+    delete process.env.PRODUCT_MODE;
+    expect(await onboarding.listTemplates()).toEqual([]);
+    process.env.PRODUCT_MODE = "1";
+    await expect(onboarding.listTemplates()).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(onboarding.syncTemplates()).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(onboarding.submitDefaultTemplates()).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(onboarding.disconnect()).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(onboarding.complete({ code: "code", phoneNumberId: "pn", wabaId: "waba" })).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    await expect(onboarding.status()).rejects.toBeInstanceOf(UnauthorizedException);
+  });
 });
+
+describe("PRODUCT_MODE off keeps demo", () => {
+  it("does not delete the demo workspace", async () => {
+    delete process.env.PRODUCT_MODE;
+    delete process.env.SUPERADMIN_EMAIL;
+    const lines: string[] = [];
+    const original = Logger.prototype.log;
+    Logger.prototype.log = function (message: unknown) {
+      lines.push(String(message));
+    };
+    try {
+      const db = emptyDb();
+      db.workspaces.push({ id: "demo", slug: "demo", name: "Meridian Properties" });
+      await deskOf(db).onModuleInit();
+      expect(db.workspaces.some((row) => row.id === "demo")).toBe(true);
+      expect(db.agents.length).toBeGreaterThan(0);
+      expect(lines).not.toContain("Removed empty demo workspace");
+    } finally {
+      Logger.prototype.log = original;
+    }
+  });
+});
+
+function statusEvent() {
+  return {
+    kind: "status" as const,
+    phoneNumberId: "pn",
+    waMessageId: "wamid-1",
+    status: "delivered",
+    recipient: "+971501111111",
+    timestamp: null,
+    billable: true,
+    category: "service",
+    pricingModel: null,
+    waConversationId: null,
+    expiration: null,
+    errorCode: null,
+  };
+}
+
+function statusDesk(costs: Array<Record<string, unknown>>) {
+  return new DeskService(
+    {
+      message: {
+        findUnique: async () => ({ id: "m1", conversationId: "c1", status: "sent", phone: "+971501111111", meta: {} }),
+        update: async () => ({}),
+      },
+      conversation: {
+        findUnique: async () => ({ id: "c1" }),
+      },
+      costEvent: {
+        findUnique: async () => null,
+        create: async ({ data }: { data: Record<string, unknown> }) => {
+          costs.push(data);
+          return data;
+        },
+      },
+    } as unknown as PrismaService,
+    {} as WhatsAppService,
+    new GeminiService(),
+    {} as unknown as OnboardingService,
+  );
+}
 
 function deskOf(db: ReturnType<typeof emptyDb>) {
   return new DeskService(
@@ -168,6 +303,13 @@ function emptyDb() {
   const users: Array<Record<string, unknown>> = [];
   const agents: Array<Record<string, unknown>> = [];
   const listings: Array<Record<string, unknown>> = [];
+  const conversations: Array<Record<string, unknown>> = [];
+  const costs: Array<Record<string, unknown>> = [];
+  const connections: Array<Record<string, unknown>> = [];
+  const templates: Array<Record<string, unknown>> = [];
+  const authTokens: Array<Record<string, unknown>> = [];
+  const owned = (rows: Array<Record<string, unknown>>, where?: { workspaceId?: string }) =>
+    rows.filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId).length;
   let seq = 0;
   const next = (prefix: string) => `${prefix}-${++seq}`;
 
@@ -177,6 +319,11 @@ function emptyDb() {
     users,
     agents,
     listings,
+    conversations,
+    costs,
+    connections,
+    templates,
+    authTokens,
     settings: {
       findUnique: async () => settingsRows[0] ?? null,
       findUniqueOrThrow: async () => {
@@ -208,8 +355,15 @@ function emptyDb() {
         Object.assign(row, data);
         return row;
       },
+      delete: async ({ where }: { where: { id: string } }) => {
+        const index = workspaces.findIndex((row) => row.id === where.id);
+        if (index < 0) throw new Error("missing workspace");
+        const [row] = workspaces.splice(index, 1);
+        return row;
+      },
     },
     user: {
+      count: async ({ where }: { where?: { workspaceId?: string } } = {}) => owned(users, where),
       findUnique: async ({ where }: { where: { email: string } }) => users.find((row) => row.email === where.email) ?? null,
       create: async ({ data }: { data: Record<string, unknown> }) => {
         const row = { id: next("user"), ...data };
@@ -263,6 +417,7 @@ function emptyDb() {
       },
     },
     conversation: {
+      count: async ({ where }: { where?: { workspaceId?: string } } = {}) => owned(conversations, where),
       findUnique: async () => null,
       findMany: async () => [],
       deleteMany: async () => ({ count: 0 }),
@@ -271,7 +426,17 @@ function emptyDb() {
       deleteMany: async () => ({ count: 0 }),
     },
     costEvent: {
+      count: async ({ where }: { where?: { workspaceId?: string } } = {}) => owned(costs, where),
       deleteMany: async () => ({ count: 0 }),
+    },
+    whatsAppConnection: {
+      count: async ({ where }: { where?: { workspaceId?: string } } = {}) => owned(connections, where),
+    },
+    whatsAppTemplate: {
+      count: async ({ where }: { where?: { workspaceId?: string } } = {}) => owned(templates, where),
+    },
+    authToken: {
+      count: async ({ where }: { where?: { workspaceId?: string } } = {}) => owned(authTokens, where),
     },
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(api),
   };

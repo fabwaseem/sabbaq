@@ -15,6 +15,7 @@ Generate these for the product deployment. Do not reuse the demo values.
 | `DESK_INTERNAL_KEY` | API and dashboard. Same value on both. Not a user password |
 | `SESSION_SECRET` | API and dashboard. The same value on both. At least 32 characters. Signs the session cookie |
 | `SUPERADMIN_PASSWORD` | API. First superadmin password. Hashed before it is stored |
+| `WHATSAPP_VERIFY_TOKEN` | API. New random string. Not the demo token |
 
 `SUPERADMIN_EMAIL` is the superadmin's email address (not a generated secret). Set it on the API together with `SUPERADMIN_PASSWORD`.
 
@@ -31,8 +32,8 @@ Generate these for the product deployment. Do not reuse the demo values.
 | `SUPERADMIN_EMAIL` | Bootstrap login |
 | `SUPERADMIN_PASSWORD` | Newly generated |
 | `PORT` | API port. Default `3001` |
-| `PUBLIC_WEBHOOK_BASE_URL` | Public product API origin, no trailing slash. Used later for a per-WABA webhook override |
-| `WHATSAPP_VERIFY_TOKEN` | Existing Tech Provider app. Do not rotate it for this deploy |
+| `PUBLIC_WEBHOOK_BASE_URL` | Public product API origin, no trailing slash. Per-WABA webhook overrides use this origin |
+| `WHATSAPP_VERIFY_TOKEN` | Newly generated. Different from the demo. See below |
 | `WHATSAPP_APP_SECRET` | Same Meta app |
 | `WHATSAPP_GRAPH_VERSION` | `v21.0` unless Meta config says otherwise |
 | `META_APP_ID` | Same Tech Provider app |
@@ -117,3 +118,5 @@ These stay reachable without a session:
 Roles are enforced on the API. An owner can manage billing, WhatsApp connect, and users. A manager can use the inbox, replies, and the rest of settings. A superadmin can open any workspace, create workspaces, and invite owners. The dashboard hides actions the role cannot perform.
 
 The network split is unchanged: prefer to keep the dashboard API on Coolify's internal network, and publish only what the webhook needs. `DESK_INTERNAL_KEY` still must not reach a browser.
+
+Generate a separate `WHATSAPP_VERIFY_TOKEN` for the product API. Meta's app-level callback stays on the demo API at `api.getsabbaq.com` and keeps the demo token. Do not copy that token onto the product, and do not rotate it for this deploy. The product value is what you set when configuring a per-WABA webhook override. The product API verifies it on `GET /v1/webhooks/whatsapp/home`.

@@ -11,8 +11,7 @@ export class SlaScheduler implements OnModuleInit, OnModuleDestroy {
   onModuleInit() {
     if (!schedulerEnabled()) return;
     this.timer = setInterval(() => {
-      void this.desk.runSlaCheck().catch(() => undefined);
-      void this.desk.runTokenHealth().catch(() => undefined);
+      void this.desk.runSchedulerTick().catch(() => undefined);
     }, 5_000);
   }
 
