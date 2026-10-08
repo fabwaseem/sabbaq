@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, Listing, Settings } from "@/lib/types";
-import { DEFAULT_COMPLAINT_KEYWORDS } from "@awwal/core";
+import { DEFAULT_COMPLAINT_KEYWORDS, DEFAULT_QUESTION_STEPS, type FaqEntry, type QuestionStep } from "@awwal/core";
 import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useEmbeddedSignup, type EmbeddedSignupConfig } from "@/lib/use-embedded-signup";
@@ -136,6 +136,9 @@ export function SettingsForm() {
   const [listingUrl, setListingUrl] = useState("");
   const [complaintText, setComplaintText] = useState<string | null>(null);
   const [vipBudget, setVipBudget] = useState<string | null>(null);
+  const [steps, setSteps] = useState<QuestionStep[] | null>(null);
+  const [faqs, setFaqs] = useState<FaqEntry[] | null>(null);
+  const [faqDraft, setFaqDraft] = useState({ label: "", answerEn: "", answerAr: "", keywords: "" });
   const [preview, setPreview] = useState<ListingPreview | null>(null);
   const [agentPreview, setAgentPreview] = useState<{
     csv: string;
@@ -152,7 +155,9 @@ export function SettingsForm() {
       setComplaintText((settingsPoll.data.complaintKeywords ?? DEFAULT_COMPLAINT_KEYWORDS).join(", "));
     }
     if (vipBudget === null && settingsPoll.data) setVipBudget(settingsPoll.data.vipBudgetAed ? String(settingsPoll.data.vipBudgetAed) : "");
-  }, [settingsPoll.data, form, exportUrl, complaintText, vipBudget]);
+    if (steps === null && settingsPoll.data) setSteps(settingsPoll.data.questionSteps ?? DEFAULT_QUESTION_STEPS);
+    if (faqs === null && settingsPoll.data) setFaqs(settingsPoll.data.faqs ?? []);
+  }, [settingsPoll.data, form, exportUrl, complaintText, vipBudget, steps, faqs]);
 
   async function save() {
     if (!form) return;
@@ -169,6 +174,8 @@ export function SettingsForm() {
         .filter(Boolean);
     }
     if (vipBudget !== null) payload.vipBudgetAed = vipBudget.trim() ? Number(vipBudget) : null;
+    if (steps) payload.questionSteps = steps;
+    if (faqs) payload.faqs = faqs;
     await deskSend("/api/desk/settings", "PUT", payload);
     setNotice(t.saved);
   }
@@ -274,6 +281,87 @@ export function SettingsForm() {
             onChange={(event) => setVipBudget(event.target.value)}
           />
         </label>
+        <div className="flex flex-col gap-1">
+          {(steps ?? []).map((step, index) => (
+            <div key={step.id} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={step.enabled}
+                onChange={(event) =>
+                  setSteps((current) =>
+                    (current ?? []).map((item) => (item.id === step.id ? { ...item, enabled: event.target.checked } : item)),
+                  )
+                }
+              />
+              <span className="w-40">{step.id === "uae" ? "Already in the UAE?" : step.id}</span>
+              <button
+                type="button"
+                className={btnSecondary}
+                disabled={index === 0}
+                onClick={() =>
+                  setSteps((current) => {
+                    const next = [...(current ?? [])];
+                    const [row] = next.splice(index, 1);
+                    next.splice(index - 1, 0, row);
+                    return next;
+                  })
+                }
+              >
+                Up
+              </button>
+              <button
+                type="button"
+                className={btnSecondary}
+                disabled={index === (steps?.length ?? 1) - 1}
+                onClick={() =>
+                  setSteps((current) => {
+                    const next = [...(current ?? [])];
+                    const [row] = next.splice(index, 1);
+                    next.splice(index + 1, 0, row);
+                    return next;
+                  })
+                }
+              >
+                Down
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-col gap-2 text-sm">
+          {(faqs ?? []).map((faq) => (
+            <div key={faq.label} className="rounded-md border border-border p-2">
+              <div className="flex items-center justify-between gap-2">
+                <b>{faq.label}</b>
+                <button type="button" className={btnSecondary} onClick={() => setFaqs((current) => (current ?? []).filter((item) => item.label !== faq.label))}>
+                  Remove
+                </button>
+              </div>
+              <p>{faq.answerEn}</p>
+              <p dir="rtl">{faq.answerAr}</p>
+            </div>
+          ))}
+          <input className={inputClass} placeholder="FAQ label" value={faqDraft.label} onChange={(event) => setFaqDraft({ ...faqDraft, label: event.target.value })} />
+          <input className={inputClass} placeholder="Approved English answer" value={faqDraft.answerEn} onChange={(event) => setFaqDraft({ ...faqDraft, answerEn: event.target.value })} />
+          <input className={inputClass} dir="rtl" placeholder="الإجابة المعتمدة" value={faqDraft.answerAr} onChange={(event) => setFaqDraft({ ...faqDraft, answerAr: event.target.value })} />
+          <input className={inputClass} placeholder="Keywords, separated by ;" value={faqDraft.keywords} onChange={(event) => setFaqDraft({ ...faqDraft, keywords: event.target.value })} />
+          <button
+            type="button"
+            className={btnSecondary}
+            onClick={() => {
+              if (!faqDraft.label.trim() || !faqDraft.answerEn.trim() || !faqDraft.answerAr.trim()) return;
+              const entry: FaqEntry = {
+                label: faqDraft.label.trim(),
+                answerEn: faqDraft.answerEn.trim(),
+                answerAr: faqDraft.answerAr.trim(),
+                keywords: faqDraft.keywords.split(/[;,]/).map((item) => item.trim()).filter(Boolean),
+              };
+              setFaqs((current) => [...(current ?? []).filter((item) => item.label !== entry.label), entry]);
+              setFaqDraft({ label: "", answerEn: "", answerAr: "", keywords: "" });
+            }}
+          >
+            Add FAQ
+          </button>
+        </div>
         <label className={labelClass}>
           {t.managerName}
           <input className={cn(inputClass, "mt-1")} value={form.managerName} onChange={(event) => setForm({ ...form, managerName: event.target.value })} />

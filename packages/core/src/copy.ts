@@ -81,6 +81,8 @@ export function qualificationPrompt(id: QuestionId, language: Language, q: Quali
       return ar ? "الدفع كاش أم تمويل عقاري؟" : "Will you pay cash, or with a mortgage?";
     case "purpose":
       return ar ? "هل للسكن أم للاستثمار؟" : "Is this to live in, or an investment?";
+    case "uae":
+      return ar ? "هل أنت موجود في الإمارات حالياً؟" : "Are you already in the UAE?";
   }
 }
 
@@ -106,6 +108,15 @@ function questionInteractive(
       buttons: [
         { id: "finance:cash", title: ar ? "كاش" : "Cash" },
         { id: "finance:mortgage", title: ar ? "تمويل" : "Mortgage" },
+      ],
+    };
+  }
+  if (id === "uae") {
+    return {
+      kind: "buttons",
+      buttons: [
+        { id: "uae:yes", title: ar ? "نعم" : "Yes" },
+        { id: "uae:no", title: ar ? "لا" : "No" },
       ],
     };
   }

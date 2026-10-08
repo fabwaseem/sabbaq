@@ -60,6 +60,8 @@ model Workspace {
   leadExportAt         DateTime?
   complaintKeywords    Json?
   vipBudgetAed         Int?
+  questionSteps        Json?
+  faqs                 Json?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
   agents               Agent[]

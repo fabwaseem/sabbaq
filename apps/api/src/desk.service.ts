@@ -28,6 +28,10 @@ import {
   dayKey,
   leadExportEvent,
   escalationUpdate,
+  matchFaq,
+  normalizeQuestionSteps,
+  type FaqEntry,
+  type QuestionStep,
   type LeadExportPayload,
   shouldApplyStatus,
   applyAgentEcho,
@@ -294,6 +298,10 @@ export class DeskService implements OnModuleInit {
       if (typeof patch[key] === "number") data[key] = patch[key] as number;
     }
     if (typeof patch.beforeLeadsPerMonth === "number") data.beforeLeadsPerMonth = Math.round(patch.beforeLeadsPerMonth);
+    const questionSteps = Array.isArray(patch.questionSteps)
+      ? normalizeQuestionSteps(patch.questionSteps as QuestionStep[])
+      : undefined;
+    const faqs = Array.isArray(patch.faqs) ? incomingFaqs(patch.faqs) : undefined;
     const complaintKeywords = Array.isArray(patch.complaintKeywords)
       ? patch.complaintKeywords.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean)
       : undefined;
@@ -345,6 +353,10 @@ export class DeskService implements OnModuleInit {
           ...(exportSecret !== undefined ? { leadExportSecretEnc: exportSecret } : {}),
           ...(complaintKeywords !== undefined ? { complaintKeywords: complaintKeywords as unknown as Prisma.InputJsonValue } : {}),
           ...(vipBudgetAed !== undefined ? { vipBudgetAed } : {}),
+          ...(questionSteps !== undefined
+            ? { questionSteps: questionSteps === null ? Prisma.JsonNull : (questionSteps as unknown as Prisma.InputJsonValue) }
+            : {}),
+          ...(faqs !== undefined ? { faqs: faqs as unknown as Prisma.InputJsonValue } : {}),
         },
       });
       if (workspace.slug === "demo") {
@@ -1217,6 +1229,20 @@ export class DeskService implements OnModuleInit {
     const routeAgents = agents.map((agent) => routeAgent(agent, openLeads.get(agent.id) ?? 0));
     const listingCounts: Record<string, number> = {};
     for (const listing of listings) listingCounts[listing.community] = (listingCounts[listing.community] ?? 0) + 1;
+    let faq = input.selectionId ? null : matchFaq(text, settings.faqs);
+    if (!faq && !input.selectionId && settings.faqs?.length && allowLlm && this.llm.configured) {
+      try {
+        const classified = await this.llm.classifyFaq(
+          text,
+          settings.faqs.map((entry) => entry.label),
+          clip(this.llm.extractTimeoutMs),
+        );
+        if (classified.usage) usages.push(classified.usage);
+        faq = settings.faqs.find((entry) => entry.label === classified.label) ?? null;
+      } catch {
+        faq = null;
+      }
+    }
     const turnArgs = (next: DeskState) => ({
       state: next,
       input: { text, selectionId: input.selectionId, voice },
@@ -1231,6 +1257,8 @@ export class DeskService implements OnModuleInit {
       listingCounts,
       now: new Date(),
       timeZone: settings.timezone,
+      questionSteps: settings.questionSteps,
+      faq,
     });
     const extractPromise =
       allowLlm && !input.selectionId && this.llm.configured
@@ -2153,6 +2181,21 @@ function parseMetricChannel(value: string | undefined, fallback: MetricsChannel)
   if (!value) return fallback;
   if (value === "whatsapp" || value === "simulator" || value === "all") return value;
   throw new BadRequestException("channel must be whatsapp, simulator, or all");
+}
+
+function incomingFaqs(value: unknown[]): FaqEntry[] {
+  const faqs: FaqEntry[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as { label?: unknown; answerEn?: unknown; answerAr?: unknown; keywords?: unknown };
+    if (typeof row.label !== "string" || !row.label.trim()) continue;
+    if (typeof row.answerEn !== "string" || typeof row.answerAr !== "string") continue;
+    const keywords = Array.isArray(row.keywords)
+      ? row.keywords.filter((word): word is string => typeof word === "string").map((word) => word.trim()).filter(Boolean)
+      : [];
+    faqs.push({ label: row.label.trim(), answerEn: row.answerEn.trim(), answerAr: row.answerAr.trim(), keywords });
+  }
+  return faqs;
 }
 
 function leadExportUrlPatch(value: unknown): string | null | undefined {

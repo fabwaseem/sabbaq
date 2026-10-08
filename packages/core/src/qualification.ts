@@ -6,7 +6,54 @@ import type { Qualification, QuestionId } from "./types";
  * live or invest instead of a mortgage. A field the lead already answered is
  * skipped, so a buyer who already said "to live in" is not asked again.
  */
-export function nextQuestion(q: Qualification): QuestionId | null {
+export type StepId = QuestionId;
+
+export interface QuestionStep {
+  id: StepId;
+  enabled: boolean;
+}
+
+/** Today's order. The UAE step stays off until a workspace turns it on. */
+export const DEFAULT_QUESTION_STEPS: QuestionStep[] = [
+  { id: "intent", enabled: true },
+  { id: "budget", enabled: true },
+  { id: "area", enabled: true },
+  { id: "bedrooms", enabled: true },
+  { id: "timeline", enabled: true },
+  { id: "financing", enabled: true },
+  { id: "purpose", enabled: true },
+  { id: "uae", enabled: false },
+];
+
+const STEP_IDS = new Set<StepId>(DEFAULT_QUESTION_STEPS.map((step) => step.id));
+
+export function normalizeQuestionSteps(steps: QuestionStep[] | null | undefined): QuestionStep[] | null {
+  if (!steps || steps.length === 0) return null;
+  const used = new Set<StepId>();
+  const ordered: QuestionStep[] = [];
+  for (const step of steps) {
+    if (!STEP_IDS.has(step.id) || used.has(step.id)) continue;
+    ordered.push({ id: step.id, enabled: step.enabled !== false });
+    used.add(step.id);
+  }
+  for (const step of DEFAULT_QUESTION_STEPS) {
+    if (!used.has(step.id)) ordered.push({ id: step.id, enabled: false });
+  }
+  return ordered;
+}
+
+export function nextQuestion(q: Qualification, steps?: QuestionStep[] | null): QuestionId | null {
+  const order = normalizeQuestionSteps(steps);
+  if (!order) return defaultNextQuestion(q);
+  for (const step of order) {
+    if (!step.enabled) continue;
+    if (step.id === "financing" && q.intent !== "buy") continue;
+    if (stepUnanswered(q, step.id)) return step.id;
+  }
+  return null;
+}
+
+function defaultNextQuestion(q: Qualification): QuestionId | null {
   if (!q.intent) return "intent";
   if (q.budgetMinAed == null && q.budgetMaxAed == null) return "budget";
   if (!q.area) return "area";
@@ -17,8 +64,19 @@ export function nextQuestion(q: Qualification): QuestionId | null {
   return null;
 }
 
-export function isQualified(q: Qualification): boolean {
-  return nextQuestion(q) == null;
+function stepUnanswered(q: Qualification, id: QuestionId): boolean {
+  if (id === "intent") return !q.intent;
+  if (id === "budget") return q.budgetMinAed == null && q.budgetMaxAed == null;
+  if (id === "area") return !q.area;
+  if (id === "bedrooms") return q.bedrooms == null;
+  if (id === "timeline") return !q.timeline;
+  if (id === "financing") return !q.financing;
+  if (id === "purpose") return !q.purpose;
+  return q.inUae == null;
+}
+
+export function isQualified(q: Qualification, steps?: QuestionStep[] | null): boolean {
+  return nextQuestion(q, steps) == null;
 }
 
 export function missingFields(q: Qualification): QuestionId[] {
@@ -42,6 +100,7 @@ function fillPlaceholder(q: Qualification, id: QuestionId): Qualification {
   if (id === "timeline") next.timeline = "browsing";
   if (id === "financing") next.financing = "cash";
   if (id === "purpose") next.purpose = "live";
+  if (id === "uae") next.inUae = true;
   return next;
 }
 
@@ -110,6 +169,10 @@ export function applySelection(
   if (kind === "purpose" && (value === "live" || value === "invest")) {
     qualification.purpose = value;
     locked.push("purpose");
+  }
+  if (kind === "uae" && (value === "yes" || value === "no")) {
+    qualification.inUae = value === "yes";
+    locked.push("inUae");
   }
   return { qualification, locked };
 }

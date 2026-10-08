@@ -437,6 +437,51 @@ describe("workspace isolation", () => {
   });
 });
 
+describe("question flow", () => {
+  it("reorders steps and answers an FAQ verbatim", async () => {
+    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const answer = "The agent confirms the commission.";
+    await desk.updateSettings(
+      {
+        questionSteps: [
+          { id: "intent", enabled: true },
+          { id: "area", enabled: true },
+          { id: "budget", enabled: false },
+          { id: "bedrooms", enabled: true },
+          { id: "timeline", enabled: true },
+          { id: "financing", enabled: true },
+          { id: "purpose", enabled: true },
+          { id: "uae", enabled: false },
+        ],
+        faqs: [{ label: "Commission", answerEn: answer, answerAr: "الوكيل يؤكد العمولة.", keywords: ["commission", "عمولة"] }],
+      },
+      "demo",
+    );
+    const asked = await desk.ingest({
+      phone: "+971501007001",
+      text: "buy",
+      selectionId: "intent:buy",
+      channel: "whatsapp",
+      workspaceId: "demo",
+    });
+    const askedBody = [...(asked?.messages ?? [])].reverse().find((message) => message.audience === "lead" && message.direction === "out")?.body ?? "";
+    expect(askedBody).toContain("Which area");
+    expect(askedBody).not.toContain("budget");
+    const faq = await desk.ingest({
+      phone: "+971501007002",
+      text: "what is the commission?",
+      channel: "whatsapp",
+      workspaceId: "demo",
+    });
+    const replies = (faq?.messages ?? []).filter((message) => message.audience === "lead" && message.direction === "out");
+    expect(replies[0]?.body).toBe(answer);
+    expect(replies[1]?.body).toContain("Are you looking to buy or rent?");
+  });
+});
+
 describe("manager escalation", () => {
   it("notifies the manager for a complaint and a VIP budget without replacing the reply", async () => {
     delete process.env.WHATSAPP_PHONE_NUMBER_ID;

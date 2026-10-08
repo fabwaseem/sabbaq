@@ -8,6 +8,8 @@ import {
   viewingSlotsFor,
   type BusinessHours,
   type SlotRules,
+  type FaqEntry,
+  type QuestionStep,
   type ViewingSlot,
   type WorkspaceArea,
 } from "@awwal/core";
@@ -49,6 +51,8 @@ export interface ResolvedWorkspace {
   leadExportAt: Date | null;
   complaintKeywords: string[] | null;
   vipBudgetAed: number | null;
+  questionSteps: QuestionStep[] | null;
+  faqs: FaqEntry[] | null;
   businessHours: BusinessHours;
   slotRules: SlotRules;
 }
@@ -87,6 +91,8 @@ type WorkspaceRow = {
   leadExportAt?: Date | null;
   complaintKeywords?: unknown;
   vipBudgetAed?: number | null;
+  questionSteps?: unknown;
+  faqs?: unknown;
 };
 
 type SettingsRow = {
@@ -147,6 +153,8 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     leadExportAt: null,
     complaintKeywords: null,
     vipBudgetAed: null,
+    questionSteps: null,
+    faqs: null,
     businessHours: DEMO_BUSINESS_HOURS,
     slotRules: DEMO_SLOT_RULES,
   };
@@ -191,6 +199,8 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     leadExportAt: row.leadExportAt ?? null,
     complaintKeywords: parseKeywords(row.complaintKeywords),
     vipBudgetAed: typeof row.vipBudgetAed === "number" ? row.vipBudgetAed : null,
+    questionSteps: parseQuestionSteps(row.questionSteps),
+    faqs: parseFaqs(row.faqs),
     businessHours: hours,
     slotRules: rules,
   };
@@ -253,6 +263,39 @@ export function parseAreas(value: unknown): WorkspaceArea[] {
     });
   }
   return areas;
+}
+
+function parseQuestionSteps(value: unknown): QuestionStep[] | null {
+  if (!Array.isArray(value)) return null;
+  const steps: QuestionStep[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as { id?: unknown; enabled?: unknown };
+    if (typeof row.id !== "string") continue;
+    steps.push({ id: row.id as QuestionStep["id"], enabled: row.enabled !== false });
+  }
+  return steps.length ? steps : null;
+}
+
+function parseFaqs(value: unknown): FaqEntry[] | null {
+  if (!Array.isArray(value)) return null;
+  const faqs: FaqEntry[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as { label?: unknown; answerEn?: unknown; answerAr?: unknown; keywords?: unknown };
+    if (typeof row.label !== "string" || !row.label.trim()) continue;
+    if (typeof row.answerEn !== "string" || typeof row.answerAr !== "string") continue;
+    const keywords = Array.isArray(row.keywords)
+      ? row.keywords.filter((word): word is string => typeof word === "string").map((word) => word.trim()).filter(Boolean)
+      : [];
+    faqs.push({
+      label: row.label.trim(),
+      answerEn: row.answerEn.trim(),
+      answerAr: row.answerAr.trim(),
+      keywords,
+    });
+  }
+  return faqs;
 }
 
 function parseKeywords(value: unknown): string[] | null {

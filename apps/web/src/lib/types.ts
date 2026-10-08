@@ -79,6 +79,8 @@ export interface Settings {
   leadExportAt?: string | null;
   complaintKeywords?: string[] | null;
   vipBudgetAed?: number | null;
+  questionSteps?: Array<{ id: "intent" | "budget" | "area" | "bedrooms" | "timeline" | "financing" | "purpose" | "uae"; enabled: boolean }> | null;
+  faqs?: Array<{ label: string; answerEn: string; answerAr: string; keywords: string[] }> | null;
 }
 
 export interface ConversationSummary {

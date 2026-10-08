@@ -23,7 +23,8 @@ import { classifyGuardrail, type GuardrailKind } from "./guardrails";
 import { resolveReplyLanguage, shouldPersistLanguage } from "./conversation-language";
 import { assistantPaused, leadTurnReachesAssistant } from "./handoff-policy";
 import { detectLanguage } from "./language";
-import { applyPatch, applySelection, isQualified, nextQuestion } from "./qualification";
+import { faqAnswer, type FaqEntry } from "./faq";
+import { applyPatch, applySelection, isQualified, nextQuestion, type QuestionStep } from "./qualification";
 import { pickAgent } from "./routing";
 import type { WorkspaceArea } from "./areas";
 import { slotById, type ViewingSlot } from "./slots";
@@ -55,6 +56,8 @@ export interface TurnArgs {
   listingCounts?: Record<string, number>;
   now?: Date;
   timeZone?: string;
+  questionSteps?: QuestionStep[] | null;
+  faq?: FaqEntry | null;
 }
 
 export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: number } {
@@ -130,7 +133,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     return done(state, lead, agent, events, rrCursor);
   }
 
-  if (guard === "off_topic") {
+  if (guard === "off_topic" && !args.faq) {
     state.qualification = qualificationBefore;
     const redirect = offTopicReply(state.language, args.brokerageName);
     if (state.pendingQuestion && state.status === "qualifying") {
@@ -176,7 +179,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
   }
 
   if (isIdentityQuestion(text) && !args.input.selectionId) {
-    const next = nextQuestion(state.qualification);
+    const next = nextQuestion(state.qualification, args.questionSteps);
     const extra = next
       ? questionMessage(next, state.language, state.qualification, args.brokerageName, false, undefined, copyContext(args))
       : null;
@@ -208,7 +211,14 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
   }
 
   const pendingBefore = args.state.pendingQuestion;
-  const upcoming = nextQuestion(state.qualification);
+  const upcoming = nextQuestion(state.qualification, args.questionSteps);
+  if (args.faq && !args.input.selectionId) {
+    const answer = faqAnswer(args.faq, state.language);
+    if (answer) {
+      lead.push({ text: answer, verbatim: true });
+      events.push("faq");
+    }
+  }
   if (pendingBefore && upcoming === pendingBefore && !args.input.selectionId) {
     state.deflections += 1;
   } else {
@@ -352,7 +362,7 @@ function takeSlot(
   lead.push(slotPendingMessage(state.language, label, agentName, assignedGender(state, args.agents)));
   state.slotsOffered = true;
   if (!state.handoffSent) {
-    state.status = isQualified(state.qualification) ? "handed_off" : state.status;
+    state.status = isQualified(state.qualification, args.questionSteps) ? "handed_off" : state.status;
     state.handoffReason = state.handoffReason ?? "qualified";
   }
   pushHandoff(state, args, agent, events, state.handoffReason ?? "qualified");

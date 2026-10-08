@@ -36,7 +36,8 @@ export type QuestionId =
   | "bedrooms"
   | "timeline"
   | "financing"
-  | "purpose";
+  | "purpose"
+  | "uae";
 
 export type HandoffReason =
   | "qualified"
@@ -57,6 +58,7 @@ export interface Qualification {
   timeline: Timeline | null;
   financing: Financing | null;
   purpose: Purpose | null;
+  inUae?: boolean | null;
 }
 
 export interface Listing {
