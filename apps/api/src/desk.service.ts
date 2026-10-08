@@ -1148,7 +1148,7 @@ export class DeskService implements OnModuleInit {
     let conversation = await this.findByPhone(settings, input.phone);
     if (input.waMessageId) {
       const existing = await this.prisma.message.findUnique({ where: { waMessageId: input.waMessageId } });
-      if (existing) return this.getConversation(existing.conversationId);
+      if (existing) return this.conversationOrNull(existing.conversationId, settings.id);
     }
     if (!conversation) {
       conversation = await this.prisma.conversation.create({

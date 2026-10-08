@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, NotFoundException } from "@nes
 import { afterEach, describe, expect, it } from "vitest";
 import { DEMO_AREAS, emptyState } from "@awwal/core";
 import { CryptoService } from "../src/crypto.service";
+import { DeskController } from "../src/desk.controller";
 import { DeskService } from "../src/desk.service";
 import { LISTING_IMPORT_TX } from "../src/listing-tx";
 import { GeminiService } from "../src/gemini";
@@ -408,6 +409,78 @@ describe("workspace isolation", () => {
     expect(await desk.workspaceForWebhook("pn-env")).toBe("demo");
     expect(await desk.workspaceForWebhook("pn-env", "north")).toBeNull();
     expect(await desk.workspaceForWebhook("pn-env", "demo")).toBe("demo");
+  });
+
+  it("keeps a retried non-demo message and the rest of the batch", async () => {
+    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    const phone = "+971551110091";
+    const first = await desk.ingest({
+      phone,
+      text: "Hi",
+      channel: "whatsapp",
+      workspaceId: String(other.id),
+      waMessageId: "wamid.1",
+    });
+    const retried = await desk.ingest({
+      phone,
+      text: "Hi",
+      channel: "whatsapp",
+      workspaceId: String(other.id),
+      waMessageId: "wamid.1",
+    });
+    expect(retried?.id).toBe(first?.id);
+
+    const seen: string[] = [];
+    const warnings: string[] = [];
+    const controller = new DeskController(
+      {
+        workspaceForWebhook: async () => String(other.id),
+        ingest: async (input: { waMessageId?: string }) => {
+          seen.push(input.waMessageId ?? "");
+          if (input.waMessageId === "wamid.1") throw new Error("Lead not found");
+        },
+      } as unknown as DeskService,
+      { signatureOk: () => true } as unknown as WhatsAppService,
+    );
+    (controller as unknown as { log: { warn: (message: string) => void } }).log = {
+      warn: (message) => warnings.push(message),
+    };
+    const res = { status: () => res, json: () => res, send: () => res };
+    await (
+      controller as unknown as {
+        receiveWebhook: (req: { rawBody: Buffer; body: unknown }, signature: string, response: typeof res) => Promise<void>;
+      }
+    ).receiveWebhook(
+      {
+        rawBody: Buffer.from("{}"),
+        body: {
+          entry: [
+            {
+              changes: [
+                {
+                  field: "messages",
+                  value: {
+                    metadata: { phone_number_id: "pn-north" },
+                    messages: [
+                      { from: "971551110091", id: "wamid.1", text: { body: "Hi" } },
+                      { from: "971551110092", id: "wamid.2", text: { body: "Hello" } },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      },
+      "sig",
+      res,
+    );
+    expect(seen).toEqual(["wamid.1", "wamid.2"]);
+    expect(warnings).toEqual(["Webhook event failed: Lead not found"]);
   });
 
   it("sends confirm, decline, agent reply, and voice fallback on the lead's own number", async () => {

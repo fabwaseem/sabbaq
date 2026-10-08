@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Get,
   Headers,
+  Logger,
   Param,
   Patch,
   Post,
@@ -22,6 +23,8 @@ import { WhatsAppService } from "./whatsapp";
 
 @Controller()
 export class DeskController {
+  private readonly log = new Logger(DeskController.name);
+
   constructor(
     private readonly desk: DeskService,
     private readonly whatsapp: WhatsAppService,
@@ -88,28 +91,33 @@ export class DeskController {
     }
     res.status(200).json({ ok: true });
     for (const event of parseCloudWebhook(req.body)) {
-      const workspaceId = await this.desk.workspaceForWebhook(event.phoneNumberId, slug);
-      if (!workspaceId) continue;
-      if (event.kind === "message") {
-        await this.desk.ingest({
-          phone: event.from,
-          text: event.text,
-          selectionId: event.selectionId,
-          profileName: event.profileName,
-          waMessageId: event.waMessageId,
-          channel: "whatsapp",
-          mediaId: event.mediaId,
-          voice: event.voice,
-          workspaceId,
-        });
-      } else if (event.kind === "echo") {
-        await this.desk.ingestEcho(event, workspaceId);
-      } else if (event.kind === "history") {
-        await this.desk.ingestHistory(event, workspaceId);
-      } else if (event.kind === "state_sync") {
-        await this.desk.ingestStateSync(event, workspaceId);
-      } else if (event.kind === "status") {
-        await this.desk.applyStatus(event, workspaceId);
+      try {
+        const workspaceId = await this.desk.workspaceForWebhook(event.phoneNumberId, slug);
+        if (!workspaceId) continue;
+        if (event.kind === "message") {
+          await this.desk.ingest({
+            phone: event.from,
+            text: event.text,
+            selectionId: event.selectionId,
+            profileName: event.profileName,
+            waMessageId: event.waMessageId,
+            channel: "whatsapp",
+            mediaId: event.mediaId,
+            voice: event.voice,
+            workspaceId,
+          });
+        } else if (event.kind === "echo") {
+          await this.desk.ingestEcho(event, workspaceId);
+        } else if (event.kind === "history") {
+          await this.desk.ingestHistory(event, workspaceId);
+        } else if (event.kind === "state_sync") {
+          await this.desk.ingestStateSync(event, workspaceId);
+        } else if (event.kind === "status") {
+          await this.desk.applyStatus(event, workspaceId);
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "error";
+        this.log.warn(`Webhook event failed: ${message}`);
       }
     }
   }
