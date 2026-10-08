@@ -43,9 +43,9 @@ export function questionMessage(
 
 export function identityLine(language: Language, brokerageName: string): string {
   if (language === "ar") {
-    return `أهلاً، أنا المساعد في ${embedLatin(brokerageName)}. أساعد في الاستفسارات عن عقارات المكتب وحجز المعاينات. السعر والموعد يؤكدهما وكيل مرخّص من ريرا.`;
+    return `أهلاً، أنا المساعد في ${embedLatin(brokerageName)}. أساعد في الاستفسارات عن عقارات المكتب وحجز المعاينات. السعر والموعد يؤكدهما وكيل مرخّص من ريرا. Reply AGENT للتحويل لشخص.`;
   }
-  return `Hello, I'm the assistant for ${brokerageName}. I help with this brokerage's listings and with booking viewings. A RERA-registered agent confirms the price and the appointment.`;
+  return `Hello, I'm the assistant for ${brokerageName}. I help with this brokerage's listings and with booking viewings. A RERA-registered agent confirms the price and the appointment. Reply AGENT to reach a person.`;
 }
 
 export function identityAnswer(language: Language, brokerageName: string): string {
