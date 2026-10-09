@@ -15,14 +15,6 @@
   "s4.btn": "Start with a call",
   "foot.l1[3]": "Book a call",
   "ui.skip": "Skip to content",
-  "ui.ph_banner": "PLACEHOLDER · booking link · WhatsApp number · domain",
-  "ui.ph_items": {
-   "booking": "booking link",
-   "whatsapp": "WhatsApp number",
-   "domain": "domain",
-   "api": "form connection",
-   "video": "video"
-  },
   "ui.legal_h": "Legal copy pending",
   "ui.legal_p": "This page is being prepared.",
   "ui.404_h": "Page not found.",
@@ -46,14 +38,6 @@
   "s4.btn": "ابدأوا بمكالمة",
   "foot.l1[3]": "احجزوا مكالمة",
   "ui.skip": "الانتقال إلى المحتوى",
-  "ui.ph_banner": "بيانات مؤقتة · رابط الحجز · رقم واتساب · النطاق",
-  "ui.ph_items": {
-   "booking": "رابط الحجز",
-   "whatsapp": "رقم واتساب",
-   "domain": "النطاق",
-   "api": "ربط النموذج",
-   "video": "الفيديو"
-  },
   "ui.legal_h": "النص القانوني قيد الإعداد",
   "ui.legal_p": "هذه الصفحة قيد الإعداد.",
   "ui.404_h": "الصفحة غير موجودة.",

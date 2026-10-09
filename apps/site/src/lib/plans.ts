@@ -11,6 +11,8 @@ export const PLAN_PRICE = {
 export const META_PRICING_URL = "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing";
 
 const n = (value: string) => `<bdi dir="ltr">${value}</bdi>`;
+const soonEn = `<span class="soon">coming soon</span>`;
+const soonAr = `<span class="soon">قريباً</span>`;
 
 export type PricingFaq = { q: string; a: string };
 export type PricingPlan = {
@@ -101,7 +103,7 @@ const en: PricingCopy = {
         "Routing by area, language or listing",
         "Viewing slots an agent confirms",
         "Dashboard and a multi-agent inbox",
-        "Weekly Lead Leak report",
+        `Weekly Lead Leak report, available in the dashboard today. Automatic email ${soonEn}`,
         "Listing answers from your CSV",
       ],
     },
@@ -112,11 +114,11 @@ const en: PricingCopy = {
       from: false,
       cta: "trial",
       features: [
-        "Up to 3 WhatsApp numbers",
+        `Up to 3 WhatsApp numbers ${soonEn}`,
         "Unlimited agents",
         "3,000 lead conversations a month",
-        "CRM push (webhook or Zapier-style)",
-        "Priority support",
+        "CRM push, set up on request. Leads can be sent to any system by webhook today.",
+        `Priority support ${soonEn}`,
       ],
     },
     {
@@ -125,11 +127,11 @@ const en: PricingCopy = {
       who: "Multi-branch groups",
       from: true,
       cta: "demo",
-      features: ["4 or more numbers", "Custom integrations", "An agreed SLA"],
+      features: [`4 or more numbers ${soonEn}`, "Custom integrations", "An agreed SLA"],
     },
   ],
   includedH: "Included in every plan",
-  includedLede: "The same desk, on every plan. Higher plans add volume, numbers and the extras named on the card.",
+  includedLede: `The same desk, on every plan. Higher plans add volume, numbers ${soonEn}, and the extras named on the card.`,
   included: [
     "Arabic and English replies, including voice notes",
     "Qualification",
@@ -142,7 +144,7 @@ const en: PricingCopy = {
   trialLede: "A free shadow-mode trial. It starts only after a demo call.",
   trial: [
     "The assistant drafts every reply. Nothing reaches the buyer until an agent approves it.",
-    "You can let it reply after hours from day 8 through day 14.",
+    `You can let it reply after hours from day 8 through day 14. ${soonEn}`,
     "It runs on your own WhatsApp Business account, with Meta’s payment method on file, on one number.",
   ],
   metaH: "Meta fees are billed separately",
@@ -155,8 +157,8 @@ const en: PricingCopy = {
   setupLede: "Standard setup is free on every plan.",
   setup: [
     "Free: connecting the WhatsApp Business number, importing listings from a CSV, FAQs, routing rules, Arabic and English prompt tuning, and the 14-day shadow mode.",
-    "A custom CRM integration is AED 1,500, once.",
-    "Each extra number migration is AED 500.",
+    "A custom CRM integration is AED 1,500, once, set up on request. Leads can be sent to any system by webhook today.",
+    `Each extra number migration is AED 500. ${soonEn}`,
     "Bespoke flows are quoted.",
   ],
   annualH: "Annual billing",
@@ -169,7 +171,7 @@ const en: PricingCopy = {
     "If the median first reply on leads we handle in your first paid month isn’t under 5 minutes, that month is refunded. It covers reply time, not sales. Once you are live, Sabbaq typically replies in about 1–2 seconds.",
   foundingH: "Founding offer",
   founding:
-    "For the first 10 brokerages, or until 31 December 2026: your price stays locked for 12 months, and a CRM integration is free. In return, a named case study with before-and-after reply times, your logo on the site, and a 20-minute feedback call each month.",
+    "For the first 10 brokerages, or until 31 December 2026: your price stays locked for 12 months, and a CRM integration is set up on request. Leads can be sent to any system by webhook today. In return, a named case study with before-and-after reply times, your logo on the site, and a 20-minute feedback call each month.",
   faqH: "Pricing questions",
   faq: [
     {
@@ -194,7 +196,7 @@ const en: PricingCopy = {
     },
     {
       q: "Does Sabbaq sync with our CRM?",
-      a: "Scale includes a CRM push, by webhook or a Zapier-style connection. A custom CRM integration is AED 1,500 once. Starter and Growth do not sync a CRM. Founding brokerages get that integration free.",
+      a: "Leads can be sent to any system by webhook today. A CRM push, and a custom CRM integration at AED 1,500 once, are set up on request. Starter and Growth do not include that setup. Founding brokerages have the integration set up on request.",
     },
   ],
   ctaH: "Start on your own leads.",
@@ -242,7 +244,7 @@ const ar: PricingCopy = {
         "توجيه حسب المنطقة أو اللغة أو العقار",
         "مواعيد معاينة يؤكّدها الوكيل",
         "لوحة ومتابعة لأكثر من وكيل",
-        "تقرير تسرب العملاء أسبوعياً",
+        `تقرير تسرب العملاء متاح في لوحة المتابعة اليوم. والإرسال الأسبوعي بالبريد ${soonAr}`,
         `إجابات عن العقارات من ملف ${n("CSV")}`,
       ],
     },
@@ -253,11 +255,11 @@ const ar: PricingCopy = {
       from: false,
       cta: "trial",
       features: [
-        `حتى ${n("3")} أرقام واتساب`,
+        `حتى ${n("3")} أرقام واتساب ${soonAr}`,
         "وكلاء بلا حد",
         `${n("3,000")} محادثة مع العملاء شهرياً`,
-        `دفع العملاء إلى نظامكم (${n("webhook")} أو بأسلوب ${n("Zapier")})`,
-        "دعم ذو أولوية",
+        `دفع العملاء إلى نظامكم يُجهَّز عند الطلب. ويمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم.`,
+        `دعم ذو أولوية ${soonAr}`,
       ],
     },
     {
@@ -266,11 +268,11 @@ const ar: PricingCopy = {
       who: "مجموعات بعدة فروع",
       from: true,
       cta: "demo",
-      features: [`${n("4")} أرقام أو أكثر`, "ربط حسب طلبكم", "اتفاق على مستوى الخدمة"],
+      features: [`${n("4")} أرقام أو أكثر ${soonAr}`, "ربط حسب طلبكم", "اتفاق على مستوى الخدمة"],
     },
   ],
   includedH: "مشمول في كل باقة",
-  includedLede: "المكتب نفسه في كل باقة. الباقات الأعلى تزيد الحجم والأرقام وما هو مذكور على البطاقة.",
+  includedLede: `المكتب نفسه في كل باقة. الباقات الأعلى تزيد الحجم، والأرقام ${soonAr}، وما هو مذكور على البطاقة.`,
   included: [
     "ردود بالعربية والإنجليزية، بما فيها الرسائل الصوتية",
     "تأهيل العميل",
@@ -283,7 +285,7 @@ const ar: PricingCopy = {
   trialLede: "تجربة مجانية في وضع الظل. لا تبدأ إلا بعد مكالمة العرض التوضيحي.",
   trial: [
     "يكتب المساعد كل رد، ولا يصل شيء إلى المشتري حتى يعتمده وكيل.",
-    `من اليوم ${n("8")} إلى اليوم ${n("14")} يمكنكم السماح له بالرد خارج ساعات العمل.`,
+    `من اليوم ${n("8")} إلى اليوم ${n("14")} يمكنكم السماح له بالرد خارج ساعات العمل. ${soonAr}`,
     "تعمل على حساب واتساب للأعمال الخاص بكم، مع وسيلة دفع Meta محفوظة، وعلى رقم واحد.",
   ],
   metaH: "رسوم Meta تُفوتر على حدة",
@@ -296,8 +298,8 @@ const ar: PricingCopy = {
   setupLede: "الإعداد القياسي مجاني في كل باقة.",
   setup: [
     `مجاناً: ربط رقم واتساب للأعمال، واستيراد العقارات من ${n("CSV")}، والأسئلة الشائعة، وقواعد التوجيه، وضبط الرد بالعربية والإنجليزية، وتجربة الظل لمدة ${n("14")} يوماً.`,
-    `ربط مخصص مع نظام العملاء ${n("1,500")} درهم، مرة واحدة.`,
-    `نقل كل رقم إضافي ${n("500")} درهم.`,
+    `ربط مخصص مع نظام العملاء ${n("1,500")} درهم، مرة واحدة، يُجهَّز عند الطلب. ويمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم.`,
+    `نقل كل رقم إضافي ${n("500")} درهم. ${soonAr}`,
     "مسارات العمل الخاصة تُسعَّر على حدة.",
   ],
   annualH: "الدفع السنوي",
@@ -307,7 +309,7 @@ const ar: PricingCopy = {
   guaranteeH: "ضمان الدقائق الخمس",
   guarantee: `إذا لم يكن وسيط أول رد على العملاء الذين نتولاهم في أول شهر مدفوع أقل من ${n("5")} دقائق، نعيد رسوم ذلك الشهر. الضمان لزمن الرد، لا للمبيعات. بعد التشغيل، يرد سبّاق عادةً خلال ثانية إلى ثانيتين تقريباً.`,
   foundingH: "عرض التأسيس",
-  founding: `لأول ${n("10")} وكالات، أو حتى ${n("31")} ديسمبر ${n("2026")}: يبقى السعر ثابتاً لمدة ${n("12")} شهراً، وربط نظام العملاء مجاناً. في المقابل: دراسة حالة باسمكم بأرقام زمن الرد قبل وبعد، وشعاركم على الموقع، ومكالمة ملاحظات مدتها ${n("20")} دقيقة كل شهر.`,
+  founding: `لأول ${n("10")} وكالات، أو حتى ${n("31")} ديسمبر ${n("2026")}: يبقى السعر ثابتاً لمدة ${n("12")} شهراً، وربط نظام العملاء يُجهَّز عند الطلب. ويمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. في المقابل: دراسة حالة باسمكم بأرقام زمن الرد قبل وبعد، وشعاركم على الموقع، ومكالمة ملاحظات مدتها ${n("20")} دقيقة كل شهر.`,
   faqH: "أسئلة عن الأسعار",
   faq: [
     {
@@ -332,7 +334,7 @@ const ar: PricingCopy = {
     },
     {
       q: "هل يتزامن سبّاق مع نظام العملاء؟",
-      a: `باقة التوسّع تشمل دفع العملاء إلى نظامكم، عبر ${n("webhook")} أو بأسلوب ${n("Zapier")}. الربط المخصص ${n("1,500")} درهم مرة واحدة. الأساسية والنمو لا يتزامنان مع نظام العملاء. ووكالات التأسيس تحصل على هذا الربط مجاناً.`,
+      a: `يمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. دفع العملاء إلى نظامكم، والربط المخصص بـ ${n("1,500")} درهم مرة واحدة، يُجهَّز عند الطلب. الأساسية والنمو لا يشملان هذا التجهيز. ووكالات التأسيس يُجهَّز ربطها عند الطلب.`,
     },
   ],
   ctaH: "ابدأوا على عملائكم.",

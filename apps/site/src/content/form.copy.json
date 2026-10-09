@@ -86,8 +86,7 @@
   "off_p": "Check your connection and try again. Your details are still here.",
   "retry": "Try again",
   "wa_fb": "Send it on WhatsApp instead",
-  "wa_prefill": "Hi Sabbaq, I’d like a 15-min demo. Name: {name} · Brokerage: {brokerage} · Agents: {team}",
-  "not_conn": "PLACEHOLDER · form not connected yet"
+  "wa_prefill": "Hi Sabbaq, I’d like a 15-min demo. Name: {name} · Brokerage: {brokerage} · Agents: {team}"
  },
  "ar": {
   "kick": "احجزوا عرضاً توضيحياً",
@@ -177,7 +176,6 @@
   "off_p": "تحققوا من الاتصال وحاولوا مرة أخرى. بياناتكم ما زالت محفوظة في النموذج.",
   "retry": "حاولوا مرة أخرى",
   "wa_fb": "أرسلوا الطلب عبر واتساب",
-  "wa_prefill": "مرحباً سبّاق، أود حجز عرض توضيحي مدته 15 دقيقة. الاسم: {name} · الوكالة: {brokerage} · عدد الوكلاء: {team}",
-  "not_conn": "بيانات مؤقتة · النموذج غير مربوط بعد"
+  "wa_prefill": "مرحباً سبّاق، أود حجز عرض توضيحي مدته 15 دقيقة. الاسم: {name} · الوكالة: {brokerage} · عدد الوكلاء: {team}"
  }
 }

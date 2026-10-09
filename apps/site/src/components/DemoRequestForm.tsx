@@ -469,7 +469,6 @@ export function DemoRequestForm({
           {busy ? text(form.sending) : text(form.submit)}
           {busy ? null : <Arrow />}
         </button>
-        {!apiUrl ? <p className="ph-note">{text(form.not_conn)}</p> : null}
         <p className="privacy">
           <Rich html={privacy} />
         </p>

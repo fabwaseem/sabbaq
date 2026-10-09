@@ -28,8 +28,8 @@ function attrs(raw: string, tag: string): Record<string, string> | null {
     return { href };
   }
   if (tag === "span") {
-    if (props.class !== "tel-out") return null;
-    return { className: "tel-out" };
+    if (props.class !== "tel-out" && props.class !== "soon") return null;
+    return { className: props.class };
   }
   if (Object.keys(props).length) return null;
   return {};
@@ -41,7 +41,7 @@ function element(tag: string, props: Record<string, string>, children: ReactNode
   if (tag === "sup") return <sup key={key}>{children}</sup>;
   if (tag === "bdi") return <bdi key={key} dir={props.dir === "rtl" ? "rtl" : "ltr"}>{children}</bdi>;
   if (tag === "a") return <a key={key} href={props.href}>{children}</a>;
-  if (tag === "span") return <span key={key} className="tel-out">{children}</span>;
+  if (tag === "span") return <span key={key} className={props.className}>{children}</span>;
   return <Fragment key={key}>{children}</Fragment>;
 }
 

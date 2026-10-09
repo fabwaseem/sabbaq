@@ -52,21 +52,8 @@ export const site = {
   privacyUrl: siteConfig.privacyUrl,
   termsUrl: siteConfig.termsUrl,
   replyKeywordAr: siteConfig.replyKeywordAr,
-  showPlaceholderBanner: siteConfig.showPlaceholderBanner,
   hostname: siteConfig.siteUrlIsFinal ? new URL(siteConfig.siteUrl).host : null,
 };
-
-export type MissingKey = "booking" | "whatsapp" | "domain" | "api" | "video";
-
-export function missingKeys(): MissingKey[] {
-  const keys: MissingKey[] = [];
-  if (!site.bookingUrl) keys.push("booking");
-  if (!site.whatsappNumber) keys.push("whatsapp");
-  if (!site.siteUrlIsFinal) keys.push("domain");
-  if (!site.apiUrl) keys.push("api");
-  if (!site.videoId) keys.push("video");
-  return keys;
-}
 
 export function isLocale(value: string): value is Locale {
   return value === "en" || value === "ar";

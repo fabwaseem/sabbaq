@@ -37,8 +37,10 @@ describe("honesty and placeholders", () => {
       .map((path) => readFileSync(path, "utf8"))
       .join("\n");
     for (const url of confirmedProfiles) source = source.replaceAll(url, "");
+    expect(blob).not.toContain("PLACEHOLDER");
     expect(source).not.toContain("971XXXXXXXXX");
     expect(source).not.toContain("CALENDAR-PLACEHOLDER");
+    expect(source).not.toContain("PLACEHOLDER");
     expect(source).not.toContain("getsabbaq.com");
   });
 });

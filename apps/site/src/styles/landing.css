@@ -263,6 +263,8 @@ bdi,.ltr{direction:ltr;unicode-bidi:isolate}
 .plan.is-popular{background:var(--sb-c-graphite);color:var(--sb-c-chalk)}
 .plan-badge{min-height:28px;font:500 12px/1 var(--sb-font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--sb-c-signal-dark)}
 [lang=ar] .plan-badge{font-family:var(--sb-font-arabic);font-size:14px;font-weight:600;letter-spacing:0;text-transform:none}
+.soon{display:inline-block;margin-inline-start:.45em;padding:0 .5em;border-radius:999px;box-shadow:inset 0 0 0 1px currentColor;color:var(--sb-c-signal-dark);font:600 11px/1.65 var(--sb-font-mono);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;vertical-align:.12em}
+[lang=ar] .soon{font-family:var(--sb-font-arabic);font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;line-height:1.7}
 .plan h3{font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.02em;margin-top:8px}
 [lang=ar] .plan h3{letter-spacing:0;line-height:42px}
 .plan .who{margin-top:6px;color:var(--sb-c-steel);min-height:44px}

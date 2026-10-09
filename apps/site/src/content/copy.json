@@ -229,7 +229,7 @@
     "Viewing slots · dashboard and multi-agent inbox",
     "Answers from your listings CSV",
     "Leads logged in Google Sheets",
-    "Weekly Lead Leak Report"
+    "Weekly Lead Leak report, available in the dashboard today. Automatic email <span class=\"soon\">coming soon</span>"
    ],
    "g_badge": "5:00",
    "g_small": "guarantee",
@@ -238,7 +238,7 @@
    "terms": [
     [
      "Founding offer",
-     "First 10 paying brokerages: your price is locked for 12 months and a CRM integration is free, in return for a case study and your logo."
+     "First 10 paying brokerages: your price is locked for 12 months and a CRM integration is set up on request, in return for a case study and your logo. Leads can be sent to any system by webhook today."
     ],
     [
      "No lock-in",
@@ -506,7 +506,7 @@
     "مواعيد المعاينة · لوحة متابعة وصندوق وارد مشترك للوكلاء",
     "إجابات عن عقاراتكم من ملف CSV",
     "تسجيل العملاء في Google Sheets",
-    "تقرير أسبوعي عن تسرّب العملاء"
+    "تقرير تسرب العملاء متاح في لوحة المتابعة اليوم. والإرسال الأسبوعي بالبريد <span class=\"soon\">قريباً</span>"
    ],
    "g_badge": "5:00",
    "g_small": "ضمان",
@@ -515,7 +515,7 @@
    "terms": [
     [
      "عرض المؤسسين",
-     "لأول <bdi dir=\"ltr\">10</bdi> وكالات مشتركة: سعر ثابت لمدة <bdi dir=\"ltr\">12</bdi> شهراً وربط CRM مجاني، مقابل دراسة حالة وشعاركم."
+     "لأول <bdi dir=\"ltr\">10</bdi> وكالات مشتركة: سعر ثابت لمدة <bdi dir=\"ltr\">12</bdi> شهراً، وربط نظام العملاء يُجهَّز عند الطلب، مقابل دراسة حالة وشعاركم. ويمكن إرسال العملاء إلى أي نظام عبر <bdi dir=\"ltr\">webhook</bdi> اليوم."
     ],
     [
      "بلا التزام",

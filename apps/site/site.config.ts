@@ -37,5 +37,4 @@ export const siteConfig = {
   // Read at build time from the resolved site URL. Draft pages stay hidden unless CONTENT_PREVIEW=true.
   allowIndexing: decideIndexing(siteUrl),
   contentPreview: process.env.CONTENT_PREVIEW === "true",
-  showPlaceholderBanner: process.env.NEXT_PUBLIC_SHOW_PLACEHOLDERS !== "false",
 } as const;
