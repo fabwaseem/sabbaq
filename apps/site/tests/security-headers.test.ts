@@ -23,7 +23,28 @@ describe("marketing site security headers", () => {
     expect(csp).toContain("https://cloudflareinsights.com");
     expect(csp).toContain("https://api.getsabbaq.com");
     expect(csp).toContain("'unsafe-inline'");
+    expect(csp).toContain("https://stats.getsabbaq.com");
+    expect(csp).toContain("https://www.googletagmanager.com");
+    expect(csp).toContain("https://*.google-analytics.com");
+    expect(csp).toContain("https://*.analytics.google.com");
     expect(set.has("Content-Security-Policy-Report-Only")).toBe(false);
+  });
+
+  it("allows Umami and Google Analytics on the existing directives only", () => {
+    const csp = headers("https://api.getsabbaq.com").get("Content-Security-Policy") ?? "";
+    const directive = (name: string) => csp.split("; ").find((part) => part.startsWith(`${name} `)) ?? "";
+    expect(directive("script-src")).toBe(
+      "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://stats.getsabbaq.com https://www.googletagmanager.com",
+    );
+    expect(directive("connect-src")).toBe(
+      "connect-src 'self' https://cloudflareinsights.com https://static.cloudflareinsights.com https://stats.getsabbaq.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://api.getsabbaq.com",
+    );
+    expect(directive("img-src")).toBe(
+      "img-src 'self' data: https://i.ytimg.com https://*.google-analytics.com https://www.googletagmanager.com",
+    );
+    expect(directive("frame-src")).toBe("frame-src https://www.youtube-nocookie.com");
+    expect(directive("font-src")).toBe("font-src 'self'");
+    expect(directive("default-src")).toBe("default-src 'self'");
   });
 
   it("lets the inline JSON-LD script through the existing policy", () => {

@@ -1,5 +1,5 @@
 import { LogoArabic, LogoPrimary } from "./brand/Logo";
-import { Arrow } from "./Icons";
+import { TrackedLink } from "./TrackedLink";
 import type { Locale } from "@/lib/config";
 import { text, type Dict } from "@/lib/types";
 
@@ -35,9 +35,9 @@ export function Nav({
         <a className="lang" href={langHref ?? `/${other}${suffix}`} hrefLang={other} aria-label={text(ui.lang_aria)}>
           <span lang={other}>{text(copy.other_label)}</span>
         </a>
-        <a className="btn btn-ghost-dark btn-sm" href={section("#request")}>
+        <TrackedLink className="btn btn-ghost-dark btn-sm" href={section("#request")} event="cta_book_demo" eventParams={{ section: "nav", locale }}>
           {text(copy.nav_cta)}
-        </a>
+        </TrackedLink>
       </div>
     </header>
   );

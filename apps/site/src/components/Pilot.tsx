@@ -1,9 +1,11 @@
 import { Reveal } from "./Reveal";
 import { Arrow, Check } from "./Icons";
 import { Rich } from "./Rich";
+import { TrackedLink } from "./TrackedLink";
+import type { Locale } from "@/lib/config";
 import { text, type Dict } from "@/lib/types";
 
-export function Pilot({ copy }: { copy: Dict }) {
+export function Pilot({ locale, copy }: { locale: Locale; copy: Dict }) {
   const s4 = copy.s4 as Dict;
   const tl = s4.tl as [string, string][];
   const incl = s4.incl as string[];
@@ -50,10 +52,10 @@ export function Pilot({ copy }: { copy: Dict }) {
               </div>
             </div>
             <div style={{ height: 40 }} />
-            <a className="btn btn-primary" href="#request">
+            <TrackedLink className="btn btn-primary" href="#request" event="cta_book_demo" eventParams={{ section: "pilot", locale }}>
               {text(s4.btn)}
               <Arrow />
-            </a>
+            </TrackedLink>
             <p className="after-pilot">
               <Rich html={text(s4.after_pilot)} />
             </p>

@@ -2,6 +2,7 @@ import { Seal } from "./brand/Seal";
 import { Arrow, Play } from "./Icons";
 import { HeroChat } from "./HeroChat";
 import { Rich } from "./Rich";
+import { TrackedLink } from "./TrackedLink";
 import type { Locale } from "@/lib/config";
 import { text, type Dict } from "@/lib/types";
 
@@ -17,14 +18,14 @@ export function Hero({ locale, copy }: { locale: Locale; copy: Dict }) {
           </h1>
           <p className="sub">{text(copy.sub)}</p>
           <div className="ctas">
-            <a className="btn btn-primary" href="#request">
+            <TrackedLink className="btn btn-primary" href="#request" event="cta_book_demo" eventParams={{ section: "hero", locale }}>
               {text(copy.cta1)}
               <Arrow />
-            </a>
-            <a className="btn btn-ghost-dark" href="#demo">
+            </TrackedLink>
+            <TrackedLink className="btn btn-ghost-dark" href="#demo" event="cta_watch_video" eventParams={{ section: "hero", locale }}>
               <Play />
               {text(copy.cta2)}
-            </a>
+            </TrackedLink>
           </div>
           <p className="offer">
             <Seal />

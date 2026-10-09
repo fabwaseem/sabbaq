@@ -1,6 +1,9 @@
 import { LogoArabic, LogoPrimary } from "./brand/Logo";
+import { CookieSettings } from "./CookieSettings";
 import { Rich } from "./Rich";
+import { TrackedLink } from "./TrackedLink";
 import { hubCopy, isViewable } from "@/content/seo";
+import { publicAnalytics } from "@/lib/analytics";
 import { legalHref, type Locale } from "@/lib/config";
 import { site } from "@/lib/config";
 import { waLink } from "@/lib/wa";
@@ -24,6 +27,7 @@ export function Footer({
   const other = locale === "en" ? "ar" : "en";
   const section = (hash: string) => (suffix ? `/${locale}${hash}` : hash);
   const wa = waLink(site.whatsappNumber);
+  const ga = publicAnalytics().gaId;
   const privacy = legalHref(locale, site.privacyUrl);
   const terms = legalHref(locale, site.termsUrl);
   return (
@@ -45,9 +49,15 @@ export function Footer({
           <ul>
             {l1.map((label, i) => (
               <li key={product[i]}>
-                <a href={section(product[i])}>
-                  <Rich html={label} />
-                </a>
+                {product[i] === "#request" ? (
+                  <TrackedLink href={section(product[i])} event="cta_book_demo" eventParams={{ section: "footer", locale }}>
+                    <Rich html={label} />
+                  </TrackedLink>
+                ) : (
+                  <a href={section(product[i])}>
+                    <Rich html={label} />
+                  </a>
+                )}
               </li>
             ))}
           </ul>
@@ -57,12 +67,19 @@ export function Footer({
           <ul>
             {wa ? (
               <li>
-                <a href={wa}>{l2[0]}</a>
+                <TrackedLink href={wa} event="cta_whatsapp" eventParams={{ section: "footer", locale }}>
+                  {l2[0]}
+                </TrackedLink>
               </li>
             ) : null}
             <li>
               <a href={privacy}>{l2[1]}</a>
             </li>
+            {ga ? (
+              <li>
+                <CookieSettings locale={locale} />
+              </li>
+            ) : null}
             <li>
               <a href={terms}>{l2[2]}</a>
             </li>

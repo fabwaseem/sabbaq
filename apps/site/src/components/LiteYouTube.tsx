@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Play } from "./Icons";
 import { plain } from "./Rich";
+import { track } from "@/lib/analytics";
 
 const HOSTS = ["https://www.youtube-nocookie.com", "https://i.ytimg.com"];
 
@@ -123,7 +124,10 @@ export function LiteYouTube({
       aria-label={plain(playLabel)}
       onPointerEnter={preconnect}
       onFocus={preconnect}
-      onClick={() => setPlaying(true)}
+      onClick={() => {
+        track("cta_watch_video", { section: "demo", locale });
+        setPlaying(true);
+      }}
     >
       {poster}
       <span className="play">
