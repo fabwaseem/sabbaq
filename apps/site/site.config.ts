@@ -4,6 +4,11 @@ const rawWhatsapp = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || process.env.NEXT_
 
 export const PRODUCTION_SITE_URL = "https://getsabbaq.com";
 
+/** Host the cookieless Umami tracker is allowed to run on. */
+export const UMAMI_DOMAIN = "getsabbaq.com";
+/** Self-hosted Umami origin. CSP allows this host; the script URL itself comes from env. */
+export const UMAMI_ORIGIN = "https://stats.getsabbaq.com";
+
 const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ??
   (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : "http://localhost:3000");

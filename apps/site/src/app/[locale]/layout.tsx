@@ -2,14 +2,18 @@ import type { ReactNode } from "react";
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { notFound } from "next/navigation";
+import { ConsentBar } from "@/components/ConsentBar";
 import { MotionRoot } from "@/components/MotionRoot";
 import { geist, geistMono, readex } from "@/fonts";
+import { gaBootstrapScript, publicAnalytics } from "@/lib/analytics";
 import { isLocale, site } from "@/lib/config";
+import { UMAMI_DOMAIN } from "../../../site.config";
 import "@/styles/sabbaq.css";
 import "@/styles/landing.css";
 import "@/styles/request-form.css";
 import "@/styles/tablet-fixes.css";
 import "@/styles/motion.css";
+import "@/styles/consent.css";
 
 export const dynamicParams = false;
 
@@ -39,6 +43,7 @@ export default async function LocaleLayout({
 }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
+  const analytics = publicAnalytics();
   return (
     <html
       lang={locale}
@@ -50,7 +55,25 @@ export default async function LocaleLayout({
         <Script id="motion-flag" strategy="beforeInteractive">
           {`try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.setAttribute("data-motion","on")}catch(e){}`}
         </Script>
+        {analytics.gaId ? (
+          <Script id="ga-consent" strategy="beforeInteractive">
+            {gaBootstrapScript(analytics.gaId)}
+          </Script>
+        ) : null}
+        {analytics.gaId ? (
+          <Script src={`https://www.googletagmanager.com/gtag/js?id=${analytics.gaId}`} strategy="afterInteractive" />
+        ) : null}
+        {analytics.umami ? (
+          <Script
+            src={analytics.umami.src}
+            data-website-id={analytics.umami.websiteId}
+            data-domains={UMAMI_DOMAIN}
+            strategy="afterInteractive"
+            defer
+          />
+        ) : null}
         <MotionRoot>{children}</MotionRoot>
+        {analytics.gaId ? <ConsentBar locale={locale} measurementId={analytics.gaId} /> : null}
       </body>
     </html>
   );

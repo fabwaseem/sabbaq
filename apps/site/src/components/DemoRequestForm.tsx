@@ -20,6 +20,7 @@ import {
   type LeadVolume,
   type TeamSize,
 } from "@/lib/form";
+import { demoRequestSubmittedParams, track } from "@/lib/analytics";
 import { parseAePhone } from "@/lib/phone";
 import { waLink } from "@/lib/wa";
 import type { Locale } from "@/lib/config";
@@ -65,6 +66,7 @@ export function DemoRequestForm({
   const summaryRef = useRef<HTMLDivElement>(null);
   const doneRef = useRef<HTMLHeadingElement>(null);
   const touched = useRef<Partial<Record<FieldName, boolean>>>({});
+  const formStarted = useRef(false);
 
   useEffect(() => {
     startedAt.current = Date.now();
@@ -130,6 +132,10 @@ export function DemoRequestForm({
   }
 
   function patch(field: keyof Values, value: string) {
+    if (field !== "website" && !formStarted.current) {
+      formStarted.current = true;
+      track("demo_form_started", { locale });
+    }
     const next = { ...values, [field]: value };
     setValues(next);
     if (field !== "website" && touched.current[field as FieldName]) {
@@ -211,6 +217,15 @@ export function DemoRequestForm({
         return;
       }
       if ((response.status === 200 || response.status === 201) && payload?.ok === true) {
+        if (response.status === 201) {
+          const params = demoRequestSubmittedParams({
+            status: response.status,
+            locale,
+            agents: values.team,
+            utm: readUtm(window.location.search),
+          });
+          if (params) track("demo_request_submitted", params);
+        }
         setDone({ name: escapeText(firstName(values.name)), phone: escapeText(phone.international) });
         return;
       }
@@ -240,7 +255,7 @@ export function DemoRequestForm({
           {fallback ? (
             <>
               <div className="rule" />
-              <a className="btn btn-light" href={fallback}>
+              <a className="btn btn-light" href={fallback} onClick={() => track("cta_whatsapp", { section: "form", locale })}>
                 <WhatsApp />
                 {text(form.ok_cta)}
               </a>
@@ -433,7 +448,7 @@ export function DemoRequestForm({
               <p>{bannerBody}</p>
               {fallback && banner !== "offline" ? (
                 <div className="acts">
-                  <a className="btn btn-light" href={fallback}>
+                  <a className="btn btn-light" href={fallback} onClick={() => track("cta_whatsapp", { section: "form", locale })}>
                     <WhatsApp />
                     {text(form.wa_fb)}
                   </a>

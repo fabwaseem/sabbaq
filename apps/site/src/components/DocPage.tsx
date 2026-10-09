@@ -1,5 +1,6 @@
 import { Rich } from "./Rich";
 import { Shell } from "./Shell";
+import { TrackedLink } from "./TrackedLink";
 import { JsonLd } from "./JsonLd";
 import {
   answerText,
@@ -183,9 +184,15 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
         <section className="cta">
           <h2>{ui.demo}</h2>
           <p>
-            {site.videoUrl ? <a href={site.videoUrl}>{ui.watch}</a> : null}
+            {site.videoUrl ? (
+              <TrackedLink href={site.videoUrl} event="cta_watch_video" eventParams={{ section: "doc", locale }}>
+                {ui.watch}
+              </TrackedLink>
+            ) : null}
             {site.videoUrl ? <span aria-hidden="true"> · </span> : null}
-            <a href={`/${locale}#request`}>{ui.request}</a>
+            <TrackedLink href={`/${locale}#request`} event="cta_book_demo" eventParams={{ section: "doc", locale }}>
+              {ui.request}
+            </TrackedLink>
           </p>
         </section>
         {related.length ? (

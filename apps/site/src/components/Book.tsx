@@ -2,6 +2,7 @@ import { Seal } from "./brand/Seal";
 import { Calendar, WhatsApp } from "./Icons";
 import { DemoRequestForm } from "./DemoRequestForm";
 import { Rich } from "./Rich";
+import { TrackedLink } from "./TrackedLink";
 import { keywordIsArabic, legalHref, site, type Locale } from "@/lib/config";
 import { waLink } from "@/lib/wa";
 import { text, type Dict } from "@/lib/types";
@@ -55,23 +56,30 @@ export function Book({ locale, copy, form }: { locale: Locale; copy: Dict; form:
             <h3 className="alt-h">{altLabel}</h3>
             <div className="ctas">
               {wa ? (
-                <a className="btn btn-ghost-dark" href={wa}>
+                <TrackedLink className="btn btn-ghost-dark" href={wa} event="cta_whatsapp" eventParams={{ section: "book", locale }}>
                   <WhatsApp />
                   {text(form.wa)}
-                </a>
+                </TrackedLink>
               ) : null}
               {booking ? (
-                <a className="btn btn-ghost-dark" href={booking} target="_blank" rel="noopener noreferrer">
+                <TrackedLink
+                  className="btn btn-ghost-dark"
+                  href={booking}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  event="cta_book_demo"
+                  eventParams={{ section: "book", locale }}
+                >
                   <Calendar />
                   {text(form.cal)}
-                </a>
+                </TrackedLink>
               ) : null}
             </div>
             {waText ? (
               <p className="alt">
-                <a href={waText}>
+                <TrackedLink href={waText} event="cta_whatsapp" eventParams={{ section: "book", locale }}>
                   <Rich html={pilotHtml(locale, form)} />
-                </a>
+                </TrackedLink>
               </p>
             ) : null}
           </div>

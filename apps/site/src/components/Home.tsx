@@ -21,7 +21,7 @@ export function Home({ locale }: { locale: Locale }) {
         <LeadLeak copy={copy} />
         <HowItWorks locale={locale} copy={copy} />
         <Demo locale={locale} copy={copy} videoId={site.videoId} />
-        <Pilot copy={copy} />
+        <Pilot locale={locale} copy={copy} />
         <Book locale={locale} copy={copy} form={form} />
       </main>
     </Shell>
