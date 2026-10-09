@@ -229,7 +229,7 @@
     "Viewing slots · dashboard and multi-agent inbox",
     "Answers from your listings CSV",
     "Leads logged in Google Sheets",
-    "Weekly Lead Leak Report"
+    "Weekly Lead Leak report, available in the dashboard today. Automatic email <span class=\"soon\">coming soon</span>"
    ],
    "g_badge": "5:00",
    "g_small": "guarantee",
@@ -238,11 +238,11 @@
    "terms": [
     [
      "Founding offer",
-     "First 10 paying brokerages: your price is locked for 12 months and a CRM integration is free, in return for a case study and your logo."
+     "For the first 10 brokerages, or until 31 December 2026: your price is locked for 12 months and a CRM integration, free and set up on request, in return for a case study and your logo. Leads can be sent to any system by webhook today."
     ],
     [
      "No lock-in",
-     "Your number, your Meta account, your data. Month to month with 30 days’ notice. Export any time."
+     "Your number, your Meta account, your data. Monthly plans are billed month to month. Export any time."
     ]
    ],
    "fine": "Prices in AED per month, excluding VAT. Standard setup is free. A lead conversation is one unique lead who messages in a calendar month; extra conversations are AED 50 per 100. Meta’s WhatsApp fees are billed by Meta directly to your account, at cost, with no markup. The trial never converts automatically. Our charges are in AED. US dollar amounts are approximate at 3.6725."
@@ -496,7 +496,7 @@
     ]
    ],
    "btn": "ابدأوا بمكالمة",
-   "after_pilot": "باقات أخرى: البداية <bdi dir=\"ltr\">790</bdi> درهماً · التوسّع <bdi dir=\"ltr\">2,990</bdi> درهماً · المؤسسات من <bdi dir=\"ltr\">4,990</bdi> درهماً شهرياً. الدفع السنوي: ادفعوا <bdi dir=\"ltr\">10</bdi> أشهر واحصلوا على <bdi dir=\"ltr\">12</bdi>.",
+   "after_pilot": "باقات أخرى: الأساسية <bdi dir=\"ltr\">790</bdi> درهماً · التوسّع <bdi dir=\"ltr\">2,990</bdi> درهماً · المؤسسات من <bdi dir=\"ltr\">4,990</bdi> درهماً شهرياً. الدفع السنوي: ادفعوا <bdi dir=\"ltr\">10</bdi> أشهر واحصلوا على <bdi dir=\"ltr\">12</bdi>.",
    "incl_h": "ما تشمله باقة النمو",
    "incl": [
     "رقم واتساب واحد · حتى <bdi dir=\"ltr\">20</bdi> وكيلاً",
@@ -506,7 +506,7 @@
     "مواعيد المعاينة · لوحة متابعة وصندوق وارد مشترك للوكلاء",
     "إجابات عن عقاراتكم من ملف CSV",
     "تسجيل العملاء في Google Sheets",
-    "تقرير أسبوعي عن تسرّب العملاء"
+    "تقرير تسرب العملاء متاح في لوحة المتابعة اليوم. والإرسال الأسبوعي بالبريد <span class=\"soon\">قريباً</span>"
    ],
    "g_badge": "5:00",
    "g_small": "ضمان",
@@ -515,11 +515,11 @@
    "terms": [
     [
      "عرض المؤسسين",
-     "لأول <bdi dir=\"ltr\">10</bdi> وكالات مشتركة: سعر ثابت لمدة <bdi dir=\"ltr\">12</bdi> شهراً وربط CRM مجاني، مقابل دراسة حالة وشعاركم."
+     "لأول <bdi dir=\"ltr\">10</bdi> وكالات، أو حتى <bdi dir=\"ltr\">31</bdi> ديسمبر <bdi dir=\"ltr\">2026</bdi>: سعر ثابت لمدة <bdi dir=\"ltr\">12</bdi> شهراً، وربط نظام العملاء مجاناً ويُجهَّز عند الطلب، مقابل دراسة حالة وشعاركم. ويمكن إرسال العملاء إلى أي نظام عبر <bdi dir=\"ltr\">webhook</bdi> اليوم."
     ],
     [
      "بلا التزام",
-     "الرقم رقمكم، وحساب Meta حسابكم، والبيانات بياناتكم. اشتراك شهري مع إشعار قبل <bdi dir=\"ltr\">30</bdi> يوماً، وصدّروا بياناتكم متى شئتم."
+     "الرقم رقمكم، وحساب Meta حسابكم، والبيانات بياناتكم. الباقات الشهرية تُفوتر شهراً بشهر، وصدّروا بياناتكم متى شئتم."
     ]
    ],
    "fine": "الأسعار بالدرهم الإماراتي شهرياً ولا تشمل ضريبة القيمة المضافة. الإعداد الأساسي مجاني. المحادثة الواحدة تعني عميلاً واحداً يراسلكم خلال الشهر، والمحادثات الإضافية بـ <bdi dir=\"ltr\">50</bdi> درهماً لكل <bdi dir=\"ltr\">100</bdi>. تُفوتَر رسوم واتساب من Meta مباشرة على حسابكم بسعر التكلفة ودون أي هامش. لا تتحوّل التجربة إلى اشتراك تلقائياً. رسومنا بالدرهم. ومبالغ الدولار تقريبية عند <bdi dir=\"ltr\">3.6725</bdi>."

@@ -222,8 +222,8 @@ export function jsonLd(graph: GraphNode[]): string {
   return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
 }
 
-export function homeGraph(siteUrl: string): GraphNode[] {
-  return [organizationNode(siteUrl), websiteNode(siteUrl), softwareNode(siteUrl)];
+export function homeGraph(siteUrl: string, locale: Locale = "en"): GraphNode[] {
+  return [organizationNode(siteUrl), websiteNode(siteUrl), softwareNode(siteUrl, locale)];
 }
 
 export function pricingGraph(siteUrl: string, locale: Locale): GraphNode[] {

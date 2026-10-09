@@ -85,5 +85,8 @@ describe("links and rich text", () => {
     expect(html).toContain("<b>there</b>");
     expect(html).not.toContain("javascript:");
     expect(html).toContain("https://optif.ai/learn");
+    const soon = renderToStaticMarkup(createElement("div", null, parseRich('Numbers <span class="soon">coming soon</span>')));
+    expect(soon).toContain('class="soon"');
+    expect(soon).toContain("coming soon");
   });
 });

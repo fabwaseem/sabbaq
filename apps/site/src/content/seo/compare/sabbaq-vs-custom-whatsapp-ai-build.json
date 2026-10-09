@@ -28,7 +28,7 @@
       {
         "h2": "Time to a live reply",
         "paragraphs": [
-          "A custom project takes as long as the build takes. Sabbaq's trial is 14 days on one number, in shadow mode, and you can go live after hours from day 8. Setup is free."
+          "A custom project takes as long as the build takes. Sabbaq's trial is 14 days on one number, in shadow mode, and you can go live after hours from day 8 <span class=\"soon\">coming soon</span>. Setup is free."
         ]
       },
       {
@@ -55,7 +55,7 @@
         {
           "label": "Up-front cost",
           "cells": [
-            "Setup is free. A custom CRM integration is AED 1,500. An extra number is AED 500",
+            "Setup is free. A custom CRM integration is AED 1,500, set up on request. Leads can be sent to any system by webhook today. An extra number is AED 500 <span class=\"soon\">coming soon</span>",
             "AED 22,000 in that vendor-written study"
           ]
         },
@@ -83,7 +83,7 @@
         {
           "label": "Reporting",
           "cells": [
-            "Weekly Lead Leak report on Growth",
+            "Lead Leak report in the dashboard on Growth today. Automatic email <span class=\"soon\">coming soon</span>",
             "Whatever the project included"
           ]
         },
@@ -147,7 +147,7 @@
       {
         "h2": "الزمن حتى رد فعلي",
         "paragraphs": [
-          "المشروع الخاص يأخذ ما يأخذه البناء. تجربة سبّاق <bdi dir=\"ltr\">14</bdi> يوماً على رقم واحد في وضع الظل، ويمكن التشغيل خارج الدوام من اليوم <bdi dir=\"ltr\">8</bdi>. والإعداد مجاني."
+          "المشروع الخاص يأخذ ما يأخذه البناء. تجربة سبّاق <bdi dir=\"ltr\">14</bdi> يوماً على رقم واحد في وضع الظل، ويمكن التشغيل خارج الدوام من اليوم <bdi dir=\"ltr\">8</bdi> <span class=\"soon\">قريباً</span>. والإعداد مجاني."
         ]
       },
       {
@@ -174,7 +174,7 @@
         {
           "label": "التكلفة المقدمة",
           "cells": [
-            "الإعداد مجاني. الربط المخصص مع نظام العملاء <bdi dir=\"ltr\">1,500</bdi> درهم. ونقل رقم إضافي <bdi dir=\"ltr\">500</bdi> درهم",
+            "الإعداد مجاني. الربط المخصص مع نظام العملاء <bdi dir=\"ltr\">1,500</bdi> درهم، يُجهَّز عند الطلب. ويمكن إرسال العملاء إلى أي نظام عبر <bdi dir=\"ltr\">webhook</bdi> اليوم. ونقل رقم إضافي <bdi dir=\"ltr\">500</bdi> درهم <span class=\"soon\">قريباً</span>",
             "<bdi dir=\"ltr\">22000</bdi> درهم في تلك الدراسة"
           ]
         },
@@ -202,7 +202,7 @@
         {
           "label": "التقارير",
           "cells": [
-            "تقرير تسرب العملاء في باقة النمو",
+            "تقرير تسرب العملاء في اللوحة ضمن باقة النمو اليوم. والإرسال الأسبوعي بالبريد <span class=\"soon\">قريباً</span>",
             "ما شمله المشروع"
           ]
         },

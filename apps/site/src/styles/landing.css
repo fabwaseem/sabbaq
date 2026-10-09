@@ -251,8 +251,9 @@ bdi,.ltr{direction:ltr;unicode-bidi:isolate}
 .foot .bot{display:flex;color:var(--sb-c-steel);justify-content:space-between;gap:20px;padding-block:22px 28px;border-top:1px solid var(--sb-c-line-dark);font-size:13px}
 .foot .band{height:28px;background:url('/brand/sadu-band_dark.svg') left bottom/auto 28px repeat-x;opacity:.9}
 
-/* pricing */
-.pricing-top{padding-bottom:0}
+/* pricing — nav is chalk on void, so a light page needs the same dark band as .legal */
+.nav-band::before{content:"";display:block;height:84px;background:var(--sb-c-void)}
+.pricing-top{padding-top:40px;padding-bottom:0}
 .pricing-top h1{font-size:56px;line-height:60px;font-weight:600;letter-spacing:-.03em;margin-top:18px}
 [lang=ar] .pricing-top h1{font-size:48px;line-height:72px;letter-spacing:0}
 .pricing-top .lede{max-width:640px}
@@ -263,6 +264,8 @@ bdi,.ltr{direction:ltr;unicode-bidi:isolate}
 .plan.is-popular{background:var(--sb-c-graphite);color:var(--sb-c-chalk)}
 .plan-badge{min-height:28px;font:500 12px/1 var(--sb-font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--sb-c-signal-dark)}
 [lang=ar] .plan-badge{font-family:var(--sb-font-arabic);font-size:14px;font-weight:600;letter-spacing:0;text-transform:none}
+.soon{display:inline-block;margin-inline-start:.45em;padding:0 .5em;border-radius:999px;box-shadow:inset 0 0 0 1px currentColor;color:var(--sb-c-signal-dark);font:600 11px/1.65 var(--sb-font-mono);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;vertical-align:.12em}
+[lang=ar] .soon{font-family:var(--sb-font-arabic);font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;line-height:1.7}
 .plan h3{font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.02em;margin-top:8px}
 [lang=ar] .plan h3{letter-spacing:0;line-height:42px}
 .plan .who{margin-top:6px;color:var(--sb-c-steel);min-height:44px}
@@ -367,6 +370,8 @@ bdi,.ltr{direction:ltr;unicode-bidi:isolate}
   .cta .ctas .btn{width:100%}
   .foot .top{grid-template-columns:1fr 1fr;gap:32px}
   .foot .bot{flex-direction:column}
+  .nav-band::before{height:68px}
+  .pricing-top{padding-top:28px;padding-bottom:0}
   .pricing-top h1{font-size:40px;line-height:44px}
   [lang=ar] .pricing-top h1{font-size:36px;line-height:56px}
   .plan{padding:24px;border-radius:20px}

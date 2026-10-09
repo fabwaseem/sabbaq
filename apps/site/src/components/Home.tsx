@@ -15,7 +15,7 @@ export function Home({ locale }: { locale: Locale }) {
   const form = getFormCopy(locale);
   return (
     <Shell locale={locale} copy={copy}>
-      <JsonLd graph={homeGraph(site.siteUrl)} />
+      <JsonLd graph={homeGraph(site.siteUrl, locale)} />
       <main id="content">
         <Hero locale={locale} copy={copy} />
         <LeadLeak copy={copy} />
