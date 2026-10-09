@@ -10,6 +10,7 @@ export const PUBLIC_LIMITS = {
   forgotEmail: 5,
   resetIp: 10,
   acceptIp: 10,
+  impersonateIp: 20,
   /** Shared demo password. A booth can retry; a script cannot grind it. */
   demoPasswordIp: 60,
   webhookWindowMs: 60 * 1000,

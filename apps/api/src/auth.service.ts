@@ -7,6 +7,8 @@ import { withSystemScope, withWorkspace } from "./workspace-scope";
 
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const RESET_TTL_MS = 60 * 60 * 1000;
+export const IMPERSONATE_CODE_TTL_MS = 2 * 60 * 1000;
+export const IMPERSONATE_SESSION_SEC = 15 * 60;
 
 export function hashAuthToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -227,7 +229,63 @@ export class AuthService {
     return emailed ? { emailed: true as const } : { emailed: false as const, link: input.link };
   }
 
-  private async takeToken(raw: string, kind: "invite" | "reset"): Promise<TokenRow | null> {
+  /** One-time code for the admin app's "Open". Only a stored superadmin may mint one. */
+  async mintImpersonation(input: { actorEmail: string; workspaceId: string }) {
+    return withSystemScope(async () => await this.mintImpersonationUnscoped(input));
+  }
+
+  private async mintImpersonationUnscoped(input: { actorEmail: string; workspaceId: string }) {
+    const email = normalizeEmail(input.actorEmail);
+    const actor = await this.prisma.user.findUnique({ where: { email } });
+    if (!actor?.superadmin) throw new ForbiddenException("Your Access email is not a Sabbaq superadmin");
+    const workspace = await this.prisma.workspace.findUnique({ where: { id: input.workspaceId.trim() } });
+    if (!workspace) throw new NotFoundException("Workspace not found");
+    const code = this.newToken();
+    const expiresAt = new Date(this.now().getTime() + IMPERSONATE_CODE_TTL_MS);
+    await this.prisma.authToken.create({
+      data: {
+        email,
+        userId: actor.id,
+        workspaceId: workspace.id,
+        role: actor.role,
+        kind: "impersonate",
+        tokenHash: hashAuthToken(code),
+        expiresAt,
+      },
+    });
+    return {
+      code,
+      expiresAt,
+      workspace: { id: workspace.id, slug: workspace.slug, brandName: workspace.brandName || workspace.name },
+    };
+  }
+
+  /** Single use. The caller turns the claims into a short client session. */
+  async redeemImpersonation(code: string) {
+    return withSystemScope(async () => await this.redeemImpersonationUnscoped(code));
+  }
+
+  private async redeemImpersonationUnscoped(code: string) {
+    const row = await this.takeToken(code, "impersonate");
+    if (!row?.workspaceId) throw new BadRequestException("This link is invalid or expired");
+    const marked = await this.markUsed(row.id);
+    if (!marked) throw new BadRequestException("This link is invalid or expired");
+    const user = await this.prisma.user.findUnique({ where: { email: row.email } });
+    if (!user?.superadmin) throw new BadRequestException("This link is invalid or expired");
+    const workspace = await this.prisma.workspace.findUnique({ where: { id: row.workspaceId } });
+    if (!workspace) throw new BadRequestException("This link is invalid or expired");
+    return {
+      workspaceId: workspace.id,
+      role: user.role,
+      email: user.email,
+      superadmin: true as const,
+      sessionVersion: user.sessionVersion ?? 0,
+      impersonating: true as const,
+      maxAgeSec: IMPERSONATE_SESSION_SEC,
+    };
+  }
+
+  private async takeToken(raw: string, kind: "invite" | "reset" | "impersonate"): Promise<TokenRow | null> {
     const token = raw.trim();
     if (!token) return null;
     const row = (await this.prisma.authToken.findUnique({ where: { tokenHash: hashAuthToken(token) } })) as TokenRow | null;
@@ -236,11 +294,10 @@ export class AuthService {
     return row;
   }
 
+  /** Conditional update, so two concurrent redemptions of one token cannot both succeed. */
   private async markUsed(id: string): Promise<boolean> {
-    const row = (await this.prisma.authToken.findUnique({ where: { id } })) as TokenRow | null;
-    if (!row || row.usedAt) return false;
-    await this.prisma.authToken.update({ where: { id }, data: { usedAt: this.now() } });
-    return true;
+    const result = await this.prisma.authToken.updateMany({ where: { id, usedAt: null }, data: { usedAt: this.now() } });
+    return result.count === 1;
   }
 }
 

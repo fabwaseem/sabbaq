@@ -18,7 +18,8 @@ import type { Request } from "express";
 import { productMode } from "@sabbaq/core";
 import { AdminApiKeyGuard, assertAdminCaller } from "./admin-demo.controller";
 import { headerValue, parseActor } from "./admin-demo";
-import { isWebhookEventId, operatorIp, parseCreateWorkspace, parseInvite } from "./admin-console";
+import { isWebhookEventId, operatorIp, parseCreateWorkspace, parseImpersonate, parseInvite } from "./admin-console";
+import { appOrigin } from "./mailer";
 import { AuditLog } from "./audit";
 import { AuthService } from "./auth.service";
 import { DeskService } from "./desk.service";
@@ -109,6 +110,33 @@ export class AdminConsoleController {
     if (!parsed.ok) throw new BadRequestException({ ok: false, errors: parsed.errors });
     const invite = await this.inviteOwner(actor, parsed.value.workspaceId, parsed.value.email, req);
     return { ok: true as const, invite };
+  }
+
+  /** The 2-minute single-use code is returned only after the audit row is stored. It is never logged. */
+  @Post("impersonate")
+  @Header("Cache-Control", "no-store")
+  async impersonate(@Req() req: Request, @Body() body: unknown) {
+    const actor = this.actor(req);
+    if (!productMode()) throw new NotFoundException({ ok: false, error: "product_mode_off" });
+    const workspaceId = parseImpersonate(body);
+    if (!workspaceId.ok) throw new BadRequestException({ ok: false, errors: workspaceId.errors });
+    const minted = await this.authService().mintImpersonation({ actorEmail: actor, workspaceId: workspaceId.value });
+    await this.audit.record({
+      actorEmail: actor,
+      action: "impersonate.start",
+      workspaceId: minted.workspace.id,
+      targetId: minted.workspace.id,
+      ip: operatorIp(req),
+      meta: { slug: minted.workspace.slug },
+    });
+    const url = new URL("/enter", `${appOrigin()}/`);
+    url.searchParams.set("code", minted.code);
+    return {
+      ok: true as const,
+      url: url.toString(),
+      expiresAt: minted.expiresAt.toISOString(),
+      workspace: minted.workspace,
+    };
   }
 
   @Get("webhook-events")

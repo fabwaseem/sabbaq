@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { createWorkspaceAction, inviteOwnerAction } from "@/app/console-actions";
+import { createWorkspaceAction, inviteOwnerAction, openWorkspaceAction } from "@/app/console-actions";
 import type { ActionResult, CreatedWorkspace, InviteResult, WorkspaceRow } from "@/lib/types";
 
 const TOKEN_LABEL: Record<string, string> = {
@@ -17,6 +17,28 @@ type Panel = { kind: "create" } | { kind: "invite"; row: WorkspaceRow } | null;
 export function Workspaces({ rows }: { rows: WorkspaceRow[] }) {
   const [panel, setPanel] = useState<Panel>(null);
   const [filter, setFilter] = useState("");
+  const [opening, setOpening] = useState<string | null>(null);
+  const [openError, setOpenError] = useState("");
+
+  async function openRow(row: WorkspaceRow) {
+    setOpenError("");
+    setOpening(row.id);
+    // Opened before the await so the popup blocker treats it as a click.
+    const tab = window.open("", "_blank");
+    const result = await openWorkspaceAction(row.id);
+    setOpening(null);
+    if (!result.ok) {
+      tab?.close();
+      setOpenError(result.error);
+      return;
+    }
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = result.data.url;
+    } else {
+      window.location.href = result.data.url;
+    }
+  }
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -53,6 +75,12 @@ export function Workspaces({ rows }: { rows: WorkspaceRow[] }) {
           <strong>{rows.length}</strong> {rows.length === 1 ? "workspace" : "workspaces"}
         </p>
       </div>
+
+      {openError ? (
+        <p className="alert" role="alert">
+          {openError}
+        </p>
+      ) : null}
 
       {visible.length === 0 ? (
         <div className="empty">
@@ -96,7 +124,15 @@ export function Workspaces({ rows }: { rows: WorkspaceRow[] }) {
                   </td>
                   <td>{row.simulatorEnabled ? "On" : "Off"}</td>
                   <td className="mono muted">{row.id}</td>
-                  <td>
+                  <td className="row-actions">
+                    <button
+                      type="button"
+                      onClick={() => void openRow(row)}
+                      disabled={opening !== null}
+                      title="Opens the client app in this workspace for 15 minutes. Audited."
+                    >
+                      {opening === row.id ? "Opening…" : "Open"}
+                    </button>
                     <button type="button" onClick={() => setPanel({ kind: "invite", row })}>
                       Invite owner
                     </button>

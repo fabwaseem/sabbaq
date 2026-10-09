@@ -1727,6 +1727,11 @@ function tenantDb() {
         Object.assign(row, data);
         return row;
       },
+      updateMany: async ({ where, data }: { where: { id: string; usedAt?: null }; data: Record<string, unknown> }) => {
+        const rows = authTokens.filter((item) => item.id === where.id && (where.usedAt !== null || item.usedAt === null));
+        for (const row of rows) Object.assign(row, data);
+        return { count: rows.length };
+      },
       findMany: async ({ where }: { where?: { workspaceId?: string } } = {}) =>
         authTokens.filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId),
     },

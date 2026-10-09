@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { ConsoleError, createWorkspace, inviteOwner, retryWebhookEvent } from "@/lib/api";
+import { ConsoleError, createWorkspace, inviteOwner, openWorkspace, retryWebhookEvent } from "@/lib/api";
 import { currentOperator } from "@/lib/operator";
 import type { ActionResult, CreatedWorkspace, InviteResult } from "@/lib/types";
 
@@ -51,6 +51,17 @@ export async function inviteOwnerAction(
     return { ok: true, data };
   } catch (err) {
     return failed(err, "Could not send the invite");
+  }
+}
+
+export async function openWorkspaceAction(workspaceId: string): Promise<ActionResult<{ url: string }>> {
+  const operator = await currentOperator();
+  if (!operator) return { ok: false, error: "Sign-in required" };
+  try {
+    const { url } = await openWorkspace(workspaceId, operator);
+    return { ok: true, data: { url } };
+  } catch (err) {
+    return failed(err, "Could not open that workspace");
   }
 }
 

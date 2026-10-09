@@ -76,7 +76,9 @@ export function consoleFailure(status: number, body: unknown): ConsoleError {
   const fields = fieldMessages(record.errors);
   const firstField = Object.values(fields)[0];
   if (status === 401) return new ConsoleError("Admin API key was rejected", status);
-  if (status === 403) return new ConsoleError("Admin API refused the call", status);
+  if (status === 403) {
+    return new ConsoleError(typeof record.message === "string" ? record.message : "Admin API refused the call", status);
+  }
   if (status === 409) return new ConsoleError(typeof record.message === "string" ? record.message : "That already exists", status);
   if (status === 503) return new ConsoleError("That feature is not available on this API", status);
   if (firstField) return new ConsoleError(firstField, status, fields);
@@ -124,6 +126,16 @@ export async function inviteOwner(input: { workspaceId: string; email: string },
   const body = await consoleCall<{ invite?: InviteResult }>("invites", operator, { method: "POST", body: input });
   if (!body.invite) throw new ConsoleError("Could not send the invite", 500);
   return body.invite;
+}
+
+/** One-time link into the client app. It works once, within 2 minutes. */
+export async function openWorkspace(workspaceId: string, operator: Operator): Promise<{ url: string; expiresAt: string }> {
+  const body = await consoleCall<{ url?: unknown; expiresAt?: unknown }>("impersonate", operator, {
+    method: "POST",
+    body: { workspaceId },
+  });
+  if (typeof body.url !== "string" || !/^https?:\/\//.test(body.url)) throw new ConsoleError("Could not open that workspace", 500);
+  return { url: body.url, expiresAt: typeof body.expiresAt === "string" ? body.expiresAt : "" };
 }
 
 export async function listWebhookEvents(operator: Operator): Promise<WebhookRow[]> {

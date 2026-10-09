@@ -7,6 +7,8 @@ export interface SessionClaims {
   email: string;
   superadmin: boolean;
   sessionVersion: number;
+  /** Set only on the 15-minute session the admin app's "Open" issues. */
+  impersonating?: boolean;
   exp: number;
 }
 
@@ -25,6 +27,7 @@ export function signSession(
     email: string;
     superadmin: boolean;
     sessionVersion?: number;
+    impersonating?: boolean;
   },
   maxAgeSec = 60 * 60 * 24 * 14,
 ): string {
@@ -34,6 +37,7 @@ export function signSession(
     email: claims.email,
     superadmin: claims.superadmin,
     sessionVersion: claims.sessionVersion ?? 0,
+    ...(claims.impersonating ? { impersonating: true } : {}),
     exp: Date.now() + maxAgeSec * 1000,
   };
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -65,6 +69,7 @@ export function readSession(token: string | undefined): SessionClaims | null {
       email: parsed.email,
       superadmin,
       sessionVersion: typeof parsed.sessionVersion === "number" ? parsed.sessionVersion : 0,
+      ...(parsed.impersonating === true && superadmin ? { impersonating: true } : {}),
       exp: parsed.exp,
     };
   } catch {

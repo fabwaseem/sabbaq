@@ -10,7 +10,7 @@ import { StackedMark } from "@/components/logo";
 import { useProductMode } from "@/components/product-mode";
 import { btnGhost, btnPrimary, inputClass, labelClass } from "@/components/ui";
 
-export function LoginForm({ brokerageName }: { brokerageName: string }) {
+export function LoginForm({ brokerageName, notice }: { brokerageName: string; notice?: "enter-expired" }) {
   const router = useRouter();
   const { locale, theme, setLocale, toggleTheme } = usePrefs();
   const productMode = useProductMode();
@@ -73,6 +73,11 @@ export function LoginForm({ brokerageName }: { brokerageName: string }) {
           <p className="mt-3 text-sm text-text-muted">{t.loginBody}</p>
         </div>
         <div className="px-8 pb-8">
+          {notice === "enter-expired" ? (
+            <p role="alert" className="mt-4 rounded-md bg-surface-sunken px-3 py-2 text-sm text-danger">
+              {t.enterExpired}
+            </p>
+          ) : null}
           {productMode ? (
             <>
               <label className={cn(labelClass, "mt-6")} htmlFor="email">

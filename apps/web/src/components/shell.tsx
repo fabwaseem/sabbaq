@@ -112,6 +112,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
     await logout();
   }
 
+  async function exitImpersonation() {
+    await fetch("/api/desk/auth/impersonate/exit", { method: "POST" }).catch(() => undefined);
+    await logout();
+  }
+
   const showBilling = !product || canPerform(session ?? {}, "billing");
   const showUsers = product && canPerform(session ?? {}, "users");
   const links = [
@@ -210,6 +215,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
               ))}
             </nav>
           </div>
+          {product && session?.impersonating ? (
+            <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 bg-inverse px-4 py-2 text-[13px] text-inverse-fg sm:px-5">
+              <span className="font-medium">
+                {t.viewingAs.replace("{name}", name || session.workspaceId || "")}
+              </span>
+              <span className="opacity-75">{t.viewingEnds}</span>
+              <button
+                type="button"
+                onClick={() => void exitImpersonation()}
+                className="ms-auto rounded-md border border-current px-2.5 py-0.5 font-medium hover:opacity-80"
+              >
+                {t.exitView}
+              </button>
+            </div>
+          ) : null}
           <header className="sb-app-header flex h-[60px] shrink-0 items-center gap-2 border-b border-border bg-bg px-4 sm:px-5">
             <h1 className="shrink-0 whitespace-nowrap text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">
               {name ? (
@@ -315,6 +335,7 @@ interface DeskSession {
   role?: string;
   email?: string;
   workspaceId?: string;
+  impersonating?: boolean;
 }
 
 function sectionLabel(path: string, tab: string | null, t: ReturnType<typeof copy>): string {

@@ -5,6 +5,7 @@ import { AdminConsoleController } from "../src/admin-console.controller";
 import { isWebhookEventId, normalizeSlug, operatorIp, parseCreateWorkspace, parseInvite } from "../src/admin-console";
 import { AuditLog, cleanIp, safeAuditMeta } from "../src/audit";
 import type { AuthService } from "../src/auth.service";
+import { DeskController } from "../src/desk.controller";
 import { DeskGuard, isAdminConsolePath, isAdminKeyPath } from "../src/desk.guard";
 import { DeskService } from "../src/desk.service";
 import type { GeminiService } from "../src/gemini";
@@ -53,6 +54,11 @@ function setup(options: { existingUser?: boolean; inviteFails?: boolean } = {}) 
       if (options.inviteFails) throw new BadRequestException("That email already has a login");
       return { emailed: false as const, link: "https://app.getsabbaq.com/invite/raw-token" };
     }),
+    mintImpersonation: vi.fn(async () => ({
+      code: "raw-impersonation-code",
+      expiresAt: new Date("2026-10-10T09:02:00.000Z"),
+      workspace: { id: "ws_new_1", slug: "palm-crest", brandName: "Palm Crest" },
+    })),
   };
   const inbox = {
     list: vi.fn().mockResolvedValue({ events: [{ id: "evt00000001", status: "dead", attempts: 5 }] }),
@@ -236,6 +242,92 @@ describe("admin console invites", () => {
       BadRequestException,
     );
     expect(auditRows).toHaveLength(0);
+  });
+});
+
+describe("admin console impersonation", () => {
+  const previousOrigin = process.env.APP_ORIGIN;
+  afterEach(() => {
+    if (previousOrigin === undefined) delete process.env.APP_ORIGIN;
+    else process.env.APP_ORIGIN = previousOrigin;
+  });
+
+  it("returns an /enter link on the client app and audits the start without the code", async () => {
+    process.env.APP_ORIGIN = "https://app.getsabbaq.com";
+    const { controller, auth, auditRows } = setup();
+    const result = await controller.impersonate(authed({ "x-admin-client-ip": "203.0.113.9" }), { workspaceId: "ws_new_1" });
+    expect(auth.mintImpersonation).toHaveBeenCalledWith({ actorEmail: "waseem@example.com", workspaceId: "ws_new_1" });
+    expect(result.url).toBe("https://app.getsabbaq.com/enter?code=raw-impersonation-code");
+    expect(result.expiresAt).toBe("2026-10-10T09:02:00.000Z");
+    expect(auditRows).toEqual([
+      expect.objectContaining({
+        actorEmail: "waseem@example.com",
+        action: "impersonate.start",
+        workspaceId: "ws_new_1",
+        ip: "203.0.113.9",
+        meta: { slug: "palm-crest" },
+      }),
+    ]);
+    expect(JSON.stringify(auditRows)).not.toContain("raw-impersonation-code");
+  });
+
+  it("does not return a code when the audit insert fails", async () => {
+    const { controller } = setup();
+    const broken = new AuditLog({
+      auditEvent: { create: vi.fn().mockRejectedValue(new Error("db down")) },
+    } as unknown as PrismaService);
+    (controller as unknown as { audit: AuditLog }).audit = broken;
+    await expect(controller.impersonate(authed(), { workspaceId: "ws_new_1" })).rejects.toThrow("db down");
+  });
+
+  it("validates the workspace id and needs product mode", async () => {
+    const { controller, auth } = setup();
+    await expect(controller.impersonate(authed(), { workspaceId: "../x" })).rejects.toBeInstanceOf(BadRequestException);
+    delete process.env.PRODUCT_MODE;
+    await expect(controller.impersonate(authed(), { workspaceId: "ws_new_1" })).rejects.toMatchObject({ status: 404 });
+    expect(auth.mintImpersonation).not.toHaveBeenCalled();
+  });
+});
+
+describe("impersonation routes on the desk API", () => {
+  it("redeems as an auth route and exits as a session route", () => {
+    expect(permissionFor("POST", "/v1/auth/impersonate")).toBe("auth");
+    expect(permissionFor("POST", "/v1/auth/impersonate/exit")).toBe("session");
+    expect(permissionFor("GET", "/v1/auth/impersonate")).toBe("deny");
+  });
+
+  it("audits exit for an impersonating session and revokes the actor", async () => {
+    const auditRows: unknown[] = [];
+    const audit = new AuditLog({
+      auditEvent: { create: vi.fn(async (args: { data: unknown }) => auditRows.push(args.data)) },
+    } as unknown as PrismaService);
+    const auth = { revoke: vi.fn().mockResolvedValue({ ok: true }) };
+    const controller = new DeskController(
+      {} as DeskService,
+      {} as WhatsAppService,
+      auth as unknown as AuthService,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      audit,
+    );
+    await controller.exitImpersonation("waseem@getsabbaq.com", "ws-1", "1", "198.51.100.4", { ip: "10.0.0.1" } as never);
+    expect(auth.revoke).toHaveBeenCalledWith("waseem@getsabbaq.com");
+    expect(auditRows).toEqual([
+      expect.objectContaining({ action: "impersonate.exit", workspaceId: "ws-1", actorEmail: "waseem@getsabbaq.com" }),
+    ]);
+
+    await controller.exitImpersonation("owner@north.example", "ws-1", "0", undefined, { ip: "10.0.0.1" } as never);
+    expect(auditRows).toHaveLength(1);
+    expect(auth.revoke).toHaveBeenCalledTimes(2);
+    await expect(controller.exitImpersonation("", "ws-1", "1")).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it("reports impersonating on GET /session only for a product superadmin", () => {
+    const controller = new DeskController({} as DeskService, {} as WhatsAppService);
+    expect(controller.session("ws-1", "1", "owner", "w@x.co", "1")).toMatchObject({ impersonating: true });
+    expect(controller.session("ws-1", "0", "owner", "o@x.co", "1")).not.toHaveProperty("impersonating");
   });
 });
 

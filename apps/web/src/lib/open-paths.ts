@@ -10,6 +10,7 @@ export function isOpenAppPath(pathname: string): boolean {
     path.startsWith("/invite/") ||
     path === "/reset" ||
     path.startsWith("/reset/") ||
+    path === "/enter" ||
     path === "/api/login" ||
     path.startsWith("/api/login/") ||
     path === "/api/forgot" ||

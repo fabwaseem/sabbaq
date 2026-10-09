@@ -1,8 +1,15 @@
-import { BadRequestException, ForbiddenException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { compare } from "bcryptjs";
 import { signDeskSession } from "../src/signed-session";
 import { describe, expect, it } from "vitest";
-import { AuthService, INVITE_TTL_MS, RESET_TTL_MS, hashAuthToken } from "../src/auth.service";
+import {
+  AuthService,
+  IMPERSONATE_CODE_TTL_MS,
+  IMPERSONATE_SESSION_SEC,
+  INVITE_TTL_MS,
+  RESET_TTL_MS,
+  hashAuthToken,
+} from "../src/auth.service";
 import { deliverAuthMail } from "../src/mailer";
 import { resolveProductActor } from "../src/product-auth";
 import type { PrismaService } from "../src/prisma.service";
@@ -209,6 +216,110 @@ describe("invite and reset tokens", () => {
   });
 });
 
+describe("impersonation codes", () => {
+  function seeded() {
+    const db = memory();
+    db.workspaces.push({ id: "ws-1", name: "North LLC", brandName: "North", slug: "north" });
+    db.users.push({
+      id: "admin-1",
+      email: "waseem@getsabbaq.com",
+      role: "owner",
+      superadmin: true,
+      sessionVersion: 3,
+      workspaceId: null,
+    });
+    db.users.push({ id: "owner-1", email: "owner@north.example", role: "owner", superadmin: false, sessionVersion: 0, workspaceId: "ws-1" });
+    const { service } = mailerService(db);
+    return { db, service };
+  }
+
+  it("stores a hashed 2-minute code for a superadmin and redeems it once", async () => {
+    const { db, service } = seeded();
+    const start = Date.parse("2026-10-10T09:00:00Z");
+    service.now = () => new Date(start);
+    const minted = await service.mintImpersonation({ actorEmail: "Waseem@GetSabbaq.com", workspaceId: "ws-1" });
+    expect(minted.workspace).toEqual({ id: "ws-1", slug: "north", brandName: "North" });
+    expect(minted.expiresAt).toEqual(new Date(start + IMPERSONATE_CODE_TTL_MS));
+    expect(JSON.stringify(db.tokens)).not.toContain(minted.code);
+    expect(db.tokens[0]).toMatchObject({ kind: "impersonate", email: "waseem@getsabbaq.com", workspaceId: "ws-1", userId: "admin-1" });
+
+    service.now = () => new Date(start + 60_000);
+    const claims = await service.redeemImpersonation(minted.code);
+    expect(claims).toEqual({
+      workspaceId: "ws-1",
+      role: "owner",
+      email: "waseem@getsabbaq.com",
+      superadmin: true,
+      sessionVersion: 3,
+      impersonating: true,
+      maxAgeSec: IMPERSONATE_SESSION_SEC,
+    });
+    await expect(service.redeemImpersonation(minted.code)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("refuses an expired code and a code of another kind", async () => {
+    const { service } = seeded();
+    const start = Date.parse("2026-10-10T09:00:00Z");
+    service.now = () => new Date(start);
+    const minted = await service.mintImpersonation({ actorEmail: "waseem@getsabbaq.com", workspaceId: "ws-1" });
+    service.now = () => new Date(start + IMPERSONATE_CODE_TTL_MS);
+    await expect(service.redeemImpersonation(minted.code)).rejects.toBeInstanceOf(BadRequestException);
+
+    service.now = () => new Date(start);
+    const reset = await service.resetLinkForUser({ userId: "owner-1", workspaceId: "ws-1" });
+    const resetToken = (reset as { link?: string }).link?.split("/reset/")[1] ?? "";
+    await expect(service.redeemImpersonation(resetToken)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.redeemImpersonation("")).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("does not let a non-superadmin mint, and 404s an unknown workspace", async () => {
+    const { db, service } = seeded();
+    await expect(service.mintImpersonation({ actorEmail: "owner@north.example", workspaceId: "ws-1" })).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await expect(service.mintImpersonation({ actorEmail: "stranger@example.com", workspaceId: "ws-1" })).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await expect(service.mintImpersonation({ actorEmail: "waseem@getsabbaq.com", workspaceId: "missing" })).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(db.tokens).toHaveLength(0);
+  });
+
+  it("fails redemption when the actor lost superadmin after minting", async () => {
+    const { db, service } = seeded();
+    const minted = await service.mintImpersonation({ actorEmail: "waseem@getsabbaq.com", workspaceId: "ws-1" });
+    const admin = db.users.find((row) => row.id === "admin-1");
+    if (admin) admin.superadmin = false;
+    await expect(service.redeemImpersonation(minted.code)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("produces a session the product guard reads as an impersonating superadmin, and exit kills it", async () => {
+    const { db, service } = seeded();
+    const minted = await service.mintImpersonation({ actorEmail: "waseem@getsabbaq.com", workspaceId: "ws-1" });
+    const claims = await service.redeemImpersonation(minted.code);
+    const token = signDeskSession(claims, secret, Date.now() + claims.maxAgeSec * 1000);
+    const actor = await resolveProductActor({ token, secret, loadUser: async (email) => load(db, email) });
+    expect(actor).toMatchObject({ workspaceId: "ws-1", superadmin: true, impersonating: true });
+
+    await service.revoke("waseem@getsabbaq.com");
+    await expect(resolveProductActor({ token, secret, loadUser: async (email) => load(db, email) })).rejects.toThrow(
+      "Sign in required",
+    );
+  });
+
+  it("drops the impersonating flag from a non-superadmin session", async () => {
+    const { db } = seeded();
+    const token = signDeskSession(
+      { workspaceId: "ws-1", role: "owner", email: "owner@north.example", superadmin: false, impersonating: true },
+      secret,
+      Date.now() + 60_000,
+    );
+    const actor = await resolveProductActor({ token, secret, loadUser: async (email) => load(db, email) });
+    expect(actor.impersonating).toBe(false);
+  });
+});
+
 function load(db: ReturnType<typeof memory>, email: string) {
   const user = db.users.find((row) => row.email === email);
   if (!user) return null;
@@ -235,7 +346,7 @@ function mailerService(db: ReturnType<typeof memory>) {
 function memory() {
   const users: Array<Record<string, unknown> & { id: string; email: string; workspaceId: string | null; sessionVersion?: number; passwordHash?: string }> = [];
   const tokens: Array<Record<string, unknown> & { id: string; tokenHash: string; usedAt: Date | null }> = [];
-  const workspaces: Array<{ id: string; name: string; brandName: string }> = [];
+  const workspaces: Array<{ id: string; name: string; brandName: string; slug?: string }> = [];
   let seq = 0;
   const api = {
     users,
@@ -278,6 +389,11 @@ function memory() {
         if (!row) throw new Error("missing token");
         Object.assign(row, data);
         return row;
+      },
+      updateMany: async ({ where, data }: { where: { id: string; usedAt?: null }; data: Record<string, unknown> }) => {
+        const rows = tokens.filter((item) => item.id === where.id && (where.usedAt !== null || item.usedAt === null));
+        for (const row of rows) Object.assign(row, data);
+        return { count: rows.length };
       },
     },
   };

@@ -6,6 +6,8 @@ export interface DeskSessionClaims {
   email: string;
   superadmin: boolean;
   sessionVersion: number;
+  /** Set only on the 15-minute session the admin app's "Open" issues. */
+  impersonating?: boolean;
   exp: number;
 }
 
@@ -15,6 +17,7 @@ export interface DeskSessionInput {
   email: string;
   superadmin: boolean;
   sessionVersion?: number;
+  impersonating?: boolean;
 }
 
 /** Same `v1.<body>.<hex>` cookie the dashboard signs. */
@@ -25,6 +28,7 @@ export function signDeskSession(claims: DeskSessionInput, secret: string, exp: n
     email: claims.email,
     superadmin: claims.superadmin,
     sessionVersion: claims.sessionVersion ?? 0,
+    ...(claims.impersonating ? { impersonating: true } : {}),
     exp,
   };
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -54,6 +58,7 @@ export function readDeskSession(token: string | undefined, secret: string, now =
       email: parsed.email,
       superadmin,
       sessionVersion: typeof parsed.sessionVersion === "number" ? parsed.sessionVersion : 0,
+      ...(parsed.impersonating === true && superadmin ? { impersonating: true } : {}),
       exp: parsed.exp,
     };
   } catch {

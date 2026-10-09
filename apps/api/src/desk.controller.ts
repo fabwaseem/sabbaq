@@ -22,6 +22,7 @@ import {
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { parseCloudWebhook, productMode } from "@sabbaq/core";
+import { AuditLog } from "./audit";
 import { AuthService } from "./auth.service";
 import { DeskService } from "./desk.service";
 import { clientIp, LoginRateLimiter } from "./login-limit";
@@ -55,6 +56,7 @@ export class DeskController {
     @Optional() @Inject(RATE_LIMIT_STORE) rates?: RateWindowStore,
     @Optional() private readonly inbox?: WebhookInbox,
     @Optional() private readonly jobs?: WebhookJobs,
+    @Optional() private readonly audit?: AuditLog,
   ) {
     this.rates = rates ?? new MemoryFixedWindowStore();
     this.loginLimits = limits ?? new LoginRateLimiter(undefined, undefined, rates);
@@ -445,13 +447,57 @@ export class DeskController {
     @Headers("x-superadmin") superadmin?: string,
     @Headers("x-desk-role") role?: string,
     @Headers("x-desk-email") email?: string,
+    @Headers("x-desk-impersonating") impersonating?: string,
   ) {
     const admin = superadmin === "1";
+    const viewing = productMode() && admin && impersonating === "1";
     if (productMode() && !workspaceId?.trim()) {
       if (!admin) throw new UnauthorizedException("Workspace required");
       return sessionBody("", true, role, email);
     }
-    return sessionBody(workspaceId || "demo", admin, role, email);
+    return sessionBody(workspaceId || "demo", admin, role, email, viewing);
+  }
+
+  /** Redeems the admin app's one-time code. The dashboard sets a 15-minute cookie from the claims. */
+  @Post("auth/impersonate")
+  async impersonate(
+    @Body() body: { code?: string },
+    @Headers("x-forwarded-for") forwarded?: string,
+    @Req() req?: Request,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    this.assertProduct();
+    await this.rejectWhenLimited(res, [
+      {
+        key: `impersonate:ip:${clientIp(forwarded, req?.ip)}`,
+        limit: PUBLIC_LIMITS.impersonateIp,
+        windowMs: PUBLIC_LIMITS.authWindowMs,
+      },
+    ]);
+    return this.authService().redeemImpersonation(typeof body?.code === "string" ? body.code : "");
+  }
+
+  /** Ends an impersonation: audit row, then sessionVersion bump so the cookie dies everywhere. */
+  @Post("auth/impersonate/exit")
+  async exitImpersonation(
+    @Headers("x-desk-email") email?: string,
+    @Headers("x-workspace-id") workspaceId?: string,
+    @Headers("x-desk-impersonating") impersonating?: string,
+    @Headers("x-forwarded-for") forwarded?: string,
+    @Req() req?: Request,
+  ) {
+    this.assertProduct();
+    if (!email?.trim()) throw new UnauthorizedException("Sign in required");
+    if (impersonating === "1" && this.audit) {
+      await this.audit.record({
+        actorEmail: email,
+        action: "impersonate.exit",
+        workspaceId: workspaceId?.trim() || null,
+        targetId: workspaceId?.trim() || null,
+        ip: clientIp(forwarded, req?.ip),
+      });
+    }
+    return this.authService().revoke(email);
   }
 
   @Post("auth/login")
@@ -686,12 +732,13 @@ function requiredWorkspace(workspaceId?: string | null): string {
   return key;
 }
 
-function sessionBody(workspaceId: string, superadmin: boolean, role?: string, email?: string) {
+function sessionBody(workspaceId: string, superadmin: boolean, role?: string, email?: string, impersonating = false) {
   return {
     workspaceId,
     superadmin,
     ...(role ? { role } : {}),
     ...(email ? { email } : {}),
+    ...(impersonating ? { impersonating: true } : {}),
   };
 }
 

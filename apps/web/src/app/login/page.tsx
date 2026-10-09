@@ -9,7 +9,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return title === "Sabbaq" ? { title: { absolute: "Sabbaq" } } : { title };
 }
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const name = await brokerageName();
-  return <LoginForm brokerageName={name} />;
+  const params = await searchParams;
+  const notice = params.notice === "enter-expired" ? "enter-expired" : undefined;
+  return <LoginForm brokerageName={name} notice={notice} />;
 }

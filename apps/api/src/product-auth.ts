@@ -22,6 +22,7 @@ export interface DeskActor {
   superadmin: boolean;
   workspaceId: string | null;
   sessionVersion: number;
+  impersonating: boolean;
 }
 
 type HeaderBag = Record<string, string | string[] | undefined>;
@@ -46,12 +47,13 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
       path === "/auth/forgot" ||
       path === "/auth/reset" ||
       path === "/auth/accept" ||
-      path === "/auth/demo-attempt")
+      path === "/auth/demo-attempt" ||
+      path === "/auth/impersonate")
   ) {
     return "auth";
   }
   if (verb === "GET" && path === "/session") return "session";
-  if (verb === "POST" && path === "/auth/revoke") return "session";
+  if (verb === "POST" && (path === "/auth/revoke" || path === "/auth/impersonate/exit")) return "session";
   if ((verb === "GET" || verb === "POST") && path === "/admin/workspaces") return "workspaces";
   if (verb === "GET" && path === "/admin/superadmin/webhook-events") return "workspaces";
   if (verb === "POST" && /^\/admin\/superadmin\/webhook-events\/[^/]+\/retry$/.test(path)) return "workspaces";
@@ -114,6 +116,7 @@ export async function resolveProductActor(input: {
     superadmin,
     workspaceId,
     sessionVersion: user.sessionVersion ?? 0,
+    impersonating: superadmin && claims.impersonating === true,
   };
 }
 
@@ -151,6 +154,7 @@ function writeActor(req: ProductRequest, actor: DeskActor): void {
   req.headers["x-superadmin"] = actor.superadmin ? "1" : "0";
   req.headers["x-desk-role"] = actor.role;
   req.headers["x-desk-email"] = actor.email;
+  req.headers["x-desk-impersonating"] = actor.impersonating ? "1" : "0";
 }
 
 function headerOf(req: ProductRequest, name: string): string | undefined {

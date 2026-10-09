@@ -288,6 +288,8 @@ tbody tr:hover, tbody tr[data-selected="true"] { background: #fafaf8; }
 
 .toolbar .primary { white-space: nowrap; }
 tbody tr.static { cursor: default; }
+.row-actions { white-space: nowrap; }
+.row-actions button + button { margin-inline-start: 6px; }
 .notes span {
   display: block;
   overflow: hidden;

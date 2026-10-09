@@ -83,6 +83,14 @@ export function parseInvite(body: unknown): Parsed<InviteBody> {
   return { ok: true, value: { workspaceId, email } };
 }
 
+export function parseImpersonate(body: unknown): Parsed<string> {
+  if (!isPlainObject(body)) return { ok: false, errors: { body: "invalid" } };
+  const workspaceId = cleanLine(body.workspaceId);
+  if (!workspaceId) return { ok: false, errors: { workspaceId: "required" } };
+  if (!isWorkspaceId(workspaceId)) return { ok: false, errors: { workspaceId: "invalid" } };
+  return { ok: true, value: workspaceId };
+}
+
 /** The admin server forwards the operator's CF-Connecting-IP. Falls back to the socket address. */
 export function operatorIp(req: {
   ip?: string;
