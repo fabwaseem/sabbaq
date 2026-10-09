@@ -745,7 +745,7 @@ describe("opt-out sends", () => {
     const leadOut = (conversation: { messages?: Array<Record<string, unknown>> }) =>
       (conversation.messages ?? []).filter((message) => message.audience === "lead" && message.direction === "out");
     expect(leadOut(confirmed).map((message) => message.status)).toEqual(["not_sent"]);
-    expect(leadOut(confirmed).map((message) => message.meta)).toEqual([{ reason: "opted_out" }]);
+    expect(leadOut(confirmed).map((message) => message.meta)).toEqual([{ reason: "opted_out", source: "ai" }]);
     expect(leadOut(declined).map((message) => message.status)).toEqual(["not_sent"]);
     const replied = await desk.getConversation(String(reply.id), String(other.id));
     expect(leadOut(replied).every((message) => message.status === "not_sent" && (message.meta as { reason?: string }).reason === "opted_out")).toBe(true);
@@ -759,7 +759,7 @@ describe("opt-out sends", () => {
       data: { workspaceId: other.id, leadPhone: "+971551110085", channel: "whatsapp", status: "qualified", state: stopped },
     });
     const templated = await desk.agentAction(String(closed.id), "confirm", String(other.id));
-    expect(leadOut(templated).map((message) => message.meta)).toEqual([{ reason: "opted_out" }]);
+    expect(leadOut(templated).map((message) => message.meta)).toEqual([{ reason: "opted_out", source: "ai" }]);
     expect(sent).toEqual([]);
   });
 
@@ -779,7 +779,7 @@ describe("opt-out sends", () => {
     expect(started?.state.optedOut).toBe(false);
     const resumed = (started?.messages ?? []).filter((message) => message.direction === "out").at(-1);
     expect(resumed?.body).toBe("You are opted back in. We can message you again.");
-    expect(resumed?.meta).toEqual({ reason: "no_whatsapp_connection" });
+    expect(resumed?.meta).toEqual({ reason: "no_whatsapp_connection", source: "ai" });
   });
 
   it("sends STOP and START confirmations directly while shadow mode drafts everything else", async () => {

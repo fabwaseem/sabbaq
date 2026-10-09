@@ -36,7 +36,15 @@ export interface ChatMessage {
   interactive?: Interactive | null;
   kind: string;
   status: string;
-  meta?: { voice?: boolean; transcript?: string; echo?: boolean; history?: boolean; reason?: string } | null;
+  meta?: {
+    voice?: boolean;
+    transcript?: string;
+    echo?: boolean;
+    history?: boolean;
+    reason?: string;
+    source?: "ai" | "fallback" | "template" | "human" | "approval";
+    draft?: string;
+  } | null;
   createdAt: string;
 }
 

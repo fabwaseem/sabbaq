@@ -290,6 +290,8 @@ export function Simulator() {
                 tick={tickFor(message, later)}
                 draft={message.status === "draft"}
                 notSent={t.notSent}
+                sendFailed={t.sendFailed}
+                originalDraft={t.originalDraft}
                 earlier={t.earlier}
                 outside={t.outsideWindow}
                 voiceLabel={t.voiceNote}
@@ -369,6 +371,8 @@ export function Simulator() {
                   label={message.direction === "in" ? agentLabel(selectedAgent?.name ?? "Agent", arabic) : undefined}
                   tick={message.direction === "in" ? "read" : "none"}
                   notSent={t.notSent}
+                  sendFailed={t.sendFailed}
+                  originalDraft={t.originalDraft}
                   earlier={t.earlier}
                   outside={t.outsideWindow}
                   voiceLabel={t.voiceNote}
@@ -407,7 +411,7 @@ export function Simulator() {
             )
           ) : (
             managerMessages.map((message) => (
-              <ChatBubble key={message.id} message={message} role="in" notSent={t.notSent} earlier={t.earlier} outside={t.outsideWindow} voiceLabel={t.voiceNote} />
+              <ChatBubble key={message.id} message={message} role="in" notSent={t.notSent} sendFailed={t.sendFailed} originalDraft={t.originalDraft} earlier={t.earlier} outside={t.outsideWindow} voiceLabel={t.voiceNote} />
             ))
           )}
         </Phone>

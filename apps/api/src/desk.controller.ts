@@ -122,8 +122,9 @@ export class DeskController {
       res.status(429).json({ message: "Too many requests. Try again shortly." });
       return;
     }
-    const raw = req.rawBody ?? Buffer.from(JSON.stringify(req.body ?? {}));
-    if (!this.whatsapp.signatureOk(raw, signature)) {
+    // Meta signs the raw request bytes. A re-serialized body is not that payload.
+    const raw = req.rawBody;
+    if (!raw || !this.whatsapp.signatureOk(raw, signature)) {
       res.status(401).send("Invalid signature");
       return;
     }

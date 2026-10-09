@@ -420,7 +420,8 @@ describe("whatsapp delivery when nothing is sent", () => {
     });
     const reply = result?.messages.find((message) => message.direction === "out" && message.audience === "lead");
     expect(reply?.status).toBe("not_sent");
-    expect((reply?.meta as { reason?: string } | null)?.reason).toBe("no_whatsapp_connection");
+    expect(reply?.meta).toEqual({ reason: "no_whatsapp_connection", source: "ai" });
+    expect(result?.messages.some((message) => message.audience === "manager")).toBe(false);
     expect(result?.firstReplyAt).toBeNull();
     expect(db.costCount()).toBe(0);
     expect(sends).toEqual([]);
@@ -459,11 +460,18 @@ describe("whatsapp delivery when nothing is sent", () => {
       channel: "whatsapp",
     });
     const reply = result?.messages.find((message) => message.direction === "out" && message.audience === "lead");
-    expect(reply?.status).toBe("failed");
-    const reason = (reply?.meta as { reason?: string } | null)?.reason ?? "";
+    expect(reply?.status).toBe("not_sent");
+    expect(reply?.status).not.toBe("sent");
+    const meta = reply?.meta as { reason?: string; source?: string } | null;
+    expect(meta?.source).toBe("ai");
+    const reason = meta?.reason ?? "";
     expect(reason).toContain("[redacted]");
     expect(reason).not.toContain("EAAsupersecrettoken");
     expect(result?.firstReplyAt).toBeNull();
+    const alert = result?.messages.find((message) => message.audience === "manager");
+    expect(alert?.status).toBe("sent");
+    expect(alert?.meta).toMatchObject({ reason: "send_failed", source: "ai" });
+    expect(alert?.body).toContain("not sent");
     expect(db.costCount()).toBe(0);
     expect(notes.join("\n")).not.toContain("EAAsupersecrettoken");
     expect(notes.join("\n")).not.toContain("+971");
@@ -524,6 +532,36 @@ describe("cost logging", () => {
       }),
     ).resolves.toBeNull();
     expect(notes.some((line) => line.includes("skipping a cost write"))).toBe(true);
+  });
+
+  it("still returns the reply when a cost write hits a foreign key and the conversation remains", async () => {
+    delete process.env.GEMINI_API_KEY;
+    const db = memoryDb();
+    db.costEvent.create = async () => {
+      const error = new Error("Foreign key constraint failed on the field: CostEvent_conversationId_fkey") as Error & {
+        code: string;
+      };
+      error.code = "P2003";
+      throw error;
+    };
+    const notes: string[] = [];
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {} as WhatsAppService,
+      new GeminiService(),
+      {} as OnboardingService,
+    );
+    const log = (desk as unknown as { log: { warn: (message: unknown) => void } }).log;
+    log.warn = (message) => notes.push(String(message));
+    const result = await desk.ingest({
+      phone: "+971551110005",
+      text: "Hi",
+      channel: "simulator",
+    });
+    expect(result?.messages.some((message) => message.direction === "out" && message.audience === "lead")).toBe(true);
+    expect(notes.some((line) => line.includes("skipping a cost write"))).toBe(true);
+    expect(notes.join("\n")).not.toContain("Foreign key");
+    expect(notes.join("\n")).not.toContain("+971");
   });
 });
 
