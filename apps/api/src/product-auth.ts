@@ -54,10 +54,10 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   }
   if (verb === "GET" && path === "/session") return "session";
   if (verb === "POST" && (path === "/auth/revoke" || path === "/auth/impersonate/exit")) return "session";
-  if ((verb === "GET" || verb === "POST") && path === "/admin/workspaces") return "workspaces";
-  if (verb === "GET" && path === "/admin/superadmin/webhook-events") return "workspaces";
-  if (verb === "POST" && /^\/admin\/superadmin\/webhook-events\/[^/]+\/retry$/.test(path)) return "workspaces";
-  if (verb === "POST" && (path === "/admin/users" || path === "/admin/invites" || path === "/admin/sla-check")) return "workspaces";
+  // Workspace admin moved to the admin app (/admin/console, admin key only). No session reaches these.
+  if (path === "/admin/workspaces" || path === "/admin/users" || path === "/admin/invites") return "deny";
+  if (path === "/admin/superadmin" || path.startsWith("/admin/superadmin/")) return "deny";
+  if (verb === "POST" && path === "/admin/sla-check") return "workspaces";
   if (verb === "GET" && path === "/costs") return "billing";
   if (path === "/whatsapp/signup" || path === "/whatsapp/disconnect" || path === "/whatsapp/system-token") return "whatsapp";
   if (path === "/whatsapp/templates/sync" || path === "/whatsapp/templates/submit") return "whatsapp";

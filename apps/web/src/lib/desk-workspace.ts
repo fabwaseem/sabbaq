@@ -21,17 +21,17 @@ export function isDocumentNavigation(headers: { get(name: string): string | null
 export type DeskProxyDecision =
   | { kind: "forward" }
   | { kind: "json"; status: 401; body: string }
-  | { kind: "redirect"; location: "/admin"; status: 303 };
+  | { kind: "redirect"; location: "/"; status: 303 };
 
 export function decideDeskProxy(input: { status: number; body: string; document: boolean }): DeskProxyDecision {
   if (input.status !== 401 || !isWorkspaceRequiredBody(input.body)) return { kind: "forward" };
-  if (input.document) return { kind: "redirect", location: "/admin", status: 303 };
+  if (input.document) return { kind: "redirect", location: "/", status: 303 };
   return { kind: "json", status: 401, body: JSON.stringify({ error: WORKSPACE_REQUIRED }) };
 }
 
 export function deskFailureAction(body: string, pathname: string): { redirect: boolean; message: string | null } {
   if (!isWorkspaceRequiredBody(body)) return { redirect: false, message: null };
-  return { redirect: !pathname.startsWith("/admin"), message: WORKSPACE_REQUIRED };
+  return { redirect: pathname !== "/", message: WORKSPACE_REQUIRED };
 }
 
 export function missingProductWorkspace(
@@ -46,6 +46,6 @@ export function holdDeskPage(input: {
   session: { superadmin?: boolean; workspaceId?: string | null } | null | undefined;
   sessionPending: boolean;
 }): boolean {
-  if (!input.product || input.pathname.startsWith("/admin")) return false;
+  if (!input.product) return false;
   return input.sessionPending || missingProductWorkspace(input.session);
 }

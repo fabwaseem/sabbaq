@@ -173,17 +173,28 @@ describe("header spoofing", () => {
         "Workspace required",
       );
     }
+    const req = request("GET", "/v1/session", { "x-desk-session": tokenFor(root, { workspaceId: "" }) });
+    await authorizeProductRequest(req, { secret, loadUser: users([root]), now: 1 });
+    expect(req.headers["x-superadmin"]).toBe("1");
+    expect(req.headers["x-workspace-id"]).toBe("");
+  });
+
+  it("refuses the old workspace admin routes to every session, superadmin included", async () => {
+    process.env.PRODUCT_MODE = "1";
     for (const [method, path] of [
-      ["GET", "/v1/session"],
       ["GET", "/v1/admin/workspaces"],
       ["POST", "/v1/admin/workspaces"],
+      ["POST", "/v1/admin/users"],
+      ["POST", "/v1/admin/invites"],
       ["GET", "/v1/admin/superadmin/webhook-events"],
       ["POST", "/v1/admin/superadmin/webhook-events/evt_1/retry"],
     ] as const) {
-      const req = request(method, path, { "x-desk-session": tokenFor(root, { workspaceId: "" }) });
-      await authorizeProductRequest(req, { secret, loadUser: users([root]), now: 1 });
-      expect(req.headers["x-superadmin"]).toBe("1");
-      expect(req.headers["x-workspace-id"]).toBe("");
+      for (const token of [tokenFor(root, { workspaceId: "" }), tokenFor(root), tokenFor(owner)]) {
+        const req = request(method, path, { "x-superadmin": "1", "x-desk-session": token });
+        await expect(authorizeProductRequest(req, { secret, loadUser: users([root, owner]), now: 1 })).rejects.toBeInstanceOf(
+          ForbiddenException,
+        );
+      }
     }
   });
 
@@ -258,17 +269,20 @@ describe("role enforcement per endpoint", () => {
     ["POST", "/v1/users/user-2/reset", "manager", false],
     ["POST", "/v1/users/user-2/reset", "owner", true],
     ["GET", "/v1/admin/workspaces", "owner", false],
-    ["GET", "/v1/admin/workspaces", "superadmin", true],
+    ["GET", "/v1/admin/workspaces", "superadmin", false],
     ["GET", "/v1/admin/superadmin/webhook-events", "owner", false],
-    ["GET", "/v1/admin/superadmin/webhook-events", "superadmin", true],
+    ["GET", "/v1/admin/superadmin/webhook-events", "superadmin", false],
     ["POST", "/v1/admin/superadmin/webhook-events/evt_1/retry", "manager", false],
-    ["POST", "/v1/admin/superadmin/webhook-events/evt_1/retry", "superadmin", true],
+    ["POST", "/v1/admin/superadmin/webhook-events/evt_1/retry", "superadmin", false],
     ["POST", "/v1/admin/workspaces", "owner", false],
-    ["POST", "/v1/admin/workspaces", "superadmin", true],
+    ["POST", "/v1/admin/workspaces", "superadmin", false],
     ["POST", "/v1/admin/users", "owner", false],
+    ["POST", "/v1/admin/users", "superadmin", false],
     ["POST", "/v1/admin/invites", "manager", false],
-    ["POST", "/v1/admin/invites", "superadmin", true],
+    ["POST", "/v1/admin/invites", "superadmin", false],
+    ["GET", "/v1/admin/console/workspaces", "manager", true],
     ["POST", "/v1/admin/sla-check", "owner", false],
+    ["POST", "/v1/admin/sla-check", "superadmin", true],
     ["GET", "/v1/session", "manager", true],
     ["POST", "/v1/auth/revoke", "manager", true],
     ["GET", "/v1/health", "manager", true],
@@ -281,6 +295,10 @@ describe("role enforcement per endpoint", () => {
     const kind = permissionFor(method, path);
     if (kind === "public" || kind === "auth") {
       expect(allowed).toBe(true);
+      return;
+    }
+    if (kind === "deny") {
+      expect(allowed).toBe(false);
       return;
     }
     const actor = who === "manager" ? manager : who === "owner" ? owner : root;

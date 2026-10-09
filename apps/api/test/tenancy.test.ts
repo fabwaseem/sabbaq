@@ -1242,9 +1242,10 @@ describe("product route isolation", () => {
     expect(await desk.workspaceForWebhook("pn-a", undefined, "w-b")).toBeNull();
     expect(await desk.workspaceForWebhook("pn-unknown")).toBeNull();
 
-    const listed = await controller.workspaces("1");
+    const listed = await desk.listWorkspaces();
     expect(listed.map((row) => row.id).sort()).toEqual([String(alpha.id), String(beta.id)].sort());
-    expect(() => controller.workspaces("0")).toThrow(ForbiddenException);
+    expect(() => controller.workspaces("1")).toThrow(NotFoundException);
+    expect(() => controller.workspaces("0")).toThrow(NotFoundException);
     expect(() => controller.session(undefined)).toThrow(UnauthorizedException);
     expect(controller.session(undefined, "1")).toMatchObject({ workspaceId: "", superadmin: true });
     expect((await controller.conversation(hidden, String(beta.id))).id).toBe(hidden);

@@ -5,7 +5,6 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Calendar,
-  Building2,
   Flag,
   Inbox as InboxIcon,
   LineChart,
@@ -31,6 +30,8 @@ import { useProductMode } from "./product-mode";
 import { usePrefs } from "./preferences";
 import { Lockup } from "./logo";
 import { btnGhost, btnPrimary } from "./ui";
+
+const ADMIN_APP_URL = "https://admin.getsabbaq.com";
 
 interface QueryValue {
   q: string;
@@ -78,12 +79,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.title = name ? `${name} · ${section} — Sabbaq` : "Sabbaq";
   }, [name, section]);
-
-  useEffect(() => {
-    if (product && noWorkspace && !path.startsWith("/admin")) {
-      router.replace("/admin");
-    }
-  }, [product, noWorkspace, path, router]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -156,7 +151,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   {name}
                 </b>
               ) : noWorkspace ? (
-                <b className="block truncate text-[13px] font-semibold leading-4">Workspaces</b>
+                <b className="block truncate text-[13px] font-semibold leading-4">Sabbaq</b>
               ) : (
                 <span className="block h-3.5 w-28 animate-pulse rounded bg-surface-sunken" />
               )}
@@ -169,24 +164,25 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </small>
             </div>
           </div>
-          <nav className="flex flex-col gap-0.5">
-            {links.map((link) => (
-              <NavLink key={link.id} {...link} on={active(link.id)} />
-            ))}
-          </nav>
-          <div className="sb-label mb-1.5 ms-2.5 mt-[18px]">{t.workspace}</div>
-          <nav className="flex flex-col gap-0.5">
-            <NavLink href="/settings" id="settings" label={t.settings} icon={Settings} count={0} live={false} on={path.startsWith("/settings")} />
-            {product ? null : (
-              <NavLink href="/pilot" id="pilot" label={t.pilot} icon={Flag} count={0} live={false} on={path.startsWith("/pilot")} />
-            )}
-            {showUsers ? (
-              <NavLink href="/users" id="users" label="People" icon={Users} count={0} live={false} on={path.startsWith("/users")} />
-            ) : null}
-            {session?.superadmin ? (
-              <NavLink href="/admin" id="admin" label="Workspaces" icon={Building2} count={0} live={false} on={path.startsWith("/admin")} />
-            ) : null}
-          </nav>
+          {noWorkspace ? null : (
+            <>
+              <nav className="flex flex-col gap-0.5">
+                {links.map((link) => (
+                  <NavLink key={link.id} {...link} on={active(link.id)} />
+                ))}
+              </nav>
+              <div className="sb-label mb-1.5 ms-2.5 mt-[18px]">{t.workspace}</div>
+              <nav className="flex flex-col gap-0.5">
+                <NavLink href="/settings" id="settings" label={t.settings} icon={Settings} count={0} live={false} on={path.startsWith("/settings")} />
+                {product ? null : (
+                  <NavLink href="/pilot" id="pilot" label={t.pilot} icon={Flag} count={0} live={false} on={path.startsWith("/pilot")} />
+                )}
+                {showUsers ? (
+                  <NavLink href="/users" id="users" label="People" icon={Users} count={0} live={false} on={path.startsWith("/users")} />
+                ) : null}
+              </nav>
+            </>
+          )}
           <div className="mt-auto flex items-center gap-2.5 border-t border-border px-2.5 pt-3">
             <div className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface-sunken text-[12px] font-semibold">
               {workspaceInitials(manager)}
@@ -208,7 +204,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-3 border-b border-border bg-surface px-4 py-3 lg:hidden">
             <Lockup />
             <nav className="flex gap-1 overflow-auto">
-              {links.map((link) => (
+              {(noWorkspace ? [] : links).map((link) => (
                 <Link key={link.id} href={link.href} className={cn("shrink-0 rounded-md px-2 py-1 text-sm", active(link.id) ? "bg-surface-sunken font-medium" : "text-text-muted")}>
                   {link.label}
                 </Link>
@@ -282,7 +278,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </Link>
             ) : null}
           </header>
-          <div className="min-h-0 flex-1 overflow-hidden">{holdPage ? null : children}</div>
+          <div className="min-h-0 flex-1 overflow-hidden">
+            {holdPage ? (
+              noWorkspace ? (
+                <p className="px-5 py-8 text-sm text-text-muted">
+                  {t.noWorkspaceBefore}
+                  <a href={ADMIN_APP_URL} className="font-medium text-text underline underline-offset-2">
+                    {ADMIN_APP_URL.replace(/^https?:\/\//, "")}
+                  </a>
+                  {t.noWorkspaceAfter}
+                </p>
+              ) : null
+            ) : (
+              children
+            )}
+          </div>
         </div>
       </div>
     </QueryContext.Provider>
@@ -345,7 +355,6 @@ function sectionLabel(path: string, tab: string | null, t: ReturnType<typeof cop
   if (path.startsWith("/costs")) return t.costsTitle;
   if (path.startsWith("/settings")) return t.sectionSettings;
   if (path.startsWith("/pilot")) return t.sectionPilot;
-  if (path.startsWith("/admin")) return "Workspaces";
   if (path.startsWith("/users")) return "People";
   if (tab === "booked") return t.viewings;
   return t.sectionLeads;

@@ -632,8 +632,10 @@ export class DeskController {
     });
   }
 
+  // Demo mode only. Product workspace admin lives in AdminConsoleController behind ADMIN_API_KEY.
   @Get("admin/workspaces")
   workspaces(@Headers("x-superadmin") superadmin?: string) {
+    this.assertDemo();
     this.assertSuperadmin(superadmin);
     return this.desk.listWorkspaces();
   }
@@ -643,6 +645,7 @@ export class DeskController {
     @Headers("x-superadmin") superadmin: string | undefined,
     @Body() body: { email?: string; password?: string; workspaceId?: string },
   ) {
+    this.assertDemo();
     this.assertSuperadmin(superadmin);
     return this.desk.createOwner({
       email: body.email ?? "",
@@ -652,31 +655,13 @@ export class DeskController {
   }
 
   @Post("admin/workspaces")
-  async createWorkspace(
+  createWorkspace(
     @Headers("x-superadmin") superadmin: string | undefined,
-    @Body() body: { name: string; slug: string; brandName: string; ownerEmail?: string },
+    @Body() body: { name: string; slug: string; brandName: string },
   ) {
+    this.assertDemo();
     this.assertSuperadmin(superadmin);
-    const ownerEmail = body.ownerEmail?.trim().toLowerCase() ?? "";
-    if (productMode() && ownerEmail && !ownerEmail.includes("@")) throw new BadRequestException("Enter an email address");
-    const workspace = await this.desk.createWorkspace(body);
-    if (!productMode() || !ownerEmail) return workspace;
-    const invite = await this.authService().invite({ email: ownerEmail, role: "owner", workspaceId: workspace.id });
-    return { ...workspace, invite };
-  }
-
-  @Post("admin/invites")
-  inviteOwner(
-    @Headers("x-superadmin") superadmin: string | undefined,
-    @Body() body: { email?: string; workspaceId?: string },
-  ) {
-    this.assertSuperadmin(superadmin);
-    this.assertProduct();
-    return this.authService().invite({
-      email: body.email ?? "",
-      role: "owner",
-      workspaceId: body.workspaceId?.trim() ?? "",
-    });
+    return this.desk.createWorkspace(body);
   }
 
   @Post("admin/reset")
@@ -691,6 +676,7 @@ export class DeskController {
 
   @Get("admin/superadmin/webhook-events")
   deadLetters(@Headers("x-superadmin") superadmin?: string) {
+    this.assertDemo();
     this.assertSuperadmin(superadmin);
     if (!this.inbox) throw new NotFoundException();
     return this.inbox.list();
@@ -698,6 +684,7 @@ export class DeskController {
 
   @Post("admin/superadmin/webhook-events/:id/retry")
   async retryDeadLetter(@Headers("x-superadmin") superadmin: string | undefined, @Param("id") id: string) {
+    this.assertDemo();
     this.assertSuperadmin(superadmin);
     if (!this.inbox || !this.jobs) throw new NotFoundException();
     const eventId = await this.inbox.retry(id);
@@ -718,6 +705,10 @@ export class DeskController {
 
   private assertProduct() {
     if (!productMode()) throw new NotFoundException();
+  }
+
+  private assertDemo() {
+    if (productMode()) throw new NotFoundException();
   }
 
   private authService(): AuthService {

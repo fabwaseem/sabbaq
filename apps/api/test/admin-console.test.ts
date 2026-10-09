@@ -97,7 +97,7 @@ describe("admin console routing", () => {
     expect(isAdminKeyPath("/v1/admin/demo-desk")).toBe(true);
     expect(permissionFor("GET", "/v1/admin/console/workspaces")).toBe("public");
     expect(permissionFor("POST", "/v1/admin/console/invites")).toBe("public");
-    expect(permissionFor("GET", "/v1/admin/workspaces")).toBe("workspaces");
+    expect(permissionFor("GET", "/v1/admin/workspaces")).toBe("deny");
   });
 
   it("lets the console past the desk-key guard so the controller's admin key check applies", () => {
