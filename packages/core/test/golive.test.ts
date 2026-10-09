@@ -13,6 +13,7 @@ const ready: GoLiveFacts = {
   approverPhone: true,
   whatsappReady: true,
   billingActive: true,
+  billingStarted: true,
   listings: 3,
   missingPermits: 0,
   faqs: 1,
@@ -31,7 +32,13 @@ describe("go-live checklist", () => {
     const report = goLiveReport({ ...ready, billingActive: false });
     expect(report.shadow.ready).toBe(true);
     expect(failingChecks(report, "live")).toEqual(["billing"]);
-    expect(report.shadow.rows.some((row) => row.check === "billing")).toBe(false);
+    expect(report.shadow.rows.find((row) => row.check === "billing")).toEqual({ check: "billing", step: "billing", ok: true });
+  });
+
+  it("needs the trial started before shadow", () => {
+    const report = goLiveReport({ ...ready, billingActive: false, billingStarted: false });
+    expect(failingChecks(report, "shadow")).toEqual(["billing"]);
+    expect(failingChecks(report, "live")).toEqual(["billing"]);
   });
 
   it("lets a deferred licence start shadow but not live", () => {

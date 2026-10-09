@@ -309,6 +309,18 @@ export class DeskController {
     return this.desk.goLiveState(workspaceId);
   }
 
+  @Get("billing")
+  billing(@Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.billingState(workspaceId);
+  }
+
+  @Post("billing/trial")
+  startTrial(@Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.startTrial(workspaceId);
+  }
+
   @Put("onboarding")
   setOnboardingStep(@Body() body: { currentStep?: unknown } | undefined, @Headers("x-workspace-id") workspaceId?: string) {
     this.assertProduct();

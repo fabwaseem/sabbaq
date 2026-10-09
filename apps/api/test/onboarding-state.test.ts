@@ -36,6 +36,10 @@ interface WorkspaceRow {
   logoKey: string | null;
   onboardingCompletedAt: Date | null;
   shadowMode: boolean;
+  shadowForced?: boolean;
+  plan?: string | null;
+  billingStatus?: string | null;
+  trialEndsAt?: Date | null;
 }
 
 interface ListingRow {
@@ -145,7 +149,7 @@ function memory() {
   return { prisma: prisma as unknown as PrismaService, states, workspaces, agents, listings, owners, connections, events, analytics, workspace };
 }
 
-/** A workspace with every go-live row passing except billing, on the golive step. */
+/** A workspace on the shadow trial with every other go-live row passing, on the golive step. */
 function readyWorkspace(db: ReturnType<typeof memory>, id = "ws-ready") {
   const now = new Date("2026-10-01T00:00:00Z");
   db.workspace(id, {
@@ -156,6 +160,9 @@ function readyWorkspace(db: ReturnType<typeof memory>, id = "ws-ready") {
     licenceNumber: "12345",
     termsAcceptedAt: now,
     dpaAcceptedAt: now,
+    plan: "trial",
+    billingStatus: "trialing",
+    trialEndsAt: new Date("2026-10-15T00:00:00Z"),
   });
   db.owners.push({ workspaceId: id, emailVerifiedAt: now });
   db.agents.push({ workspaceId: id, active: true, isFallback: true });
@@ -163,7 +170,7 @@ function readyWorkspace(db: ReturnType<typeof memory>, id = "ws-ready") {
   db.states.set(id, {
     workspaceId: id,
     currentStep: "golive",
-    completed: ["profile", "team", "knowledge", "whatsapp"],
+    completed: ["profile", "team", "knowledge", "whatsapp", "billing"],
     skipped: ["listings"],
     review: false,
   });
@@ -219,7 +226,8 @@ describe("onboarding state", () => {
     db.connections.set("pilot", { tokenExpiresAt: null, tokenIsValid: true, tokenInvalid: false, tokenCheckedAt: new Date() });
     const view = await new OnboardingStates(db.prisma).view("pilot");
     expect(view.review).toBe(true);
-    expect(view.completed).toEqual(["profile", "team", "knowledge", "whatsapp"]);
+    // Outside product mode there is no trial to start, so billing counts as done.
+    expect(view.completed).toEqual(["profile", "team", "knowledge", "whatsapp", "billing"]);
     expect(view.currentStep).toBe("listings");
     expect(view.nextStep).toBe("listings");
     expect(db.states.get("pilot")?.review).toBe(true);
@@ -237,6 +245,8 @@ describe("onboarding state", () => {
       approverPhone: false,
       listings: 0,
       whatsappReady: false,
+      billingStatus: null,
+      billingStarted: false,
     };
     expect(stepsWithData(facts)).toEqual([]);
     expect(stepsWithData({ ...facts, live: true, listings: 2 })).toEqual(["listings", "golive"]);
@@ -291,13 +301,17 @@ describe("onboarding state", () => {
       approverPhone: true,
       listings: 0,
       whatsappReady: false,
+      billingStatus: null,
+      billingStarted: false,
     };
     expect(stepFailure("team", base)).toBeNull();
     expect(stepFailure("team", { ...base, activeAgents: 0, fallbackAgents: 0 })?.code).toBe("agent_required");
     expect(stepFailure("team", { ...base, fallbackAgents: 0 })?.code).toBe("fallback_required");
     expect(stepFailure("team", { ...base, managerPhone: false })?.field).toBe("managerPhone");
     expect(stepFailure("team", { ...base, approverPhone: false })?.field).toBe("approverPhone");
-    expect(stepFailure("billing", base)?.code).toBe("step_unavailable");
+    expect(stepFailure("billing", base)?.code).toBe("trial_required");
+    expect(stepFailure("billing", { ...base, billingStatus: "trialing", billingStarted: true })).toBeNull();
+    expect(stepFailure("golive", base)?.code).toBe("step_unavailable");
   });
 
   it("only listings and knowledge can be skipped; knowledge needs listings or a hand-off confirmation", async () => {
@@ -429,10 +443,34 @@ describe("go-live gates", () => {
     readyWorkspace(db);
     const report = await new OnboardingStates(db.prisma).goLive("ws-ready");
     expect(report.shadow.ready).toBe(true);
+    expect(report.shadow.rows.find((row) => row.check === "billing")?.ok).toBe(true);
     expect(report.live.ready).toBe(false);
     expect(failingChecks(report, "live")).toEqual(["billing"]);
     expect(report.shadowMode).toBe(true);
     expect(report.completedAt).toBeNull();
+    expect(report.billing).toMatchObject({ plan: "trial", status: "trialing", trialEndsAt: "2026-10-15T00:00:00.000Z" });
+  });
+
+  it("shadow does not start before the trial", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const db = memory();
+    readyWorkspace(db);
+    Object.assign(db.workspaces.get("ws-ready")!, { plan: null, billingStatus: null, trialEndsAt: null });
+    const error = await failure(() => new OnboardingStates(db.prisma).complete("ws-ready", "golive"));
+    expect(body(error)).toMatchObject({ code: "golive_blocked", missing: ["billing"] });
+    expect(body(await failure(() => new OnboardingStates(db.prisma).complete("ws-ready", "billing")))).toMatchObject({ code: "trial_required" });
+  });
+
+  it("an active subscription passes live billing, and forced shadow shows as on", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const db = memory();
+    readyWorkspace(db);
+    Object.assign(db.workspaces.get("ws-ready")!, { plan: "starter", billingStatus: "active", shadowMode: false, shadowForced: true });
+    const report = await new OnboardingStates(db.prisma).goLive("ws-ready");
+    expect(report.live.ready).toBe(true);
+    expect(report.shadowMode).toBe(true);
+    expect(report.shadowForced).toBe(true);
+    expect(report.billing.trialDaysLeft).toBeNull();
   });
 
   it("a deferred licence is fine for shadow but blocks live", async () => {

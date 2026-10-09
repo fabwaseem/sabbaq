@@ -168,5 +168,18 @@ export interface ListingFeed {
 export type GoLiveState = import("@sabbaq/core").GoLiveReport & {
   completedAt: string | null;
   shadowMode: boolean;
+  shadowForced?: boolean;
   liveSince: string | null;
+  billing?: { plan: string | null; status: string | null; trialEndsAt: string | null; trialDaysLeft: number | null };
 };
+
+export interface BillingState {
+  plan: string | null;
+  status: "trialing" | "active" | "past_due" | "paused" | "canceled" | null;
+  paidUntil: string | null;
+  trialEndsAt: string | null;
+  trialDaysLeft: number | null;
+  shadowForced: boolean;
+  limits: { agents: number | null; numbers: number; conversations: number | null };
+  checkoutEnabled: boolean;
+}

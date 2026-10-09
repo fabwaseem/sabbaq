@@ -5,6 +5,7 @@ import {
   DEMO_SLOT_RULES,
   SEED_MANAGER,
   areaLabels,
+  effectiveShadow,
   isTone,
   normalizeReportRecipients,
   parseClosedDates,
@@ -30,7 +31,15 @@ export interface ResolvedWorkspace {
   name: string;
   brokerageName: string;
   slaMinutes: number;
+  /** Effective shadow: the owner's choice or forced by billing. Every send decision reads this. */
   shadowMode: boolean;
+  /** The owner's own shadow choice, kept so lifting a billing force does not change it. */
+  shadowChoice: boolean;
+  shadowForced: boolean;
+  plan: string | null;
+  billingStatus: string | null;
+  paidUntil: Date | null;
+  trialEndsAt: Date | null;
   managerName: string;
   managerPhone: string;
   approverName: string | null;
@@ -87,6 +96,11 @@ type WorkspaceRow = {
   slotRules: unknown;
   slaMinutes: number;
   shadowMode: boolean;
+  shadowForced?: boolean | null;
+  plan?: string | null;
+  billingStatus?: string | null;
+  paidUntil?: Date | null;
+  trialEndsAt?: Date | null;
   managerName: string;
   managerPhone: string;
   approverName?: string | null;
@@ -153,6 +167,12 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     brokerageName: row.brokerageName,
     slaMinutes: row.slaMinutes,
     shadowMode: row.shadowMode,
+    shadowChoice: row.shadowMode,
+    shadowForced: false,
+    plan: null,
+    billingStatus: null,
+    paidUntil: null,
+    trialEndsAt: null,
     managerName: row.managerName,
     managerPhone: row.managerPhone,
     approverName: null,
@@ -216,7 +236,13 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     name: row.name,
     brokerageName: row.brandName,
     slaMinutes: row.slaMinutes,
-    shadowMode: row.shadowMode,
+    shadowMode: effectiveShadow(row),
+    shadowChoice: row.shadowMode,
+    shadowForced: row.shadowForced === true,
+    plan: row.plan ?? null,
+    billingStatus: row.billingStatus ?? null,
+    paidUntil: row.paidUntil ?? null,
+    trialEndsAt: row.trialEndsAt ?? null,
     managerName: row.managerName,
     managerPhone: row.managerPhone,
     approverName: row.approverName ?? null,

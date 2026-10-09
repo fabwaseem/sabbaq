@@ -45,6 +45,8 @@ export const ONBOARDING_ERROR_CODES = [
   "step_unavailable",
   "golive_blocked",
   "billing_required",
+  "trial_required",
+  "trial_used",
   "file_required",
   "unsupported_file",
   "too_many_pages",

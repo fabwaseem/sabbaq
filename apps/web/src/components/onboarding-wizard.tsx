@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { OnboardingProgress } from "./onboarding-progress";
 import { ProfileStep, type FieldError, type StepFormHandle } from "./onboarding-profile";
 import { deskJson } from "./onboarding-request";
+import { BillingStep } from "./onboarding-billing";
 import { GoLiveStep } from "./onboarding-golive";
 import { KnowledgeStep } from "./onboarding-knowledge";
 import { ListingsStep } from "./onboarding-listings";
@@ -160,6 +161,16 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
           <KnowledgeStep ref={form} t={t} external={error?.field ? error : null} />
         ) : step === "whatsapp" ? (
           <WhatsAppStep t={t} allowed={session.data ? canPerform(session.data, "whatsapp") : false} onConnected={() => setError(null)} />
+        ) : step === "billing" ? (
+          <BillingStep
+            t={t}
+            allowed={session.data ? canPerform(session.data, "billing") : false}
+            onStarted={(next) => {
+              setLocal(next);
+              setError(null);
+              router.push(`${stepHref(next.finished ? "golive" : next.currentStep)}?done=billing`);
+            }}
+          />
         ) : editHref ? (
           <section className="rounded-lg border border-border bg-surface p-5">
             <p className="text-sm text-text-muted">{o.editHint}</p>
@@ -212,7 +223,7 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
               {o.next}
               <ArrowRight className="h-4 w-4 rtl:rotate-180" strokeWidth={1.75} />
             </Link>
-          ) : status !== "done" && step !== "golive" ? (
+          ) : status !== "done" && step !== "golive" && step !== "billing" ? (
             <button type="button" className={btnPrimary} disabled={busy !== null} aria-busy={busy === "complete"} onClick={() => void act("complete")}>
               {busy === "complete" ? o.completing : o.complete}
             </button>

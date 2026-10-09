@@ -2,6 +2,8 @@ import { BadRequestException, HttpException, NotFoundException } from "@nestjs/c
 import {
   ONBOARDING_STEPS,
   SKIPPABLE_STEPS,
+  billingActive,
+  billingStarted,
   failingChecks,
   goLiveReport,
   isOnboardingStep,
@@ -10,6 +12,7 @@ import {
   permitValid,
   productMode,
   tokenHealth,
+  trialDaysLeft,
   type GoLiveFacts,
   type GoLiveReport,
   type OnboardingStep,
@@ -40,6 +43,9 @@ interface StepFacts {
   approverPhone: boolean;
   listings: number;
   whatsappReady: boolean;
+  billingStatus: string | null;
+  /** The shadow trial or a subscription has started. Always true outside product mode. */
+  billingStarted: boolean;
 }
 
 export interface StepFailure {
@@ -141,16 +147,35 @@ export class OnboardingStates {
   }
 
   /** Both checklists and the warnings, for the go-live page and the shadow toggle. */
-  async goLive(workspaceId: string): Promise<GoLiveReport & { completedAt: string | null; shadowMode: boolean; liveSince: string | null }> {
+  async goLive(workspaceId: string): Promise<
+    GoLiveReport & {
+      completedAt: string | null;
+      shadowMode: boolean;
+      shadowForced: boolean;
+      liveSince: string | null;
+      billing: { plan: string | null; status: string | null; trialEndsAt: string | null; trialDaysLeft: number | null };
+    }
+  > {
     const [facts, workspace] = await Promise.all([
       this.goLiveFacts(workspaceId),
-      this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { onboardingCompletedAt: true, shadowMode: true, liveSince: true } }),
+      this.prisma.workspace.findUnique({
+        where: { id: workspaceId },
+        select: { onboardingCompletedAt: true, shadowMode: true, shadowForced: true, liveSince: true, plan: true, billingStatus: true, trialEndsAt: true },
+      }),
     ]);
+    const iso = (value: Date | string | null | undefined) => (value ? new Date(value).toISOString() : null);
     return {
       ...goLiveReport(facts),
-      completedAt: workspace?.onboardingCompletedAt ? new Date(workspace.onboardingCompletedAt).toISOString() : null,
-      shadowMode: workspace?.shadowMode !== false,
-      liveSince: workspace?.liveSince ? new Date(workspace.liveSince).toISOString() : null,
+      completedAt: iso(workspace?.onboardingCompletedAt),
+      shadowMode: workspace?.shadowMode !== false || workspace?.shadowForced === true,
+      shadowForced: workspace?.shadowForced === true,
+      liveSince: iso(workspace?.liveSince),
+      billing: {
+        plan: workspace?.plan ?? null,
+        status: workspace?.billingStatus ?? null,
+        trialEndsAt: iso(workspace?.trialEndsAt),
+        trialDaysLeft: workspace?.billingStatus === "trialing" ? trialDaysLeft(workspace.trialEndsAt) : null,
+      },
     };
   }
 
@@ -201,8 +226,8 @@ export class OnboardingStates {
       managerPhone: facts.managerPhone,
       approverPhone: facts.approverPhone,
       whatsappReady: facts.whatsappReady,
-      // There is no subscription record until billing ships, so every product workspace is on the trial.
-      billingActive: !productMode(),
+      billingActive: !productMode() || billingActive(facts.billingStatus),
+      billingStarted: facts.billingStarted,
       listings: listings.length,
       missingPermits,
       faqs: facts.faqs,
@@ -268,6 +293,7 @@ export class OnboardingStates {
           approverPhone: true,
           licenceNumber: true,
           licenceDeferred: true,
+          billingStatus: true,
         },
       }),
       this.prisma.agent.count({ where: { workspaceId, active: true } }),
@@ -297,6 +323,8 @@ export class OnboardingStates {
       approverPhone: Boolean(workspace.approverPhone?.trim()),
       listings,
       whatsappReady: health === "ok" || health === "expiring",
+      billingStatus: workspace.billingStatus ?? null,
+      billingStarted: !productMode() || billingStarted(workspace.billingStatus),
     };
   }
 }
@@ -324,6 +352,7 @@ export function stepsWithData(facts: StepFacts): OnboardingStep[] {
     if (step === "listings") return facts.listings > 0;
     if (step === "knowledge") return facts.faqs > 0;
     if (step === "whatsapp") return facts.whatsappReady;
+    if (step === "billing") return facts.billingStarted;
     if (step === "golive") return facts.live;
     return false;
   });
@@ -357,6 +386,8 @@ export function stepFailure(step: OnboardingStep, facts: StepFacts): StepFailure
       return facts.faqs > 0 ? null : { code: "knowledge_required", field: "faqs", message: "Save at least one answer, or skip this step" };
     case "whatsapp":
       return facts.whatsappReady ? null : { code: "whatsapp_required", field: "whatsapp", message: "Connect a WhatsApp number" };
+    case "billing":
+      return facts.billingStarted ? null : { code: "trial_required", field: "billing", message: "Start the shadow trial, or choose a plan" };
     default:
       return { code: "step_unavailable", field: null, message: "This step is not available yet" };
   }

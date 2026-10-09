@@ -131,6 +131,7 @@ import { KnowledgeIngest } from "./knowledge-ingest";
 import { KnowledgeSearch, runKnowledgeTool } from "./knowledge-search";
 import { LlmService } from "./llm";
 import { appOrigin, deliverAuthMail, mailConfigured, tokenExpiryMail } from "./mailer";
+import { BillingService } from "./billing";
 import { OnboardingService, primaryConnection } from "./onboarding";
 import { normalizePhone, toWhatsappNumber } from "./phone";
 import { PrismaService } from "./prisma.service";
@@ -179,6 +180,7 @@ export class DeskService implements OnModuleInit {
   private readonly testSendAt = new Map<string, number>();
   private readonly locks = new Map<string, Promise<unknown>>();
   private readonly progress: OnboardingStates;
+  private readonly billing: BillingService;
   private feedsRunning = false;
 
   constructor(
@@ -190,6 +192,31 @@ export class DeskService implements OnModuleInit {
     @Optional() private readonly knowledgeSearch?: KnowledgeSearch,
   ) {
     this.progress = new OnboardingStates(prisma);
+    this.billing = new BillingService(prisma);
+  }
+
+  billingState(workspaceId?: string | null) {
+    return this.billing.summary(this.requiredWorkspace(workspaceId));
+  }
+
+  /** Starts the 14-day shadow trial and closes the wizard's billing step. */
+  async startTrial(workspaceId?: string | null) {
+    const id = this.requiredWorkspace(workspaceId);
+    const billing = await this.billing.startTrial(id);
+    const onboarding = await this.progress.complete(id, "billing");
+    return { ...billing, onboarding };
+  }
+
+  async runBillingJobs(): Promise<{ trialsExpired: number }> {
+    if (!productMode()) return { trialsExpired: 0 };
+    try {
+      const trialsExpired = await this.billing.expireTrials();
+      if (trialsExpired) this.log.log(`Ended ${trialsExpired} shadow trial(s)`);
+      return { trialsExpired };
+    } catch (error) {
+      this.log.warn(`Trial expiry pass failed: ${error instanceof Error ? error.message.slice(0, 200) : "error"}`);
+      return { trialsExpired: 0 };
+    }
   }
 
   private knowledgeOrThrow(): KnowledgeIngest {
@@ -604,7 +631,10 @@ export class DeskService implements OnModuleInit {
     if (typeof patch.slaMinutes === "number" && patch.slaMinutes >= 0.1 && patch.slaMinutes <= 24 * 60) {
       data.slaMinutes = patch.slaMinutes;
     }
-    if (typeof patch.shadowMode === "boolean") data.shadowMode = patch.shadowMode;
+    // A forced shadow is shown as on. Echoing it back must not overwrite the owner's own choice.
+    if (typeof patch.shadowMode === "boolean" && !(workspace.shadowForced && patch.shadowMode === workspace.shadowMode)) {
+      data.shadowMode = patch.shadowMode;
+    }
     if (typeof patch.managerName === "string") data.managerName = patch.managerName.trim();
     if (typeof patch.managerPhone === "string") data.managerPhone = normalizePhone(patch.managerPhone);
     for (const key of [
@@ -667,7 +697,8 @@ export class DeskService implements OnModuleInit {
           managerPhone: typeof data.managerPhone === "string" ? data.managerPhone : undefined,
           approverName: typeof patch.approverName === "string" ? patch.approverName.trim() : undefined,
           approverPhone: typeof patch.approverPhone === "string" ? normalizePhone(patch.approverPhone) : undefined,
-          llmMonthlyCapUsd: typeof patch.llmMonthlyCapUsd === "number" ? patch.llmMonthlyCapUsd : undefined,
+          // The plan sets the cost cap in product mode; an owner cannot raise it from Settings.
+          llmMonthlyCapUsd: !productMode() && typeof patch.llmMonthlyCapUsd === "number" ? patch.llmMonthlyCapUsd : undefined,
           ...profile,
           areas: areas as Prisma.InputJsonValue | undefined,
           beforeMedianMinutes: typeof data.beforeMedianMinutes === "number" ? data.beforeMedianMinutes : undefined,
@@ -735,7 +766,7 @@ export class DeskService implements OnModuleInit {
       throw new ConflictException({ code: "duplicate_phone", field: "phone", message: "Another agent already uses that number" });
     }
     const active = input.active !== false;
-    const cap = agentCap();
+    const cap = agentCap(workspace.plan);
     if (!options.capChecked && active && cap !== null && existing.filter((agent) => agent.active).length >= cap) {
       throw planLimit(cap);
     }
@@ -780,7 +811,7 @@ export class DeskService implements OnModuleInit {
     if (phone && roster.some((other) => other.id !== id && other.phone === phone)) {
       throw new ConflictException({ code: "duplicate_phone", field: "phone", message: "Another agent already uses that number" });
     }
-    const cap = agentCap();
+    const cap = agentCap(workspace.plan);
     const activating = patch.active === true && agent.active === false;
     if (!options.capChecked && activating && cap !== null && roster.filter((other) => other.active).length >= cap) {
       throw planLimit(cap);
@@ -832,7 +863,7 @@ export class DeskService implements OnModuleInit {
     const activeNow = existing.filter((agent) => agent.active).length;
     const activeAfter =
       existing.filter((agent) => agent.active && !inFile.has(agent.phone)).length + plan.rows.filter((row) => row.active).length;
-    const cap = agentCap();
+    const cap = agentCap(workspace.plan);
     const overCap = cap !== null && activeAfter > cap && activeAfter > activeNow;
     const summary = {
       valid: plan.valid,
@@ -1640,6 +1671,7 @@ export class DeskService implements OnModuleInit {
     if (typeof this.prisma.$transaction !== "function") {
       await this.runSlaCheck();
       await this.runTokenHealth();
+      await this.runBillingJobs();
       return;
     }
     await this.prisma.$transaction(
@@ -1647,6 +1679,7 @@ export class DeskService implements OnModuleInit {
         if (!(await this.trySchedulerLock(tx))) return;
         await this.runSlaCheck();
         await this.runTokenHealth();
+        await this.runBillingJobs();
       },
       { maxWait: 2_000, timeout: SCHEDULER_TICK_TIMEOUT_MS },
     );

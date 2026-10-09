@@ -1,0 +1,86 @@
+/**
+ * Plan caps (doc 05). Prices live in `apps/site/src/lib/plans.ts` and Paddle; this is what the API enforces.
+ * `llmMonthlyCapUsd` is an internal cost cap, never shown on the pricing page.
+ */
+export const PLANS = ["trial", "starter", "growth", "scale", "enterprise"] as const;
+export type Plan = (typeof PLANS)[number];
+
+export const BILLING_STATUSES = ["trialing", "active", "past_due", "paused", "canceled"] as const;
+export type BillingStatus = (typeof BILLING_STATUSES)[number];
+
+export interface PlanLimits {
+  /** Active agents, or null for no cap. */
+  agents: number | null;
+  numbers: number;
+  /** Lead conversations per calendar month, or null for custom. */
+  conversations: number | null;
+  llmMonthlyCapUsd: number | null;
+}
+
+export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
+  trial: { agents: 5, numbers: 1, conversations: 100, llmMonthlyCapUsd: 10 },
+  starter: { agents: 5, numbers: 1, conversations: 300, llmMonthlyCapUsd: 25 },
+  growth: { agents: 20, numbers: 1, conversations: 1000, llmMonthlyCapUsd: 60 },
+  scale: { agents: null, numbers: 3, conversations: 3000, llmMonthlyCapUsd: 150 },
+  enterprise: { agents: null, numbers: 10, conversations: null, llmMonthlyCapUsd: null },
+};
+
+export const TRIAL_DAYS = 14;
+/** After an ended trial, drafts keep working this long so the brokerage can export. */
+export const TRIAL_DRAFT_GRACE_DAYS = 7;
+/** `past_due` keeps its current shadow flag this long before shadow is forced. */
+export const PAST_DUE_GRACE_DAYS = 3;
+
+/** Trial knowledge caps from doc 06. Cost caps, not on the pricing page. */
+export const TRIAL_KNOWLEDGE_CAPS = { sources: 10, chunks: 500, filePages: 20, crawlPages: 20 } as const;
+
+export function isPlan(value: unknown): value is Plan {
+  return typeof value === "string" && (PLANS as readonly string[]).includes(value);
+}
+
+export function isBillingStatus(value: unknown): value is BillingStatus {
+  return typeof value === "string" && (BILLING_STATUSES as readonly string[]).includes(value);
+}
+
+/** An unknown or missing plan is the trial, so a workspace never gets more than it paid for. */
+export function planOf(value: unknown): Plan {
+  const key = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return isPlan(key) ? key : "trial";
+}
+
+export function planLimits(plan: unknown): PlanLimits {
+  return PLAN_LIMITS[planOf(plan)];
+}
+
+/** Only an active subscription may reply without approval. */
+export function billingActive(status: unknown): boolean {
+  return status === "active";
+}
+
+/** The trial or a subscription has started, which is enough for shadow mode. */
+export function billingStarted(status: unknown): boolean {
+  return isBillingStatus(status);
+}
+
+export function trialEndFrom(start: Date): Date {
+  return new Date(start.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+}
+
+/** Whole days left, rounded up; 0 once it has ended. Null when there is no trial. */
+export function trialDaysLeft(endsAt: Date | string | null | undefined, now = new Date()): number | null {
+  if (!endsAt) return null;
+  const end = new Date(endsAt).getTime();
+  if (Number.isNaN(end)) return null;
+  return Math.max(0, Math.ceil((end - now.getTime()) / (24 * 60 * 60 * 1000)));
+}
+
+export function trialExpired(input: { billingStatus?: unknown; trialEndsAt?: Date | string | null }, now = new Date()): boolean {
+  if (input.billingStatus !== "trialing" || !input.trialEndsAt) return false;
+  const end = new Date(input.trialEndsAt).getTime();
+  return !Number.isNaN(end) && end <= now.getTime();
+}
+
+/** What the owner sees and the server allows: the owner's own choice, or shadow forced by billing. */
+export function effectiveShadow(input: { shadowMode: boolean; shadowForced?: boolean | null }): boolean {
+  return input.shadowMode || input.shadowForced === true;
+}

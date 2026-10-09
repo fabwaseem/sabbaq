@@ -55,6 +55,8 @@ export interface GoLiveFacts {
   whatsappReady: boolean;
   /** A paid subscription. Trial and past-due stay in shadow. */
   billingActive: boolean;
+  /** The shadow trial or a subscription has started. Enough for shadow, not for live. */
+  billingStarted: boolean;
   listings: number;
   missingPermits: number;
   faqs: number;
@@ -73,8 +75,8 @@ export interface GoLiveReport {
   warnings: Array<{ warning: GoLiveWarning; step: OnboardingStep; count?: number }>;
 }
 
-/** Billing and a real licence only gate live. A deferred licence is enough for shadow. */
-const SHADOW_CHECKS: ReadonlySet<GoLiveCheck> = new Set(GO_LIVE_CHECKS.filter((check) => check !== "billing"));
+/** A started trial and a deferred licence are enough for shadow. Live needs a paid plan and a real licence. */
+const SHADOW_CHECKS: ReadonlySet<GoLiveCheck> = new Set(GO_LIVE_CHECKS);
 
 function passes(check: GoLiveCheck, facts: GoLiveFacts, mode: GoLiveMode): boolean {
   switch (check) {
@@ -97,7 +99,7 @@ function passes(check: GoLiveCheck, facts: GoLiveFacts, mode: GoLiveMode): boole
     case "whatsapp":
       return facts.whatsappReady;
     case "billing":
-      return facts.billingActive;
+      return facts.billingActive || (mode === "shadow" && facts.billingStarted);
   }
 }
 

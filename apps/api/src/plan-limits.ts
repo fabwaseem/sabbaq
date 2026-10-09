@@ -1,12 +1,12 @@
 import { HttpException, HttpStatus } from "@nestjs/common";
-import { productMode } from "@sabbaq/core";
+import { PLAN_LIMITS, TRIAL_KNOWLEDGE_CAPS, planLimits, productMode } from "@sabbaq/core";
 
-/** Starter's agent count. Applies during the trial, which is every product workspace until billing ships. */
-export const TRIAL_AGENT_CAP = 5;
+/** Starter's and the trial's agent count. */
+export const TRIAL_AGENT_CAP = PLAN_LIMITS.trial.agents ?? 5;
 
-/** Active agents a workspace may have, or null for no cap (the sales demo). */
-export function agentCap(): number | null {
-  return productMode() ? TRIAL_AGENT_CAP : null;
+/** Active agents the workspace's plan allows, or null for no cap (the sales demo, Scale, Enterprise). */
+export function agentCap(plan?: unknown): number | null {
+  return productMode() ? planLimits(plan).agents : null;
 }
 
 export function planLimit(limit: number): HttpException {
@@ -17,21 +17,25 @@ export function planLimit(limit: number): HttpException {
 }
 
 /** WhatsApp numbers per plan (doc 04). Trial, Starter and Growth get one; Scale gets three. */
-export const WHATSAPP_NUMBER_CAPS = { trial: 1, starter: 1, growth: 1, scale: 3 } as const;
+export const WHATSAPP_NUMBER_CAPS = {
+  trial: PLAN_LIMITS.trial.numbers,
+  starter: PLAN_LIMITS.starter.numbers,
+  growth: PLAN_LIMITS.growth.numbers,
+  scale: PLAN_LIMITS.scale.numbers,
+} as const;
 
 /** An unknown or missing plan is treated as the trial. */
 export function whatsappNumberCap(plan: unknown): number {
-  const key = typeof plan === "string" ? plan.trim().toLowerCase() : "";
-  return Object.hasOwn(WHATSAPP_NUMBER_CAPS, key) ? WHATSAPP_NUMBER_CAPS[key as keyof typeof WHATSAPP_NUMBER_CAPS] : WHATSAPP_NUMBER_CAPS.trial;
+  return planLimits(plan).numbers;
 }
 
 /** Trial knowledge caps from doc 06. Cost caps, not on the pricing page. */
-export const TRIAL_KNOWLEDGE_SOURCE_CAP = 10;
-export const TRIAL_KNOWLEDGE_CHUNK_CAP = 500;
+export const TRIAL_KNOWLEDGE_SOURCE_CAP = TRIAL_KNOWLEDGE_CAPS.sources;
+export const TRIAL_KNOWLEDGE_CHUNK_CAP = TRIAL_KNOWLEDGE_CAPS.chunks;
 /** File pages extracted across all uploads. */
-export const TRIAL_FILE_PAGE_CAP = 20;
+export const TRIAL_FILE_PAGE_CAP = TRIAL_KNOWLEDGE_CAPS.filePages;
 /** Website pages crawled per crawl. Over it the crawl stops with a warning, not an error. */
-export const TRIAL_CRAWL_PAGE_CAP = 20;
+export const TRIAL_CRAWL_PAGE_CAP = TRIAL_KNOWLEDGE_CAPS.crawlPages;
 
 export function knowledgeCaps(): { sources: number; chunks: number; filePages: number; crawlPages: number } | null {
   return productMode()

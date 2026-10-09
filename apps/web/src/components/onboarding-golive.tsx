@@ -65,6 +65,14 @@ export function GoLiveStep({ t, onStarted }: { t: Copy; onStarted: (view: Onboar
   const started = state.completedAt !== null;
   const live = !state.shadowMode;
   const liveMissing = state.live.rows.filter((row) => !row.ok).map((row) => g.checks[row.check]);
+  const billingNote =
+    state.billing?.status === "trialing"
+      ? fill(g.trialLeft, { days: state.billing.trialDaysLeft ?? 0 })
+      : state.billing?.status === "canceled" && state.billing.plan === "trial"
+        ? g.trialEnded
+        : state.shadowForced
+          ? g.forced
+          : null;
   const errorText = error
     ? error.missing?.length
       ? `${o.errors[error.code]} ${fill(g.blockedBy, { items: error.missing.map((check) => g.checks[check]).join(", ") })}`
@@ -107,6 +115,7 @@ export function GoLiveStep({ t, onStarted }: { t: Copy; onStarted: (view: Onboar
             {liveMissing.length ? <p className="text-[12.5px] text-text-muted">{fill(g.blockedBy, { items: liveMissing.join(", ") })}</p> : null}
           </div>
         )}
+        {billingNote ? <p className="mt-2 text-[12.5px] text-text-muted">{billingNote}</p> : null}
       </ChecklistCard>
 
       {state.warnings.length ? (
