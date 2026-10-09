@@ -1,0 +1,96 @@
+import { csvLine } from "./csv";
+
+export interface LeadExportRecord {
+  id: string;
+  createdAt: Date;
+  firstInboundAt: Date | null;
+  firstReplyAt: Date | null;
+  phone: string;
+  name: string | null;
+  language: string;
+  status: string;
+  channel: string;
+  agentId: string | null;
+  agentName: string | null;
+  area: string | null;
+  intent: string | null;
+  budgetMinAed: number | null;
+  budgetMaxAed: number | null;
+  bedrooms: number | null;
+  isTest: boolean;
+}
+
+export interface LeadExportQuery {
+  from: Date | null;
+  to: Date | null;
+  status: string | null;
+  /** Set when the caller asked for leads with no assigned agent. */
+  unassignedOnly: boolean;
+  /** Ignored when unassignedOnly is set. Null means every agent. */
+  agentId: string | null;
+}
+
+const HEADERS = [
+  "id",
+  "created_at",
+  "first_inbound_at",
+  "first_reply_at",
+  "phone",
+  "name",
+  "language",
+  "status",
+  "channel",
+  "agent_id",
+  "agent",
+  "area",
+  "intent",
+  "budget_min_aed",
+  "budget_max_aed",
+  "bedrooms",
+  "is_test",
+];
+
+export function selectLeadExport(rows: LeadExportRecord[], query: LeadExportQuery): LeadExportRecord[] {
+  return rows.filter((row) => {
+    if (query.status && row.status !== query.status) return false;
+    if (query.unassignedOnly) {
+      if (row.agentId) return false;
+    } else if (query.agentId && row.agentId !== query.agentId) {
+      return false;
+    }
+    const at = row.firstInboundAt ?? row.createdAt;
+    if (query.from && at < query.from) return false;
+    if (query.to && at > query.to) return false;
+    return true;
+  });
+}
+
+export function leadsCsv(rows: LeadExportRecord[]): string {
+  const lines = [
+    HEADERS,
+    ...rows.map((row) => [
+      row.id,
+      iso(row.createdAt),
+      row.firstInboundAt ? iso(row.firstInboundAt) : "",
+      row.firstReplyAt ? iso(row.firstReplyAt) : "",
+      row.phone,
+      row.name ?? "",
+      row.language,
+      row.status,
+      row.channel,
+      row.agentId ?? "",
+      row.agentName ?? "",
+      row.area ?? "",
+      row.intent ?? "",
+      row.budgetMinAed == null ? "" : String(row.budgetMinAed),
+      row.budgetMaxAed == null ? "" : String(row.budgetMaxAed),
+      row.bedrooms == null ? "" : String(row.bedrooms),
+      row.isTest ? "true" : "false",
+    ]),
+  ];
+  return lines.map((line) => csvLine(line)).join("\n") + "\n";
+}
+
+function iso(date: Date): string {
+  return date.toISOString();
+}

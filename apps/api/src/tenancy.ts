@@ -32,11 +32,11 @@ export interface ResolvedWorkspace {
   approverName: string | null;
   approverPhone: string | null;
   rrCursor: number;
-  beforeMedianMinutes: number;
-  beforeUnansweredPct: number;
-  beforeSlowPct: number;
-  beforeLeadsPerMonth: number;
-  beforeCostPerLeadAed: number;
+  beforeMedianMinutes: number | null;
+  beforeUnansweredPct: number | null;
+  beforeSlowPct: number | null;
+  beforeLeadsPerMonth: number | null;
+  beforeCostPerLeadAed: number | null;
   languages: string[];
   timezone: string;
   areas: WorkspaceArea[];
@@ -82,11 +82,11 @@ type WorkspaceRow = {
   approverName?: string | null;
   approverPhone?: string | null;
   rrCursor: number;
-  beforeMedianMinutes: number;
-  beforeUnansweredPct: number;
-  beforeSlowPct: number;
-  beforeLeadsPerMonth: number;
-  beforeCostPerLeadAed: number;
+  beforeMedianMinutes?: number | null;
+  beforeUnansweredPct?: number | null;
+  beforeSlowPct?: number | null;
+  beforeLeadsPerMonth?: number | null;
+  beforeCostPerLeadAed?: number | null;
   areas: unknown;
   fixedDemoSlots: boolean;
   simulatorEnabled: boolean;
@@ -199,11 +199,11 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     approverName: row.approverName ?? null,
     approverPhone: row.approverPhone ?? null,
     rrCursor: row.rrCursor,
-    beforeMedianMinutes: row.beforeMedianMinutes,
-    beforeUnansweredPct: row.beforeUnansweredPct,
-    beforeSlowPct: row.beforeSlowPct,
-    beforeLeadsPerMonth: row.beforeLeadsPerMonth,
-    beforeCostPerLeadAed: row.beforeCostPerLeadAed,
+    beforeMedianMinutes: finiteOrNull(row.beforeMedianMinutes),
+    beforeUnansweredPct: finiteOrNull(row.beforeUnansweredPct),
+    beforeSlowPct: finiteOrNull(row.beforeSlowPct),
+    beforeLeadsPerMonth: finiteOrNull(row.beforeLeadsPerMonth),
+    beforeCostPerLeadAed: finiteOrNull(row.beforeCostPerLeadAed),
     languages: row.languages?.length ? row.languages : ["en", "ar"],
     timezone: row.timezone || "Asia/Dubai",
     areas,
@@ -276,14 +276,18 @@ export function assertDemoReset(workspace: ResolvedWorkspace) {
 export function withoutDemoLeakNumbers<T extends Record<string, unknown>>(data: T) {
   return {
     ...data,
-    beforeMedianMinutes: 0,
-    beforeUnansweredPct: 0,
-    beforeSlowPct: 0,
-    beforeLeadsPerMonth: 0,
-    beforeCostPerLeadAed: 0,
+    beforeMedianMinutes: null,
+    beforeUnansweredPct: null,
+    beforeSlowPct: null,
+    beforeLeadsPerMonth: null,
+    beforeCostPerLeadAed: null,
     fixedDemoSlots: false,
     simulatorEnabled: false,
   };
+}
+
+function finiteOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
 export function assertWorkspaceMatch(workspace: ResolvedWorkspace, rowWorkspaceId: string | null | undefined) {

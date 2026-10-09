@@ -79,6 +79,82 @@ describe("workspace isolation", () => {
     expect((await desk.listListings("demo")).some((row) => row.ref === "JVC-S-2-01")).toBe(true);
   });
 
+  it("exports only that workspace's leads and keeps formula cells from executing", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    await db.agent.create({
+      data: {
+        id: "agent-north",
+        workspaceId: other.id,
+        name: "@North",
+        phone: "+971501000001",
+        languages: ["en"],
+        areas: [],
+      },
+    });
+    await db.conversation.create({
+      data: {
+        workspaceId: "demo",
+        leadPhone: "+971551110001",
+        leadName: "Demo Lead",
+        status: "new",
+        channel: "whatsapp",
+        state: {},
+        firstInboundAt: new Date("2026-10-08T06:00:00Z"),
+      },
+    });
+    await db.conversation.create({
+      data: {
+        workspaceId: other.id,
+        leadPhone: "+971551110002",
+        leadName: "=cmd|'/C calc'!A0",
+        status: "lost",
+        channel: "whatsapp",
+        state: {},
+        assignedAgentId: "agent-north",
+        firstInboundAt: new Date("2026-10-02T06:00:00Z"),
+        createdAt: new Date("2026-10-02T06:00:00Z"),
+      },
+    });
+    await db.conversation.create({
+      data: {
+        workspaceId: other.id,
+        leadPhone: "+971551110003",
+        leadName: "Kept",
+        status: "new",
+        channel: "whatsapp",
+        state: {},
+        firstInboundAt: new Date("2026-10-08T06:00:00Z"),
+      },
+    });
+
+    const demoCsv = await desk.exportLeads("demo");
+    const otherCsv = await desk.exportLeads(String(other.id));
+    expect(demoCsv).toContain("+971551110001");
+    expect(demoCsv).not.toContain("971551110002");
+    expect(demoCsv).not.toContain("971551110003");
+    expect(otherCsv).toContain("'+971551110002");
+    expect(otherCsv).toContain("'=cmd|'/C calc'!A0");
+    expect(otherCsv).toContain("'@North");
+    expect(otherCsv).not.toContain("971551110001");
+
+    const lost = await desk.exportLeads(String(other.id), { status: "lost" });
+    expect(lost).toContain("971551110002");
+    expect(lost).not.toContain("971551110003");
+    const dated = await desk.exportLeads(String(other.id), { from: "2026-10-08", to: "2026-10-08" });
+    expect(dated).toContain("971551110003");
+    expect(dated).not.toContain("971551110002");
+    const assigned = await desk.exportLeads(String(other.id), { agent: "agent-north" });
+    expect(assigned).toContain("971551110002");
+    expect(assigned).not.toContain("971551110003");
+    const unassigned = await desk.exportLeads(String(other.id), { agent: "unassigned" });
+    expect(unassigned).toContain("971551110003");
+    expect(unassigned).not.toContain("971551110002");
+    await expect(desk.exportLeads(String(other.id), { status: "nope" })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it("hides another workspace's lead when the session has no header or the wrong workspace", async () => {
     const db = tenantDb();
     const desk = deskOf(db);

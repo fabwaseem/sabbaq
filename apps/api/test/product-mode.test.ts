@@ -100,11 +100,11 @@ describe("PRODUCT_MODE on", () => {
 
     const created = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
     expect(created).toMatchObject({
-      beforeMedianMinutes: 0,
-      beforeUnansweredPct: 0,
-      beforeSlowPct: 0,
-      beforeLeadsPerMonth: 0,
-      beforeCostPerLeadAed: 0,
+      beforeMedianMinutes: null,
+      beforeUnansweredPct: null,
+      beforeSlowPct: null,
+      beforeLeadsPerMonth: null,
+      beforeCostPerLeadAed: null,
       fixedDemoSlots: false,
       simulatorEnabled: false,
     });

@@ -44,11 +44,12 @@ model Workspace {
   llmMonthlyCapUsd     Float?
   llmCapNotifiedAt     DateTime?
   rrCursor             Int       @default(0)
-  beforeMedianMinutes  Float     @default(78)
-  beforeUnansweredPct  Float     @default(19)
-  beforeSlowPct        Float     @default(30)
-  beforeLeadsPerMonth  Int       @default(600)
-  beforeCostPerLeadAed Float     @default(60)
+  /// Null until the brokerage enters them. Unsourced shopper figures are not a default.
+  beforeMedianMinutes  Float?
+  beforeUnansweredPct  Float?
+  beforeSlowPct        Float?
+  beforeLeadsPerMonth  Int?
+  beforeCostPerLeadAed Float?
   areas                Json
   fixedDemoSlots       Boolean   @default(false)
   simulatorEnabled     Boolean   @default(false)
