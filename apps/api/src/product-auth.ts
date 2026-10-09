@@ -75,6 +75,7 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
     path.startsWith("/listings/") ||
     path === "/metrics" ||
     path.startsWith("/metrics/") ||
+    path === "/reports/weekly" ||
     path === "/simulator/inbound" ||
     path === "/simulator/thread" ||
     path === "/admin/reset"

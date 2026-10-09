@@ -168,7 +168,7 @@ export function defaultMetricsChannel(slug: string): MetricsChannel {
   return slug === "demo" ? "all" : "whatsapp";
 }
 
-export function selectOutcomeLeads(leads: OutcomeLead[], query: OutcomeQuery): OutcomeLead[] {
+export function selectOutcomeLeads<T extends OutcomeLead>(leads: T[], query: OutcomeQuery): T[] {
   return leads.filter((lead) => {
     if (lead.isTest || lead.systemThread) return false;
     if (query.channel !== "all" && lead.channel !== query.channel) return false;
@@ -380,4 +380,236 @@ export function recoveredMonthlyAed(input: {
   const after = leakageAed(leadsPerMonth(input.afterLeads, input.rangeDays), input.afterLeakagePct, input.costPerLeadAed);
   if (before == null || after == null) return null;
   return Math.max(0, before - after);
+}
+
+export interface WeeklyLead extends OutcomeLead {
+  afterHours?: boolean;
+  qualified?: boolean;
+  optedOut?: boolean;
+}
+
+export interface ReportCount {
+  numerator: number;
+  denominator: number;
+}
+
+export const SPEED_LABEL_APPROVED = "time to approved reply";
+export const SPEED_LABEL_FIRST_REPLY = "median first reply";
+
+export interface WeeklyMedian {
+  /** Strict median in milliseconds. Null when the sample is empty or the median lead is unanswered. */
+  numerator: number | null;
+  /** Leads with an inbound message, including unanswered ones. */
+  denominator: number;
+  unanswered: boolean;
+}
+
+export interface WeeklyClientReport {
+  week: string;
+  from: string;
+  to: string;
+  timeZone: string;
+  shadowMode: boolean;
+  speedLabel: typeof SPEED_LABEL_APPROVED | typeof SPEED_LABEL_FIRST_REPLY;
+  leads: ReportCount;
+  afterHoursLeads: ReportCount;
+  replied: ReportCount;
+  medianFirstReply: WeeklyMedian;
+  underFiveMin: ReportCount;
+  underFiveMinPct: number;
+  qualified: ReportCount;
+  viewingsRequested: ReportCount;
+  viewingsConfirmed: ReportCount;
+  handoffs: ReportCount;
+  optedOut: ReportCount;
+  leaked: ReportCount;
+  leakagePct: number;
+  /** Distinct leads with an inbound message in the current Dubai calendar month. Display only. */
+  conversationsThisMonth: number;
+}
+
+const WEEK_RE = /^(\d{4})-W(0[1-9]|[1-4]\d|5[0-3])$/;
+
+/** ISO week of an instant in a timezone, `YYYY-Www`. */
+export function isoWeekOf(date: Date, timeZone: string): string {
+  const ymd = zonedYmd(date, timeZone);
+  const iso = isoFromYmd(ymd.year, ymd.month, ymd.day);
+  return formatWeek(iso.year, iso.week);
+}
+
+/**
+ * Monday 00:00 through the last millisecond of Sunday, in the timezone.
+ * `to` is inclusive, matching outcomeReport. Null when the week is not a real ISO week.
+ */
+export function isoWeekWindow(week: string, timeZone: string): { week: string; from: Date; to: Date } | null {
+  const match = WEEK_RE.exec(week);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const weekNo = Number(match[2]);
+  const monday = isoMonday(year, weekNo);
+  if (!monday) return null;
+  const check = isoFromYmd(monday.year, monday.month, monday.day);
+  if (check.year !== year || check.week !== weekNo) return null;
+  try {
+    const from = zonedMidnight(monday.year, monday.month, monday.day, timeZone);
+    const next = addCalendarDays(monday, 7);
+    const end = zonedMidnight(next.year, next.month, next.day, timeZone);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(end.getTime()) || end.getTime() <= from.getTime()) return null;
+    return { week: formatWeek(year, weekNo), from, to: new Date(end.getTime() - 1) };
+  } catch {
+    return null;
+  }
+}
+
+export function weeklyClientReport(
+  leads: WeeklyLead[],
+  query: OutcomeQuery & { week: string },
+  extras: { shadowMode: boolean; conversationsThisMonth: number },
+): WeeklyClientReport {
+  const outcome = outcomeReport(leads, query);
+  const selected = selectOutcomeLeads(leads, query);
+  const population = selected.length;
+  let afterHours = 0;
+  let qualified = 0;
+  let optedOut = 0;
+  let handoffs = 0;
+  let withInbound = 0;
+  let underFive = 0;
+  for (const lead of selected) {
+    if (lead.afterHours) afterHours += 1;
+    if (lead.qualified) qualified += 1;
+    if (lead.optedOut) optedOut += 1;
+    if (lead.handedOffAt) handoffs += 1;
+    if (!lead.firstInboundAt) continue;
+    withInbound += 1;
+    if (!lead.firstReplyAt) continue;
+    const delta = Math.max(0, lead.firstReplyAt.getTime() - lead.firstInboundAt.getTime());
+    if (delta <= FIVE_MIN_MS) underFive += 1;
+  }
+  const count = (numerator: number, denominator = population): ReportCount => ({ numerator, denominator });
+  return {
+    week: query.week,
+    from: query.from?.toISOString() ?? "",
+    to: query.to?.toISOString() ?? "",
+    timeZone: query.timeZone,
+    shadowMode: extras.shadowMode,
+    speedLabel: extras.shadowMode ? SPEED_LABEL_APPROVED : SPEED_LABEL_FIRST_REPLY,
+    leads: count(outcome.leads),
+    afterHoursLeads: count(afterHours),
+    replied: count(outcome.replied),
+    medianFirstReply: {
+      numerator: outcome.medianFirstReplyMs,
+      denominator: withInbound,
+      unanswered: outcome.medianIsUnanswered,
+    },
+    underFiveMin: { numerator: underFive, denominator: withInbound },
+    underFiveMinPct: outcome.answeredUnderFiveMinPct,
+    qualified: count(qualified),
+    viewingsRequested: count(outcome.viewingsRequested),
+    viewingsConfirmed: count(outcome.viewingsConfirmed),
+    handoffs: count(handoffs),
+    optedOut: count(optedOut),
+    leaked: count(outcome.leaked),
+    leakagePct: outcome.leakagePct,
+    conversationsThisMonth: extras.conversationsThisMonth,
+  };
+}
+
+export function weeklyReportCsv(report: WeeklyClientReport): string {
+  const row = (metric: string, numerator: number | null, denominator: number | string) => [
+    metric,
+    numerator == null ? "" : String(numerator),
+    String(denominator),
+  ];
+  const lines = [
+    ["metric", "numerator", "denominator"],
+    row("leads", report.leads.numerator, report.leads.denominator),
+    row("after_hours_leads", report.afterHoursLeads.numerator, report.afterHoursLeads.denominator),
+    row("replied", report.replied.numerator, report.replied.denominator),
+    row("median_first_reply_ms", report.medianFirstReply.numerator, report.medianFirstReply.denominator),
+    ["median_unanswered", report.medianFirstReply.unanswered ? "true" : "false", String(report.medianFirstReply.denominator)],
+    row("under_five_min", report.underFiveMin.numerator, report.underFiveMin.denominator),
+    row("qualified", report.qualified.numerator, report.qualified.denominator),
+    row("viewings_requested", report.viewingsRequested.numerator, report.viewingsRequested.denominator),
+    row("viewings_confirmed", report.viewingsConfirmed.numerator, report.viewingsConfirmed.denominator),
+    row("handoffs", report.handoffs.numerator, report.handoffs.denominator),
+    row("opted_out", report.optedOut.numerator, report.optedOut.denominator),
+    row("leaked", report.leaked.numerator, report.leaked.denominator),
+    row("conversations_this_month", report.conversationsThisMonth, ""),
+    ["speed_label", report.speedLabel, ""],
+    ["week", report.week, ""],
+  ];
+  return lines.map((line) => csvLine(line)).join("\n") + "\n";
+}
+
+function formatWeek(year: number, week: number): string {
+  return `${year}-W${String(week).padStart(2, "0")}`;
+}
+
+function zonedYmd(date: Date, timeZone: string): { year: number; month: number; day: number } {
+  const formatted = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+  const [year, month, day] = formatted.split("-").map(Number);
+  return { year, month, day };
+}
+
+function isoFromYmd(year: number, month: number, day: number): { year: number; week: number } {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const dayNum = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+  const isoYear = date.getUTCFullYear();
+  const yearStart = new Date(Date.UTC(isoYear, 0, 1));
+  const week = Math.ceil(((date.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+  return { year: isoYear, week };
+}
+
+function isoMonday(isoYear: number, week: number): { year: number; month: number; day: number } | null {
+  if (week < 1 || week > 53) return null;
+  const jan4 = new Date(Date.UTC(isoYear, 0, 4));
+  const jan4Dow = jan4.getUTCDay() || 7;
+  const monday = new Date(jan4);
+  monday.setUTCDate(jan4.getUTCDate() - (jan4Dow - 1) + (week - 1) * 7);
+  return { year: monday.getUTCFullYear(), month: monday.getUTCMonth() + 1, day: monday.getUTCDate() };
+}
+
+function addCalendarDays(
+  ymd: { year: number; month: number; day: number },
+  days: number,
+): { year: number; month: number; day: number } {
+  const date = new Date(Date.UTC(ymd.year, ymd.month - 1, ymd.day));
+  date.setUTCDate(date.getUTCDate() + days);
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
+}
+
+function zonedMidnight(year: number, month: number, day: number, timeZone: string): Date {
+  const utc = Date.UTC(year, month - 1, day, 0, 0, 0);
+  const first = utc - zoneOffsetMs(new Date(utc), timeZone);
+  return new Date(utc - zoneOffsetMs(new Date(first), timeZone));
+}
+
+function zoneOffsetMs(date: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(date);
+  const value = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? "0");
+  const asUtc = Date.UTC(
+    value("year"),
+    value("month") - 1,
+    value("day"),
+    value("hour") % 24,
+    value("minute"),
+    value("second"),
+  );
+  return asUtc - date.getTime();
 }

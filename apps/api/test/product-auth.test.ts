@@ -326,6 +326,8 @@ describe("role enforcement per endpoint", () => {
     ["GET", "/v1/consent/export", "manager", true],
     ["GET", "/v1/metrics", "manager", true],
     ["GET", "/v1/metrics/export", "manager", true],
+    ["GET", "/v1/reports/weekly", "manager", true],
+    ["GET", "/v1/reports/weekly", "owner", true],
     ["GET", "/v1/whatsapp/connection", "manager", true],
     ["GET", "/v1/whatsapp/templates", "manager", true],
     ["GET", "/v1/costs", "manager", false],

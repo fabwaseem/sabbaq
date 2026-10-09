@@ -40,6 +40,10 @@ import {
   monthlyLedger,
   productMode,
   dayKey,
+  isAfterHours,
+  isoWeekOf,
+  isoWeekWindow,
+  weeklyClientReport,
   leadExportEvent,
   DEFAULT_COMPLAINT_KEYWORDS,
   escalationUpdate,
@@ -80,6 +84,7 @@ import {
   type MetricsChannel,
   type MetricsPhase,
   type OutcomeLead,
+  type WeeklyLead,
   type StateSyncEvent,
 } from "@sabbaq/core";
 import { compare, hash } from "bcryptjs";
@@ -859,6 +864,36 @@ export class DeskService implements OnModuleInit {
     return this.metrics(workspaceId, query).then((report) => leadLeakCsv(report.outcomes));
   }
 
+  async weeklyReport(workspaceId?: string | null, week?: string) {
+    const settings = await this.getSettings(workspaceId);
+    const requested = week?.trim() || isoWeekOf(new Date(), settings.timezone);
+    const window = isoWeekWindow(requested, settings.timezone);
+    if (!window) throw new BadRequestException("week must be YYYY-Www");
+    const rows = await this.prisma.conversation.findMany({
+      where: settings.legacy ? undefined : { workspaceId: settings.id },
+      include: { assignedAgent: true },
+    });
+    const month = monthBounds(dayKey(new Date(), "Asia/Dubai").slice(0, 7), "Asia/Dubai");
+    const conversationsThisMonth = rows.filter((row) => {
+      if (row.systemThread === true || row.isTest === true || !row.firstInboundAt) return false;
+      return row.firstInboundAt >= month.start && row.firstInboundAt < month.end;
+    }).length;
+    const leads = rows.filter((row) => row.systemThread !== true).map((row) => this.weeklyLead(row, settings));
+    return weeklyClientReport(
+      leads,
+      {
+        from: window.from,
+        to: window.to,
+        phase: "all",
+        channel: defaultMetricsChannel(settings.slug),
+        liveSince: settings.liveSince,
+        timeZone: settings.timezone,
+        week: window.week,
+      },
+      { shadowMode: settings.shadowMode, conversationsThisMonth },
+    );
+  }
+
   async exportLeads(
     workspaceId?: string | null,
     query: { from?: string; to?: string; status?: string; agent?: string } = {},
@@ -1278,8 +1313,13 @@ export class DeskService implements OnModuleInit {
         now: new Date(),
       });
       if (result.error) return { error: result.error, conversation: await this.getConversation(conversationId, workspace.id) };
+      const confirmedNow =
+        action === "confirm" && result.state.viewing?.status === "confirmed" && !conversation.viewingConfirmedAt
+          ? new Date()
+          : undefined;
       await this.persistState(conversation.id, result.state, {
         agentAckAt: conversation.agentAckAt ?? new Date(),
+        ...(confirmedNow ? { viewingConfirmedAt: confirmedNow } : {}),
       });
       const agentPhone = conversation.assignedAgent?.phone ?? "";
       await this.prisma.message.create({
@@ -2072,10 +2112,12 @@ export class DeskService implements OnModuleInit {
       text,
       state: turned.result.state,
     });
+    const stampAt = new Date();
     const persisted = await this.persistState(conversation.id, turned.result.state, {
       handedOffAt:
-        turned.result.state.handoffSent && !conversation.handedOffAt ? new Date() : conversation.handedOffAt,
+        turned.result.state.handoffSent && !conversation.handedOffAt ? stampAt : conversation.handedOffAt,
       leadName: input.profileName ?? conversation.leadName,
+      ...lifecycleStamps(conversation, turned.result.events, stampAt),
     });
     if (!persisted) return null;
     pending.job = {
@@ -3173,7 +3215,14 @@ export class DeskService implements OnModuleInit {
   private async persistState(
     id: string,
     state: DeskState,
-    extra: { handedOffAt?: Date | null; agentAckAt?: Date | null; leadName?: string | null },
+    extra: {
+      handedOffAt?: Date | null;
+      agentAckAt?: Date | null;
+      leadName?: string | null;
+      qualifiedAt?: Date;
+      viewingRequestedAt?: Date;
+      viewingConfirmedAt?: Date;
+    },
   ): Promise<boolean> {
     const saved = await this.writeRow(id, () =>
       this.prisma.conversation.update({
@@ -3186,10 +3235,26 @@ export class DeskService implements OnModuleInit {
           handedOffAt: extra.handedOffAt ?? undefined,
           agentAckAt: extra.agentAckAt ?? undefined,
           leadName: extra.leadName ?? undefined,
+          ...(extra.qualifiedAt ? { qualifiedAt: extra.qualifiedAt } : {}),
+          ...(extra.viewingRequestedAt ? { viewingRequestedAt: extra.viewingRequestedAt } : {}),
+          ...(extra.viewingConfirmedAt ? { viewingConfirmedAt: extra.viewingConfirmedAt } : {}),
         },
       }),
     );
     return saved != null;
+  }
+
+  private weeklyLead(
+    row: Parameters<DeskService["outcomeLead"]>[0] & { qualifiedAt?: Date | null },
+    settings: { businessHours: ResolvedWorkspace["businessHours"]; timezone: string; closedDates: ResolvedWorkspace["closedDates"] },
+  ): WeeklyLead {
+    const at = row.firstInboundAt ?? row.createdAt;
+    return {
+      ...this.outcomeLead(row),
+      afterHours: isAfterHours(at, settings.businessHours, settings.timezone, settings.closedDates),
+      qualified: row.qualifiedAt != null,
+      optedOut: asState(row.state).optedOut === true,
+    };
   }
 
   private async touchInbound(id: string, existing: Date | null) {
@@ -3249,6 +3314,17 @@ export class DeskService implements OnModuleInit {
       release();
     }
   }
+}
+
+function lifecycleStamps(
+  conversation: { qualifiedAt?: Date | null; viewingRequestedAt?: Date | null },
+  events: string[],
+  now: Date,
+): { qualifiedAt?: Date; viewingRequestedAt?: Date } {
+  return {
+    ...(events.includes("qualified") && !conversation.qualifiedAt ? { qualifiedAt: now } : {}),
+    ...(events.includes("viewing_requested") && !conversation.viewingRequestedAt ? { viewingRequestedAt: now } : {}),
+  };
 }
 
 export function isMissingRow(error: unknown): boolean {

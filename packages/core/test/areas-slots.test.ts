@@ -7,6 +7,8 @@ import {
   applySelection,
   areaPickerRows,
   formatConfirmedViewingTime,
+  isAfterHours,
+  parseClosedDates,
   viewingStartsAt,
   generateViewingSlots,
   matchArea,
@@ -143,5 +145,35 @@ describe("viewing slots", () => {
     expect(formatConfirmedViewingTime({ status: "confirmed", startsAt: "2026-10-10T11:00:00+04:00" }, "ar")).toBe(
       "السبت، 10 أكتوبر في 11:00",
     );
+  });
+});
+
+describe("after hours", () => {
+  const dubai = "Asia/Dubai";
+  const mondayOpen = new Date("2026-10-05T06:00:00Z");
+  const mondayEarly = new Date("2026-10-05T04:30:00Z");
+  const friday = new Date("2026-10-09T06:00:00Z");
+
+  it("uses office hours when the calendar is empty", () => {
+    expect(isAfterHours(mondayOpen, DEMO_BUSINESS_HOURS, dubai, null)).toBe(false);
+    expect(isAfterHours(mondayEarly, DEMO_BUSINESS_HOURS, dubai, null)).toBe(true);
+    expect(isAfterHours(friday, DEMO_BUSINESS_HOURS, dubai)).toBe(true);
+    expect(parseClosedDates(null)).toBeNull();
+    expect(parseClosedDates({})).toBeNull();
+  });
+
+  it("closes a holiday all day and uses Ramadan hours inside the range", () => {
+    const closed = {
+      dates: ["2026-10-05", "not-a-date"],
+      ramadan: { from: "2026-03-01", to: "2026-03-29", open: "09:00", close: "15:00" },
+    };
+    expect(parseClosedDates(closed)?.dates).toEqual(["2026-10-05"]);
+    expect(isAfterHours(mondayOpen, DEMO_BUSINESS_HOURS, dubai, parseClosedDates(closed))).toBe(true);
+    const ramadanMorning = new Date("2026-03-02T05:30:00Z");
+    const ramadanLate = new Date("2026-03-02T12:00:00Z");
+    const parsed = parseClosedDates(closed);
+    expect(isAfterHours(ramadanMorning, DEMO_BUSINESS_HOURS, dubai, parsed)).toBe(false);
+    expect(isAfterHours(ramadanLate, DEMO_BUSINESS_HOURS, dubai, parsed)).toBe(true);
+    expect(isAfterHours(new Date("2026-04-06T06:00:00Z"), DEMO_BUSINESS_HOURS, dubai, parsed)).toBe(false);
   });
 });

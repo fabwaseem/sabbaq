@@ -7,8 +7,10 @@ import {
   areaLabels,
   normalizeReportRecipients,
   productMode,
+  parseClosedDates,
   viewingSlotsFor,
   type BusinessHours,
+  type ClosedDates,
   type SlotRules,
   type FaqEntry,
   type QuestionStep,
@@ -65,6 +67,7 @@ export interface ResolvedWorkspace {
   agentHint: boolean;
   reportRecipients: ReportRecipient[];
   businessHours: BusinessHours;
+  closedDates: ClosedDates | null;
   slotRules: SlotRules;
 }
 
@@ -76,6 +79,7 @@ type WorkspaceRow = {
   languages: string[];
   timezone: string;
   businessHours: unknown;
+  closedDates?: unknown;
   slotRules: unknown;
   slaMinutes: number;
   shadowMode: boolean;
@@ -183,6 +187,7 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     agentHint: false,
     reportRecipients: [],
     businessHours: DEMO_BUSINESS_HOURS,
+    closedDates: null,
     slotRules: DEMO_SLOT_RULES,
   };
 }
@@ -238,6 +243,7 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     agentHint: row.agentHint === true,
     reportRecipients: normalizeReportRecipients(row.reportRecipients),
     businessHours: hours,
+    closedDates: parseClosedDates(row.closedDates),
     slotRules: rules,
   };
 }
