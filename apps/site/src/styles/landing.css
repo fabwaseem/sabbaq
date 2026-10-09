@@ -192,14 +192,14 @@ bdi,.ltr{direction:ltr;unicode-bidi:isolate}
 .price .amt b{font-size:104px;line-height:96px;font-weight:600;letter-spacing:-.05em}
 .price .per{font-size:18px;color:var(--sb-c-fog);margin-top:12px}
 .timeline{margin-top:36px}
-.timeline .tl{display:grid;grid-template-columns:7fr 23fr;gap:4px;height:10px}
+.timeline .tl{display:grid;grid-template-columns:14fr 30fr;gap:4px;height:10px}
 .timeline .tl i{border-radius:3px;background:var(--sb-c-line-dark-strong)}
 .timeline .tl i+i{background:var(--sb-c-signal-dark)}
 .timeline .tk{display:grid;gap:10px;margin-top:18px;font-size:14px;line-height:21px;color:var(--sb-c-fog)}
 [lang=ar] .timeline .tk{line-height:26px}
 .timeline .tk div{display:flex;gap:10px;align-items:baseline}
 .timeline .tk i{flex:none;width:10px;height:10px;border-radius:3px;background:var(--sb-c-line-dark-strong);position:relative;top:1px}
-.timeline .tk div+div i{background:var(--sb-c-signal-dark)}
+.timeline .tk div:last-child i{background:var(--sb-c-signal-dark)}
 .timeline .tk b{color:var(--sb-c-chalk);font-weight:600}
 .price .btn{margin-top:auto;align-self:flex-start}
 .price .after-pilot{margin-top:20px;font-size:13px;color:var(--sb-c-fog)}

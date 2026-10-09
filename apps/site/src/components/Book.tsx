@@ -4,12 +4,12 @@ import { DemoRequestForm } from "./DemoRequestForm";
 import { Rich } from "./Rich";
 import { TrackedLink } from "./TrackedLink";
 import { legalHref, site, type Locale } from "@/lib/config";
-import { WA_INTRO, waLink } from "@/lib/wa";
+import { waLink } from "@/lib/wa";
 import { text, type Dict } from "@/lib/types";
 
 export function Book({ locale, copy, form }: { locale: Locale; copy: Dict; form: Dict }) {
   const next = form.next as [string, string][];
-  const wa = waLink(site.whatsappNumber, WA_INTRO[locale]);
+  const wa = waLink(site.whatsappNumber, site.replyKeywordAr);
   const booking = site.bookingUrl;
   const waText = wa;
   const onlyBooking = Boolean(booking) && !wa;

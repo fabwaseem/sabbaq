@@ -6,7 +6,7 @@ import { hubCopy, isViewable } from "@/content/seo";
 import { publicAnalytics } from "@/lib/analytics";
 import { legalHref, type Locale } from "@/lib/config";
 import { site } from "@/lib/config";
-import { WA_INTRO, waLink } from "@/lib/wa";
+import { waLink } from "@/lib/wa";
 import { text, type Dict } from "@/lib/types";
 
 export function Footer({
@@ -26,7 +26,7 @@ export function Footer({
   const product = ["#how", "#demo", `/${locale}/pricing`, "#request"];
   const other = locale === "en" ? "ar" : "en";
   const section = (hash: string) => (hash.startsWith("/") ? hash : suffix ? `/${locale}${hash}` : hash);
-  const wa = waLink(site.whatsappNumber, WA_INTRO[locale]);
+  const wa = waLink(site.whatsappNumber, site.replyKeywordAr);
   const ga = publicAnalytics().gaId;
   const privacy = legalHref(locale, site.privacyUrl);
   const terms = legalHref(locale, site.termsUrl);

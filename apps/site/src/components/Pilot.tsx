@@ -53,7 +53,7 @@ export function Pilot({ locale, copy }: { locale: Locale; copy: Dict }) {
               </div>
             </div>
             <div style={{ height: 40 }} />
-            <a className="btn btn-primary" href={`/${locale}/pricing`}>
+            <a className="btn btn-primary" href="#request">
               {text(s4.btn)}
               <Arrow />
             </a>

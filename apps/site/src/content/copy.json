@@ -2,7 +2,7 @@
  "en": {
   "dir": "ltr",
   "title": "WhatsApp AI Lead Desk for Dubai Real Estate | Sabbaq",
-  "desc": "Sabbaq answers every Property Finder, Bayut and Dubizzle lead on WhatsApp in seconds, in Arabic or English, then hands it to the right agent.",
+  "desc": "Sabbaq answers every portal lead on WhatsApp in under five minutes, in Arabic or English, then qualifies it and hands it to the right agent. Free 14-day trial, then plans from AED 790 a month.",
   "og_locale": "en_AE",
   "path": "/",
   "other_path": "/ar",
@@ -14,13 +14,13 @@
    "Demo",
    "Pricing"
   ],
-  "nav_cta": "Book a 15-min demo",
+  "nav_cta": "Book a call",
   "kick": "WhatsApp AI lead desk for Dubai real estate",
   "h1": "Not one enquiry left <em>unanswered.</em>",
-  "sub": "Sabbaq replies to every Property Finder, Bayut and Dubizzle enquiry on WhatsApp in about 1–2 seconds, in Arabic or English, day and night. It qualifies the lead and hands it to the right agent, in your brokerage's name.",
-  "cta1": "Book a 15-min demo",
+  "sub": "Sabbaq replies to every portal lead on WhatsApp in under five minutes, in Arabic or English, day and night. It qualifies the lead and hands it to the right agent, in your brokerage's name.",
+  "cta1": "Book a call",
   "cta2": "Watch the demo",
-  "offer": "<b>14-day free shadow-mode trial</b> · if the median first reply in the first paid month isn’t under 5 minutes, that month is refunded",
+  "offer": "<b>Free 14-day trial</b> · free setup · Growth from AED 1,490/month",
   "facts": [
    [
     "24/7",
@@ -198,58 +198,62 @@
   },
   "s4": {
    "kick": "Pricing",
-   "h": "AED 1,490 a month. Setup is free.",
-   "lede": "A 14-day free shadow-mode trial, then Starter, Growth or Scale. Growth is the plan most brokerages start on.",
-   "tier": "Most popular",
+   "h": "14 days free. Then your reply time, guaranteed.",
+   "lede": "Run Sabbaq in shadow mode on your own WhatsApp number for 14 days, free: your agents approve every reply. See your own before-and-after numbers, then pick a plan.",
+   "tier": "Growth · founding price",
    "cur": "AED",
    "amt": "1,490",
-   "per": "a month · excl. VAT",
+   "per": "per month · setup free · after a 14-day free trial",
    "tl": [
     [
-     "14 days",
-     "Shadow mode: the assistant drafts, your agent approves"
+     "Setup",
+     "Free"
     ],
     [
-     "Then",
-     "It replies first, on your number"
+     "Days 1–14",
+     "Free trial: AI drafts, your agent approves"
+    ],
+    [
+     "Day 15 →",
+     "First paid month: Sabbaq replies first"
     ]
    ],
-   "btn": "See the plans",
-   "after_pilot": "Starter AED 790 · Scale AED 2,990 · Enterprise from AED 4,990.",
-   "incl_h": "On Growth",
+   "btn": "Start with a call",
+   "after_pilot": "Also: Starter AED 790 · Scale AED 2,990 · Enterprise from AED 4,990 a month. Annual billing: pay 10 months, get 12.",
+   "incl_h": "What’s included in Growth",
    "incl": [
     "1 WhatsApp number · up to 20 agents",
     "1,000 lead conversations a month",
-    "Routing by area, language or listing",
-    "Dashboard and a multi-agent inbox",
-    "Weekly Lead Leak report",
-    "Listing answers from your CSV",
-    "Viewing slots your agent confirms",
-    "Setup is free"
+    "Arabic + English replies, voice notes understood",
+    "Qualification, routing by area, language or listing, SLA alarm",
+    "Viewing slots · dashboard and multi-agent inbox",
+    "Answers from your listings CSV",
+    "Leads logged in Google Sheets",
+    "Weekly Lead Leak Report"
    ],
    "g_badge": "5:00",
    "g_small": "guarantee",
    "g_h": "The 5-minute guarantee",
-   "g_p": "If the median first reply on leads we handle in your first paid month isn’t under 5 minutes, that month is refunded. It covers the reply time we control. It doesn’t promise sales.",
+   "g_p": "If the median first reply on leads we handle in your first paid month is not under 5 minutes, that month is refunded. It covers the reply time we control. It doesn’t promise sales.",
    "terms": [
     [
-     "Setup is free",
-     "A custom CRM integration is AED 1,500. An extra number is AED 500."
+     "Founding offer",
+     "First 10 paying brokerages: your price is locked for 12 months and a CRM integration is free, in return for a case study and your logo."
     ],
     [
-     "Founding offer",
-     "The first 10 brokerages, or until 31 Dec 2026: price locked for 12 months, and the CRM integration is free, for a case study and your logo."
+     "No lock-in",
+     "Your number, your Meta account, your data. Month to month with 30 days’ notice. Export any time."
     ]
    ],
-   "fine": "Prices in AED, excluding VAT. Meta’s WhatsApp fees are billed by Meta to your account, at cost, with no markup. Extra conversations are AED 50 per 100."
+   "fine": "Prices in AED per month, excluding VAT. Standard setup is free. A lead conversation is one unique lead who messages in a calendar month; extra conversations are AED 50 per 100. Meta’s WhatsApp fees are billed by Meta directly to your account, at cost, with no markup. The trial never converts automatically. Our charges are in AED. US dollar amounts are approximate at 3.6725."
   },
   "s5": {
    "kick": "Book a call",
    "h": "Your next enquiry is already typing.",
-   "lede": "Book a 15-minute demo or message us on WhatsApp. We’ll walk you through the desk and the 14-day trial.",
+   "lede": "Book a 15-minute call or message us on WhatsApp. We’ll walk you through the desk and the free trial.",
    "wa": "Message us on WhatsApp",
-   "cal": "Book a 15-min demo",
-   "alt": "Or message us on WhatsApp to start the 14-day trial."
+   "cal": "Book a 15-min call",
+   "alt": "Or reply <b>TRIAL</b> on WhatsApp to start."
   },
   "foot": {
    "tag": "Not one enquiry left unanswered.",
@@ -258,8 +262,8 @@
    "l1": [
     "How it works",
     "Demo",
-    "Pricing",
-    "Book a 15-min demo"
+    "Pricing · free trial",
+    "Book a call"
    ],
    "h2": "Company",
    "l2": [
@@ -275,7 +279,7 @@
  "ar": {
   "dir": "rtl",
   "title": "سبّاق | رد آلي على عملاء العقارات عبر واتساب في دبي",
-  "desc": "يرد سبّاق على كل عميل من بروبرتي فايندر وبيوت ودوبيزل عبر واتساب خلال ثوانٍ، بالعربية أو الإنجليزية، ثم يحيله إلى الوكيل المناسب.",
+  "desc": "يرد سبّاق على كل عميل من البوابات العقارية عبر واتساب خلال أقل من خمس دقائق، بالعربية أو الإنجليزية، ثم يؤهّله ويحيله إلى الوكيل المناسب. تجربة مجانية لمدة 14 يوماً، ثم باقات تبدأ من 790 درهماً شهرياً.",
   "og_locale": "ar_AE",
   "path": "/ar",
   "other_path": "/",
@@ -287,13 +291,13 @@
    "العرض",
    "الأسعار"
   ],
-  "nav_cta": "احجزوا عرضاً توضيحياً (<bdi dir=\"ltr\">15</bdi> دقيقة)",
+  "nav_cta": "احجزوا مكالمة",
   "kick": "مكتب واتساب الذكي لعملاء العقارات في دبي",
   "h1": "ولا استفسار <em>بلا رد.</em>",
-  "sub": "يرد سبّاق على كل استفسار من بروبرتي فايندر وبيوت ودوبيزل عبر واتساب خلال ثانية إلى ثانيتين تقريباً، بالعربية أو الإنجليزية، ليلاً ونهاراً. ثم يؤهّل العميل ويحيله إلى الوكيل المناسب، باسم شركتكم.",
-  "cta1": "احجزوا عرضاً توضيحياً (<bdi dir=\"ltr\">15</bdi> دقيقة)",
+  "sub": "يرد سبّاق على كل عميل من البوابات العقارية عبر واتساب خلال أقل من خمس دقائق، بالعربية أو الإنجليزية، ليلاً ونهاراً. يؤهّل العميل ويحيله إلى الوكيل المناسب، باسم وكالتكم.",
+  "cta1": "احجزوا مكالمة",
   "cta2": "شاهدوا العرض",
-  "offer": "<b>تجربة مجانية لمدة <bdi dir=\"ltr\">14</bdi> يوماً في وضع الظل</b> · إذا لم يكن وسيط أول رد في أول شهر مدفوع أقل من <bdi dir=\"ltr\">5</bdi> دقائق، يُسترد ذلك الشهر",
+  "offer": "<b>تجربة مجانية لمدة <bdi dir=\"ltr\">14</bdi> يوماً</b> · الإعداد مجاني · باقة النمو من <bdi dir=\"ltr\">1,490</bdi> درهماً شهرياً",
   "facts": [
    [
     "<bdi dir=\"ltr\">24/7</bdi>",
@@ -471,58 +475,62 @@
   },
   "s4": {
    "kick": "الأسعار",
-   "h": "<bdi dir=\"ltr\">1,490</bdi> درهماً شهرياً. والإعداد مجاني.",
-   "lede": "تجربة مجانية لمدة <bdi dir=\"ltr\">14</bdi> يوماً في وضع الظل، ثم الأساسية أو النمو أو التوسّع. باقة النمو هي التي تبدأ بها أغلب الوكالات.",
-   "tier": "الأكثر طلباً",
+   "h": "<bdi dir=\"ltr\">14</bdi> يوماً مجاناً. ثم زمن الرد مضمون.",
+   "lede": "شغّلوا سبّاق بوضع المراجعة على رقم واتساب الخاص بكم لمدة <bdi dir=\"ltr\">14</bdi> يوماً مجاناً، ويعتمد وكلاؤكم كل رد. اطّلعوا على أرقامكم قبل التجربة وبعدها، ثم اختاروا باقتكم.",
+   "tier": "باقة النمو · سعر المؤسسين",
    "cur": "درهم",
    "amt": "1,490",
-   "per": "شهرياً · من دون الضريبة",
+   "per": "شهرياً · الإعداد مجاني · بعد تجربة مجانية لمدة <bdi dir=\"ltr\">14</bdi> يوماً",
    "tl": [
     [
-     "<bdi dir=\"ltr\">14</bdi> يوماً",
-     "وضع الظل: يكتب المساعد المسودة ويعتمدها وكيلكم"
+     "الإعداد",
+     "مجاني"
     ],
     [
-     "ثم",
-     "يرد أولاً، من رقمكم"
+     "الأيام <bdi dir=\"ltr\">1–14</bdi>",
+     "تجربة مجانية: يكتب المساعد المسودة ويعتمدها وكيلكم"
+    ],
+    [
+     "من اليوم <bdi dir=\"ltr\">15</bdi>",
+     "أول شهر مدفوع: سبّاق يرد أولاً"
     ]
    ],
-   "btn": "اطّلعوا على الباقات",
-   "after_pilot": "الأساسية <bdi dir=\"ltr\">790</bdi> · التوسّع <bdi dir=\"ltr\">2,990</bdi> · المؤسسات ابتداءً من <bdi dir=\"ltr\">4,990</bdi> درهماً.",
-   "incl_h": "في باقة النمو",
+   "btn": "ابدأوا بمكالمة",
+   "after_pilot": "باقات أخرى: البداية <bdi dir=\"ltr\">790</bdi> درهماً · التوسّع <bdi dir=\"ltr\">2,990</bdi> درهماً · المؤسسات من <bdi dir=\"ltr\">4,990</bdi> درهماً شهرياً. الدفع السنوي: ادفعوا <bdi dir=\"ltr\">10</bdi> أشهر واحصلوا على <bdi dir=\"ltr\">12</bdi>.",
+   "incl_h": "ما تشمله باقة النمو",
    "incl": [
     "رقم واتساب واحد · حتى <bdi dir=\"ltr\">20</bdi> وكيلاً",
     "<bdi dir=\"ltr\">1,000</bdi> محادثة مع العملاء شهرياً",
-    "توجيه حسب المنطقة أو اللغة أو العقار",
-    "لوحة ومتابعة لأكثر من وكيل",
-    "تقرير تسرب العملاء أسبوعياً",
-    "إجابات عن العقارات من ملف <bdi dir=\"ltr\">CSV</bdi>",
-    "مواعيد معاينة يؤكّدها وكيلكم",
-    "الإعداد مجاني"
+    "ردود بالعربية والإنجليزية وفهم الرسائل الصوتية",
+    "تأهيل وتوجيه حسب المنطقة أو اللغة أو العقار، وتنبيه المهلة",
+    "مواعيد المعاينة · لوحة متابعة وصندوق وارد مشترك للوكلاء",
+    "إجابات عن عقاراتكم من ملف CSV",
+    "تسجيل العملاء في Google Sheets",
+    "تقرير أسبوعي عن تسرّب العملاء"
    ],
    "g_badge": "5:00",
    "g_small": "ضمان",
    "g_h": "ضمان الدقائق الخمس",
-   "g_p": "إذا لم يكن وسيط أول رد على العملاء الذين نتولاهم في أول شهر مدفوع أقل من <bdi dir=\"ltr\">5</bdi> دقائق، نعيد رسوم ذلك الشهر. يغطي الضمان زمن الرد الذي نتحكم فيه، ولا يَعِد بمبيعات.",
+   "g_p": "إذا لم يكن متوسط أول رد على العملاء الذين نتولاهم في أول شهر مدفوع أقل من <bdi dir=\"ltr\">5</bdi> دقائق، نعيد لكم رسوم ذلك الشهر. يغطي الضمان زمن الرد الذي نتحكم فيه، ولا يَعِد بمبيعات.",
    "terms": [
     [
-     "الإعداد مجاني",
-     "ربط مخصص مع نظام العملاء <bdi dir=\"ltr\">1,500</bdi> درهم. ونقل رقم إضافي <bdi dir=\"ltr\">500</bdi> درهم."
+     "عرض المؤسسين",
+     "لأول <bdi dir=\"ltr\">10</bdi> وكالات مشتركة: سعر ثابت لمدة <bdi dir=\"ltr\">12</bdi> شهراً وربط CRM مجاني، مقابل دراسة حالة وشعاركم."
     ],
     [
-     "عرض التأسيس",
-     "أول <bdi dir=\"ltr\">10</bdi> وكالات، أو حتى <bdi dir=\"ltr\">31</bdi> ديسمبر <bdi dir=\"ltr\">2026</bdi>: السعر ثابت <bdi dir=\"ltr\">12</bdi> شهراً، وربط نظام العملاء مجاناً، مقابل دراسة حالة وشعاركم."
+     "بلا التزام",
+     "الرقم رقمكم، وحساب Meta حسابكم، والبيانات بياناتكم. اشتراك شهري مع إشعار قبل <bdi dir=\"ltr\">30</bdi> يوماً، وصدّروا بياناتكم متى شئتم."
     ]
    ],
-   "fine": "الأسعار بالدرهم الإماراتي ولا تشمل ضريبة القيمة المضافة. تُفوتر رسوم واتساب من Meta مباشرة على حسابكم بسعر التكلفة ودون أي هامش. المحادثات الإضافية <bdi dir=\"ltr\">50</bdi> درهماً لكل <bdi dir=\"ltr\">100</bdi>."
+   "fine": "الأسعار بالدرهم الإماراتي شهرياً ولا تشمل ضريبة القيمة المضافة. الإعداد الأساسي مجاني. المحادثة الواحدة تعني عميلاً واحداً يراسلكم خلال الشهر، والمحادثات الإضافية بـ <bdi dir=\"ltr\">50</bdi> درهماً لكل <bdi dir=\"ltr\">100</bdi>. تُفوتَر رسوم واتساب من Meta مباشرة على حسابكم بسعر التكلفة ودون أي هامش. لا تتحوّل التجربة إلى اشتراك تلقائياً. رسومنا بالدرهم. ومبالغ الدولار تقريبية عند <bdi dir=\"ltr\">3.6725</bdi>."
   },
   "s5": {
    "kick": "احجزوا مكالمة",
    "h": "استفساركم التالي يُكتب الآن.",
-   "lede": "احجزوا عرضاً توضيحياً مدته <bdi dir=\"ltr\">15</bdi> دقيقة أو راسلونا عبر واتساب، وسنعرض لكم المنصة وتجربة الـ <bdi dir=\"ltr\">14</bdi> يوماً.",
+   "lede": "احجزوا مكالمة مدتها <bdi dir=\"ltr\">15</bdi> دقيقة أو راسلونا عبر واتساب، وسنعرض لكم المنصة وتفاصيل التجربة.",
    "wa": "راسلونا عبر واتساب",
-   "cal": "احجزوا عرضاً توضيحياً (<bdi dir=\"ltr\">15</bdi> دقيقة)",
-   "alt": "أو راسلونا عبر واتساب لبدء تجربة الـ <bdi dir=\"ltr\">14</bdi> يوماً."
+   "cal": "احجزوا مكالمة <bdi dir=\"ltr\">15</bdi> دقيقة",
+   "alt": "أو أرسلوا كلمة <b>«تجربة»</b> عبر واتساب للبدء."
   },
   "foot": {
    "tag": "ولا استفسار بلا رد.",
@@ -531,8 +539,8 @@
    "l1": [
     "كيف يعمل",
     "العرض",
-    "الأسعار",
-    "احجزوا عرضاً توضيحياً (<bdi dir=\"ltr\">15</bdi> دقيقة)"
+    "الأسعار · تجربة مجانية",
+    "احجزوا مكالمة"
    ],
    "h2": "الشركة",
    "l2": [

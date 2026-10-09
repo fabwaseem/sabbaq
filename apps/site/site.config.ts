@@ -32,7 +32,7 @@ export const siteConfig = {
   videoDuration: "1:15",
   privacyUrl: process.env.NEXT_PUBLIC_PRIVACY_URL || "/privacy",
   termsUrl: process.env.NEXT_PUBLIC_TERMS_URL || "/terms",
-  replyKeywordAr: process.env.NEXT_PUBLIC_REPLY_KEYWORD_AR || "PILOT",
+  replyKeywordAr: process.env.NEXT_PUBLIC_REPLY_KEYWORD_AR || "TRIAL",
   apiUrl: process.env.NEXT_PUBLIC_API_URL || null,
   // Read at build time from the resolved site URL. Draft pages stay hidden unless CONTENT_PREVIEW=true.
   allowIndexing: decideIndexing(siteUrl),
