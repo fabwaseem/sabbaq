@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { parseCloudWebhook, type EchoEvent, type HistoryEvent, type StateSyncEvent, type StatusEvent, type WebhookEvent } from "@sabbaq/core";
 import { PrismaService } from "./prisma.service";
@@ -62,6 +62,8 @@ export interface WebhookEventStore {
   transition(id: string, from: WebhookStatus[], patch: TransitionPatch): Promise<WebhookEventRow | null>;
   listStale(cutoff: Date, limit: number): Promise<Array<Pick<WebhookEventRow, "id" | "status" | "nextAttemptAt">>>;
   listUnresolved(limit: number): Promise<WebhookEventSummary[]>;
+  /** Hold a per-lead lock for the duration of fn. Absent on the in-memory store. */
+  exclusive?(key: string, fn: () => Promise<void>): Promise<void>;
 }
 
 export interface WebhookDesk {
@@ -82,6 +84,8 @@ export interface WebhookDesk {
   ingestHistory(event: HistoryEvent, workspaceId: string): Promise<unknown>;
   ingestStateSync(event: StateSyncEvent, workspaceId: string): Promise<unknown>;
   applyStatus(event: StatusEvent, workspaceId: string): Promise<unknown>;
+  /** Inbound is stored and this attempt will not send another reply. */
+  alertUnrepliedInbound(waMessageId: string): Promise<void>;
 }
 
 export interface InboxLimits {
@@ -138,6 +142,8 @@ export function webhookRows(body: unknown, slug?: string): NewWebhookRow[] {
   return rows;
 }
 
+const inboxLog = new Logger("WebhookInbox");
+
 export class WebhookInbox {
   private readonly tails = new Map<string, Promise<void>>();
 
@@ -164,7 +170,8 @@ export class WebhookInbox {
       return;
     }
     try {
-      await this.ordered(laneKey(claimed.payload.event), () => this.apply(claimed));
+      const lane = leadLane(claimed.payload.event);
+      await this.ordered(lane, () => this.withLeadLock(lane, () => this.apply(claimed)));
       await this.finish(id, { status: "done", lastError: null, processedAt: now });
     } catch (error) {
       if (isWaMessageUnique(error)) {
@@ -223,6 +230,13 @@ export class WebhookInbox {
     };
   }
 
+  /** Lane used as the pg-boss singleton key so one lead stays in order across workers. */
+  async leadKey(id: string): Promise<string> {
+    const row = await this.store.findById(id);
+    if (!row) return id;
+    return leadLane(row.payload.event);
+  }
+
   /** Move a failed or dead event back to pending. A pending row is returned so a lost enqueue can be sent again. */
   async retry(id: string, now = new Date()): Promise<string> {
     const row = await this.store.findById(id);
@@ -274,9 +288,11 @@ export class WebhookInbox {
     if (!workspaceId) return;
     const resolved = workspaceId;
     await withWorkspace(resolved, async () => {
-      if ((event.kind === "message" || event.kind === "echo") && event.waMessageId) {
-        if (await this.desk.inboundAlreadyStored(event.waMessageId)) return;
+      if (event.kind === "message" && event.waMessageId && (await this.desk.inboundAlreadyStored(event.waMessageId))) {
+        await this.desk.alertUnrepliedInbound(event.waMessageId);
+        return;
       }
+      if (event.kind === "echo" && event.waMessageId && (await this.desk.inboundAlreadyStored(event.waMessageId))) return;
       if (event.kind === "message") {
         await this.desk.ingest({
           phone: event.from,
@@ -305,6 +321,14 @@ export class WebhookInbox {
       }
       if (event.kind === "status") await this.desk.applyStatus(event, resolved);
     });
+  }
+
+  private async withLeadLock(key: string, fn: () => Promise<void>): Promise<void> {
+    if (typeof this.store.exclusive !== "function") {
+      await fn();
+      return;
+    }
+    await this.store.exclusive(key, fn);
   }
 
   private async ordered(key: string, fn: () => Promise<void>): Promise<void> {
@@ -380,6 +404,17 @@ export class PrismaWebhookStore implements WebhookEventStore {
     return rows.map((row) => ({ id: row.id, status: asStatus(row.status), nextAttemptAt: row.nextAttemptAt }));
   }
 
+  async exclusive(key: string, fn: () => Promise<void>): Promise<void> {
+    const [a, b] = advisoryKeys(key);
+    await this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${a}::int, ${b}::int)`;
+        await fn();
+      },
+      { maxWait: 10_000, timeout: 120_000 },
+    );
+  }
+
   async listUnresolved(limit: number): Promise<WebhookEventSummary[]> {
     const rows = await this.prisma.webhookEvent.findMany({
       where: { status: { in: ["failed", "dead"] } },
@@ -451,17 +486,29 @@ function asStatus(value: string): WebhookStatus {
   return "failed";
 }
 
-function dedupeKeyFor(event: WebhookEvent): string | null {
-  if (event.kind === "message") return event.waMessageId || null;
-  if (event.kind === "status") return `status:${event.waMessageId}:${event.status}`;
-  if (event.kind === "echo") return event.waMessageId ? `echo:${event.waMessageId}` : null;
+function dedupeKeyFor(event: WebhookEvent): string {
+  if (event.kind === "message" && event.waMessageId) return event.waMessageId;
+  if (event.kind === "status" && event.waMessageId) return `status:${event.waMessageId}:${event.status}`;
+  if (event.kind === "echo" && event.waMessageId) return `echo:${event.waMessageId}`;
   if (event.kind === "history") return `history:${digest(event)}`;
-  return `sync:${digest(event)}`;
+  if (event.kind === "state_sync") return `sync:${digest(event)}`;
+  const key = `hash:${digest(event)}`;
+  inboxLog.warn(`Webhook event has no Meta id; using dedupe key ${key}`);
+  return key;
 }
 
-function laneKey(event: WebhookEvent): string {
-  if (event.kind === "message" || event.kind === "echo" || event.kind === "status") return event.waMessageId || event.kind;
-  return event.kind;
+function leadLane(event: WebhookEvent): string {
+  if (event.kind === "message") return `lead:${event.from || event.waMessageId || "message"}`;
+  if (event.kind === "echo") return `lead:${event.to || event.from || event.waMessageId || "echo"}`;
+  if (event.kind === "status") return `lead:${event.recipient || event.waMessageId || "status"}`;
+  if (event.kind === "history") return `history:${event.phoneNumberId || "history"}`;
+  return `sync:${event.phoneNumberId || "sync"}`;
+}
+
+/** Two int4 keys for pg_advisory_xact_lock. Stable for a lead lane, not the scheduler lock. */
+export function advisoryKeys(key: string): [number, number] {
+  const hash = createHash("sha256").update(`sabbaq-lead:${key}`).digest();
+  return [hash.readInt32BE(0), hash.readInt32BE(4)];
 }
 
 function digest(value: unknown): string {

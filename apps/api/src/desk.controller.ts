@@ -141,7 +141,7 @@ export class DeskController {
       try {
         const workspaceId = await this.desk.workspaceForWebhook(event.phoneNumberId, slug, event.wabaId);
         if (!workspaceId) continue;
-        await withWorkspace(workspaceId, () => this.applyWebhookEvent(event, workspaceId));
+        await withWorkspace(workspaceId, async () => await this.applyWebhookEvent(event, workspaceId));
       } catch (error) {
         const message = error instanceof Error ? error.message : "error";
         this.log.warn(`Webhook event failed: ${message}`);

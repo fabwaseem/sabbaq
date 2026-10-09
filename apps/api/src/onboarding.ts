@@ -280,11 +280,11 @@ export class OnboardingService {
 
   async refreshAllTokens(options?: { oncePerDay?: boolean }): Promise<Array<{ workspaceId: string; health: TokenHealth; managerPhone: string; brandName: string }>> {
     if (!this.prisma.whatsAppConnection?.findMany) return [];
-    const rows = await withSystemScope(() => this.prisma.whatsAppConnection.findMany());
+    const rows = await withSystemScope(async () => await this.prisma.whatsAppConnection.findMany());
     const alerts: Array<{ workspaceId: string; health: TokenHealth; managerPhone: string; brandName: string }> = [];
     for (const row of rows) {
       if (!row.workspaceId) continue;
-      const claimed = await withWorkspace(row.workspaceId, () => this.claimTokenHealthDay(row.id, options?.oncePerDay === true));
+      const claimed = await withWorkspace(row.workspaceId, async () => await this.claimTokenHealthDay(row.id, options?.oncePerDay === true));
       if (claimed === "taken") continue;
       try {
         const alert = await withWorkspace(row.workspaceId, async () => {
@@ -314,7 +314,7 @@ export class OnboardingService {
         });
         if (alert) alerts.push(alert);
       } catch (error) {
-        if (claimed === "claimed") await withWorkspace(row.workspaceId, () => this.releaseTokenHealthDay(row.id));
+        if (claimed === "claimed") await withWorkspace(row.workspaceId, async () => await this.releaseTokenHealthDay(row.id));
         throw error;
       }
     }
@@ -324,8 +324,7 @@ export class OnboardingService {
   /** Clear today's claim so a failed check or alert can run again. */
   async releaseTokenHealthClaim(workspaceId: string) {
     if (!workspaceId || typeof this.prisma.whatsAppConnection?.updateMany !== "function") return;
-    await withWorkspace(workspaceId, () =>
-      this.prisma.whatsAppConnection.updateMany({
+    await withWorkspace(workspaceId, async () => await this.prisma.whatsAppConnection.updateMany({
         where: { workspaceId },
         data: { tokenHealthDay: null, tokenAlertedAt: null },
       }),
@@ -471,11 +470,11 @@ export class OnboardingService {
   }
 
   private async assertOwnedByWorkspace(phoneNumberId: string, wabaId: string, workspaceId: string) {
-    const byPhone = await withSystemScope(() => this.prisma.whatsAppConnection.findUnique({ where: { phoneNumberId } }));
+    const byPhone = await withSystemScope(async () => await this.prisma.whatsAppConnection.findUnique({ where: { phoneNumberId } }));
     if (byPhone && byPhone.workspaceId !== workspaceId) {
       throw new BadRequestException("That WhatsApp number is already connected to another workspace");
     }
-    const byWaba = await withSystemScope(() => this.prisma.whatsAppConnection.findUnique({ where: { wabaId } }));
+    const byWaba = await withSystemScope(async () => await this.prisma.whatsAppConnection.findUnique({ where: { wabaId } }));
     if (byWaba && byWaba.workspaceId !== workspaceId) {
       throw new BadRequestException("That WhatsApp Business Account is already connected to another workspace");
     }

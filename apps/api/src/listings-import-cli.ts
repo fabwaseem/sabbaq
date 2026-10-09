@@ -37,10 +37,10 @@ async function main() {
   const csv = readFileSync(args.file, "utf8");
   const prisma = createScopedPrisma();
   try {
-    const workspace = await withSystemScope(() => prisma.workspace.findUnique({ where: { slug: args.workspace } }));
+    const workspace = await withSystemScope(async () => await prisma.workspace.findUnique({ where: { slug: args.workspace } }));
     if (!workspace) throw new Error(`No workspace with slug ${args.workspace}`);
     const areas = Array.isArray(workspace.areas) ? (workspace.areas as unknown as WorkspaceArea[]) : [];
-    const existing = await withWorkspace(workspace.id, () => prisma.listing.findMany({ where: { workspaceId: workspace.id } }));
+    const existing = await withWorkspace(workspace.id, async () => await prisma.listing.findMany({ where: { workspaceId: workspace.id } }));
     const plan = planListingImport(csv, areas, existing.map((row) => ({ ref: row.ref, active: row.active })), args.strategy);
     const summary = {
       valid: plan.valid,
@@ -59,8 +59,7 @@ async function main() {
       process.exitCode = 1;
       return;
     }
-    await withWorkspace(workspace.id, () =>
-      prisma.$transaction(async (tx) => {
+    await withWorkspace(workspace.id, async () => await prisma.$transaction(async (tx) => {
         for (const ref of plan.toDeactivate) {
           await tx.listing.updateMany({ where: { workspaceId: workspace.id, ref }, data: { active: false } });
         }

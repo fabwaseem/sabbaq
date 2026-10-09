@@ -76,19 +76,59 @@ export function currentWorkspaceScope(): WorkspaceScope | undefined {
   return storage.getStore();
 }
 
-export function withWorkspace<T>(workspaceId: string, fn: () => T): T {
+/**
+ * Await the callback inside AsyncLocalStorage.
+ *
+ * Prisma queries are lazy. `withSystemScope(() => prisma.x.findMany())` used to
+ * return that thenable, and the query ran only after `run()` had popped the
+ * scope, so product mode threw "Workspace required". The await below consumes
+ * the thenable while the scope is still bound. Empty-workspace and cross-workspace
+ * checks stay synchronous so callers can still catch them without awaiting.
+ */
+export function withWorkspace<T>(workspaceId: string, fn: () => T): Promise<Awaited<T>> {
   const id = workspaceId.trim();
   if (!id) throw new UnauthorizedException("Workspace required");
   const current = storage.getStore();
   if (current?.kind === "workspace" && current.workspaceId !== id) {
     throw new NotFoundException("Not found");
   }
-  return storage.run({ kind: "workspace", workspaceId: id }, fn);
+  return storage.run({ kind: "workspace", workspaceId: id }, async (): Promise<Awaited<T>> => await fn());
 }
 
 /** Cross-workspace on purpose. Callers must still name the rows they touch. */
-export function withSystemScope<T>(fn: () => T): T {
-  return storage.run({ kind: "system" }, fn);
+export function withSystemScope<T>(fn: () => T): Promise<Awaited<T>> {
+  return storage.run({ kind: "system" }, async (): Promise<Awaited<T>> => await fn());
+}
+
+/**
+ * Line numbers where a production callback is not `async`.
+ * A non-async callback can return a lazy Prisma query that runs after the scope ends.
+ */
+export function scopeCallbackProblems(source: string): number[] {
+  const stripped = source
+    .replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, " "))
+    .replace(/\/\/.*$/gm, "");
+  const problems: number[] = [];
+  const re = /\bwith(?:SystemScope|Workspace)\s*\(/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(stripped))) {
+    let cursor = match.index + match[0].length;
+    if (match[0].includes("Workspace")) {
+      const comma = stripped.indexOf(",", cursor);
+      if (comma === -1) {
+        problems.push(lineAt(stripped, match.index));
+        continue;
+      }
+      cursor = comma + 1;
+    }
+    const rest = stripped.slice(cursor).trimStart();
+    if (!rest.startsWith("async")) problems.push(lineAt(stripped, match.index));
+  }
+  return problems;
+}
+
+function lineAt(source: string, index: number): number {
+  return source.slice(0, index).split("\n").length;
 }
 
 export async function runScopedOperation(input: {

@@ -17,7 +17,16 @@ import {
   type WebhookEventSummary,
   type WebhookStatus,
 } from "../src/webhook-inbox";
-import { SCHEDULER_CRON, SCHEDULER_QUEUE, WEBHOOK_QUEUE, WebhookJobs, type BossHandle, type BossStartOptions } from "../src/webhook-jobs";
+import {
+  SCHEDULER_EXPIRE_SECONDS,
+  SCHEDULER_INTERVAL_SECONDS,
+  SCHEDULER_QUEUE,
+  WEBHOOK_QUEUE,
+  WebhookJobs,
+  type BossHandle,
+  type BossStartOptions,
+  type WebhookWorkOptions,
+} from "../src/webhook-jobs";
 import type { WhatsAppService } from "../src/whatsapp";
 
 const limits = { maxAttempts: 5, staleMinutes: 5, retrySeconds: 2, schema: "pgboss" };
@@ -28,6 +37,12 @@ describe("webhook rows", () => {
     expect(rows.map((row) => row.dedupeKey)).toEqual(["wamid.1", "status:wamid.out:sent"]);
     expect(rows[0]?.payload.slug).toBe("north");
     expect(rows[0]?.payload.event.kind).toBe("message");
+  });
+
+  it("keeps an event that has no Meta id under a hash key", () => {
+    const rows = webhookRows(payload([""]));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.dedupeKey.startsWith("hash:")).toBe(true);
   });
 });
 
@@ -115,6 +130,30 @@ describe("durable webhook inbox", () => {
     expect(store.rows[0]?.lastError).toBe("db exploded");
     await inbox.process(id!, new Date(start + 5));
     expect(store.rows[0]?.attempts).toBe(5);
+  });
+
+  it("alerts when a stored inbound will not be replied to again", async () => {
+    const store = new MemoryWebhookStore();
+    let alerts = 0;
+    let ingested = 0;
+    const inbox = new WebhookInbox(
+      store,
+      deskOf({
+        inboundAlreadyStored: async () => true,
+        alertUnrepliedInbound: async () => {
+          alerts += 1;
+        },
+        ingest: async () => {
+          ingested += 1;
+        },
+      }),
+      limits,
+    );
+    const [id] = await inbox.stage(payload(["wamid.kept"]));
+    await inbox.process(id!);
+    expect(alerts).toBe(1);
+    expect(ingested).toBe(0);
+    expect(store.rows[0]?.status).toBe("done");
   });
 
   it("treats a Message.waMessageId unique violation as already handled", async () => {
@@ -297,21 +336,54 @@ describe("pg-boss schedules", () => {
     process.env.DATABASE_URL = "postgres://example";
     const started = await boot();
     expect(started.options.schedule).toBe(false);
-    expect(started.boss.schedules).toEqual([]);
+    expect(started.boss.sent).toEqual([]);
     expect(started.boss.workers).toContain(WEBHOOK_QUEUE);
     expect(started.boss.workers).toContain(SCHEDULER_QUEUE);
+    expect(started.boss.workOptions.get(WEBHOOK_QUEUE)).toMatchObject({
+      batchSize: 5,
+      localConcurrency: 5,
+      pollingIntervalSeconds: 0.5,
+    });
+    expect(started.boss.queues.get(SCHEDULER_QUEUE)).toMatchObject({ expireInSeconds: SCHEDULER_EXPIRE_SECONDS });
     await started.jobs.onModuleDestroy();
     expect(started.boss.stopped).toBe(true);
   });
 
-  it("publishes the scheduler cron when the flag is unset", async () => {
+  it("arms a 15 second scheduler tick when the flag is unset", async () => {
     delete process.env.SCHEDULER_ENABLED;
     process.env.DATABASE_URL = "postgres://example";
     const started = await boot();
-    expect(started.options.schedule).toBe(true);
-    expect(started.boss.schedules).toEqual([`${SCHEDULER_QUEUE} ${SCHEDULER_CRON}`]);
+    expect(started.options.schedule).toBe(false);
+    expect(started.boss.sent).toEqual([
+      `${SCHEDULER_QUEUE} scheduler-tick ${SCHEDULER_INTERVAL_SECONDS}`,
+    ]);
+    expect(started.boss.unscheduled).toEqual([SCHEDULER_QUEUE]);
     expect(started.boss.queues.get(WEBHOOK_QUEUE)).toMatchObject({ retryLimit: 4, retryBackoff: true, retryDelay: 2 });
+    expect(started.boss.queues.get(SCHEDULER_QUEUE)).toMatchObject({
+      expireInSeconds: SCHEDULER_EXPIRE_SECONDS,
+      policy: "stately",
+    });
     await started.jobs.onModuleDestroy();
+  });
+
+  it("stays up when pg-boss start fails and retries in the background", async () => {
+    process.env.DATABASE_URL = "postgres://example";
+    let starts = 0;
+    const boss = fakeBoss();
+    const original = boss.start.bind(boss);
+    boss.start = async () => {
+      starts += 1;
+      if (starts === 1) throw new Error("connection refused");
+      return original();
+    };
+    const jobs = new WebhookJobs(inboxStub(), { runSchedulerTick: async () => undefined } as unknown as DeskService, () => boss);
+    await jobs.onModuleInit();
+    expect(starts).toBe(1);
+    await expect(jobs.enqueue(["evt-1"])).rejects.toThrow("Webhook queue is not running");
+    await new Promise((resolve) => setTimeout(resolve, 5_200));
+    expect(starts).toBe(2);
+    expect(boss.workers).toContain(WEBHOOK_QUEUE);
+    await jobs.onModuleDestroy();
   });
 
   it("skips pg-boss when DATABASE_URL is unset", async () => {
@@ -350,6 +422,7 @@ function deskOf(overrides: Partial<WebhookDesk> = {}): WebhookDesk {
   return {
     workspaceForWebhook: async (phoneNumberId, slug) => (phoneNumberId === "pn-north" && (!slug || slug === "north") ? "ws-north" : null),
     inboundAlreadyStored: async () => false,
+    alertUnrepliedInbound: async () => undefined,
     ingest: async () => undefined,
     ingestEcho: async () => undefined,
     ingestHistory: async () => undefined,
@@ -481,14 +554,26 @@ function inboxStub() {
   return { sweep: async () => [], process: async () => undefined } as unknown as WebhookInbox;
 }
 
-function fakeBoss(): BossHandle & { schedules: string[]; workers: string[]; queues: Map<string, unknown>; stopped: boolean } {
-  const schedules: string[] = [];
+function fakeBoss(): BossHandle & {
+  sent: string[];
+  workers: string[];
+  queues: Map<string, unknown>;
+  workOptions: Map<string, WebhookWorkOptions>;
+  unscheduled: string[];
+  stopped: boolean;
+} {
+  const sent: string[] = [];
   const workers: string[] = [];
   const queues = new Map<string, unknown>();
+  const workOptions = new Map<string, WebhookWorkOptions>();
+  const unscheduled: string[] = [];
+  const policies = new Map<string, string>();
   const boss = {
-    schedules,
+    sent,
     workers,
     queues,
+    workOptions,
+    unscheduled,
     stopped: false,
     on() {
       return undefined;
@@ -498,16 +583,34 @@ function fakeBoss(): BossHandle & { schedules: string[]; workers: string[]; queu
     },
     async createQueue(name: string, options?: Record<string, unknown>) {
       queues.set(name, options ?? {});
+      if (typeof options?.policy === "string") policies.set(name, options.policy);
     },
-    async work(name: string) {
+    async updateQueue(name: string, options?: Record<string, unknown>) {
+      queues.set(name, { ...(queues.get(name) as object), ...options });
+    },
+    async getQueue(name: string) {
+      if (!queues.has(name)) return null;
+      return { policy: policies.get(name) };
+    },
+    async deleteQueue(name: string) {
+      queues.delete(name);
+      policies.delete(name);
+    },
+    async work(name: string, options: WebhookWorkOptions) {
       workers.push(name);
+      workOptions.set(name, options);
       return name;
     },
-    async send() {
+    async send(name: string, _data: object | null, options?: { singletonKey?: string }) {
+      sent.push(`${name} ${options?.singletonKey ?? ""}`);
       return "job";
     },
-    async schedule(name: string, cron: string) {
-      schedules.push(`${name} ${cron}`);
+    async sendAfter(name: string, _data: object | null, options: { singletonKey?: string } | null, seconds: number) {
+      sent.push(`${name} ${options?.singletonKey ?? ""} ${seconds}`);
+      return "job";
+    },
+    async unschedule(name: string) {
+      unscheduled.push(name);
     },
     async stop() {
       boss.stopped = true;

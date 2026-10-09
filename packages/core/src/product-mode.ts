@@ -23,7 +23,7 @@ export function productMode(env: Env = currentEnv()): boolean {
 }
 
 /**
- * Whether this API process publishes the SLA and token-health pg-boss schedule.
+ * Whether this API process arms the SLA and token-health tick (about every 15 seconds).
  * Unset or blank keeps it on. Only an explicit off value stops it.
  * Extra replicas set this false. They still process queued jobs.
  */
