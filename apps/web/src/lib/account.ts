@@ -46,6 +46,7 @@ export type AuthErrorCode =
   | "slug_taken"
   | "terms_required"
   | "workspace_limit"
+  | "captcha_failed"
   | "rate_limited"
   | "generic";
 
@@ -59,6 +60,7 @@ const CODES = new Set<AuthErrorCode>([
   "slug_taken",
   "terms_required",
   "workspace_limit",
+  "captcha_failed",
   "rate_limited",
 ]);
 

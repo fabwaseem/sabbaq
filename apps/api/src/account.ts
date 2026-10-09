@@ -28,7 +28,8 @@ export type AccountErrorCode =
   | "invalid_slug"
   | "slug_taken"
   | "terms_required"
-  | "workspace_limit";
+  | "workspace_limit"
+  | "captcha_failed";
 
 export function accountError(code: AccountErrorCode, message: string): BadRequestException {
   return new BadRequestException({ message, code });

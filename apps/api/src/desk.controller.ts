@@ -50,6 +50,7 @@ import { WhatsAppService } from "./whatsapp";
 import { WebhookInbox } from "./webhook-inbox";
 import { WebhookJobs } from "./webhook-jobs";
 import { withWorkspace } from "./workspace-scope";
+import { SIGNUP_ABUSE, SignupAbuse } from "./signup-abuse";
 
 @Controller()
 export class DeskController {
@@ -57,6 +58,7 @@ export class DeskController {
 
   private readonly loginLimits: LoginRateLimiter;
   private readonly rates: RateWindowStore;
+  private readonly abuse: SignupAbuse;
 
   constructor(
     private readonly desk: DeskService,
@@ -67,7 +69,9 @@ export class DeskController {
     @Optional() private readonly inbox?: WebhookInbox,
     @Optional() private readonly jobs?: WebhookJobs,
     @Optional() private readonly audit?: AuditLog,
+    @Optional() @Inject(SIGNUP_ABUSE) abuse?: SignupAbuse,
   ) {
+    this.abuse = abuse ?? SignupAbuse.fromEnv();
     this.rates = rates ?? new MemoryFixedWindowStore();
     this.loginLimits = limits ?? new LoginRateLimiter(undefined, undefined, rates);
   }
@@ -558,7 +562,7 @@ export class DeskController {
 
   @Post("auth/forgot")
   async forgot(
-    @Body() body: { email?: string },
+    @Body() body: { email?: string; turnstileToken?: unknown },
     @Headers("x-forwarded-for") forwarded?: string,
     @Req() req?: Request,
     @Res({ passthrough: true }) res?: Response,
@@ -573,6 +577,8 @@ export class DeskController {
       checks.push({ key: `forgot:email:${email}`, limit: PUBLIC_LIMITS.forgotEmail, windowMs: PUBLIC_LIMITS.authWindowMs });
     }
     await this.rejectWhenLimited(res, checks);
+    // Pilot users reset passwords today; an unset secret must not lock them out.
+    if (this.abuse.enabled) await this.abuse.assertHuman(turnstileToken(body), "forgot", ip);
     return this.authService().requestReset(body.email ?? "");
   }
 
@@ -622,10 +628,13 @@ export class DeskController {
   ) {
     this.assertProduct();
     const input = parseSignup(body);
+    const ip = clientIp(forwarded, req?.ip);
     await this.rejectWhenLimited(res, [
-      { key: `signup:ip:${clientIp(forwarded, req?.ip)}`, limit: PUBLIC_LIMITS.signupIp, windowMs: PUBLIC_LIMITS.authWindowMs },
+      { key: `signup:ip:${ip}`, limit: PUBLIC_LIMITS.signupIp, windowMs: PUBLIC_LIMITS.authWindowMs },
       { key: `signup:email:${input.email}`, limit: PUBLIC_LIMITS.signupEmail, windowMs: PUBLIC_LIMITS.authWindowMs },
     ]);
+    await this.abuse.assertHuman(turnstileToken(body), "signup", ip);
+    if (this.abuse.deniedEmail(input.email)) return { ok: true as const };
     return this.authService().signup(input);
   }
 
@@ -646,40 +655,46 @@ export class DeskController {
 
   @Post("auth/verify/resend")
   async resendVerify(
-    @Body() body: { email?: unknown; locale?: unknown },
+    @Body() body: { email?: unknown; locale?: unknown; turnstileToken?: unknown },
     @Headers("x-forwarded-for") forwarded?: string,
     @Req() req?: Request,
     @Res({ passthrough: true }) res?: Response,
   ) {
     this.assertProduct();
     const email = normalizeEmail(body?.email);
+    const ip = clientIp(forwarded, req?.ip);
     const checks: LimitCheck[] = [
-      { key: `verify-resend:ip:${clientIp(forwarded, req?.ip)}`, limit: PUBLIC_LIMITS.forgotIp, windowMs: PUBLIC_LIMITS.authWindowMs },
+      { key: `verify-resend:ip:${ip}`, limit: PUBLIC_LIMITS.forgotIp, windowMs: PUBLIC_LIMITS.authWindowMs },
     ];
     if (email.includes("@")) {
       checks.push({ key: `verify-resend:email:${email}`, limit: PUBLIC_LIMITS.forgotEmail, windowMs: PUBLIC_LIMITS.authWindowMs });
     }
     await this.rejectWhenLimited(res, checks);
+    await this.abuse.assertHuman(turnstileToken(body), "resend", ip);
+    if (this.abuse.deniedEmail(email)) return { ok: true as const };
     return this.authService().resendVerify({ email, locale: accountLocale(body?.locale) });
   }
 
   /** Same shape and limits as forgot-password. Always `{ ok: true }`. */
   @Post("auth/magic")
   async requestMagic(
-    @Body() body: { email?: unknown; locale?: unknown },
+    @Body() body: { email?: unknown; locale?: unknown; turnstileToken?: unknown },
     @Headers("x-forwarded-for") forwarded?: string,
     @Req() req?: Request,
     @Res({ passthrough: true }) res?: Response,
   ) {
     this.assertProduct();
     const email = normalizeEmail(body?.email);
+    const ip = clientIp(forwarded, req?.ip);
     const checks: LimitCheck[] = [
-      { key: `magic:ip:${clientIp(forwarded, req?.ip)}`, limit: PUBLIC_LIMITS.magicIp, windowMs: PUBLIC_LIMITS.authWindowMs },
+      { key: `magic:ip:${ip}`, limit: PUBLIC_LIMITS.magicIp, windowMs: PUBLIC_LIMITS.authWindowMs },
     ];
     if (email.includes("@")) {
       checks.push({ key: `magic:email:${email}`, limit: PUBLIC_LIMITS.magicEmail, windowMs: PUBLIC_LIMITS.authWindowMs });
     }
     await this.rejectWhenLimited(res, checks);
+    await this.abuse.assertHuman(turnstileToken(body), "magic", ip);
+    if (this.abuse.deniedEmail(email)) return { ok: true as const };
     return this.authService().requestMagic({ email, locale: accountLocale(body?.locale) });
   }
 
@@ -881,6 +896,10 @@ function requiredWorkspace(workspaceId?: string | null): string {
   const key = workspaceId?.trim() ?? "";
   if (!key) throw new UnauthorizedException("Workspace required");
   return key;
+}
+
+function turnstileToken(body: unknown): unknown {
+  return body && typeof body === "object" ? (body as { turnstileToken?: unknown }).turnstileToken : undefined;
 }
 
 function sessionBody(workspaceId: string, superadmin: boolean, role?: string, email?: string, impersonating = false) {

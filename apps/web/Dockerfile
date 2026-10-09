@@ -7,6 +7,10 @@ COPY apps/web/package.json apps/web/
 RUN pnpm install --frozen-lockfile
 COPY packages/core packages/core
 COPY apps/web apps/web
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY NEXT_PUBLIC_TERMS_URL NEXT_PUBLIC_DPA_URL
+ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY \
+    NEXT_PUBLIC_TERMS_URL=$NEXT_PUBLIC_TERMS_URL \
+    NEXT_PUBLIC_DPA_URL=$NEXT_PUBLIC_DPA_URL
 RUN pnpm --filter @sabbaq/core build && pnpm --filter @sabbaq/web build
 WORKDIR /app/apps/web
 ENV PORT=3000

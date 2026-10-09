@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AuthPanel } from "@/components/auth-panel";
 import { usePrefs } from "@/components/preferences";
 import { PrefsToggle } from "@/components/prefs-toggle";
+import { useTurnstile } from "@/components/turnstile";
 import { btnGhost, inputClass, labelClass } from "@/components/ui";
 import { authErrorCode } from "@/lib/account";
 import { copy } from "@/lib/i18n";
@@ -20,6 +21,7 @@ export default function CheckEmailPage() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const human = useTurnstile("resend", locale);
 
   useEffect(() => {
     const memory = recallSignup();
@@ -32,6 +34,10 @@ export default function CheckEmailPage() {
   async function resend(event: React.FormEvent) {
     event.preventDefault();
     if (busy || !email.trim()) return;
+    if (human.required && !human.token) {
+      setError(t.authErrors.captcha_failed);
+      return;
+    }
     setBusy(true);
     setError("");
     setNotice("");
@@ -39,8 +45,9 @@ export default function CheckEmailPage() {
       const response = await fetch("/api/verify-resend", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), locale }),
+        body: JSON.stringify({ email: email.trim(), locale, turnstileToken: human.token }),
       });
+      human.reset();
       const payload = (await response.json().catch(() => ({}))) as { link?: unknown };
       if (!response.ok) {
         setError(t.authErrors[authErrorCode(response.status, payload)]);
@@ -91,6 +98,7 @@ export default function CheckEmailPage() {
             />
           </>
         )}
+        {human.element}
         {error ? (
           <p role="alert" className="mt-3 text-sm text-danger">
             {error}

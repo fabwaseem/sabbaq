@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AuthPanel } from "@/components/auth-panel";
 import { usePrefs } from "@/components/preferences";
 import { PrefsToggle } from "@/components/prefs-toggle";
+import { useTurnstile } from "@/components/turnstile";
 import { btnPrimary, inputClass, labelClass } from "@/components/ui";
 import { authErrorCode } from "@/lib/account";
 import { copy } from "@/lib/i18n";
@@ -21,6 +22,7 @@ export function SignupForm({ requestedLocale }: { requestedLocale: "en" | "ar" |
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const human = useTurnstile("signup", locale);
 
   useEffect(() => {
     if (applied.current) return;
@@ -31,14 +33,19 @@ export function SignupForm({ requestedLocale }: { requestedLocale: "en" | "ar" |
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
+    if (human.required && !human.token) {
+      setError(t.authErrors.captcha_failed);
+      return;
+    }
     setBusy(true);
     setError("");
     try {
       const response = await fetch("/api/signup", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password, locale }),
+        body: JSON.stringify({ email: email.trim(), password, locale, turnstileToken: human.token }),
       });
+      human.reset();
       const payload = (await response.json().catch(() => ({}))) as { link?: unknown };
       if (!response.ok) {
         setError(t.authErrors[authErrorCode(response.status, payload)]);
@@ -89,6 +96,7 @@ export function SignupForm({ requestedLocale }: { requestedLocale: "en" | "ar" |
         <p id="password-hint" className="mt-1.5 text-xs text-text-muted">
           {t.passwordHint}
         </p>
+        {human.element}
         {error ? (
           <p role="alert" className="mt-3 text-sm text-danger">
             {error}

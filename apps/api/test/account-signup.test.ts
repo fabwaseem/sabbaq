@@ -22,6 +22,7 @@ import { deliverAuthMail, type OutboundMail } from "../src/mailer";
 import type { PrismaService } from "../src/prisma.service";
 import { authorizeProductRequest, permissionFor } from "../src/product-auth";
 import { signDeskSession } from "../src/signed-session";
+import { SignupAbuse, isDeniedDomain, parseDenyDomains, type SignupAbuseOptions } from "../src/signup-abuse";
 import type { WhatsAppService } from "../src/whatsapp";
 
 const envKeys = ["PRODUCT_MODE", "NODE_ENV"] as const;
@@ -271,6 +272,124 @@ describe("magic link", () => {
   it("maps both routes as public auth", () => {
     expect(permissionFor("POST", "/v1/auth/magic")).toBe("auth");
     expect(permissionFor("POST", "/v1/auth/magic/accept")).toBe("auth");
+  });
+});
+
+describe("signup abuse", () => {
+  type Sent = { url: string; body: URLSearchParams };
+  function turnstile(reply: (token: string) => unknown, options: Partial<SignupAbuseOptions> = {}) {
+    const sent: Sent[] = [];
+    const abuse = new SignupAbuse({
+      secret: "ts-secret",
+      fetch: async (url, init) => {
+        const body = new URLSearchParams(String(init.body));
+        sent.push({ url, body });
+        return { ok: true, json: async () => reply(body.get("response") ?? "") };
+      },
+      ...options,
+    });
+    return { abuse, sent };
+  }
+  const human = (token: string) => (token === "good-token" ? { success: true, action: "signup", hostname: "app.getsabbaq.com" } : { success: false });
+
+  function guarded(abuse: SignupAbuse) {
+    process.env.PRODUCT_MODE = "1";
+    const db = memory();
+    const { service, mail } = authOf(db);
+    const controller = new DeskController(
+      {} as DeskService,
+      {} as WhatsAppService,
+      service,
+      undefined,
+      new MemoryFixedWindowStore(),
+      undefined,
+      undefined,
+      undefined,
+      abuse,
+    );
+    const headers: Record<string, string> = {};
+    const res = { setHeader: (name: string, value: string) => (headers[name] = value) } as unknown as Response;
+    return { db, mail, controller, res, headers };
+  }
+
+  it("creates no user for a missing, bad, or wrong-action token", async () => {
+    const { abuse, sent } = turnstile((token) => (token === "magic-token" ? { success: true, action: "magic" } : human(token)));
+    const { db, mail, controller, res } = guarded(abuse);
+    for (const [i, turnstileToken] of [undefined, "", "bad-token", "magic-token", "x".repeat(2_049), 42].entries()) {
+      const email = `new${i}@broker.ae`;
+      const error = await rejection(controller.signup({ email, password: "palm-pass-1", turnstileToken }, "203.0.113.5", undefined, res));
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect(code(error)).toBe("captcha_failed");
+    }
+    expect(db.users).toHaveLength(0);
+    expect(mail).toHaveLength(0);
+    expect(sent.map((row) => row.body.get("response"))).toEqual(["bad-token", "magic-token"]);
+    expect(sent[0]?.url).toBe("https://challenges.cloudflare.com/turnstile/v0/siteverify");
+    expect(sent[0]?.body.get("secret")).toBe("ts-secret");
+    expect(sent[0]?.body.get("remoteip")).toBe("203.0.113.5");
+    await controller.signup({ email: "new@broker.ae", password: "palm-pass-1", turnstileToken: "good-token" }, "203.0.113.5", undefined, res);
+    expect(db.users).toHaveLength(1);
+  });
+
+  it("fails closed when siteverify is down, on the wrong hostname, or unset in production", async () => {
+    const down = new SignupAbuse({ secret: "s", fetch: async () => Promise.reject(new Error("timeout")) });
+    expect(await down.verify("good-token", "signup")).toBe(false);
+    const http = new SignupAbuse({ secret: "s", fetch: async () => ({ ok: false, json: async () => ({ success: true }) }) });
+    expect(await http.verify("good-token", "signup")).toBe(false);
+    const { abuse } = turnstile(human, { hostnames: ["other.example.com"] });
+    expect(await abuse.verify("good-token", "signup")).toBe(false);
+    expect(await turnstile(human, { hostnames: ["APP.getsabbaq.com"] }).abuse.verify("good-token", "signup")).toBe(true);
+    expect(await SignupAbuse.fromEnv({ NODE_ENV: "production" }).verify("anything", "signup")).toBe(false);
+    expect(await SignupAbuse.fromEnv({ NODE_ENV: "development" }).verify(undefined, "signup")).toBe(true);
+  });
+
+  it("answers a disposable or env-denied domain like a real signup and writes nothing", async () => {
+    const { abuse } = turnstile(() => ({ success: true }), { denyDomains: parseDenyDomains(" @Spam.example , .junk.test;bad") });
+    const { db, mail, controller, res } = guarded(abuse);
+    for (const email of ["x@mailinator.com", "x@eu.Mailinator.com", "x@spam.example", "x@inbox.junk.test", "x@yopmail.fr"]) {
+      const result = await controller.signup({ email, password: "palm-pass-1", turnstileToken: "t" }, "198.51.100.2", undefined, res);
+      expect(result).toEqual({ ok: true });
+    }
+    expect(await controller.requestMagic({ email: "x@mailinator.com", turnstileToken: "t" }, "198.51.100.3", undefined, res)).toEqual({ ok: true });
+    expect(await controller.resendVerify({ email: "x@mailinator.com", turnstileToken: "t" }, "198.51.100.3", undefined, res)).toEqual({ ok: true });
+    expect(db.users).toHaveLength(0);
+    expect(db.tokens).toHaveLength(0);
+    expect(mail).toHaveLength(0);
+    expect(isDeniedDomain("x@notmailinator.com")).toBe(false);
+    expect(isDeniedDomain("x@broker.ae")).toBe(false);
+    expect([...parseDenyDomains("bad, ok.test")]).toEqual(["ok.test"]);
+  });
+
+  it("refuses the 11th signup from one IP with Retry-After, before calling Cloudflare", async () => {
+    const { abuse, sent } = turnstile(() => ({ success: true }));
+    const { controller, res, headers } = guarded(abuse);
+    for (let i = 0; i < PUBLIC_LIMITS.signupIp; i++) {
+      await controller.signup({ email: `u${i}@broker.ae`, password: "palm-pass-1", turnstileToken: "t" }, "192.0.2.10", undefined, res);
+    }
+    const limited = await rejection(
+      controller.signup({ email: "u99@broker.ae", password: "palm-pass-1", turnstileToken: "t" }, "192.0.2.10", undefined, res),
+    );
+    expect(limited).toBeInstanceOf(TooManyRequestsException);
+    expect(Number(headers["Retry-After"])).toBeGreaterThan(0);
+    expect(sent).toHaveLength(PUBLIC_LIMITS.signupIp);
+    expect(PUBLIC_LIMITS.signupIp).toBe(10);
+  });
+
+  it("asks for a token on magic, resend, and forgot, but forgot stays open while Turnstile is unset", async () => {
+    const { abuse } = turnstile(() => ({ success: false }));
+    const { controller, res } = guarded(abuse);
+    for (const call of [
+      () => controller.requestMagic({ email: "a@broker.ae" }, "192.0.2.20", undefined, res),
+      () => controller.resendVerify({ email: "a@broker.ae" }, "192.0.2.20", undefined, res),
+      () => controller.forgot({ email: "a@broker.ae" }, "192.0.2.20", undefined, res),
+    ]) {
+      expect(code(await rejection(call))).toBe("captcha_failed");
+    }
+    const open = guarded(new SignupAbuse({ failClosed: true }));
+    expect(await open.controller.forgot({ email: "a@broker.ae" }, "192.0.2.21", undefined, open.res)).toMatchObject({ ok: true });
+    expect(code(await rejection(() => open.controller.requestMagic({ email: "a@broker.ae" }, "192.0.2.21", undefined, open.res)))).toBe(
+      "captcha_failed",
+    );
   });
 });
 

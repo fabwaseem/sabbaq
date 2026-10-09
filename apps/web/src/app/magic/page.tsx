@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AuthPanel } from "@/components/auth-panel";
 import { usePrefs } from "@/components/preferences";
 import { PrefsToggle } from "@/components/prefs-toggle";
+import { useTurnstile } from "@/components/turnstile";
 import { btnPrimary, inputClass, labelClass } from "@/components/ui";
 import { authErrorCode } from "@/lib/account";
 import { copy } from "@/lib/i18n";
@@ -26,10 +27,15 @@ export default function MagicRequestPage() {
   const [devLink, setDevLink] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const human = useTurnstile("magic", locale);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy || !email.trim()) return;
+    if (human.required && !human.token) {
+      setError(t.authErrors.captcha_failed);
+      return;
+    }
     setBusy(true);
     setError("");
     setNotice("");
@@ -37,8 +43,9 @@ export default function MagicRequestPage() {
       const response = await fetch("/api/magic", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), locale }),
+        body: JSON.stringify({ email: email.trim(), locale, turnstileToken: human.token }),
       });
+      human.reset();
       const payload = (await response.json().catch(() => ({}))) as { link?: unknown };
       if (!response.ok) {
         setError(t.authErrors[authErrorCode(response.status, payload)]);
@@ -70,6 +77,7 @@ export default function MagicRequestPage() {
           onChange={(event) => setEmail(event.target.value)}
           className={cn(inputClass, "mt-2")}
         />
+        {human.element}
         {error ? (
           <p role="alert" className="mt-3 text-sm text-danger">
             {error}
