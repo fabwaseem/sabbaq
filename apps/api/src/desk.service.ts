@@ -2333,6 +2333,7 @@ export class DeskService implements OnModuleInit {
       /\u00a0/g,
       " ",
     );
+    const viewing = state.viewing && state.viewing.status !== "declined" ? state.viewing : null;
     return {
       leadName: row?.leadName?.trim() || row?.leadPhone || missing,
       area: state.qualification.area || missing,
@@ -2340,6 +2341,7 @@ export class DeskService implements OnModuleInit {
       listing,
       agentName: row?.assignedAgent?.name || state.agentName || (language === "ar" ? "الوكيل" : "your agent"),
       leadLink: `${appOrigin()}/leads/${conversationId}`,
+      when: viewing ? (language === "ar" ? viewing.labelAr : viewing.labelEn) : "",
       language,
     };
   }

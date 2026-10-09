@@ -42,6 +42,7 @@ describe("window templates", () => {
       listing: "2 bed in Palm Vista Tower",
       agentName: "Layla Hassan",
       leadLink: "https://app.getsabbaq.com/leads/lead-1",
+      when: "Saturday at 11:00 GST",
       language: "en" as const,
     };
     for (const name of ["lead_assigned_v2", "sla_alert_v2", "lead_followup_v2", "viewing_reminder_v1", "viewing_confirmed_v2"]) {
@@ -60,10 +61,17 @@ describe("window templates", () => {
     expect(follow[3]).toBe("Not shared yet");
     expect(follow[4]).toBe("Not shared yet");
     expect(realDetail("  ", "ar")).toBe("لم يُذكر");
-    const arabic = fillTemplate(templateBody("viewing_reminder_v1", "ar") ?? "", templateParams("viewing_reminder_v1", { ...details, language: "ar" }));
+    const reminder = templateParams("viewing_reminder_v1", details);
+    expect(reminder[3]).toBe("Saturday at 11:00 GST");
+    const arabic = fillTemplate(
+      templateBody("viewing_reminder_v1", "ar") ?? "",
+      templateParams("viewing_reminder_v1", { ...details, language: "ar", when: "السبت الساعة 11:00 صباحاً" }),
+    );
     expect(arabic).toContain("تذكير بالمعاينة");
     expect(arabic).toContain("Layla Hassan");
     expect(arabic).toContain("Palm Vista Tower");
+    expect(arabic).toContain("السبت الساعة 11:00 صباحاً");
+    expect(arabic).not.toMatch(/اليوم[.!]?$/);
   });
 
   it("keeps every default template inside Meta's body rules", () => {
