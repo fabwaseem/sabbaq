@@ -1,5 +1,5 @@
 import { env } from "./env";
-import type { DemoItem, DemoList } from "./types";
+import type { CreatedWorkspace, DemoItem, DemoList, InviteResult, WebhookRow, WorkspaceRow } from "./types";
 
 export function apiOrigin(): string {
   const raw = env("API_URL")?.trim();
@@ -22,13 +22,120 @@ export function adminKey(): string {
 }
 
 /** Headers the admin server sends. No Origin, cookie, or browser fetch metadata. */
-export function adminRequestHeaders(key: string, actor?: string): Record<string, string> {
+export function adminRequestHeaders(key: string, actor?: string, clientIp?: string): Record<string, string> {
   const headers: Record<string, string> = {
     accept: "application/json",
     authorization: `Bearer ${key}`,
   };
   if (actor) headers["x-admin-actor"] = actor;
+  const ip = clientIp?.trim() ?? "";
+  if (ip && ip.length <= 64 && /^[0-9a-f.:]+$/i.test(ip)) headers["x-admin-client-ip"] = ip;
   return headers;
+}
+
+export class ConsoleError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly fields: Record<string, string> = {},
+  ) {
+    super(message);
+    this.name = "ConsoleError";
+  }
+}
+
+export interface Operator {
+  email: string;
+  ip?: string;
+}
+
+const FIELD_MESSAGES: Record<string, Record<string, string>> = {
+  name: { required: "Enter the legal name", too_long: "Legal name is too long" },
+  brandName: { too_long: "Brand name is too long" },
+  slug: { required: "Enter a slug", invalid: "Use at least 2 letters or digits", too_long: "Slug is too long" },
+  ownerEmail: { invalid: "Enter a valid email", taken: "That email already has a login" },
+  email: { required: "Enter an email", invalid: "Enter a valid email" },
+  workspaceId: { required: "Pick a workspace", invalid: "That workspace id is not valid" },
+  id: { invalid: "That event id is not valid" },
+  actor: { required: "Sign-in required", invalid: "Sign-in required" },
+};
+
+export function fieldMessages(errors: unknown): Record<string, string> {
+  if (!errors || typeof errors !== "object") return {};
+  const out: Record<string, string> = {};
+  for (const [field, code] of Object.entries(errors as Record<string, unknown>)) {
+    if (typeof code !== "string") continue;
+    out[field] = FIELD_MESSAGES[field]?.[code] ?? "Check this field";
+  }
+  return out;
+}
+
+/** Nest puts our `{ ok, errors }` body or a plain `message` on the error response. */
+export function consoleFailure(status: number, body: unknown): ConsoleError {
+  const record = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  const fields = fieldMessages(record.errors);
+  const firstField = Object.values(fields)[0];
+  if (status === 401) return new ConsoleError("Admin API key was rejected", status);
+  if (status === 403) return new ConsoleError("Admin API refused the call", status);
+  if (status === 409) return new ConsoleError(typeof record.message === "string" ? record.message : "That already exists", status);
+  if (status === 503) return new ConsoleError("That feature is not available on this API", status);
+  if (firstField) return new ConsoleError(firstField, status, fields);
+  if (typeof record.message === "string" && status >= 400 && status < 500) return new ConsoleError(record.message, status);
+  if (status === 404) return new ConsoleError("Not found", status);
+  return new ConsoleError("The API could not complete that", status);
+}
+
+async function consoleCall<T>(
+  path: string,
+  operator: Operator,
+  init: { method?: "GET" | "POST"; body?: unknown } = {},
+): Promise<T> {
+  const headers = adminRequestHeaders(adminKey(), operator.email, operator.ip);
+  if (init.body !== undefined) headers["content-type"] = "application/json";
+  const res = await fetch(new URL(`/v1/admin/console/${path}`, `${apiOrigin()}/`), {
+    method: init.method ?? "GET",
+    headers,
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  const body = await readBody(res);
+  if (!res.ok) throw consoleFailure(res.status, body);
+  if (!body || typeof body !== "object") throw new ConsoleError("The API returned an empty response", res.status);
+  return body as T;
+}
+
+export async function listWorkspaces(operator: Operator): Promise<WorkspaceRow[]> {
+  const body = await consoleCall<{ workspaces?: unknown }>("workspaces", operator);
+  if (!Array.isArray(body.workspaces)) throw new ConsoleError("Could not load workspaces", 500);
+  return body.workspaces.filter(
+    (row): row is WorkspaceRow => Boolean(row) && typeof (row as WorkspaceRow).id === "string" && typeof (row as WorkspaceRow).slug === "string",
+  );
+}
+
+export async function createWorkspace(
+  input: { name: string; brandName: string; slug: string; ownerEmail: string },
+  operator: Operator,
+): Promise<CreatedWorkspace> {
+  return consoleCall<CreatedWorkspace>("workspaces", operator, { method: "POST", body: input });
+}
+
+export async function inviteOwner(input: { workspaceId: string; email: string }, operator: Operator): Promise<InviteResult> {
+  const body = await consoleCall<{ invite?: InviteResult }>("invites", operator, { method: "POST", body: input });
+  if (!body.invite) throw new ConsoleError("Could not send the invite", 500);
+  return body.invite;
+}
+
+export async function listWebhookEvents(operator: Operator): Promise<WebhookRow[]> {
+  const body = await consoleCall<{ events?: unknown }>("webhook-events", operator);
+  if (!Array.isArray(body.events)) throw new ConsoleError("Could not load webhook events", 500);
+  return body.events.filter((row): row is WebhookRow => Boolean(row) && typeof (row as WebhookRow).id === "string");
+}
+
+export async function retryWebhookEvent(id: string, operator: Operator): Promise<{ id: string; status: string }> {
+  return consoleCall<{ id: string; status: string }>(`webhook-events/${encodeURIComponent(id)}/retry`, operator, {
+    method: "POST",
+  });
 }
 
 function deskUrl(id?: string): URL {

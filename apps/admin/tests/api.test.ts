@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { adminRequestHeaders, apiOrigin } from "../src/lib/api";
+import { adminRequestHeaders, apiOrigin, consoleFailure, fieldMessages } from "../src/lib/api";
 
 const previousUrl = process.env.API_URL;
 const previousKey = process.env.ADMIN_API_KEY;
@@ -21,6 +21,28 @@ describe("admin api client", () => {
     expect(headers["x-admin-actor"]).toBe("waseem@example.com");
     expect(JSON.stringify(headers).toLowerCase()).not.toContain("origin");
     expect(JSON.stringify(headers).toLowerCase()).not.toContain("cookie");
+  });
+
+  it("forwards only a literal operator ip", () => {
+    expect(adminRequestHeaders("k".repeat(32), "w@example.com", "203.0.113.9")["x-admin-client-ip"]).toBe("203.0.113.9");
+    expect(adminRequestHeaders("k".repeat(32), "w@example.com", "2001:db8::1")["x-admin-client-ip"]).toBe("2001:db8::1");
+    expect(adminRequestHeaders("k".repeat(32), "w@example.com", "1.2.3.4, 5.6.7.8")["x-admin-client-ip"]).toBeUndefined();
+    expect(adminRequestHeaders("k".repeat(32), "w@example.com")["x-admin-client-ip"]).toBeUndefined();
+  });
+
+  it("maps console errors to operator-readable messages", () => {
+    expect(fieldMessages({ slug: "too_long", ownerEmail: "taken", weird: "x" })).toEqual({
+      slug: "Slug is too long",
+      ownerEmail: "That email already has a login",
+      weird: "Check this field",
+    });
+    const field = consoleFailure(400, { ok: false, errors: { slug: "required" } });
+    expect(field.message).toBe("Enter a slug");
+    expect(field.fields).toEqual({ slug: "Enter a slug" });
+    expect(consoleFailure(409, { message: "That slug is already taken" }).message).toBe("That slug is already taken");
+    expect(consoleFailure(401, {}).message).toBe("Admin API key was rejected");
+    expect(consoleFailure(400, { message: "That email already has a login" }).message).toBe("That email already has a login");
+    expect(consoleFailure(500, { message: "internal detail" }).message).toBe("The API could not complete that");
   });
 
   it("refuses a credential in the api url and a short key", () => {

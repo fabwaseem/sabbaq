@@ -274,3 +274,58 @@ tbody tr:hover, tbody tr[data-selected="true"] { background: #fafaf8; }
 }
 .banner { margin-top: 16px; }
 .drawer-actions { display: flex; justify-content: flex-end; }
+
+.sections { display: flex; gap: 6px; margin-top: 16px; }
+.sections a {
+  border-radius: 8px;
+  padding: 6px 12px;
+  text-decoration: none;
+  color: var(--steel);
+  font-size: 14px;
+}
+.sections a:hover { color: var(--ink); background: var(--white); }
+.sections a[aria-current="page"] { background: var(--ink); color: #f2f2ee; }
+
+.toolbar .primary { white-space: nowrap; }
+tbody tr.static { cursor: default; }
+.notes span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.token-ok { background: var(--ok-tint); color: var(--ok); }
+.token-expiring { background: var(--tint); color: var(--ember); }
+.token-expired, .token-invalid { background: var(--danger-tint); color: var(--danger); }
+
+.field input {
+  width: 100%;
+  font-weight: 400;
+  background: var(--white);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.field input:focus { outline: 2px solid var(--signal); border-color: transparent; }
+.field-error { color: var(--danger); font-weight: 400; font-size: 12px; }
+.drawer form .updated { margin-top: 16px; }
+
+.notice {
+  background: var(--ok-tint);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 16px 0 12px;
+}
+.notice p { margin: 0 0 8px; }
+.link-box {
+  display: block;
+  font-family: var(--mono);
+  font-size: 12px;
+  word-break: break-all;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+  margin-bottom: 8px;
+}

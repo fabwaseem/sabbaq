@@ -16,8 +16,8 @@ export class DeskGuard implements CanActivate {
     const path = requestPath(req.path || req.url || "");
     if (isHealthPath(path) || path.includes("/webhooks/whatsapp")) return true;
     if (req.method === "POST" && isPublicDemoPath(path)) return true;
-    // The demo desk uses ADMIN_API_KEY on its own controller. It does not accept the desk key.
-    if (isAdminDemoDeskPath(path)) return true;
+    // The admin app routes use ADMIN_API_KEY on their own controllers. They do not accept the desk key.
+    if (isAdminKeyPath(path)) return true;
     const presented = req.header("x-desk-key") ?? "";
     const match = presented ? secretsEqual(presented, this.key) : false;
     if (!presented) secretsEqual("missing-desk-key", this.key);
@@ -50,4 +50,14 @@ export function isAdminDemoDeskPath(path: string): boolean {
     /^\/v1\/admin\/demo-desk\/[a-z0-9]+$/i.test(path) ||
     /^\/admin\/demo-desk\/[a-z0-9]+$/i.test(path)
   );
+}
+
+/** Workspaces, invites, and the webhook inbox for the admin app. Segments are ids or fixed words. */
+export function isAdminConsolePath(path: string): boolean {
+  return /^(\/v1)?\/admin\/console(\/[A-Za-z0-9_-]+)+$/.test(path);
+}
+
+/** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */
+export function isAdminKeyPath(path: string): boolean {
+  return isAdminDemoDeskPath(path) || isAdminConsolePath(path);
 }

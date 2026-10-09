@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit, UnauthorizedException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import {
   SEED_AGENTS,
@@ -2234,10 +2234,15 @@ export class DeskService implements OnModuleInit {
       agentHint: true,
       complaintKeywords: DEFAULT_COMPLAINT_KEYWORDS,
     };
-    return withSystemScope(async () => await this.prisma.workspace.create({
-        data: (productMode() ? withoutDemoLeakNumbers(data) : data) as Prisma.WorkspaceUncheckedCreateInput,
-      }),
-    );
+    try {
+      return await withSystemScope(async () => await this.prisma.workspace.create({
+          data: (productMode() ? withoutDemoLeakNumbers(data) : data) as Prisma.WorkspaceUncheckedCreateInput,
+        }),
+      );
+    } catch (error) {
+      if (isUniqueViolation(error, "slug")) throw new ConflictException("That slug is already taken");
+      throw error;
+    }
   }
 
   async createOwner(input: { email: string; password: string; workspaceId: string }) {
@@ -2670,6 +2675,17 @@ export function isMissingRow(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const code = (error as { code?: string }).code;
   return code === "P2025" || code === "P2003";
+}
+
+/** Prisma P2002 on a unique index that includes the named field. */
+export function isUniqueViolation(error: unknown, field: string): boolean {
+  if (!error || typeof error !== "object") return false;
+  const row = error as { code?: unknown; meta?: { target?: unknown } };
+  if (row.code !== "P2002") return false;
+  const target = row.meta?.target;
+  if (Array.isArray(target)) return target.some((item) => item === field);
+  if (typeof target === "string") return target.includes(field);
+  return false;
 }
 
 const QUALIFICATION_KEYS = [

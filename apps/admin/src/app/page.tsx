@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { Desk } from "@/components/desk";
-import { Seal } from "@/components/seal";
+import { Top } from "@/components/top";
 import { listDemoDesk } from "@/lib/api";
 import type { DemoList } from "@/lib/types";
 
@@ -31,21 +31,7 @@ export default async function Page({
 
   return (
     <main className="shell">
-      <header className="top">
-        <div className="brand">
-          <Seal />
-          <div>
-            <p className="wordmark">
-              Sabbaq <bdi lang="ar">سبّاق</bdi>
-            </p>
-            <p className="product">Demo requests</p>
-          </div>
-        </div>
-        <p className="session">
-          <span>Signed in</span>
-          <strong>{email || "—"}</strong>
-        </p>
-      </header>
+      <Top section="demo" email={email} />
       {loadError ? (
         <p className="alert banner" role="alert">
           {loadError}

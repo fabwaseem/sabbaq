@@ -327,6 +327,24 @@ model WebhookEvent {
   @@index([lane, status, receivedAt])
 }
 
+/// Append-only record of operator actions (admin app and superadmin sessions).
+/// Not a tenant table and no relation, so a row outlives a deleted workspace.
+/// meta never holds tokens, passwords, phone numbers, or message bodies.
+model AuditEvent {
+  id          String   @id @default(cuid())
+  actorEmail  String
+  /// workspace.create | invite.owner | webhook.retry | impersonate.start | impersonate.exit
+  action      String
+  workspaceId String?
+  targetId    String?
+  ip          String?
+  meta        Json?
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([action, createdAt])
+}
+
 /// Shared fixed-window counters for public POST limits. Not brokerage data.
 model RateLimitCounter {
   key         String

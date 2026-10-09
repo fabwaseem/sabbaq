@@ -22,6 +22,42 @@ export interface DemoList {
   newCount: number;
 }
 
+export interface WorkspaceRow {
+  id: string;
+  slug: string;
+  name: string;
+  brandName: string;
+  connected: boolean;
+  tokenStatus: string;
+  simulatorEnabled: boolean;
+}
+
+export interface InviteResult {
+  emailed: boolean;
+  /** Present only when Resend is not configured on the API. */
+  link?: string;
+}
+
+export interface CreatedWorkspace {
+  workspace: { id: string; slug: string; name: string; brandName: string; shadowMode: boolean; timezone: string };
+  invite: InviteResult | null;
+  inviteError: string | null;
+  inviteSkipped?: string;
+}
+
+export interface WebhookRow {
+  id: string;
+  workspaceId: string | null;
+  status: string;
+  attempts: number;
+  lastError: string | null;
+  receivedAt: string;
+  processedAt: string | null;
+  nextAttemptAt: string;
+}
+
+export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string; fields?: Record<string, string> };
+
 export const DEMO_STATUSES = ["new", "contacted", "booked", "won", "lost"] as const;
 
 export const STATUS_LABEL: Record<string, string> = {

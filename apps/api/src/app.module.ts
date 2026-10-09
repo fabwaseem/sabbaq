@@ -3,6 +3,8 @@ import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { RATE_LIMIT_STORE, PostgresRateWindowStore } from "./rate-limit";
 import { DeskController } from "./desk.controller";
 import { AdminDemoDeskController } from "./admin-demo.controller";
+import { AdminConsoleController } from "./admin-console.controller";
+import { AuditLog } from "./audit";
 import { DemoRequestAdminController, PublicDemoController } from "./public-demo.controller";
 import { AuthService } from "./auth.service";
 import { DeskGuard } from "./desk.guard";
@@ -20,9 +22,10 @@ import { WebhookJobs } from "./webhook-jobs";
 import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
 
 @Module({
-  controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController],
+  controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController, AdminConsoleController],
   providers: [
     PrismaService,
+    AuditLog,
     CryptoService,
     WhatsAppService,
     OnboardingService,
