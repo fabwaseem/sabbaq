@@ -44,6 +44,7 @@ const TENANT_MODELS = new Set([
   "KnowledgeChunk",
   "BillingCharge",
   "UsageNotice",
+  "MailLog",
 ]);
 
 const LIST_OPS = new Set([
@@ -218,7 +219,7 @@ async function scopeTenant(
  * Older models get the signed workspace written over whatever the caller sent. Knowledge rows feed
  * retrieval, so a create naming another workspace is refused instead of silently moved.
  */
-const STRICT_CREATE = new Set(["KnowledgeSource", "KnowledgeDocument", "KnowledgeChunk", "BillingCharge", "UsageNotice"]);
+const STRICT_CREATE = new Set(["KnowledgeSource", "KnowledgeDocument", "KnowledgeChunk", "BillingCharge", "UsageNotice", "MailLog"]);
 
 /** Child rows whose parent carries its own `workspaceId`. A create must not hang a row off another workspace's parent. */
 const PARENT_OF: Record<string, { model: string; key: string; relation: string }> = {

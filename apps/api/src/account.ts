@@ -86,6 +86,7 @@ export interface NewWorkspaceInput {
   name: string;
   brandName: string;
   slug: string;
+  locale: AccountLocale;
 }
 
 export function parseNewWorkspace(body: unknown): NewWorkspaceInput {
@@ -99,7 +100,7 @@ export function parseNewWorkspace(body: unknown): NewWorkspaceInput {
     throw accountError("invalid_slug", "Use 2 to 48 letters, numbers, or hyphens");
   }
   if (row.acceptTerms !== true) throw accountError("terms_required", "Accept the terms and the DPA to continue");
-  return { name, brandName: brand || name, slug };
+  return { name, brandName: brand || name, slug, locale: accountLocale(row.locale) };
 }
 
 function cleanLine(value: unknown): string {

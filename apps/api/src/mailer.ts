@@ -106,6 +106,87 @@ export function usageNoticeMail(input: {
   };
 }
 
+export type MailLocale = "en" | "ar";
+
+export function mailLocale(value: unknown): MailLocale {
+  return value === "ar" ? "ar" : "en";
+}
+
+/** After the verified owner creates the workspace. One line on what to do next, no sequence. */
+export function welcomeMail(input: { brand: string; link: string; locale: MailLocale }): { subject: string; text: string } {
+  const brand = input.brand.trim();
+  if (input.locale === "ar") {
+    const name = brand || "وكالتك";
+    return {
+      subject: `أهلاً بك في سبّاق، ${name}`,
+      text:
+        `حسابك في سبّاق جاهز.\n\n` +
+        `أكمل الإعداد من حيث توقفت: الملف التعريفي، الفريق، العقارات، ثم واتساب. يحفظ كل خطوة تلقائياً:\n${input.link}\n\n` +
+        `يعمل المساعد في وضع الظل أولاً: يكتب الردود وتوافق عليها أنت قبل إرسالها.`,
+    };
+  }
+  const name = brand || "your brokerage";
+  return {
+    subject: `Welcome to Sabbaq, ${name}`,
+    text:
+      `Your Sabbaq workspace is ready.\n\n` +
+      `Pick up setup where you left off: profile, team, listings, then WhatsApp. Each step saves as you go: ${input.link}\n\n` +
+      `The assistant starts in shadow mode. It drafts replies and you approve them before anything is sent.`,
+  };
+}
+
+/** 3 days and 1 day before `trialEndsAt`. */
+export function trialEndingMail(input: {
+  brand: string;
+  daysLeft: 1 | 3;
+  endsOn: string;
+  link: string;
+  locale: MailLocale;
+}): { subject: string; text: string } {
+  const brand = input.brand.trim();
+  if (input.locale === "ar") {
+    const name = brand || "وكالتك";
+    const when = input.daysLeft === 1 ? "غداً" : "خلال 3 أيام";
+    return {
+      subject: `${name}: تنتهي الفترة التجريبية ${when}`,
+      text:
+        `تنتهي الفترة التجريبية لـ ${name} في سبّاق ${when} (${input.endsOn}).\n\n` +
+        `اختر باقة لتبقى الردود مستمرة. لا يُحذف شيء عند انتهاء التجربة، لكن المساعد يعود إلى وضع الظل حتى تختار باقة:\n${input.link}`,
+    };
+  }
+  const name = brand || "your brokerage";
+  const when = input.daysLeft === 1 ? "tomorrow" : "in 3 days";
+  return {
+    subject: `${name}: your Sabbaq trial ends ${when}`,
+    text:
+      `The Sabbaq trial for ${name} ends ${when} (${input.endsOn}).\n\n` +
+      `Choose a plan to keep replies going. Nothing is deleted when the trial ends, but the assistant goes back to shadow mode until you pick one: ${input.link}`,
+  };
+}
+
+/** Once, when the owner first starts shadow mode from the go-live step. */
+export function goLiveMail(input: { brand: string; link: string; locale: MailLocale }): { subject: string; text: string } {
+  const brand = input.brand.trim();
+  if (input.locale === "ar") {
+    const name = brand || "وكالتك";
+    return {
+      subject: `${name}: بدأ وضع الظل`,
+      text:
+        `بدأ سبّاق العمل في وضع الظل لـ ${name}.\n\n` +
+        `عندما يراسلك عميل على واتساب، يكتب المساعد مسودة رد ويُسندها إلى الوكيل المناسب. راجع المسودات ووافق عليها من صندوق الوارد:\n${input.link}\n\n` +
+        `لا يُرسل أي رد دون موافقتك حتى توقف وضع الظل بنفسك.`,
+    };
+  }
+  const name = brand || "your brokerage";
+  return {
+    subject: `${name}: shadow mode has started`,
+    text:
+      `Sabbaq is now running in shadow mode for ${name}.\n\n` +
+      `When a lead writes in on WhatsApp, the assistant drafts a reply and routes the lead to the right agent. Review and approve drafts in the inbox: ${input.link}\n\n` +
+      `Nothing is sent without your approval until you turn shadow mode off.`,
+  };
+}
+
 /** Links go out only by email in production. Elsewhere the API may hand the link back for local testing. */
 export function mayRevealLink(env: { NODE_ENV?: string } = process.env): boolean {
   return env.NODE_ENV !== "production";

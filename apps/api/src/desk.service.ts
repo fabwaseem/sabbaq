@@ -130,7 +130,8 @@ import { LISTING_IMPORT_TX } from "./listing-tx";
 import { KnowledgeIngest } from "./knowledge-ingest";
 import { KnowledgeSearch, runKnowledgeTool } from "./knowledge-search";
 import { LlmService } from "./llm";
-import { appOrigin, deliverAuthMail, mailConfigured, tokenExpiryMail } from "./mailer";
+import { LifecycleMail, type LifecycleKind } from "./lifecycle-mail";
+import { appOrigin, deliverAuthMail, mailConfigured, mailLocale, tokenExpiryMail } from "./mailer";
 import { BillingService } from "./billing";
 import type { PaddleEvent } from "./paddle-webhook";
 import { OnboardingService, primaryConnection } from "./onboarding";
@@ -183,7 +184,8 @@ export class DeskService implements OnModuleInit {
   private readonly locks = new Map<string, Promise<unknown>>();
   private readonly progress: OnboardingStates;
   private readonly billing: BillingService;
-  /** Usage notices and overage run hourly; the scheduler ticks every 15s. */
+  private readonly lifecycle: LifecycleMail;
+  /** Usage notices, lifecycle mail, and overage run hourly; the scheduler ticks every 15s. */
   private lastUsagePassAt = 0;
   private feedsRunning = false;
 
@@ -197,6 +199,15 @@ export class DeskService implements OnModuleInit {
   ) {
     this.progress = new OnboardingStates(prisma);
     this.billing = new BillingService(prisma);
+    this.lifecycle = new LifecycleMail(prisma);
+  }
+
+  /** Fire and forget from a request: the hourly sweep retries what this misses. */
+  sendLifecycleMail(workspaceId: string, kind: LifecycleKind): void {
+    if (!productMode()) return;
+    void this.lifecycle.send(workspaceId, kind).catch((error: unknown) => {
+      this.log.warn(`Lifecycle mail ${kind} failed for workspace ${workspaceId}: ${error instanceof Error ? error.message.slice(0, 200) : "error"}`);
+    });
   }
 
   billingState(workspaceId?: string | null) {
@@ -228,8 +239,10 @@ export class DeskService implements OnModuleInit {
     return this.billing;
   }
 
-  async runBillingJobs(now = new Date()): Promise<{ trialsExpired: number; usageNotices: number; overageCharged: number }> {
-    const outcome = { trialsExpired: 0, usageNotices: 0, overageCharged: 0 };
+  async runBillingJobs(
+    now = new Date(),
+  ): Promise<{ trialsExpired: number; usageNotices: number; lifecycleMails: number; overageCharged: number }> {
+    const outcome = { trialsExpired: 0, usageNotices: 0, lifecycleMails: 0, overageCharged: 0 };
     if (!productMode()) return outcome;
     try {
       outcome.trialsExpired = await this.billing.expireTrials(now);
@@ -249,6 +262,11 @@ export class DeskService implements OnModuleInit {
       outcome.usageNotices = await this.billing.runUsageNotices(now);
     } catch (error) {
       this.log.warn(`Usage notice pass failed: ${error instanceof Error ? error.message.slice(0, 200) : "error"}`);
+    }
+    try {
+      outcome.lifecycleMails = await this.lifecycle.run(now);
+    } catch (error) {
+      this.log.warn(`Lifecycle mail pass failed: ${error instanceof Error ? error.message.slice(0, 200) : "error"}`);
     }
     try {
       outcome.overageCharged = (await this.billing.runOverageCharges(now)).charged;
@@ -304,8 +322,11 @@ export class DeskService implements OnModuleInit {
     return { ok: true };
   }
 
-  completeOnboardingStep(workspaceId: string | null | undefined, step: unknown) {
-    return this.progress.complete(this.requiredWorkspace(workspaceId), step);
+  async completeOnboardingStep(workspaceId: string | null | undefined, step: unknown) {
+    const id = this.requiredWorkspace(workspaceId);
+    const view = await this.progress.complete(id, step);
+    if (step === "golive") this.sendLifecycleMail(id, "golive");
+    return view;
   }
 
   skipOnboardingStep(workspaceId: string | null | undefined, step: unknown, options: { confirm?: boolean } = {}) {
@@ -3059,7 +3080,7 @@ export class DeskService implements OnModuleInit {
    * so a self-serve workspace never exists without its owner.
    */
   async createWorkspace(
-    input: { name: string; slug: string; brandName: string },
+    input: { name: string; slug: string; brandName: string; locale?: string },
     owner?: { userId: string; termsVersion: string; dpaVersion: string; acceptedAt: Date },
   ) {
     const name = input.name.trim();
@@ -3097,6 +3118,7 @@ export class DeskService implements OnModuleInit {
             termsVersion: owner.termsVersion,
             dpaAcceptedAt: owner.acceptedAt,
             dpaVersion: owner.dpaVersion,
+            mailLocale: mailLocale(input.locale),
             memberships: { create: { userId: owner.userId, role: "owner" } },
             onboarding: { create: { currentStep: "profile" } },
           }

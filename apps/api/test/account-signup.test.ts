@@ -76,7 +76,9 @@ describe("signup input", () => {
 
 describe("new workspace input", () => {
   it("derives the slug from the name, collapses hyphens, and needs the terms", async () => {
-    expect(parseNewWorkspace({ name: "Palm  Homes!!", acceptTerms: true })).toEqual({ name: "Palm  Homes!!", brandName: "Palm  Homes!!", slug: "palm-homes" });
+    expect(parseNewWorkspace({ name: "Palm  Homes!!", acceptTerms: true })).toEqual({ name: "Palm  Homes!!", brandName: "Palm  Homes!!", slug: "palm-homes", locale: "en" });
+    expect(parseNewWorkspace({ name: "Palm", acceptTerms: true, locale: "ar" }).locale).toBe("ar");
+    expect(parseNewWorkspace({ name: "Palm", acceptTerms: true, locale: "fr" }).locale).toBe("en");
     expect(normalizeSlug("--North---Star--")).toBe("north-star");
     expect(code(await rejection(() => parseNewWorkspace({ name: "Palm" })))).toBe("terms_required");
     expect(code(await rejection(() => parseNewWorkspace({ name: "Palm", acceptTerms: "true" })))).toBe("terms_required");
@@ -655,7 +657,11 @@ describe("POST /workspaces", () => {
     );
     for (let i = 0; i < (options.owned ?? 0); i++) db.memberships.push({ id: `mb-old-${i}`, userId: "u-1", workspaceId: `ws-old-${i}`, role: "owner" });
     const created: Array<{ input: unknown; owner: unknown }> = [];
+    const mails: Array<{ workspaceId: string; kind: string }> = [];
     const desk = {
+      sendLifecycleMail: (workspaceId: string, kind: string) => {
+        mails.push({ workspaceId, kind });
+      },
       createWorkspace: async (input: { name: string; slug: string; brandName: string }, owner?: { userId: string }) => {
         if (options.slugTaken) throw new ConflictException("That slug is already taken");
         created.push({ input, owner });
@@ -675,16 +681,17 @@ describe("POST /workspaces", () => {
     const controller = new DeskController(desk, {} as WhatsAppService, service, undefined, undefined, undefined, undefined, audit);
     const call = (body: unknown, headers: { email?: string; superadmin?: string } = {}) =>
       controller.createOwnWorkspace(body, headers.email ?? "owner@broker.ae", headers.superadmin, "203.0.113.9");
-    return { db, created, audits, call };
+    return { db, created, audits, mails, call };
   }
 
   const body = { name: "Palm Homes", slug: "palm", acceptTerms: true, termsVersion: "client-made-this-up" };
 
   it("creates the workspace with server-stamped terms, makes the creator owner, and moves the session", async () => {
-    const { db, created, audits, call } = setup();
-    const result = await call(body);
+    const { db, created, audits, mails, call } = setup();
+    const result = await call({ ...body, locale: "ar" });
     expect(created).toHaveLength(1);
-    expect(created[0]?.input).toEqual({ name: "Palm Homes", brandName: "Palm Homes", slug: "palm" });
+    expect(created[0]?.input).toEqual({ name: "Palm Homes", brandName: "Palm Homes", slug: "palm", locale: "ar" });
+    expect(mails).toEqual([{ workspaceId: "ws-1", kind: "welcome" }]);
     expect(created[0]?.owner).toEqual({ userId: "u-1", termsVersion: TERMS_VERSION, dpaVersion: DPA_VERSION, acceptedAt: expect.any(Date) });
     expect(result.workspace).toEqual({ id: "ws-1", slug: "palm", brandName: "Palm Homes" });
     expect(result.session).toEqual({

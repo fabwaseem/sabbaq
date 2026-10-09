@@ -109,6 +109,8 @@ model Workspace {
   doNotSay             String[]  @default([])
   /// Set when the owner starts shadow mode from the go-live step.
   onboardingCompletedAt DateTime?
+  /// "en" | "ar". Lifecycle mail language, taken from the signup screen.
+  mailLocale           String    @default("en")
   /// https URL fetched every 6 hours by the scheduler.
   listingFeedUrl       String?
   /// pending, ok, or error.
@@ -132,6 +134,7 @@ model Workspace {
   knowledgeChunks      KnowledgeChunk[]
   billingCharges       BillingCharge[]
   usageNotices         UsageNotice[]
+  mailLogs             MailLog[]
   foundingSpot         FoundingSpot?
 
   @@index([billingStatus, trialEndsAt])
@@ -188,6 +191,18 @@ model UsageNotice {
   createdAt   DateTime  @default(now())
 
   @@unique([workspaceId, month, threshold])
+}
+
+/// One lifecycle mail per workspace and kind. The insert is the claim, so a retried job cannot send twice.
+model MailLog {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// "welcome" | "trial_3d" | "trial_1d" | "golive"
+  kind        String
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, kind])
 }
 
 /// Which wizard step the workspace is on. Draft values live on Workspace, Agent, and Listing.

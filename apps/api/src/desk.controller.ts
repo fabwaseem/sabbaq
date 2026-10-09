@@ -1079,6 +1079,7 @@ export class DeskController {
       }
     }
     const session = await this.authService().openWorkspace({ userId: account.id, workspaceId: workspace.id });
+    this.desk.sendLifecycleMail(workspace.id, "welcome");
     return {
       workspace: { id: workspace.id, slug: workspace.slug, brandName: workspace.brandName || workspace.name },
       session,
