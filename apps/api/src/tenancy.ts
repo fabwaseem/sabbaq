@@ -196,6 +196,7 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
   const areas = parseAreas(row.areas);
   const hours = parseHours(row.businessHours);
   const rules = parseRules(row.slotRules, row.fixedDemoSlots);
+  const closedDates = parseClosedDates(row.closedDates);
   if (productMode()) rules.fixedDemoSlots = false;
   return {
     id: row.id,
@@ -219,7 +220,12 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     timezone: row.timezone || "Asia/Dubai",
     areas,
     areaLabels: areaLabels(areas),
-    slots: viewingSlotsFor({ timeZone: row.timezone || "Asia/Dubai", hours, rules }),
+    slots: viewingSlotsFor({
+      timeZone: row.timezone || "Asia/Dubai",
+      hours,
+      rules,
+      closedDates,
+    }),
     fixedDemoSlots: Boolean(rules.fixedDemoSlots),
     simulatorEnabled: productMode() ? false : row.simulatorEnabled,
     webhookOverride: row.webhookOverride,
@@ -243,7 +249,7 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     agentHint: row.agentHint === true,
     reportRecipients: normalizeReportRecipients(row.reportRecipients),
     businessHours: hours,
-    closedDates: parseClosedDates(row.closedDates),
+    closedDates,
     slotRules: rules,
   };
 }

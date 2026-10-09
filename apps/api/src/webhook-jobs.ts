@@ -7,6 +7,11 @@ import { truncateError, webhookInboxConfig, WebhookInbox } from "./webhook-inbox
 export const WEBHOOK_QUEUE_PREVIOUS = "webhook-ingest";
 export const WEBHOOK_QUEUE = "webhook-ingest-v2";
 export const SCHEDULER_QUEUE = "scheduler-tick";
+export const VIEWING_REMINDER_QUEUE = "viewing-reminder";
+
+export function viewingReminderSingletonKey(conversationId: string, startsAt: string): string {
+  return `viewing:${conversationId}:${startsAt}`;
+}
 /** pg-boss cron does not fire faster than once a minute. The publisher arms the next tick on an interval. */
 export const SCHEDULER_INTERVAL_SECONDS = 15;
 /**
@@ -63,7 +68,7 @@ export interface BossHandle {
   work(
     name: string,
     options: WebhookWorkOptions,
-    handler: (jobs: Array<{ data?: { id?: string } }>) => Promise<void>,
+    handler: (jobs: Array<{ data?: { id?: string; conversationId?: string; startsAt?: string } }>) => Promise<void>,
   ): Promise<string>;
   send(name: string, data: object | null, options?: { singletonKey?: string }): Promise<string | null>;
   sendAfter(
@@ -124,6 +129,22 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
     await boss.stop({ graceful: true, timeout: 10_000 });
   }
 
+  /** One delayed job per viewing start time. A second call with the same key stays queued once. */
+  async scheduleViewingReminder(conversationId: string, startsAt: string, at: Date): Promise<void> {
+    const boss = this.boss;
+    if (!boss) {
+      this.log.warn("Viewing reminder was not scheduled because pg-boss is down");
+      return;
+    }
+    const seconds = Math.max(1, Math.ceil((at.getTime() - Date.now()) / 1000));
+    await boss.sendAfter(
+      VIEWING_REMINDER_QUEUE,
+      { conversationId, startsAt },
+      { singletonKey: viewingReminderSingletonKey(conversationId, startsAt) },
+      seconds,
+    );
+  }
+
   async enqueue(ids: string[]): Promise<void> {
     const unique = [...new Set(ids.filter((id) => id.trim()))];
     if (unique.length === 0) return;
@@ -156,6 +177,9 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
       await boss.start();
       await this.attach(boss, limits);
       this.boss = boss;
+      this.desk.setViewingReminderScheduler?.((conversationId, startsAt, at) =>
+        this.scheduleViewingReminder(conversationId, startsAt, at),
+      );
       await this.adoptQueued();
       await this.sweepQueued();
       if (publishSchedule) await this.armPublisher();
@@ -212,6 +236,21 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
     await boss.work(SCHEDULER_QUEUE, { batchSize: 1, pollingIntervalSeconds: 0.5 }, async () => {
       await this.sweepQueued();
       await this.desk.runSchedulerTick();
+    });
+    await boss.createQueue(VIEWING_REMINDER_QUEUE, {
+      retryLimit: 2,
+      retryDelay: 30,
+      retryBackoff: true,
+      expireInSeconds: 120,
+      policy: "exclusive",
+    });
+    await boss.work(VIEWING_REMINDER_QUEUE, { batchSize: 1, pollingIntervalSeconds: 2 }, async (jobs) => {
+      for (const job of jobs) {
+        const conversationId = job.data?.conversationId;
+        const startsAt = job.data?.startsAt;
+        if (typeof conversationId !== "string" || typeof startsAt !== "string") continue;
+        await this.desk.sendScheduledViewingReminder(conversationId, startsAt);
+      }
     });
     try {
       await boss.unschedule(SCHEDULER_QUEUE);

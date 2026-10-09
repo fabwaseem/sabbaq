@@ -267,6 +267,9 @@ const en = {
   timeToApprovedReply: "time to approved reply",
   medianFirstReply: "Median first reply",
   downloadWeeklyCsv: "Download CSV",
+  todaysViewings: "Today's viewings",
+  todaysViewingsHelp: "Confirmed viewings for today, by agent.",
+  noViewingsToday: "No viewings today",
 };
 
 const ar: typeof en = {
@@ -534,6 +537,9 @@ const ar: typeof en = {
   timeToApprovedReply: "الوقت حتى الرد المعتمد",
   medianFirstReply: "الوسيط لأول رد",
   downloadWeeklyCsv: "تنزيل CSV",
+  todaysViewings: "معاينات اليوم",
+  todaysViewingsHelp: "المعاينات المؤكدة لليوم، حسب الوكيل.",
+  noViewingsToday: "لا معاينات اليوم",
 };
 
 export type Copy = typeof en;

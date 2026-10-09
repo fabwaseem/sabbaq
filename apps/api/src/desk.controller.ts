@@ -386,6 +386,11 @@ export class DeskController {
     return this.desk.agentReply(id, body.body ?? "", workspaceId);
   }
 
+  @Get("viewings/today")
+  todaysViewings(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.todaysViewings(workspaceId);
+  }
+
   @Get("leads/export")
   async exportLeads(
     @Headers("x-workspace-id") workspaceId: string | undefined,

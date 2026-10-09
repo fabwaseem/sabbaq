@@ -171,6 +171,7 @@ export function viewingSlotsFor(input: {
   timeZone: string;
   hours: BusinessHours;
   rules: SlotRules;
+  closedDates?: ClosedDates | null;
 }): ViewingSlot[] {
   if (input.rules.fixedDemoSlots) return VIEWING_SLOTS;
   return generateViewingSlots(input);
@@ -181,6 +182,7 @@ export function generateViewingSlots(input: {
   timeZone: string;
   hours: BusinessHours;
   rules: SlotRules;
+  closedDates?: ClosedDates | null;
 }): ViewingSlot[] {
   const now = input.now ?? new Date();
   const slotMinutes = Math.max(15, Math.round(input.rules.slotMinutes || 60));
@@ -194,7 +196,7 @@ export function generateViewingSlots(input: {
   let lastDay = "";
   while (cursor <= horizon && slots.length < maxOffered && guard < 24 * 60) {
     guard += 1;
-    if (insideHours(cursor, input.hours, input.timeZone)) {
+    if (!isAfterHours(new Date(cursor), input.hours, input.timeZone, input.closedDates)) {
       const parts = localParts(new Date(cursor), input.timeZone);
       const day = `${parts.year}-${parts.month}-${parts.day}`;
       if (day !== lastDay) {
@@ -298,6 +300,87 @@ export function isAfterHours(
 
 export function isWithinBusinessHours(now: Date, hours: BusinessHours, timeZone: string): boolean {
   return insideHours(now.getTime(), hours, timeZone);
+}
+
+/** YYYY-MM-DD in `timeZone`. */
+export function calendarDate(instant: Date, timeZone: string): string | null {
+  if (Number.isNaN(instant.getTime())) return null;
+  const parts = localParts(instant, timeZone);
+  if (!parts.year || !parts.month || !parts.day) return null;
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+const QUIET_START_MINUTES = 21 * 60;
+const QUIET_END_MINUTES = 8 * 60;
+const HOUR_MS = 60 * 60 * 1000;
+
+/** Moves an instant that falls in 21:00–08:00 Asia/Dubai to 08:00. Other instants stay put. */
+export function avoidDubaiQuietHours(instant: Date): Date {
+  if (Number.isNaN(instant.getTime()) || !dubaiQuietHours(instant)) return instant;
+  return shiftOutOfQuietHours(instant) ?? instant;
+}
+
+/** True from 21:00 inclusive through 08:00 exclusive, Asia/Dubai. 08:00 itself is a legal send time. */
+export function dubaiQuietHours(instant: Date): boolean {
+  if (Number.isNaN(instant.getTime())) return false;
+  const parts = localParts(instant, DUBAI);
+  const minutes = Number(parts.hour) * 60 + Number(parts.minute);
+  if (Number.isNaN(minutes)) return false;
+  return minutes >= QUIET_START_MINUTES || minutes < QUIET_END_MINUTES;
+}
+
+/**
+ * When to send the viewing reminder, measured from confirmation.
+ * 09:00 Asia/Dubai on the calendar day before the viewing, when that instant is still after confirmation.
+ * If confirmation is already past that clock, use the later of 09:00 on the viewing day and three hours before the viewing.
+ * That same-day instant is kept only when it is at least one hour after confirmation and still before the viewing.
+ * A result inside 21:00–08:00 Asia/Dubai moves to 08:00. Returns null when no legal instant remains.
+ */
+export function viewingReminderAt(startsAt: string, confirmedAt: Date = new Date()): Date | null {
+  const start = new Date(startsAt);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(confirmedAt.getTime())) return null;
+  const dayBefore = dayBeforeNineDubai(startsAt);
+  if (!dayBefore) return null;
+  if (dayBefore.getTime() > confirmedAt.getTime() && dayBefore.getTime() < start.getTime()) return dayBefore;
+  const candidate = shiftOutOfQuietHours(sameDayReminder(start));
+  if (!candidate || dubaiQuietHours(candidate)) return null;
+  if (candidate.getTime() < confirmedAt.getTime() + HOUR_MS) return null;
+  if (candidate.getTime() >= start.getTime()) return null;
+  return candidate;
+}
+
+function sameDayReminder(start: Date): Date | null {
+  const viewingDay = calendarDate(start, DUBAI);
+  if (!viewingDay) return null;
+  const [year, month, day] = viewingDay.split("-").map(Number);
+  const morning = zonedTimeToUtc(year, month, day, 9, 0, DUBAI);
+  const threeHoursBefore = new Date(start.getTime() - 3 * HOUR_MS);
+  return new Date(Math.max(morning.getTime(), threeHoursBefore.getTime()));
+}
+
+function shiftOutOfQuietHours(instant: Date | null): Date | null {
+  if (!instant || !dubaiQuietHours(instant)) return instant;
+  const parts = localParts(instant, DUBAI);
+  let year = Number(parts.year);
+  let month = Number(parts.month);
+  let day = Number(parts.day);
+  if (Number(parts.hour) >= 21) {
+    const rolled = new Date(Date.UTC(year, month - 1, day));
+    rolled.setUTCDate(rolled.getUTCDate() + 1);
+    year = rolled.getUTCFullYear();
+    month = rolled.getUTCMonth() + 1;
+    day = rolled.getUTCDate();
+  }
+  return zonedTimeToUtc(year, month, day, 8, 0, DUBAI);
+}
+
+function dayBeforeNineDubai(startsAt: string): Date | null {
+  const instant = new Date(startsAt);
+  if (Number.isNaN(instant.getTime())) return null;
+  const parts = localParts(instant, DUBAI);
+  const rolled = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)));
+  rolled.setUTCDate(rolled.getUTCDate() - 1);
+  return zonedTimeToUtc(rolled.getUTCFullYear(), rolled.getUTCMonth() + 1, rolled.getUTCDate(), 9, 0, DUBAI);
 }
 
 function parseRamadan(value: unknown): RamadanHours | null {

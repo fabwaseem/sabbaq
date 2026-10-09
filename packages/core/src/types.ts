@@ -149,6 +149,17 @@ export interface DeskState {
   agentAcknowledged: boolean;
   /** Most informative recent free-text quote. Button taps are not stored. */
   leadQuote: string | null;
+  /**
+   * Outcome of the scheduled viewing reminder for `startsAt`.
+   * `failed` is finished. `retrying` waits until `nextAttemptAt`.
+   */
+  viewingReminder?: {
+    startsAt: string;
+    status: "retrying" | "failed";
+    reason: string;
+    attempts: number;
+    nextAttemptAt?: string;
+  } | null;
 }
 
 export interface TurnInput {

@@ -84,7 +84,7 @@ EN/AR: `copy()` in `apps/web/src/lib/i18n.ts`. `dir` follows `sb-locale`. Phone 
 | Areas served | At least one before go-live | `Workspace.areas` JSON | Same shape as `packages/core/src/areas.ts` (`WorkspaceArea`: name, Arabic name, slug). Reuse `parseAreas` on the settings patch. `updateSettings` already throws “Add at least one area before going live”. |
 | Languages | At least one | `Workspace.languages` | Subset of `en` and `ar`. Default `["en", "ar"]`. |
 | Office hours | Yes | `Workspace.businessHours` | `BusinessHours` in `packages/core/src/slots.ts`. Default from `createWorkspace`: Sun–Thu 09:00–18:00, Fri closed, Sat 10:00–16:00. Each day is `{ open, close }` or `null`. `open < close`, `HH:mm`. |
-| Holidays | No | **NEW** `Workspace.closedDates` JSON string array `YYYY-MM-DD` | Dates only, Asia/Dubai calendar. Used later by after-hours logic. v1 stores them and blocks viewing slots on those dates in `generateViewingSlots`. |
+| Holidays | No | `Workspace.closedDates` and `isAfterHours` were added in #42. Shape: `{ dates?: string[], ramadan?: { from, to, open, close } }`. | UI and validation. Dates are `YYYY-MM-DD`. `generateViewingSlots` skips those dates, including Ramadan hours, in this viewing-flow change, not #42. |
 | Timezone | Yes, fixed | `Workspace.timezone` | Show `Asia/Dubai` and do not offer another zone in v1. The column already defaults to it. |
 | Logo | No | **NEW** `Workspace.logoKey` | PNG, JPEG, or WebP, max 1 MB. Store the object key, not the bytes, in the same R2 bucket as knowledge files ([06-ai-knowledge-base-rag.md](06-ai-knowledge-base-rag.md)). If R2 is not ready, this field stays disabled and is not a blocker. |
 
@@ -248,7 +248,7 @@ Live means `shadowMode === false` and `liveSince` is set. All of these are requi
 These are warnings, not blockers, for shadow or for live:
 
 - Display name still in Meta review (`verifiedName` empty). Confirm with a real test send before promising this in the UI. See doc 04.
-- Templates not `APPROVED` yet. In-window replies do not need them. Outside the 24-hour window, `serviceWindowIsOpen` is false and a template is required (`packages/core/src/service-window.ts`). Warn, do not block shadow.
+- Templates not `APPROVED` yet. In-window replies do not need them. Outside the 24-hour window, `serviceWindowIsOpen` is false and a template is required (`packages/core/src/service-window.ts`). Warn, do not block shadow. Lead export, `ConsentEvent`, the 24-hour window, templates v2, and the weekly report are already in the repo (#35–#42). The wizard adds the remaining screens and checks.
 - Listings skipped, or permits missing. The assistant must not invent prices either way.
 - Knowledge base empty. Handoff carries those leads.
 - Logo missing.
