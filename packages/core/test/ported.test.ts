@@ -11,6 +11,7 @@ import {
   parseCloudWebhook,
 } from "../src/coexistence";
 import { runLeadTool } from "../src/tools";
+import { DEMO_BUSINESS_HOURS, VIEWING_SLOTS } from "../src/slots";
 import { emptyQualification } from "../src/types";
 import { SEED_AGENTS, SEED_LISTINGS } from "../src/seed";
 import { handleTurn } from "../src/engine";
@@ -307,13 +308,46 @@ describe("lead tools", () => {
     const routed = runLeadTool("route_to_agent", {}, ctx);
     expect(routed.ok).toBe(true);
     if (routed.ok) expect(routed.data.agentName).toBe("Layla Hassan");
-    const slots = runLeadTool("offer_viewing_slots", {}, ctx);
+    delete process.env.PRODUCT_MODE;
+    const slots = runLeadTool("offer_viewing_slots", {}, {
+      ...ctx,
+      slots: {
+        now: new Date("2026-10-09T06:00:00Z"),
+        hours: DEMO_BUSINESS_HOURS,
+        closedDates: { dates: ["2026-10-10"] },
+      },
+    });
     expect(slots.ok).toBe(true);
-    if (slots.ok) expect(slots.data.confirmed).toBe(false);
+    if (slots.ok) {
+      expect(slots.data.confirmed).toBe(false);
+      const offered = slots.data.slots as Array<{ id: string }>;
+      expect(offered.map((slot) => slot.id)).toEqual(VIEWING_SLOTS.map((slot) => slot.id));
+    }
     const handoff = runLeadTool("request_handoff", { reason: "negotiate" }, ctx);
     expect(handoff.ok).toBe(true);
     if (handoff.ok) expect(handoff.data.viewingBooked).toBe(false);
     const confirm = runLeadTool("request_handoff", { reason: "viewing_confirm" }, ctx);
     expect(confirm.ok).toBe(false);
+  });
+
+  it("offers business-hours slots and skips a holiday in product mode", () => {
+    process.env.PRODUCT_MODE = "1";
+    try {
+      const slots = runLeadTool("offer_viewing_slots", {}, {
+        ...ctx,
+        slots: {
+          now: new Date("2026-10-09T06:00:00Z"),
+          timeZone: "Asia/Dubai",
+          hours: DEMO_BUSINESS_HOURS,
+          closedDates: { dates: ["2026-10-10"] },
+        },
+      });
+      expect(slots.ok).toBe(true);
+      if (!slots.ok) return;
+      const offered = slots.data.slots as Array<{ id: string }>;
+      expect(offered.map((slot) => slot.id)).toEqual(["slot:20261011T0900", "slot:20261012T0900", "slot:20261013T0900"]);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
   });
 });

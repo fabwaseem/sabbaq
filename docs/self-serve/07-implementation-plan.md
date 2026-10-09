@@ -12,6 +12,8 @@ Nothing here is a calendar promise. The hour totals are at the bottom, with a we
 
 Prices, trial length, and the founding window come from the approved pricing note (9 Oct 2026). Behaviour that is not in the repo yet is marked **NEW** in the earlier docs. This file does not repeat those specs. It says what to touch and when you are done.
 
+Already in the repo from #35–#42: lead CSV export (`GET /v1/leads/export`), `ConsentEvent` (`GET /v1/consent/export`), the 24-hour window (`serviceWindowIsOpen`), templates v2 in `packages/core/src/templates.ts`, and the weekly report (`GET /v1/reports/weekly`). Later steps use these as they are.
+
 ## Milestone map
 
 ```mermaid
@@ -138,9 +140,10 @@ M3 can start at SS-17 as soon as you are willing to change the Postgres image. I
 
 ### SS-11. Profile step
 
+- **Already shipped (#42).** `Workspace.closedDates` and `isAfterHours` exist. `generateViewingSlots` skips those dates, including Ramadan hours. This step is the profile UI and validation for `licenceNumber`, `licenceDeferred`, and `logoKey`.
 - **Scope.** Licence, holidays, logo key (logo upload can be a disabled control until SS-20). Hours and areas through `PUT /v1/settings`.
-- **Files.** `schema.prisma`, `desk.service.ts` (`updateSettings`), `packages/core/src/slots.ts` (skip `closedDates` in `generateViewingSlots`), onboarding profile page, `settings-form.tsx` if it shares the form.
-- **Migration.** Additive: `licenceNumber`, `licenceDeferred`, `closedDates`, `logoKey`.
+- **Files.** `schema.prisma` (`licenceNumber`, `licenceDeferred`, `logoKey`), `desk.service.ts` (`updateSettings`), onboarding profile page, `settings-form.tsx` if it shares the form.
+- **Migration.** Additive: `licenceNumber`, `licenceDeferred`, `logoKey`. `closedDates` is already applied.
 - **Tests.** Area still required to leave shadow (existing error). Holiday removes that date from generated slots. Licence stores digits only.
 - **Acceptance.** Saving the step marks `profile` complete only when an area and a licence (or deferred) are present. Timezone is shown as Asia/Dubai and is not editable.
 - **Size.** M
@@ -276,7 +279,8 @@ M3 can start at SS-17 as soon as you are willing to change the Postgres image. I
 
 ### SS-24. Follow-up and viewing-reminder templates
 
-- **Scope.** Add `lead_followup_v1` and `viewing_reminder_v2` (EN and AR) to `DEFAULT_TEMPLATES`. Pass Meta example values when the body has `{{`. Wizard submits and syncs.
+- **Already shipped (#40, #41).** `lead_followup_v2` and `viewing_reminder_v2` (EN and AR) are in `packages/core/src/templates.ts`, with the 24-hour window. This step is wizard submit and sync.
+- **Scope.** Wizard submits and syncs those templates. Pass Meta example values when the body has `{{`.
 - **Files.** `packages/core/src/templates.ts`, `apps/api/src/whatsapp.ts` (`createMessageTemplate`), `packages/core/test/templates.test.ts`.
 - **Migration.** None (`WhatsAppTemplate` already exists).
 - **Tests.** Example payload is present for a variable body and absent for the old static bodies. Submit failure on one template does not skip the error report.

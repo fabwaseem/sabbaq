@@ -63,7 +63,9 @@ import {
   disclosureLine,
   fillTemplate,
   formatBudgetRange,
+  calendarDate,
   formatConfirmedViewingTime,
+  viewingReminderAt,
   reassignAgent,
   roleForClosedWindow,
   takeoverMessage,
@@ -155,6 +157,7 @@ interface Inbound {
 export class DeskService implements OnModuleInit {
   private readonly log = new Logger(DeskService.name);
   private readonly locks = new Map<string, Promise<unknown>>();
+  private viewingReminderScheduler: ((conversationId: string, startsAt: string, at: Date) => Promise<void>) | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -162,6 +165,11 @@ export class DeskService implements OnModuleInit {
     private readonly llm: LlmService,
     private readonly onboarding: OnboardingService,
   ) {}
+
+  /** pg-boss registers this once the queue is up. A down queue leaves the scheduler tick to send the reminder. */
+  setViewingReminderScheduler(schedule: (conversationId: string, startsAt: string, at: Date) => Promise<void>): void {
+    this.viewingReminderScheduler = schedule;
+  }
 
   async onModuleInit() {
     if (productMode()) {
@@ -737,6 +745,59 @@ export class DeskService implements OnModuleInit {
         updatedAt: row.updatedAt,
       };
     });
+  }
+
+  /** Confirmed viewings whose stored time falls on today in the workspace timezone, grouped by agent. */
+  async todaysViewings(workspaceId?: string | null, now = new Date()) {
+    const settings = await this.getSettings(workspaceId);
+    const rows = await this.prisma.conversation.findMany({
+      where: { workspaceId: settings.id, isTest: false, systemThread: false },
+      include: { assignedAgent: true },
+    });
+    const date = calendarDate(now, settings.timezone) ?? "";
+    const groups = new Map<
+      string,
+      {
+        agentId: string | null;
+        agentName: string | null;
+        viewings: Array<{ conversationId: string; leadName: string | null; leadPhone: string; startsAt: string }>;
+      }
+    >();
+    const items = rows
+      .map((row) => {
+        const state = asState(row.state);
+        const startsAt = state.viewing?.status === "confirmed" ? state.viewing.startsAt : null;
+        if (!startsAt) return null;
+        if (calendarDate(new Date(startsAt), settings.timezone) !== date) return null;
+        return {
+          conversationId: row.id,
+          leadName: row.leadName,
+          leadPhone: row.leadPhone,
+          startsAt,
+          agentId: row.assignedAgent?.id ?? state.agentId ?? null,
+          agentName: row.assignedAgent?.name ?? state.agentName ?? null,
+        };
+      })
+      .filter((row): row is NonNullable<typeof row> => row !== null)
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+    for (const item of items) {
+      const key = item.agentId ?? "";
+      const group = groups.get(key) ?? { agentId: item.agentId, agentName: item.agentName, viewings: [] };
+      if (!group.agentName && item.agentName) group.agentName = item.agentName;
+      group.viewings.push({
+        conversationId: item.conversationId,
+        leadName: item.leadName,
+        leadPhone: item.leadPhone,
+        startsAt: item.startsAt,
+      });
+      groups.set(key, group);
+    }
+    const ordered = [...groups.values()].sort((a, b) => {
+      if (!a.agentId) return 1;
+      if (!b.agentId) return -1;
+      return (a.agentName ?? "").localeCompare(b.agentName ?? "");
+    });
+    return { date, timezone: settings.timezone, groups: ordered };
   }
 
   async getConversation(id: string, workspaceId?: string | null) {
@@ -1360,6 +1421,7 @@ export class DeskService implements OnModuleInit {
       };
       return this.getConversation(conversationId, workspace.id);
     });
+    await this.scheduleConfirmedReminder(action, result);
     if (pending.job) await this.maybeExportLead(pending.job);
     return result;
   }
@@ -1516,23 +1578,112 @@ export class DeskService implements OnModuleInit {
     });
   }
 
+  /**
+   * The queued day-before reminder. One claim per stored start time.
+   * A cancelled viewing or an opted-out lead is skipped. Handoff stays paused:
+   * this is the reminder template, not a new qualification.
+   */
+  async sendScheduledViewingReminder(conversationId: string, startsAt: string) {
+    const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (!conversation) return { sent: false, status: "skipped", body: "" };
+    const state = asState(conversation.state);
+    const viewing = state.viewing;
+    if (state.optedOut || !viewing || viewing.status !== "confirmed" || viewing.startsAt !== startsAt) {
+      return { sent: false, status: "skipped", body: "" };
+    }
+    if (conversation.viewingReminderFor === startsAt) return { sent: false, status: "skipped", body: "" };
+    const claimed = await this.prisma.conversation.updateMany({
+      where: {
+        id: conversationId,
+        OR: [{ viewingReminderFor: null }, { viewingReminderFor: { not: startsAt } }],
+      },
+      data: { viewingReminderFor: startsAt },
+    });
+    if (!claimed || claimed.count === 0) return { sent: false, status: "skipped", body: "" };
+    try {
+      const result = await this.sendFollowUp(conversationId, "viewing_reminder", conversation.workspaceId);
+      if (result.status !== "sent" && result.status !== "draft") await this.releaseViewingReminder(conversationId, startsAt);
+      return result;
+    } catch (error) {
+      await this.releaseViewingReminder(conversationId, startsAt);
+      if (error instanceof BadRequestException) return { sent: false, status: "skipped", body: "" };
+      throw error;
+    }
+  }
+
+  private async scheduleConfirmedReminder(action: "ack" | "confirm" | "decline", result: unknown): Promise<void> {
+    if (action !== "confirm" || !result || typeof result !== "object") return;
+    if ("error" in result && (result as { error?: string }).error) return;
+    const row = result as { id?: string; state?: { viewing?: { status?: string; startsAt?: string | null } } };
+    const startsAt = row.state?.viewing?.status === "confirmed" ? row.state.viewing.startsAt : null;
+    if (!row.id || !startsAt) return;
+    const at = viewingReminderAt(startsAt, new Date());
+    if (!at) return;
+    if (!this.viewingReminderScheduler) {
+      this.log.warn(`Viewing reminder for ${row.id} stays with the scheduler tick because pg-boss is down`);
+      return;
+    }
+    try {
+      await this.viewingReminderScheduler(row.id, startsAt, at);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`Viewing reminder for ${row.id} was not scheduled: ${message}`);
+    }
+  }
+
+  private async releaseViewingReminder(conversationId: string, startsAt: string): Promise<void> {
+    if (typeof this.prisma.conversation.updateMany !== "function") return;
+    await this.prisma.conversation.updateMany({
+      where: { id: conversationId, viewingReminderFor: startsAt },
+      data: { viewingReminderFor: null },
+    });
+  }
+
+  /** Sends reminders whose 09:00 Dubai slot (or the one-minute late booking) has arrived. */
+  private async sendDueViewingReminders(now = new Date()): Promise<void> {
+    const store = this.prisma.conversation;
+    if (!store || typeof store.findMany !== "function") return;
+    let rows: Array<{ id: string; state?: unknown; viewingReminderFor?: string | null }> = [];
+    try {
+      rows = await store.findMany({ where: { viewingConfirmedAt: { not: null } } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`Viewing reminder scan skipped: ${message}`);
+      return;
+    }
+    for (const row of rows) {
+      if (!row?.id) continue;
+      const state = asState(row.state);
+      const startsAt = state.viewing?.startsAt ?? null;
+      if (state.optedOut || state.viewing?.status !== "confirmed" || !startsAt) continue;
+      if (row.viewingReminderFor === startsAt) continue;
+      const at = viewingReminderAt(startsAt, now);
+      if (!at || at.getTime() > now.getTime() + 5_000) continue;
+      await this.sendScheduledViewingReminder(row.id, startsAt);
+    }
+  }
+
   /** SLA and token health for this tick. A second instance skips the tick when the lock is held. */
   async runSchedulerTick(): Promise<void> {
     if (typeof this.prisma.$transaction !== "function") {
       await this.runSlaCheck();
       await this.runTokenHealth();
       await this.purgeRevokedSessions();
+      await this.sendDueViewingReminders();
       return;
     }
+    let ran = false;
     await this.prisma.$transaction(
       async (tx) => {
         if (!(await this.trySchedulerLock(tx))) return;
+        ran = true;
         await this.runSlaCheck();
         await this.runTokenHealth();
         await this.purgeRevokedSessions();
       },
       { maxWait: 2_000, timeout: SCHEDULER_TICK_TIMEOUT_MS },
     );
+    if (ran) await this.sendDueViewingReminders();
   }
 
   /** Drops logout rows once the copied cookie would have expired anyway. */

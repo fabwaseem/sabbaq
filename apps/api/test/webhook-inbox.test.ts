@@ -24,6 +24,7 @@ import {
   SCHEDULER_INTERVAL_SECONDS,
   SCHEDULER_QUEUE,
   SCHEDULER_SEND_AFTER_SECONDS,
+  VIEWING_REMINDER_QUEUE,
   WEBHOOK_QUEUE,
   WEBHOOK_QUEUE_PREVIOUS,
   WebhookJobs,
@@ -500,6 +501,23 @@ describe("pg-boss schedules", () => {
       expireInSeconds: SCHEDULER_EXPIRE_SECONDS,
       policy: "stately",
     });
+    await started.jobs.onModuleDestroy();
+  });
+
+  it("uses one singleton key per stored viewing time", async () => {
+    delete process.env.SCHEDULER_ENABLED;
+    process.env.DATABASE_URL = "postgres://example";
+    const started = await boot();
+    const startsAt = "2026-10-12T11:00:00+04:00";
+    const at = new Date(Date.now() + 86_400_000);
+    await started.jobs.scheduleViewingReminder("conv-1", startsAt, at);
+    await started.jobs.scheduleViewingReminder("conv-1", startsAt, at);
+    const queued = started.boss.sent.filter((line) => line.startsWith(VIEWING_REMINDER_QUEUE));
+    expect(queued).toHaveLength(2);
+    expect(queued[0]).toContain(`viewing:conv-1:${startsAt}`);
+    expect(queued[1]).toContain(`viewing:conv-1:${startsAt}`);
+    expect(started.boss.queues.get(VIEWING_REMINDER_QUEUE)).toMatchObject({ policy: "exclusive" });
+    expect(started.boss.workers).toContain(VIEWING_REMINDER_QUEUE);
     await started.jobs.onModuleDestroy();
   });
 

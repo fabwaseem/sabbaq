@@ -6,9 +6,11 @@ import {
   VIEWING_SLOTS,
   applySelection,
   areaPickerRows,
+  calendarDate,
   formatConfirmedViewingTime,
   isAfterHours,
   parseClosedDates,
+  viewingReminderAt,
   viewingStartsAt,
   generateViewingSlots,
   matchArea,
@@ -116,6 +118,22 @@ describe("viewing slots", () => {
     expect(slots[0]?.labelAr).toBe("السبت 10 أكتوبر الساعة 10:00");
     expect(slots[1]?.labelEn).toContain("Sunday 11");
     expect(slots[2]?.titleAr).toContain("الاثنين");
+    const closed = generateViewingSlots({
+      now: new Date("2026-10-09T06:00:00Z"),
+      timeZone: "Asia/Dubai",
+      hours: DEMO_BUSINESS_HOURS,
+      rules: { slotMinutes: 60, minNoticeMinutes: 60, maxDaysAhead: 14, maxOffered: 3 },
+      closedDates: { dates: ["2026-10-10"] },
+    });
+    expect(closed.map((slot) => slot.id)).toEqual(["slot:20261011T0900", "slot:20261012T0900", "slot:20261013T0900"]);
+    const fixed = viewingSlotsFor({
+      now: new Date("2026-10-09T06:00:00Z"),
+      timeZone: "Asia/Dubai",
+      hours: DEMO_BUSINESS_HOURS,
+      rules: { slotMinutes: 60, minNoticeMinutes: 60, maxDaysAhead: 14, maxOffered: 3, fixedDemoSlots: true },
+      closedDates: { dates: ["2026-10-10"] },
+    });
+    expect(fixed.map((slot) => slot.id)).toEqual(VIEWING_SLOTS.map((slot) => slot.id));
     expect(VIEWING_SLOTS.map((slot) => slot.labelEn)).toEqual([
       "tomorrow at 10:00 GST",
       "tomorrow at 16:00 GST",
@@ -134,6 +152,12 @@ describe("viewing slots", () => {
     expect(formatConfirmedViewingTime({ ...booked, startsAt }, "en")).toBe("Tuesday 6 October at 10:00");
     expect(viewingStartsAt("slot:tomorrow_10", tuesday)).toBe("2026-10-07T10:00:00+04:00");
     expect(formatConfirmedViewingTime(booked, "en")).not.toBe("Wednesday 7 October at 10:00");
+    const saturday = "2026-10-10T11:00:00+04:00";
+    expect(viewingReminderAt(saturday, new Date("2026-10-08T06:00:00Z"))?.toISOString()).toBe("2026-10-09T05:00:00.000Z");
+    const late = viewingReminderAt(saturday, new Date("2026-10-09T06:00:00Z"));
+    expect(late?.getTime()).toBe(new Date("2026-10-09T06:00:00Z").getTime() + 60_000);
+    expect(viewingReminderAt(saturday, new Date("2026-10-10T06:00:00Z"))).toBeNull();
+    expect(calendarDate(new Date(saturday), "Asia/Dubai")).toBe("2026-10-10");
 
     expect(formatConfirmedViewingTime(null, "en")).toBeNull();
     expect(formatConfirmedViewingTime({ slotId: "slot:tomorrow_10", status: "pending", startsAt }, "en")).toBeNull();

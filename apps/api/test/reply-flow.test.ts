@@ -744,6 +744,93 @@ describe("reply flow", () => {
     expect((held?.messages ?? []).filter((message) => message.audience === "lead" && message.direction === "out")).toHaveLength(outs);
     expect((held?.messages ?? []).some((message) => String(message.body).includes("took over"))).toBe(true);
   });
+
+  it("sends viewing_reminder_v2 once and skips a cancelled or opted-out viewing", async () => {
+    delete process.env.GEMINI_API_KEY;
+    const db = flowDb();
+    const sends: Array<{ text: string; kind: string; params?: string[] }> = [];
+    const desk = deskOf(db, new GeminiService(), {
+      sendTemplate: async (_ctx, _to, name, _language, params) => {
+        sends.push({ text: name, kind: "template", params });
+        return `tpl-${sends.length}`;
+      },
+    });
+    const startsAt = "2026-10-10T11:00:00+04:00";
+    const viewing = { slotId: "slot:20261010T1100", labelEn: "ignored", labelAr: "ignored", status: "confirmed", startsAt };
+
+    async function open(phone: string) {
+      const opened = await desk.ingest({ phone, text: "I want a viewing", channel: "whatsapp", profileName: "Noura" });
+      const id = String(opened?.id);
+      await db.conversation.update({
+        where: { id },
+        data: { lastInboundAt: new Date(Date.now() - 25 * 60 * 60_000) },
+      });
+      return id;
+    }
+
+    const id = await open("+971551120091");
+    const current = await desk.getConversation(id);
+    await db.conversation.update({
+      where: { id },
+      data: { state: { ...current.state, viewing } },
+    });
+    const before = sends.filter((send) => send.text === "viewing_reminder_v2").length;
+    const first = await desk.sendScheduledViewingReminder(id, startsAt);
+    expect(first.status).toBe("sent");
+    const reminder = sends.find((send) => send.text === "viewing_reminder_v2");
+    expect(reminder?.params?.join(" ")).toContain("Saturday 10 October at 11:00");
+    const second = await desk.sendScheduledViewingReminder(id, startsAt);
+    expect(second.status).toBe("skipped");
+    expect(sends.filter((send) => send.text === "viewing_reminder_v2")).toHaveLength(before + 1);
+    const stored = await db.conversation.findUnique({ where: { id } });
+    expect(stored?.viewingReminderFor).toBe(startsAt);
+
+    const cancelledId = await open("+971551120092");
+    const cancelled = await desk.getConversation(cancelledId);
+    await db.conversation.update({
+      where: { id: cancelledId },
+      data: { state: { ...cancelled.state, viewing: { ...viewing, status: "declined" } } },
+    });
+    const skippedCancel = await desk.sendScheduledViewingReminder(cancelledId, startsAt);
+    expect(skippedCancel).toEqual({ sent: false, status: "skipped", body: "" });
+
+    const optedId = await open("+971551120093");
+    const opted = await desk.getConversation(optedId);
+    await db.conversation.update({
+      where: { id: optedId },
+      data: { state: { ...opted.state, optedOut: true, viewing } },
+    });
+    const skippedOpt = await desk.sendScheduledViewingReminder(optedId, startsAt);
+    expect(skippedOpt).toEqual({ sent: false, status: "skipped", body: "" });
+    expect(sends.filter((send) => send.text === "viewing_reminder_v2")).toHaveLength(before + 1);
+  });
+
+  it("schedules one day-before reminder when the agent confirms a stored time", async () => {
+    delete process.env.GEMINI_API_KEY;
+    const db = flowDb();
+    const desk = deskOf(db, new GeminiService());
+    const scheduled: Array<{ id: string; startsAt: string; at: string }> = [];
+    desk.setViewingReminderScheduler(async (id, startsAt, at) => {
+      scheduled.push({ id, startsAt, at: at.toISOString() });
+    });
+    const opened = await desk.ingest({ phone: "+971551120094", text: "hello", channel: "simulator" });
+    const id = String(opened?.id);
+    const startsAt = "2026-10-12T11:00:00+04:00";
+    const current = await desk.getConversation(id);
+    await db.conversation.update({
+      where: { id },
+      data: {
+        state: {
+          ...current.state,
+          viewing: { slotId: "slot:20261012T1100", labelEn: "Monday", labelAr: "الاثنين", status: "pending", startsAt },
+        },
+      },
+    });
+    await desk.agentAction(id, "confirm");
+    expect(scheduled).toEqual([{ id, startsAt, at: "2026-10-11T05:00:00.000Z" }]);
+    await desk.agentAction(id, "decline");
+    expect(scheduled).toHaveLength(1);
+  });
 });
 
 function usage(lane: "reply" | "extract", outcome: string) {

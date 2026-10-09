@@ -171,6 +171,7 @@ export function viewingSlotsFor(input: {
   timeZone: string;
   hours: BusinessHours;
   rules: SlotRules;
+  closedDates?: ClosedDates | null;
 }): ViewingSlot[] {
   if (input.rules.fixedDemoSlots) return VIEWING_SLOTS;
   return generateViewingSlots(input);
@@ -181,6 +182,7 @@ export function generateViewingSlots(input: {
   timeZone: string;
   hours: BusinessHours;
   rules: SlotRules;
+  closedDates?: ClosedDates | null;
 }): ViewingSlot[] {
   const now = input.now ?? new Date();
   const slotMinutes = Math.max(15, Math.round(input.rules.slotMinutes || 60));
@@ -194,7 +196,7 @@ export function generateViewingSlots(input: {
   let lastDay = "";
   while (cursor <= horizon && slots.length < maxOffered && guard < 24 * 60) {
     guard += 1;
-    if (insideHours(cursor, input.hours, input.timeZone)) {
+    if (!isAfterHours(new Date(cursor), input.hours, input.timeZone, input.closedDates)) {
       const parts = localParts(new Date(cursor), input.timeZone);
       const day = `${parts.year}-${parts.month}-${parts.day}`;
       if (day !== lastDay) {
@@ -298,6 +300,39 @@ export function isAfterHours(
 
 export function isWithinBusinessHours(now: Date, hours: BusinessHours, timeZone: string): boolean {
   return insideHours(now.getTime(), hours, timeZone);
+}
+
+/** YYYY-MM-DD in `timeZone`. */
+export function calendarDate(instant: Date, timeZone: string): string | null {
+  if (Number.isNaN(instant.getTime())) return null;
+  const parts = localParts(instant, timeZone);
+  if (!parts.year || !parts.month || !parts.day) return null;
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+/**
+ * When to send the day-before reminder for a stored viewing time.
+ * 09:00 Asia/Dubai on the calendar day before `startsAt`.
+ * A booking after that clock still gets one reminder, a minute later.
+ * A viewing today or earlier is not scheduled.
+ */
+export function viewingReminderAt(startsAt: string, now: Date = new Date()): Date | null {
+  const when = dayBeforeNineDubai(startsAt);
+  if (!when) return null;
+  const viewingDay = calendarDate(new Date(startsAt), DUBAI);
+  const today = calendarDate(now, DUBAI);
+  if (!viewingDay || !today || viewingDay <= today) return null;
+  if (when.getTime() <= now.getTime()) return new Date(now.getTime() + 60_000);
+  return when;
+}
+
+function dayBeforeNineDubai(startsAt: string): Date | null {
+  const instant = new Date(startsAt);
+  if (Number.isNaN(instant.getTime())) return null;
+  const parts = localParts(instant, DUBAI);
+  const rolled = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)));
+  rolled.setUTCDate(rolled.getUTCDate() - 1);
+  return zonedTimeToUtc(rolled.getUTCFullYear(), rolled.getUTCMonth() + 1, rolled.getUTCDate(), 9, 0, DUBAI);
 }
 
 function parseRamadan(value: unknown): RamadanHours | null {
