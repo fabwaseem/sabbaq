@@ -32,6 +32,7 @@ import {
   sourceFailureKey,
   sourcesBusy,
   signupDetail,
+  templateProgress,
   whatsappReady,
 } from "./src/lib/onboarding.ts";
 
@@ -51,6 +52,26 @@ test("signup failures keep their code, and only Meta-side ones carry Meta's reda
   assert.equal(signupDetail("number_taken", "That WhatsApp number is already connected to another workspace"), null);
   assert.equal(signupDetail("register_failed", undefined), null);
   assert.ok((signupDetail("register_failed", `x: ${"a".repeat(500)}`) ?? "").length <= 240);
+});
+
+test("template progress counts approved defaults and the ones never stored", () => {
+  const defaults = [
+    { name: "a", language: "en" },
+    { name: "a", language: "ar" },
+    { name: "b", language: "en" },
+  ];
+  assert.deepEqual(templateProgress([], defaults), { approved: 0, total: 3, missing: 3 });
+  assert.deepEqual(
+    templateProgress(
+      [
+        { name: "a", language: "en", status: "approved" },
+        { name: "a", language: "ar", status: "PENDING" },
+        { name: "custom", language: "en", status: "APPROVED" },
+      ],
+      defaults,
+    ),
+    { approved: 1, total: 3, missing: 1 },
+  );
 });
 
 test("the WhatsApp step is ready only on an ok or expiring token", () => {

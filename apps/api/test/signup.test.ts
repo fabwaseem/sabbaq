@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, HttpException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
+import { DEFAULT_TEMPLATES } from "@sabbaq/core";
 import type { AuthService } from "../src/auth.service";
 import { CryptoService } from "../src/crypto.service";
 import { DeskController } from "../src/desk.controller";
@@ -91,11 +92,46 @@ describe("embedded signup", () => {
     expect(String(saved?.tokenScopes)).not.toContain("unit-app-secret");
 
     calls.length = 0;
-    await onboarding.submitDefaultTemplates("demo");
-    expect(calls.filter((call) => call.url.includes("message_templates") && call.method === "POST")).toHaveLength(6);
-    expect(db.templates).toHaveLength(6);
-    await onboarding.syncTemplates("demo");
+    const submitted = await onboarding.submitDefaultTemplates("demo");
+    const posts = calls.filter((call) => call.url.includes("message_templates") && call.method === "POST");
+    expect(posts).toHaveLength(DEFAULT_TEMPLATES.length);
+    expect(submitted.failed).toEqual([]);
+    expect(submitted.synced).toBe(true);
+    expect(db.templates).toHaveLength(DEFAULT_TEMPLATES.length);
+    expect(db.templates.every((row) => typeof row.status === "string" && row.status)).toBe(true);
+    const followup = posts.map((call) => JSON.parse(call.body)).find((body) => body.name === "lead_followup_v1" && body.language === "en");
+    expect(followup.components[0].example.body_text[0]).toHaveLength(2);
+    const assigned = posts.map((call) => JSON.parse(call.body)).find((body) => body.name === "lead_assigned_v1");
+    expect(assigned.components[0]).not.toHaveProperty("example");
     expect(await onboarding.approvedTemplate("demo", "lead_assigned_v1", "en")).toBe(true);
+  });
+
+  it("keeps submitting after one template fails and reports it", async () => {
+    signupEnv();
+    const db = signupDb();
+    db.connections.push({ id: "conn-demo", workspaceId: "demo", settingsId: 1, phoneNumberId: "pn-1", wabaId: "waba-1", accessTokenEnc: new CryptoService().encrypt("stored-token") });
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes("message_templates") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        if (body.name === "sla_alert_v1" && body.language === "ar") {
+          return new Response(JSON.stringify({ error: { code: 100, message: "Invalid parameter EAAleaked999" } }), { status: 400 });
+        }
+        if (body.name === "lead_assigned_v1" && body.language === "en") {
+          return new Response(JSON.stringify({ error: { code: 100, message: "Content in this language already exists" } }), { status: 400 });
+        }
+        return json({ status: "PENDING" });
+      }
+      if (url.includes("message_templates")) return json({ data: [{ name: "lead_assigned_v1", language: "en", status: "APPROVED", category: "UTILITY" }] });
+      return json({ success: true });
+    };
+    const onboarding = new OnboardingService(db as unknown as PrismaService, new CryptoService(), new WhatsAppService());
+    const result = await onboarding.submitDefaultTemplates("demo");
+    expect(result.failed).toEqual([{ name: "sla_alert_v1", language: "ar", message: expect.stringContaining("[redacted]") }]);
+    expect(JSON.stringify(result)).not.toContain("EAAleaked999");
+    expect(db.templates).toHaveLength(DEFAULT_TEMPLATES.length - 1);
+    expect(db.templates.find((row) => row.name === "lead_assigned_v1" && row.language === "en")?.status).toBe("APPROVED");
+    expect(db.templates.find((row) => row.name === "viewing_reminder_v1" && row.language === "ar")?.status).toBe("PENDING");
   });
 
   it("answers a per-workspace verify challenge and saves the connection when the override fails", async () => {

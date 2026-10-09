@@ -24,6 +24,14 @@ export interface EmbeddedSignupInput {
   businessId?: string;
 }
 
+export interface TemplateFailure {
+  name: string;
+  language: string;
+  message: string;
+}
+
+const TEMPLATE_EXISTS = /already exists/i;
+
 export interface ConnectionStatus {
   connected: boolean;
   phoneNumberId: string | null;
@@ -438,15 +446,33 @@ export class OnboardingService {
     const ctx = await this.context(id);
     const row = await this.prisma.whatsAppConnection.findUnique({ where: { workspaceId: id } });
     if (!ctx || !row) throw new BadRequestException("Connect WhatsApp before submitting templates");
+    const failed: TemplateFailure[] = [];
     for (const template of DEFAULT_TEMPLATES) {
-      const status = await this.whatsapp.createMessageTemplate(row.wabaId, ctx.accessToken, template);
+      let status: string;
+      try {
+        status = await this.whatsapp.createMessageTemplate(row.wabaId, ctx.accessToken, template);
+      } catch (error) {
+        const message = redactTokens(error instanceof Error ? error.message : "submit failed") ?? "submit failed";
+        // A name Meta already has keeps its own status; the sync below reads it.
+        if (TEMPLATE_EXISTS.test(message)) continue;
+        this.log.warn(`Template ${template.name}/${template.language} was not submitted for workspace ${id}: ${message}`);
+        failed.push({ name: template.name, language: template.language, message });
+        continue;
+      }
       await this.prisma.whatsAppTemplate.upsert({
         where: { workspaceId_name_language: { workspaceId: id, name: template.name, language: template.language } },
         update: { status, category: template.category },
         create: { workspaceId: id, name: template.name, language: template.language, category: template.category, status },
       });
     }
-    return this.listTemplates(id);
+    let synced = true;
+    try {
+      await this.syncTemplates(id);
+    } catch (error) {
+      synced = false;
+      this.log.warn(`Template sync after submit failed for workspace ${id}: ${redactTokens(error instanceof Error ? error.message : "sync failed")}`);
+    }
+    return { templates: await this.listTemplates(id), failed, synced };
   }
 
   private workspaceIdOrDemo(workspaceId?: string): string {

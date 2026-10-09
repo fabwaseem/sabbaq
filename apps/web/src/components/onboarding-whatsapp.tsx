@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { Check, CircleAlert, Smartphone, MessageCircle } from "lucide-react";
+import { DEFAULT_TEMPLATES } from "@sabbaq/core";
 import type { Copy } from "@/lib/i18n";
-import { fill, whatsappReady } from "@/lib/onboarding";
+import { fill, templateProgress, whatsappReady } from "@/lib/onboarding";
 import { useEmbeddedSignup, type EmbeddedSignupConfig, type SignupMode } from "@/lib/use-embedded-signup";
 import { usePoll } from "@/lib/use-poll";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,17 @@ export interface WhatsAppConnection {
 
 type Phase = "idle" | "meta" | "saving";
 
+interface TemplateRow {
+  name: string;
+  language: string;
+  status: string;
+}
+
+interface TemplateSubmit {
+  templates: TemplateRow[];
+  failed: { name: string; language: string; message: string }[];
+}
+
 /** Pre-checks, the one coexistence question, and Embedded Signup. The wizard's Complete button finishes the step. */
 export function WhatsAppStep({ t, allowed, onConnected }: { t: Copy; allowed: boolean; onConnected?: (status: WhatsAppConnection) => void }) {
   const w = t.onboarding.whatsapp;
@@ -32,10 +44,21 @@ export function WhatsAppStep({ t, allowed, onConnected }: { t: Copy; allowed: bo
   const [error, setError] = useState<FieldError | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const connection = local ?? poll.data;
+  const templatePoll = usePoll<TemplateRow[]>(connection?.connected ? "/api/desk/whatsapp/templates" : null, 60000);
+  const [templates, setTemplates] = useState<TemplateRow[] | null>(null);
+  const [failed, setFailed] = useState<TemplateSubmit["failed"]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [templateError, setTemplateError] = useState<string | null>(null);
+  const templateRows = templates ?? templatePoll.data;
+  const progress = templateRows ? templateProgress(templateRows, DEFAULT_TEMPLATES) : null;
 
   useEffect(() => {
     if (poll.data?.connected) setLocal(null);
   }, [poll.data]);
+
+  useEffect(() => {
+    if (templatePoll.data) setTemplates(null);
+  }, [templatePoll.data]);
   const ready = whatsappReady(connection);
   const available = config.data?.available === true;
   const canLaunch = allowed && available && sdkReady && phase === "idle";
@@ -67,6 +90,20 @@ export function WhatsAppStep({ t, allowed, onConnected }: { t: Copy; allowed: bo
     }
     setLocal(saved.data);
     onConnected?.(saved.data);
+    await submitTemplates();
+  }
+
+  async function submitTemplates() {
+    setSubmitting(true);
+    setTemplateError(null);
+    const result = await deskJson<TemplateSubmit>("/api/desk/whatsapp/templates/submit", "POST");
+    setSubmitting(false);
+    if (!result.ok) {
+      setTemplateError(t.onboarding.errors[result.error.code]);
+      return;
+    }
+    setTemplates(result.data.templates);
+    setFailed(result.data.failed);
   }
 
   if (!connection && !poll.error) {
@@ -94,6 +131,35 @@ export function WhatsAppStep({ t, allowed, onConnected }: { t: Copy; allowed: bo
               <p className="mt-1">{w.broken}</p>
             ) : null}
           </div>
+        </section>
+      ) : null}
+
+      {ready ? (
+        <section className="rounded-lg border border-border bg-surface p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-semibold">{w.templatesTitle}</h2>
+              <p className="mt-1 text-[13px] text-text-muted">{w.templatesHint}</p>
+            </div>
+            {allowed && (!progress || progress.missing > 0 || failed.length > 0) ? (
+              <button type="button" className={btnSecondary} disabled={submitting} aria-busy={submitting} onClick={() => void submitTemplates()}>
+                {submitting ? w.templatesSubmitting : w.templatesSubmit}
+              </button>
+            ) : null}
+          </div>
+          <p className="mt-3 text-sm" aria-live="polite">
+            {submitting
+              ? w.templatesSubmitting
+              : progress && progress.missing < progress.total
+                ? fill(w.templatesStatus, { approved: progress.approved, total: progress.total })
+                : w.templatesNone}
+          </p>
+          {failed.length ? (
+            <p role="alert" className="mt-2 text-sm text-danger">
+              {fill(w.templatesFailed, { names: failed.map((row) => `${row.name} (${row.language})`).join(", ") })}
+            </p>
+          ) : null}
+          {templateError ? <p role="alert" className="mt-2 text-sm text-danger">{templateError}</p> : null}
         </section>
       ) : null}
 

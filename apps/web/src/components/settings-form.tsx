@@ -129,7 +129,17 @@ function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: s
           <button type="button" className={btnSecondary} onClick={() => void deskSend("/api/desk/whatsapp/templates/sync", "POST").then(() => onNotice("Template statuses synced."))}>
             Sync template statuses
           </button>
-          <button type="button" className={btnSecondary} onClick={() => void deskSend("/api/desk/whatsapp/templates/submit", "POST").then(() => onNotice("Default templates submitted."))}>
+          <button type="button" className={btnSecondary} onClick={() =>
+              void deskSend("/api/desk/whatsapp/templates/submit", "POST")
+                .then((result: { failed?: { name: string; language: string }[] }) =>
+                  onNotice(
+                    result?.failed?.length
+                      ? `Submitted. Meta didn't accept: ${result.failed.map((row) => `${row.name} (${row.language})`).join(", ")}`
+                      : "Default templates submitted and synced.",
+                  ),
+                )
+                .catch((error: unknown) => onNotice(error instanceof Error ? error.message : "Template submit failed"))
+            }>
             Submit default templates
           </button>
         </div>

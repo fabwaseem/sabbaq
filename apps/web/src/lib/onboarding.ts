@@ -131,6 +131,22 @@ export function signupDetail(code: OnboardingErrorCode, message: unknown): strin
   return reason.length > 240 ? `${reason.slice(0, 239)}…` : reason;
 }
 
+/** How many of the default templates Meta has approved, and how many were never stored. */
+export function templateProgress(
+  rows: readonly { name: string; language: string; status: string }[],
+  defaults: readonly { name: string; language: string }[],
+): { approved: number; total: number; missing: number } {
+  const byKey = new Map(rows.map((row) => [`${row.name}/${row.language}`, row.status.toUpperCase()]));
+  let approved = 0;
+  let missing = 0;
+  for (const template of defaults) {
+    const status = byKey.get(`${template.name}/${template.language}`);
+    if (status === undefined) missing += 1;
+    else if (status === "APPROVED") approved += 1;
+  }
+  return { approved, total: defaults.length, missing };
+}
+
 /** The wizard's WhatsApp step completes on a working token, the same rule as the API. */
 export function whatsappReady(status: { connected?: boolean; tokenStatus?: string } | null | undefined): boolean {
   return Boolean(status?.connected) && (status?.tokenStatus === "ok" || status?.tokenStatus === "expiring");
