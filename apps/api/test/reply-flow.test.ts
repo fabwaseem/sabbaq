@@ -802,7 +802,9 @@ describe("reply flow", () => {
       data: { state: { ...opted.state, optedOut: true, viewing } },
     });
     const skippedOpt = await desk.sendScheduledViewingReminder(optedId, startsAt, daytime);
-    expect(skippedOpt).toEqual({ sent: false, status: "skipped", body: "" });
+    expect(skippedOpt).toMatchObject({ sent: false, status: "not_sent", reason: "opted_out" });
+    const optedAgain = await desk.sendScheduledViewingReminder(optedId, startsAt, daytime);
+    expect(optedAgain).toMatchObject({ sent: false, status: "skipped" });
     expect(sends.filter((send) => send.text === "viewing_reminder_v2")).toHaveLength(before + 1);
   });
 

@@ -314,6 +314,12 @@ const QUIET_START_MINUTES = 21 * 60;
 const QUIET_END_MINUTES = 8 * 60;
 const HOUR_MS = 60 * 60 * 1000;
 
+/** Moves an instant that falls in 21:00–08:00 Asia/Dubai to 08:00. Other instants stay put. */
+export function avoidDubaiQuietHours(instant: Date): Date {
+  if (Number.isNaN(instant.getTime()) || !dubaiQuietHours(instant)) return instant;
+  return shiftOutOfQuietHours(instant) ?? instant;
+}
+
 /** True from 21:00 inclusive through 08:00 exclusive, Asia/Dubai. 08:00 itself is a legal send time. */
 export function dubaiQuietHours(instant: Date): boolean {
   if (Number.isNaN(instant.getTime())) return false;

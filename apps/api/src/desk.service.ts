@@ -64,6 +64,7 @@ import {
   fillTemplate,
   formatBudgetRange,
   calendarDate,
+  avoidDubaiQuietHours,
   dubaiQuietHours,
   formatConfirmedViewingTime,
   viewingReminderAt,
@@ -1547,7 +1548,8 @@ export class DeskService implements OnModuleInit {
     conversationId: string,
     role: "follow_up" | "nudge" | "viewing_reminder",
     workspaceId?: string | null,
-  ) {
+    options?: { suppressAlert?: boolean },
+  ): Promise<{ sent: boolean; status: string; body: string; reason?: string }> {
     const workspace = await this.getSettings(workspaceId);
     const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
     if (!conversation) throw new NotFoundException("Lead not found");
@@ -1574,6 +1576,7 @@ export class DeskService implements OnModuleInit {
       workspaceId: workspace.id,
       templateRole,
       source: "template",
+      suppressAlert: options?.suppressAlert,
     });
   }
 
@@ -1589,9 +1592,10 @@ export class DeskService implements OnModuleInit {
       if (!conversation) return { sent: false, status: "skipped", body: "" };
       const state = asState(conversation.state);
       const viewing = state.viewing;
-      if (state.optedOut || !viewing || viewing.status !== "confirmed" || viewing.startsAt !== startsAt) {
+      if (!viewing || viewing.status !== "confirmed" || viewing.startsAt !== startsAt) {
         return { sent: false, status: "skipped", body: "" };
       }
+      if (viewingReminderWaiting(state, startsAt, now)) return { sent: false, status: "skipped", body: "" };
       const start = new Date(startsAt);
       if (Number.isNaN(start.getTime()) || start.getTime() <= now.getTime()) {
         return { sent: false, status: "skipped", body: "" };
@@ -1599,29 +1603,42 @@ export class DeskService implements OnModuleInit {
       const workspaceId = String((conversation as { workspaceId?: string | null }).workspaceId ?? "").trim();
       if (productMode() && !workspaceId) return { sent: false, status: "skipped", body: "" };
       const scopeId = workspaceId || DEMO_WORKSPACE_ID;
-      return withWorkspace(scopeId, async () => await this.claimAndSendViewingReminder(conversationId, startsAt, scopeId));
+      return withWorkspace(
+        scopeId,
+        async () => await this.claimAndSendViewingReminder(conversationId, startsAt, scopeId, now),
+      );
     });
   }
 
-  private async claimAndSendViewingReminder(conversationId: string, startsAt: string, workspaceId: string) {
+  private async claimAndSendViewingReminder(conversationId: string, startsAt: string, workspaceId: string, now: Date) {
     const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
-    if (!conversation || conversation.viewingReminderFor === startsAt) return { sent: false, status: "skipped", body: "" };
-    const claimed = await this.prisma.conversation.updateMany({
-      where: {
-        id: conversationId,
-        OR: [{ viewingReminderFor: null }, { viewingReminderFor: { not: startsAt } }],
-      },
-      data: { viewingReminderFor: startsAt },
-    });
-    if (!claimed || claimed.count === 0) return { sent: false, status: "skipped", body: "" };
+    if (!conversation) return { sent: false, status: "skipped", body: "" };
+    const state = asState(conversation.state);
+    if (viewingReminderWaiting(state, startsAt, now)) return { sent: false, status: "skipped", body: "" };
+    const retryDue = viewingReminderRetryDue(state, startsAt, now);
+    if (conversation.viewingReminderFor === startsAt && !retryDue) return { sent: false, status: "skipped", body: "" };
+    if (!retryDue) {
+      const claimed = await this.prisma.conversation.updateMany({
+        where: {
+          id: conversationId,
+          OR: [{ viewingReminderFor: null }, { viewingReminderFor: { not: startsAt } }],
+        },
+        data: { viewingReminderFor: startsAt },
+      });
+      if (!claimed || claimed.count === 0) return { sent: false, status: "skipped", body: "" };
+    }
     try {
-      const result = await this.sendFollowUp(conversationId, "viewing_reminder", workspaceId);
-      if (result.status !== "sent" && result.status !== "draft") await this.releaseViewingReminder(conversationId, startsAt);
+      const result = await this.sendFollowUp(conversationId, "viewing_reminder", workspaceId, { suppressAlert: true });
+      if (result.status === "sent" || result.status === "draft") {
+        await this.clearViewingReminderOutcome(conversationId, startsAt);
+        return result;
+      }
+      await this.recordViewingReminderFailure(conversationId, startsAt, workspaceId, result.reason || result.status || "not_sent", now);
       return result;
     } catch (error) {
-      await this.releaseViewingReminder(conversationId, startsAt);
-      if (error instanceof BadRequestException) return { sent: false, status: "skipped", body: "" };
-      throw error;
+      const reason = error instanceof BadRequestException ? "opted_out" : sendFailureReason(error);
+      await this.recordViewingReminderFailure(conversationId, startsAt, workspaceId, reason, now);
+      return { sent: false, status: "not_sent", body: "", reason };
     }
   }
 
@@ -1651,18 +1668,111 @@ export class DeskService implements OnModuleInit {
     }
   }
 
-  private async releaseViewingReminder(conversationId: string, startsAt: string): Promise<void> {
-    if (typeof this.prisma.conversation.updateMany !== "function") return;
-    await this.prisma.conversation.updateMany({
-      where: { id: conversationId, viewingReminderFor: startsAt },
-      data: { viewingReminderFor: null },
+  /** Drops a retry marker after the reminder is actually sent. The claim column stays. */
+  private async clearViewingReminderOutcome(conversationId: string, startsAt: string): Promise<void> {
+    const row = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (!row) return;
+    const state = asState(row.state);
+    if (!state.viewingReminder || state.viewingReminder.startsAt !== startsAt) return;
+    state.viewingReminder = null;
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { state: state as unknown as Prisma.InputJsonValue },
     });
+  }
+
+  /**
+   * Keeps the claim. A permanent failure is recorded once and alerts the manager once.
+   * A transient failure waits 2 minutes, then 10 minutes, and the third failure is permanent.
+   * The next try is not placed in quiet hours or at or after the viewing.
+   */
+  private async recordViewingReminderFailure(
+    conversationId: string,
+    startsAt: string,
+    workspaceId: string,
+    reason: string,
+    now: Date,
+  ): Promise<void> {
+    const row = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (!row) return;
+    const state = asState(row.state);
+    const previous = state.viewingReminder?.startsAt === startsAt ? state.viewingReminder : null;
+    const attempts = (previous?.attempts ?? 0) + 1;
+    const transient = !viewingReminderFailureIsFinal(reason);
+    const delay = REMINDER_BACKOFF_MS[attempts - 1];
+    const next = transient && attempts < REMINDER_ATTEMPTS && delay != null
+      ? legalReminderRetryAt(new Date(now.getTime() + delay), startsAt)
+      : null;
+    const failed = !next;
+    state.viewingReminder = {
+      startsAt,
+      status: failed ? "failed" : "retrying",
+      reason,
+      attempts,
+      ...(next ? { nextAttemptAt: next.toISOString() } : {}),
+    };
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { state: state as unknown as Prisma.InputJsonValue },
+    });
+    if (failed) await this.alertViewingReminderOnce({ conversationId, workspaceId, leadPhone: row.leadPhone, startsAt, reason });
+  }
+
+  /** One manager note per conversation and stored viewing time. */
+  private async alertViewingReminderOnce(input: {
+    conversationId: string;
+    workspaceId: string;
+    leadPhone: string;
+    startsAt: string;
+    reason: string;
+  }): Promise<void> {
+    try {
+      if (typeof this.prisma.message.findMany === "function") {
+        const rows = await this.prisma.message.findMany({
+          where: { conversationId: input.conversationId, audience: "manager" },
+        });
+        if (rows.some((row) => asMeta(row.meta).viewingStartsAt === input.startsAt)) return;
+      }
+      const settings = await this.getSettings(input.workspaceId);
+      const phone = settings.managerPhone.trim();
+      if (!phone) return;
+      const conversation = await this.prisma.conversation.findUnique({ where: { id: input.conversationId } });
+      const alertLanguage = conversation?.language === "ar" ? "ar" : "en";
+      const text = managerAlertBody({
+        kind: "send_failed",
+        leadPhone: input.leadPhone,
+        reason: input.reason,
+        language: alertLanguage,
+      });
+      await this.writeRow(input.conversationId, () =>
+        this.prisma.message.create({
+          data: {
+            conversationId: input.conversationId,
+            audience: "manager",
+            phone,
+            direction: "out",
+            body: text,
+            kind: "text",
+            status: "internal",
+            meta: replyMeta("engine", {
+              reason: "viewing_reminder_failed",
+              viewingStartsAt: input.startsAt,
+              detail: input.reason,
+              internal: true,
+            }),
+          },
+        }),
+      );
+    } catch {
+      this.log.warn(`Viewing reminder alert was not stored for conversation ${input.conversationId}`);
+    }
   }
 
   /**
    * Backup for a missed pg-boss job. Product mode only.
    * Each tick sends a confirmed viewing whose reminder time has passed, that has not been claimed,
-   * and whose viewing has not started. Quiet hours wait until morning. The claim stays idempotent.
+   * and whose viewing has not started. A failed reminder stays claimed. A transient failure waits
+   * for its backoff. Quiet hours wait until morning.
    */
   private async sendDueViewingReminders(now = new Date()): Promise<void> {
     if (!productMode() || dubaiQuietHours(now)) return;
@@ -1687,8 +1797,9 @@ export class DeskService implements OnModuleInit {
       if (!row?.id || !row.viewingConfirmedAt) continue;
       const state = asState(row.state);
       const startsAt = state.viewing?.startsAt ?? null;
-      if (state.optedOut || state.viewing?.status !== "confirmed" || !startsAt) continue;
-      if (row.viewingReminderFor === startsAt) continue;
+      if (state.viewing?.status !== "confirmed" || !startsAt) continue;
+      if (viewingReminderWaiting(state, startsAt, now)) continue;
+      if (row.viewingReminderFor === startsAt && !viewingReminderRetryDue(state, startsAt, now)) continue;
       const start = new Date(startsAt);
       if (Number.isNaN(start.getTime()) || start.getTime() <= now.getTime()) continue;
       const at = viewingReminderAt(startsAt, reminderConfirmedAt(row.viewingConfirmedAt));
@@ -2352,7 +2463,7 @@ export class DeskService implements OnModuleInit {
     /** Set only on the disclosure carrier, so a later rewrite can put the line back. */
     disclosure?: string | null;
     templateRole?: TemplateRole | null;
-  }): Promise<{ sent: boolean; status: string; body: string }> {
+  }): Promise<{ sent: boolean; status: string; body: string; reason?: string }> {
     const draft = input.audience === "lead" && input.shadow && !input.compliance;
     let outbound = input.outbound;
     if (input.audience === "lead" && fabricatedLinkIssues(outbound.text).length > 0) {
@@ -2517,7 +2628,7 @@ export class DeskService implements OnModuleInit {
         );
       }
     }
-    return { sent, status, body: outbound.text };
+    return { sent, status, body: outbound.text, ...(reason ? { reason } : {}) };
   }
 
   /** First approved template for this role, filled with the lead's real details. Does not call Meta. */
@@ -3903,6 +4014,46 @@ function sendFailureReason(error: unknown): string {
   const raw = error instanceof Error ? error.message : "send_failed";
   const redacted = redactTokens(raw) ?? "send_failed";
   return redacted.replace(/\+?\d{8,}/g, "[redacted]").slice(0, 180);
+}
+
+/** Three tries. The waits before the second and third are 2m and 10m; 30m is the next gap, and the third failure stops. */
+const REMINDER_ATTEMPTS = 3;
+const REMINDER_BACKOFF_MS = [2 * 60_000, 10 * 60_000, 30 * 60_000];
+
+function viewingReminderFailureIsFinal(reason: string): boolean {
+  if (
+    reason === "no_whatsapp_connection" ||
+    reason === "window_closed_no_template" ||
+    reason === "window_closed" ||
+    reason === "opted_out"
+  ) {
+    return true;
+  }
+  // meta_ is only produced for WhatsappPermanentError: the terminal codes plus other final 4xx responses.
+  return /^meta_\d+$/.test(reason);
+}
+
+function viewingReminderRetryDue(state: DeskState, startsAt: string, now: Date): boolean {
+  const outcome = state.viewingReminder;
+  if (!outcome || outcome.startsAt !== startsAt || outcome.status !== "retrying") return false;
+  if (outcome.attempts >= REMINDER_ATTEMPTS) return false;
+  const next = new Date(outcome.nextAttemptAt ?? "").getTime();
+  return !Number.isNaN(next) && next <= now.getTime();
+}
+
+function viewingReminderWaiting(state: DeskState, startsAt: string, now: Date): boolean {
+  const outcome = state.viewingReminder;
+  if (!outcome || outcome.startsAt !== startsAt) return false;
+  if (outcome.status === "failed") return true;
+  return !viewingReminderRetryDue(state, startsAt, now);
+}
+
+function legalReminderRetryAt(proposed: Date, startsAt: string): Date | null {
+  const start = new Date(startsAt).getTime();
+  if (Number.isNaN(proposed.getTime()) || Number.isNaN(start)) return null;
+  const at = avoidDubaiQuietHours(proposed);
+  if (dubaiQuietHours(at) || at.getTime() >= start) return null;
+  return at;
 }
 
 function reminderConfirmedAt(value: Date | string | null | undefined): Date {

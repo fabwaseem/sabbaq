@@ -102,7 +102,135 @@ describe("viewing reminders under product scope", () => {
     expect(db.messages.filter((message) => message.audience === "lead" && String(message.body).includes("Wednesday 7 October"))).toHaveLength(1);
     expect(db.conversations.find((row) => row.id === "c-started")?.viewingReminderFor ?? null).toBeNull();
   });
+
+  it("tries a permanent failure once and a transient failure three times across ten ticks", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const startsAt = "2026-10-07T11:00:00+04:00";
+    const confirmedAt = new Date("2026-10-05T06:00:00Z");
+    const openAt = new Date("2026-10-06T06:00:00Z");
+
+    const permanent = scopedDb();
+    permanent.add({
+      id: "c-permanent",
+      leadName: "Noura",
+      startsAt,
+      viewingConfirmedAt: confirmedAt,
+      channel: "whatsapp",
+      lastInboundAt: new Date(),
+    });
+    const permanentDesk = tickDesk(permanent.prisma, { sendOutbound: async () => "wa", sendTemplate: async () => "tpl" }, {
+      context: async () => null,
+      approvedTemplate: async () => true,
+    });
+    for (let i = 0; i < 10; i++) await permanentDesk.runSchedulerTick(new Date(openAt.getTime() + i * 15_000));
+    const permanentLead = permanent.messages.filter((message) => message.audience === "lead");
+    const permanentAlerts = permanent.messages.filter((message) => message.audience === "manager");
+    expect(permanentLead).toHaveLength(1);
+    expect(permanentLead[0]?.status).toBe("not_sent");
+    expect(permanentAlerts).toHaveLength(1);
+    expect(alertStartsAt(permanentAlerts[0])).toBe(startsAt);
+    expect(String(permanentAlerts[0]?.body)).toContain("no_whatsapp_connection");
+    expect(outcomeOf(permanent, "c-permanent")).toMatchObject({
+      startsAt,
+      status: "failed",
+      reason: "no_whatsapp_connection",
+      attempts: 1,
+    });
+    expect(permanent.conversations.find((row) => row.id === "c-permanent")?.viewingReminderFor).toBe(startsAt);
+
+    const transientSends: string[] = [];
+    const transient = scopedDb();
+    transient.add({
+      id: "c-transient",
+      leadName: "Huda",
+      startsAt,
+      viewingConfirmedAt: confirmedAt,
+      channel: "whatsapp",
+      lastInboundAt: new Date(),
+    });
+    const transientDesk = tickDesk(
+      transient.prisma,
+      {
+        sendOutbound: async () => {
+          transientSends.push("send");
+          throw new Error("network down");
+        },
+        sendTemplate: async () => "tpl",
+      },
+      {
+        context: async () => ({ brokerageId: WORKSPACE_ID, phoneNumberId: "pn", accessToken: "token", label: "line" }),
+        approvedTemplate: async () => true,
+      },
+    );
+    const transientTicks = [0, 15_000, 30_000, 60_000, 90_000, 2 * 60_000, 2 * 60_000 + 15_000, 12 * 60_000, 12 * 60_000 + 15_000, 12 * 60_000 + 30_000];
+    for (const [index, offset] of transientTicks.entries()) {
+      await transientDesk.runSchedulerTick(new Date(openAt.getTime() + offset));
+      if (index < 7) expect(transient.messages.filter((message) => message.audience === "manager")).toHaveLength(0);
+    }
+    expect(transientSends).toHaveLength(3);
+    expect(transient.messages.filter((message) => message.audience === "lead" && message.status === "not_sent")).toHaveLength(3);
+    const transientAlerts = transient.messages.filter((message) => message.audience === "manager");
+    expect(transientAlerts).toHaveLength(1);
+    expect(alertStartsAt(transientAlerts[0])).toBe(startsAt);
+    expect(String(transientAlerts[0]?.body)).toContain("network down");
+    expect(outcomeOf(transient, "c-transient")).toMatchObject({ status: "failed", reason: "network down", attempts: 3 });
+
+    let successSends = 0;
+    const success = scopedDb();
+    success.add({
+      id: "c-success",
+      leadName: "Layla",
+      startsAt,
+      viewingConfirmedAt: confirmedAt,
+      channel: "whatsapp",
+      lastInboundAt: new Date(),
+    });
+    const successDesk = tickDesk(
+      success.prisma,
+      {
+        sendOutbound: async () => {
+          successSends += 1;
+          return "wa-1";
+        },
+        sendTemplate: async () => "tpl",
+      },
+      {
+        context: async () => ({ brokerageId: WORKSPACE_ID, phoneNumberId: "pn", accessToken: "token", label: "line" }),
+        approvedTemplate: async () => true,
+      },
+    );
+    for (let i = 0; i < 10; i++) await successDesk.runSchedulerTick(new Date(openAt.getTime() + i * 15_000));
+    expect(successSends).toBe(1);
+    expect(success.messages.filter((message) => message.audience === "lead" && message.status === "sent")).toHaveLength(1);
+    expect(success.messages.filter((message) => message.audience === "manager")).toHaveLength(0);
+  });
 });
+
+function tickDesk(
+  prisma: PrismaService,
+  whatsapp: { sendOutbound: (...args: never[]) => Promise<string>; sendTemplate: (...args: never[]) => Promise<string> },
+  onboarding: { context: () => Promise<unknown>; approvedTemplate: () => Promise<boolean> },
+) {
+  const desk = new DeskService(
+    prisma,
+    whatsapp as unknown as WhatsAppService,
+    new GeminiService(),
+    onboarding as unknown as OnboardingService,
+  );
+  desk.runSlaCheck = async () => ({ alerts: 0 });
+  desk.runTokenHealth = async () => ({ checked: false });
+  return desk;
+}
+
+function alertStartsAt(message: Row | undefined): unknown {
+  const meta = message?.meta;
+  return meta && typeof meta === "object" ? (meta as { viewingStartsAt?: unknown }).viewingStartsAt : null;
+}
+
+function outcomeOf(db: ReturnType<typeof scopedDb>, id: string) {
+  const state = db.conversations.find((row) => row.id === id)?.state as { viewingReminder?: unknown } | undefined;
+  return state?.viewingReminder;
+}
 
 function deskFor(prisma: PrismaService) {
   return new DeskService(
@@ -301,6 +429,8 @@ function scopedDb() {
       startsAt: string;
       viewingConfirmedAt: Date | null;
       status?: "pending" | "confirmed";
+      channel?: "simulator" | "whatsapp";
+      lastInboundAt?: Date;
     }) {
       const state = emptyState();
       state.agentId = "agent_layla";
@@ -318,15 +448,15 @@ function scopedDb() {
         workspaceId: WORKSPACE_ID,
         leadPhone: `+97150000${conversations.length + 1}`,
         leadName: input.leadName,
-        channel: "simulator",
+        channel: input.channel ?? "simulator",
         language: "en",
         status: input.status === "pending" ? "handed_off" : "viewing_booked",
         assignedAgentId: "agent_layla",
         viewingReminderFor: null,
         viewingConfirmedAt: input.viewingConfirmedAt,
         firstReplyAt: new Date(),
-        firstInboundAt: new Date(),
-        lastInboundAt: new Date(),
+        firstInboundAt: input.lastInboundAt ?? new Date(),
+        lastInboundAt: input.lastInboundAt ?? new Date(),
         createdAt: new Date(),
         state,
       });
