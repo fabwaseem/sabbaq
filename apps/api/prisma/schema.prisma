@@ -33,6 +33,8 @@ model Workspace {
   languages            String[]  @default(["en", "ar"])
   timezone             String    @default("Asia/Dubai")
   businessHours        Json
+  /// Holidays and Ramadan hours. Null means office hours only.
+  closedDates          Json?
   slotRules            Json
   slaMinutes           Float     @default(10)
   shadowMode           Boolean   @default(false)
@@ -66,11 +68,12 @@ model Workspace {
   llmMonthlyCapUsd     Float?
   llmCapNotifiedAt     DateTime?
   rrCursor             Int       @default(0)
-  beforeMedianMinutes  Float     @default(78)
-  beforeUnansweredPct  Float     @default(19)
-  beforeSlowPct        Float     @default(30)
-  beforeLeadsPerMonth  Int       @default(600)
-  beforeCostPerLeadAed Float     @default(60)
+  /// Null until the brokerage enters them. Unsourced shopper figures are not a default.
+  beforeMedianMinutes  Float?
+  beforeUnansweredPct  Float?
+  beforeSlowPct        Float?
+  beforeLeadsPerMonth  Int?
+  beforeCostPerLeadAed Float?
   areas                Json
   fixedDemoSlots       Boolean   @default(false)
   simulatorEnabled     Boolean   @default(false)
@@ -94,13 +97,14 @@ model Workspace {
   agentHint            Boolean   @default(false)
   optOutEn             String?
   optOutAr             String?
+  /// Empty means the default disclosure in product mode, and no extra line in demo mode.
+  disclosureEn         String?
+  disclosureAr         String?
   reportRecipients     Json?
   /// RERA / ORN digits only. Not verified with RERA in v1.
   licenceNumber        String?
   /// "I will add the licence before go-live". Completes the profile step; still blocks live.
   licenceDeferred      Boolean   @default(false)
-  /// YYYY-MM-DD on the Asia/Dubai calendar. No viewing slots are offered on these days.
-  closedDates          String[]  @default([])
   /// Object key in the knowledge bucket, never the bytes.
   logoKey              String?
   /// formal, warm, or brief. Null keeps the default reply style.
@@ -136,6 +140,7 @@ model Workspace {
   usageNotices         UsageNotice[]
   mailLogs             MailLog[]
   foundingSpot         FoundingSpot?
+  paddleCheckouts      PaddleCheckout[]
 
   @@index([billingStatus, trialEndsAt])
   @@index([paddleCustomerId])
@@ -178,6 +183,16 @@ model FoundingSpot {
   /// 1 to 10, in the order they paid.
   number      Int       @unique
   claimedAt   DateTime  @default(now())
+}
+
+/// A checkout this API opened. Subscription webhooks link a workspace only when the transaction id matches.
+model PaddleCheckout {
+  transactionId String    @id
+  workspaceId   String
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now())
+
+  @@index([workspaceId])
 }
 
 /// One owner email per threshold (80 or 100 percent of the conversation cap) per month.
@@ -317,6 +332,8 @@ model WhatsAppTemplate {
   language    String
   category    String
   status      String
+  /// Last submit failure. Null after a successful create or a status sync.
+  error       String?
   updatedAt   DateTime  @updatedAt
 
   @@unique([workspaceId, name, language])
@@ -359,6 +376,38 @@ model Membership {
 
   @@unique([userId, workspaceId])
   @@index([workspaceId])
+}
+
+/// Append-only consent ledger. Inserts only. A future retention job is the only delete.
+/// No foreign keys, so removing a conversation or a user does not erase the row.
+model ConsentEvent {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  conversationId String?
+  phone          String
+  /// "service" on the first inbound. "marketing" only after an explicit action.
+  purpose        String
+  /// "granted" | "withdrawn"
+  action         String
+  /// Channel, keyword, button, or explicit.
+  source         String
+  language       String?
+  createdAt      DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, phone])
+}
+
+/// One signed-in browser. Logout writes the cookie's sid here. Other devices keep their own sid.
+/// expiresAt matches the cookie, and a scheduler deletes the row after that. No foreign key:
+/// removing a user must not wait on this table. Cookies with no sid are not rows, and stay valid until they expire.
+model RevokedSession {
+  sid       String   @id
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
 }
 
 /// Hashed invite (7 days) and password-reset (1 hour) tokens. The raw token is never stored.
@@ -483,9 +532,14 @@ model Conversation {
   assignedAgentId String?
   assignedAgent   Agent?      @relation(fields: [assignedAgentId], references: [id])
   firstInboundAt  DateTime?
+  lastInboundAt   DateTime?
   firstReplyAt    DateTime?
-  handedOffAt     DateTime?
-  agentAckAt      DateTime?
+  handedOffAt        DateTime?
+  qualifiedAt        DateTime?
+  viewingRequestedAt DateTime?
+  viewingConfirmedAt DateTime?
+  viewingReminderFor String?
+  agentAckAt         DateTime?
   slaAlertedAt    DateTime?
   isTest          Boolean     @default(false)
   systemThread    Boolean     @default(false)

@@ -266,6 +266,8 @@ export function SettingsForm() {
   const [greetingAr, setGreetingAr] = useState<string | null>(null);
   const [optOutEn, setOptOutEn] = useState<string | null>(null);
   const [optOutAr, setOptOutAr] = useState<string | null>(null);
+  const [disclosureEn, setDisclosureEn] = useState<string | null>(null);
+  const [disclosureAr, setDisclosureAr] = useState<string | null>(null);
   const [agentHint, setAgentHint] = useState<boolean | null>(null);
   const [recipients, setRecipients] = useState<ReportRecipient[] | null>(null);
   const [recipientDraft, setRecipientDraft] = useState({ name: "", contact: "", weekday: "1", time: "09:00" });
@@ -291,9 +293,11 @@ export function SettingsForm() {
     if (greetingAr === null && settingsPoll.data) setGreetingAr(settingsPoll.data.greetingAr ?? "");
     if (optOutEn === null && settingsPoll.data) setOptOutEn(settingsPoll.data.optOutEn ?? "");
     if (optOutAr === null && settingsPoll.data) setOptOutAr(settingsPoll.data.optOutAr ?? "");
+    if (disclosureEn === null && settingsPoll.data) setDisclosureEn(settingsPoll.data.disclosureEn ?? "");
+    if (disclosureAr === null && settingsPoll.data) setDisclosureAr(settingsPoll.data.disclosureAr ?? "");
     if (agentHint === null && settingsPoll.data) setAgentHint(settingsPoll.data.agentHint === true);
     if (recipients === null && settingsPoll.data) setRecipients(settingsPoll.data.reportRecipients ?? []);
-  }, [settingsPoll.data, form, exportUrl, complaintText, vipBudget, steps, faqs, greetingEn, greetingAr, optOutEn, optOutAr, agentHint, recipients]);
+  }, [settingsPoll.data, form, exportUrl, complaintText, vipBudget, steps, faqs, greetingEn, greetingAr, optOutEn, optOutAr, disclosureEn, disclosureAr, agentHint, recipients]);
 
   async function save() {
     if (!form) return;
@@ -316,6 +320,8 @@ export function SettingsForm() {
     if (greetingAr !== null) payload.greetingAr = greetingAr;
     if (optOutEn !== null) payload.optOutEn = optOutEn;
     if (optOutAr !== null) payload.optOutAr = optOutAr;
+    if (disclosureEn !== null) payload.disclosureEn = disclosureEn;
+    if (disclosureAr !== null) payload.disclosureAr = disclosureAr;
     if (agentHint !== null) payload.agentHint = agentHint;
     if (recipients) payload.reportRecipients = recipients;
     await deskSend("/api/desk/settings", "PUT", payload);
@@ -417,6 +423,18 @@ export function SettingsForm() {
           Opt-out confirmation (Arabic)
           <textarea className={cn(inputClass, "mt-1 min-h-16")} dir="rtl" value={optOutAr ?? ""} onChange={(event) => setOptOutAr(event.target.value)} />
         </label>
+        <label className={labelClass}>
+          {t.disclosureEn}
+          <textarea className={cn(inputClass, "mt-1 min-h-16")} placeholder="You're chatting with {brand}'s AI assistant; an agent can take over anytime." value={disclosureEn ?? ""} onChange={(event) => setDisclosureEn(event.target.value)} />
+        </label>
+        <label className={labelClass}>
+          {t.disclosureAr}
+          <textarea className={cn(inputClass, "mt-1 min-h-16")} dir="rtl" value={disclosureAr ?? ""} onChange={(event) => setDisclosureAr(event.target.value)} />
+        </label>
+        <p className="text-sm text-text-muted">{product ? t.disclosureLocked : t.disclosureHelp}</p>
+        <a className="text-sm font-medium text-accent-text" href="/api/desk/consent/export">
+          {t.consentExport}
+        </a>
         <label className={labelClass}>
           {t.slaMinutes}
           <input className={cn(inputClass, "mt-1 font-mono tabular-nums")} type="number" step="0.05" value={form.slaMinutes} onChange={(event) => setForm({ ...form, slaMinutes: Number(event.target.value) })} />

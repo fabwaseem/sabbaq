@@ -557,6 +557,7 @@ export class BillingService {
     try {
       const customerId = workspace.paddleCustomerId ?? (await this.linkCustomer(workspaceId, workspace.brandName, callerEmail, paddle));
       const transaction = await paddle.createTransaction({ priceId, customerId, customData: { workspaceId } });
+      await this.prisma.paddleCheckout.create({ data: { transactionId: transaction.id, workspaceId } });
       return {
         transactionId: transaction.id,
         plan,
@@ -770,23 +771,35 @@ export class BillingService {
   }
 
   /**
-   * The subscription id once linked. Before that, `custom_data.workspaceId` from checkout, trusted
-   * only when that workspace has no Paddle customer yet or the same one as the event.
+   * The subscription id once linked. A first payment matches the checkout row this server stored
+   * for that transaction. `custom_data.workspaceId` is ignored. An existing Paddle customer still
+   * matches the one workspace that already has that customer id.
    */
   private async workspaceForPaddle(facts: PaddleFacts): Promise<PaddleWorkspace | null> {
     return await withSystemScope(async () => {
       const linked = await this.prisma.workspace.findFirst({ where: { paddleSubscriptionId: facts.subscriptionId }, select: PADDLE_SELECT });
       if (linked) return linked;
-      if (facts.workspaceId) {
-        const hinted = await this.prisma.workspace.findUnique({ where: { id: facts.workspaceId }, select: PADDLE_SELECT });
-        if (hinted && (!hinted.paddleCustomerId || hinted.paddleCustomerId === facts.customerId)) return hinted;
-        if (hinted) this.log.warn(`Paddle customData.workspaceId ${facts.workspaceId} refused: customer ${facts.customerId ?? "(none)"} does not match`);
-        return null;
-      }
+      const checkedOut = await this.workspaceForCheckout(facts);
+      if (checkedOut) return checkedOut;
       if (!facts.customerId) return null;
       const byCustomer = await this.prisma.workspace.findMany({ where: { paddleCustomerId: facts.customerId }, select: PADDLE_SELECT, take: 2 });
       return byCustomer.length === 1 ? byCustomer[0] : null;
     });
+  }
+
+  /** The workspace recorded when we created this Paddle transaction. Client-supplied ids are not read. */
+  private async workspaceForCheckout(facts: PaddleFacts): Promise<PaddleWorkspace | null> {
+    const store = this.prisma.paddleCheckout as { findUnique?: (args: unknown) => Promise<{ workspaceId?: string } | null> } | undefined;
+    if (!facts.transactionId || typeof store?.findUnique !== "function") return null;
+    const checkout = await store.findUnique({ where: { transactionId: facts.transactionId }, select: { workspaceId: true } });
+    if (!checkout?.workspaceId) return null;
+    const workspace = await this.prisma.workspace.findUnique({ where: { id: checkout.workspaceId }, select: PADDLE_SELECT });
+    if (!workspace) return null;
+    if (workspace.paddleCustomerId && facts.customerId && workspace.paddleCustomerId !== facts.customerId) {
+      this.log.warn(`Paddle transaction ${facts.transactionId} refused: customer ${facts.customerId} does not match workspace ${workspace.id}`);
+      return null;
+    }
+    return workspace;
   }
 
   /**

@@ -222,8 +222,16 @@ describe("Paddle checkout", () => {
 
   function checkoutDb(fields: Record<string, unknown> = {}) {
     const row: Record<string, unknown> = { id: "ws-1", plan: "trial", billingStatus: "trialing", paddleCustomerId: null, paddleSubscriptionId: null, brandName: "Desk Realty", ...fields };
+    const checkouts: Array<{ transactionId: string; workspaceId: string }> = [];
     return {
       row,
+      checkouts,
+      paddleCheckout: {
+        create: async ({ data }: { data: { transactionId: string; workspaceId: string } }) => {
+          checkouts.push(data);
+          return data;
+        },
+      },
       workspace: {
         findUnique: async () => ({ ...row }),
         updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
@@ -275,6 +283,7 @@ describe("Paddle checkout", () => {
     expect(calls[1].auth).toBe("Bearer pdl_sdbx_apikey_test");
     expect(db.row.paddleCustomerId).toBe("ctm_01new");
     expect(db.row.billingStatus).toBe("trialing");
+    expect(db.checkouts).toEqual([{ transactionId: "txn_01abc", workspaceId: "ws-1" }]);
 
     await billing.checkout("ws-1", { plan: "growth", interval: "year" });
     expect(calls.slice(2).map((call) => call.url)).toEqual(["https://sandbox-api.paddle.com/transactions"]);

@@ -97,6 +97,7 @@ export interface WebhookDesk {
     phone: string;
     text: string;
     selectionId?: string | null;
+    buttonPayload?: string | null;
     profileName?: string;
     waMessageId?: string;
     channel: "whatsapp";
@@ -387,6 +388,7 @@ export class WebhookInbox {
           phone: event.from,
           text: event.text,
           selectionId: event.selectionId,
+          buttonPayload: event.buttonPayload,
           profileName: event.profileName,
           waMessageId: event.waMessageId,
           channel: "whatsapp",

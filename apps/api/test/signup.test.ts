@@ -97,16 +97,17 @@ describe("embedded signup", () => {
     expect(posts).toHaveLength(DEFAULT_TEMPLATES.length);
     expect(submitted.failed).toEqual([]);
     expect(submitted.synced).toBe(true);
+    expect(submitted.templates).toHaveLength(DEFAULT_TEMPLATES.length);
     expect(db.templates).toHaveLength(DEFAULT_TEMPLATES.length);
-    expect(db.templates.every((row) => typeof row.status === "string" && row.status)).toBe(true);
-    const followup = posts.map((call) => JSON.parse(call.body)).find((body) => body.name === "lead_followup_v1" && body.language === "en");
-    expect(followup.components[0].example.body_text[0]).toHaveLength(2);
+    expect(db.templates.every((row) => typeof row.status === "string" && row.status && !row.error)).toBe(true);
+    const followup = posts.map((call) => JSON.parse(call.body)).find((body) => body.name === "lead_followup_v2" && body.language === "en");
+    expect(followup.components[0].example.body_text[0]).toHaveLength(5);
     const assigned = posts.map((call) => JSON.parse(call.body)).find((body) => body.name === "lead_assigned_v1");
     expect(assigned.components[0]).not.toHaveProperty("example");
     expect(await onboarding.approvedTemplate("demo", "lead_assigned_v1", "en")).toBe(true);
   });
 
-  it("keeps submitting after one template fails and reports it", async () => {
+  it("keeps submitting after one template fails, records the error, and reports it", async () => {
     signupEnv();
     const db = signupDb();
     db.connections.push({ id: "conn-demo", workspaceId: "demo", settingsId: 1, phoneNumberId: "pn-1", wabaId: "waba-1", accessTokenEnc: new CryptoService().encrypt("stored-token") });
@@ -129,10 +130,56 @@ describe("embedded signup", () => {
     const result = await onboarding.submitDefaultTemplates("demo");
     expect(result.failed).toEqual([{ name: "sla_alert_v1", language: "ar", message: expect.stringContaining("[redacted]") }]);
     expect(JSON.stringify(result)).not.toContain("EAAleaked999");
-    expect(db.templates).toHaveLength(DEFAULT_TEMPLATES.length - 1);
-    expect(db.templates.find((row) => row.name === "lead_assigned_v1" && row.language === "en")?.status).toBe("APPROVED");
-    expect(db.templates.find((row) => row.name === "viewing_reminder_v1" && row.language === "ar")?.status).toBe("PENDING");
+    const rejected = result.templates.find((row) => row.name === "sla_alert_v1" && row.language === "ar");
+    expect(rejected?.status).toBe("ERROR");
+    expect(rejected?.error).toMatch(/\[redacted\]/);
+    expect(result.templates.find((row) => row.name === "lead_assigned_v1" && row.language === "en")?.status).toBe("APPROVED");
+    expect(result.templates.find((row) => row.name === "viewing_reminder_v2" && row.language === "ar")?.status).toBe("PENDING");
   });
+
+  it("records a rejected template and still submits the rest", async () => {
+    process.env.META_APP_ID = "app-id";
+    process.env.META_ES_CONFIG_ID = "config-id";
+    process.env.WHATSAPP_APP_SECRET = "unit-app-secret";
+    process.env.DATA_ENCRYPTION_KEY = "unit-test-key";
+    process.env.PUBLIC_WEBHOOK_BASE_URL = "https://example.com";
+    process.env.WHATSAPP_VERIFY_TOKEN = "unit-verify";
+    process.env.WHATSAPP_GRAPH_VERSION = "v21.0";
+
+    const db = signupDb();
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes("debug_token")) return json({ data: { is_valid: true, expires_at: 0, scopes: ["whatsapp_business_messaging"] } });
+      if (url.includes("oauth/access_token")) return json({ access_token: "exchanged-not-real" });
+      if (url.includes("pn-1?")) return json({ display_phone_number: "+971 50 000 0000", verified_name: "Desk" });
+      return json({ success: true });
+    };
+    const onboarding = new OnboardingService(db as unknown as PrismaService, new CryptoService(), new WhatsAppService());
+    await onboarding.complete({ code: "unit-code", phoneNumberId: "pn-1", wabaId: "waba-1" }, "demo");
+
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      const body = typeof init?.body === "string" ? init.body : "";
+      if (url.includes("message_templates") && init?.method === "POST" && body.includes('"name":"lead_assigned_v2"') && body.includes('"language":"en"')) {
+        return new Response(JSON.stringify({ error: { code: 2388299, message: "variables cannot start the body" } }), {
+          status: 400,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.includes("message_templates") && init?.method === "POST") return json({ status: "PENDING" });
+      return json({ success: true });
+    };
+
+    const saved = await onboarding.submitDefaultTemplates("demo");
+    expect(saved.templates).toHaveLength(16);
+    const rejected = saved.templates.find((row) => row.name === "lead_assigned_v2" && row.language === "en");
+    expect(rejected?.status).toBe("ERROR");
+    expect(rejected?.error).toMatch(/variables cannot start the body/);
+    const others = saved.templates.filter((row) => !(row.name === "lead_assigned_v2" && row.language === "en"));
+    expect(others).toHaveLength(15);
+    expect(others.every((row) => row.status === "PENDING" && !row.error)).toBe(true);
+  });
+
 
   it("answers a per-workspace verify challenge and saves the connection when the override fails", async () => {
     process.env.META_APP_ID = "app-id";

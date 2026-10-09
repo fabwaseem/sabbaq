@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
-import { asksForIdDocument, doNotSayHits, type AgentGender, type KnowledgeHit, type Outbound, type Qualification } from "@sabbaq/core";
+import { asksForIdDocument, doNotSayHits, productMode, type AgentGender, type KnowledgeHit, type Outbound, type Qualification } from "@sabbaq/core";
 import { GeminiService } from "./gemini";
 import type { PersonaPrompt } from "./llm-prompt";
 import { geminiBlockedWarning, geminiUsable, llmStartupFault, openaiKeyPresent } from "./llm-gate";
@@ -25,7 +25,7 @@ export function guardDoNotSay(
 
 /** A rewrite that asks the lead for an ID or card number falls back to the engine's own text. */
 export function guardIdRequest(source: string, result: { text: string; usage: LlmUsage | null }): { text: string; usage: LlmUsage | null } {
-  if (result.text === source || asksForIdDocument(source)) return result;
+  if (!productMode() || result.text === source || asksForIdDocument(source)) return result;
   return asksForIdDocument(result.text) ? { text: source, usage: result.usage } : result;
 }
 

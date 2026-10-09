@@ -105,6 +105,57 @@ describe("scheduler claims", () => {
     expect(sla).toBe(1);
   });
 
+  it("deletes revoked sessions once the cookie would have expired", async () => {
+    const calls: unknown[] = [];
+    const now = new Date("2026-10-09T12:00:00Z");
+    const prisma = {
+      revokedSession: {
+        deleteMany: async (args: unknown) => {
+          calls.push(args);
+          return { count: 2 };
+        },
+      },
+    };
+    const desk = new DeskService(
+      prisma as unknown as PrismaService,
+      {} as WhatsAppService,
+      new GeminiService(),
+      {} as unknown as OnboardingService,
+    );
+    await expect(desk.purgeRevokedSessions(now)).resolves.toEqual({ deleted: 2 });
+    expect(calls).toEqual([{ where: { expiresAt: { lt: now } } }]);
+
+    const bare = new DeskService(
+      {} as PrismaService,
+      {} as WhatsAppService,
+      new GeminiService(),
+      {} as unknown as OnboardingService,
+    );
+    await expect(bare.purgeRevokedSessions(now)).resolves.toEqual({ deleted: 0 });
+  });
+
+  it("purges expired sessions on a tick that has no transaction helper", async () => {
+    const calls: unknown[] = [];
+    const prisma = {
+      revokedSession: {
+        deleteMany: async (args: unknown) => {
+          calls.push(args);
+          return { count: 1 };
+        },
+      },
+    };
+    const desk = new DeskService(
+      prisma as unknown as PrismaService,
+      {} as WhatsAppService,
+      new GeminiService(),
+      {} as unknown as OnboardingService,
+    );
+    desk.runSlaCheck = async () => ({ alerts: 0 });
+    desk.runTokenHealth = async () => ({ checked: false });
+    await desk.runSchedulerTick();
+    expect(calls).toEqual([{ where: { expiresAt: { lt: expect.any(Date) } } }]);
+  });
+
   it("checks a connection once when two daily claims race, and unclaims when the check throws", async () => {
     process.env.DATA_ENCRYPTION_KEY = "unit-test-key";
     const crypto = new CryptoService();

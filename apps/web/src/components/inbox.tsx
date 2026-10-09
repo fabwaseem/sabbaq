@@ -19,11 +19,12 @@ import { usePrefs } from "./preferences";
 import { useDeskQuery } from "./shell";
 import { isHardSendFailure } from "./chat/chat-bubble";
 import { LangChip, LeadAvatar, ReplyBadge, SlaBadge, SourceChip, StatusBadge } from "./badges";
+import { LeadExportBar } from "./lead-export-bar";
 import { Seal } from "./logo";
 import { btnSecondary, btnSm } from "./ui";
 
 interface Metrics {
-  before: { medianMinutes: number; unansweredPct: number };
+  before: { medianMinutes: number | null; unansweredPct: number | null };
   after: {
     leads: number;
     medianFirstReplyMs: number | null;
@@ -116,6 +117,7 @@ export function Inbox() {
   return (
     <div className="flex h-full flex-col gap-4 overflow-auto p-5 sm:p-6">
       <KpiRow metrics={metrics.data} channelMix={channelMix} locale={locale} t={t} />
+      <LeadExportBar />
       <section className="overflow-hidden rounded-lg border border-border bg-surface">
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
           <h2 className="text-[15px] font-semibold">{t.leads}</h2>
@@ -248,6 +250,11 @@ export function Inbox() {
                       <td className="px-1">
                         <div className="flex flex-wrap items-center gap-1">
                           <StatusBadge status={lead.status} locale={locale} />
+                          {lead.optedOut ? (
+                            <span className="inline-flex h-[22px] items-center rounded-full bg-surface-sunken px-2 text-[12px] font-medium text-text">
+                              {t.optedOut}
+                            </span>
+                          ) : null}
                           {lead.deliveryWarning ? (
                             <span
                               className="inline-flex h-[22px] items-center rounded-full bg-danger-tint px-2 text-[12px] font-medium text-danger"
@@ -311,12 +318,17 @@ function KpiRow({
   t: ReturnType<typeof copy>;
 }) {
   const afterMs = metrics?.after.medianFirstReplyMs ?? null;
-  const beforeMs = metrics ? metrics.before.medianMinutes * 60_000 : null;
+  const beforeMinutes = metrics?.before.medianMinutes;
+  const beforeMs = typeof beforeMinutes === "number" ? beforeMinutes * 60_000 : null;
   const after = afterMs == null ? null : formatReplyTime(afterMs, locale);
   const before = beforeMs == null ? null : formatReplyTime(beforeMs, locale);
   const deltaMin = afterMs != null && beforeMs != null ? Math.round((beforeMs - afterMs) / 60_000) : null;
   const answered = metrics?.after.answeredUnderFiveMinPct ?? null;
-  const answeredDelta = metrics ? Math.round(metrics.after.answeredUnderFiveMinPct - (100 - metrics.before.unansweredPct)) : null;
+  const beforeUnanswered = metrics?.before.unansweredPct;
+  const answeredDelta =
+    metrics && typeof beforeUnanswered === "number"
+      ? Math.round(metrics.after.answeredUnderFiveMinPct - (100 - beforeUnanswered))
+      : null;
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
       <article className="relative overflow-hidden rounded-lg border border-inverse bg-inverse p-4 text-inverse-fg">

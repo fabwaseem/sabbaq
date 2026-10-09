@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { hash } from "bcryptjs";
 import { createHash, randomBytes } from "crypto";
+import { secretsEqual } from "./admin-demo";
 import { PrismaService } from "./prisma.service";
 import { MAGIC_TTL_MS, VERIFY_TTL_MS, accountError, emailShapeOk, type AccountLocale, type SignupInput } from "./account";
 import { isUniqueViolation } from "./prisma-errors";
@@ -19,6 +20,7 @@ import {
 import type { GoogleIdentity } from "./google-auth";
 import { MEMBERSHIP_SELECT, defaultMembership, type MembershipRow } from "./membership";
 import type { SessionUser } from "./product-auth";
+import { readDeskSession } from "./signed-session";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
 
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -360,6 +362,16 @@ export class AuthService {
     return withSystemScope(async () => await this.revokeUnscoped(email));
   }
 
+  /** Records this cookie's sid. A different sid for the same user keeps working. */
+  async logoutSession(token: string | undefined, secret: string) {
+    return withSystemScope(async () => await this.logoutSessionUnscoped(token, secret));
+  }
+
+  async sessionRevoked(sid: string): Promise<boolean> {
+    const row = await this.prisma.revokedSession.findUnique({ where: { sid }, select: { sid: true } });
+    return row != null;
+  }
+
   private async revokeUnscoped(email: string) {
     const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
     if (!user) throw new UnauthorizedException("Sign in required");
@@ -367,6 +379,28 @@ export class AuthService {
       where: { id: user.id },
       data: { sessionVersion: (user.sessionVersion ?? 0) + 1 },
     });
+    return { ok: true as const };
+  }
+
+  private async logoutSessionUnscoped(token: string | undefined, secret: string) {
+    const claims = readDeskSession(token, secret, this.now().getTime());
+    if (!claims) throw new UnauthorizedException("Sign in required");
+    const user = await this.prisma.user.findUnique({ where: { email: claims.email.trim().toLowerCase() } });
+    if (!user) throw new UnauthorizedException("Sign in required");
+    if (!secretsEqual(String(claims.sessionVersion ?? 0), String(user.sessionVersion ?? 0))) {
+      throw new UnauthorizedException("Sign in required");
+    }
+    if (!claims.sid) return { ok: true as const };
+    const existing = await this.prisma.revokedSession.findUnique({ where: { sid: claims.sid }, select: { sid: true } });
+    if (existing) return { ok: true as const };
+    try {
+      await this.prisma.revokedSession.create({
+        data: { sid: claims.sid, userId: user.id, expiresAt: new Date(claims.exp) },
+      });
+    } catch (error) {
+      if (isUniqueConflict(error)) return { ok: true as const };
+      throw error;
+    }
     return { ok: true as const };
   }
 
@@ -433,11 +467,14 @@ export class AuthService {
         if (isUniqueViolation(error, "email")) return { ok: true };
         throw error;
       }
+    } else {
+      // A second signup for an unverified address replaces the pending password. The new link is the only one that can apply it.
+      await this.prisma.user.update({ where: { id: userId }, data: { passwordHash } });
     }
     return this.issueVerify({ email: input.email, userId, locale: input.locale, passwordHash });
   }
 
-  /** Always `{ ok: true }`. Only an unverified login gets a new link, and it keeps the stored password. */
+  /** Always `{ ok: true }`. Only an unverified login gets a new link. That link does not carry a password. */
   async resendVerify(input: { email: string; locale: AccountLocale }): Promise<{ ok: true; link?: string }> {
     return withSystemScope(async () => {
       const email = normalizeEmail(input.email);
@@ -450,7 +487,8 @@ export class AuthService {
 
   /**
    * Marks the address verified and returns the claims for a session.
-   * Each signup link carries its own password, so the inbox owner's own link sets their password.
+   * A signup link carries the password from that signup. A resend or magic link does not, so
+   * verification through one of those replaces the stored hash with one nobody knows.
    * A link for an address that is already verified signs in but never changes the password.
    */
   async verifyEmail(token: string) {
@@ -465,11 +503,12 @@ export class AuthService {
     const marked = await this.markUsed(row.id);
     if (!marked) throw accountError("invalid_token", "This link is invalid or expired");
     if (user.emailVerifiedAt === null) {
+      const passwordHash = row.passwordHash || (await hash(randomBytes(32).toString("base64url"), 10));
       await this.prisma.user.update({
         where: { id: user.id },
         data: {
           emailVerifiedAt: this.now(),
-          ...(row.passwordHash ? { passwordHash: row.passwordHash } : {}),
+          passwordHash,
           sessionVersion: (user.sessionVersion ?? 0) + 1,
         },
       });
@@ -643,6 +682,10 @@ export class AuthService {
   }
 
   private async issueVerify(input: { email: string; userId: string; locale: AccountLocale; passwordHash: string | null }) {
+    await this.prisma.authToken.updateMany({
+      where: { email: input.email, kind: "verify", usedAt: null },
+      data: { usedAt: this.now() },
+    });
     const token = this.newToken();
     await this.prisma.authToken.create({
       data: {
@@ -734,4 +777,8 @@ export class AuthService {
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
+}
+
+function isUniqueConflict(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && (error as { code?: unknown }).code === "P2002";
 }

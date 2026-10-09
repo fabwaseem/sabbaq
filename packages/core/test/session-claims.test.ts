@@ -25,6 +25,15 @@ describe("workspace switch", () => {
   it("drops the membership id when a superadmin switches, so the old role cannot follow", () => {
     expect(switchWorkspaceClaims({ ...admin, membershipId: "mb_1" }, "north")).not.toHaveProperty("membershipId");
   });
+
+  it("keeps the session id when a superadmin switches workspace", () => {
+    expect(switchWorkspaceClaims({ ...admin, sessionVersion: 3, sid: "sid-a" }, "north")).toEqual({
+      ...admin,
+      workspaceId: "north",
+      sessionVersion: 3,
+      sid: "sid-a",
+    });
+  });
 });
 
 describe("membership id claim", () => {

@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { cleanMembershipId, resolveSessionSecret, sharedDemoPasswordAccepted } from "@sabbaq/core";
 
 export interface SessionClaims {
@@ -11,6 +11,8 @@ export interface SessionClaims {
   membershipId?: string;
   /** Set only on the 15-minute session the admin app's "Open" issues. */
   impersonating?: boolean;
+  /** Missing on cookies signed before per-session logout. */
+  sid?: string;
   exp: number;
 }
 
@@ -31,10 +33,13 @@ export function signSession(
     sessionVersion?: number;
     membershipId?: string | null;
     impersonating?: boolean;
+    /** Pass null to keep a legacy cookie with no session id. */
+    sid?: string | null;
   },
   maxAgeSec = 60 * 60 * 24 * 14,
 ): string {
   const membershipId = cleanMembershipId(claims.membershipId);
+  const sid = claims.sid === null ? "" : claims.sid?.trim() || randomBytes(16).toString("base64url");
   const payload: SessionClaims = {
     workspaceId: claims.workspaceId,
     role: claims.role,
@@ -43,6 +48,7 @@ export function signSession(
     sessionVersion: claims.sessionVersion ?? 0,
     ...(membershipId ? { membershipId } : {}),
     ...(claims.impersonating ? { impersonating: true } : {}),
+    ...(sid ? { sid } : {}),
     exp: Date.now() + maxAgeSec * 1000,
   };
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -69,6 +75,7 @@ export function readSession(token: string | undefined): SessionClaims | null {
     // Empty workspace is a real state: a superadmin, or a verified signup before its first workspace.
     const workspaceId = typeof parsed.workspaceId === "string" ? parsed.workspaceId : "";
     const membershipId = cleanMembershipId(parsed.membershipId);
+    const sid = typeof parsed.sid === "string" ? parsed.sid.trim() : "";
     return {
       workspaceId,
       role: typeof parsed.role === "string" ? parsed.role : "",
@@ -77,6 +84,7 @@ export function readSession(token: string | undefined): SessionClaims | null {
       sessionVersion: typeof parsed.sessionVersion === "number" ? parsed.sessionVersion : 0,
       ...(membershipId ? { membershipId } : {}),
       ...(parsed.impersonating === true && superadmin ? { impersonating: true } : {}),
+      ...(sid ? { sid } : {}),
       exp: parsed.exp,
     };
   } catch {

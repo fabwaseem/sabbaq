@@ -227,11 +227,20 @@ export function offTopicReply(language: Language, brokerageName: string): Outbou
   };
 }
 
+export function takeoverMessage(language: Language, agentName: string, minutes: number): string {
+  const name = language === "ar" ? embedLatin(agentName) : agentName;
+  const wait = Math.max(1, Math.round(minutes));
+  return language === "ar"
+    ? `${name} يتابع المحادثة الآن ويرد خلال ${wait} دقيقة.`
+    : `${agentName} has this chat now and will reply within ${wait} minutes.`;
+}
+
 export function guardrailReply(
   reason: Exclude<HandoffReason, "qualified" | "unanswered" | "no_match">,
   language: Language,
   agentName: string,
   agentGender: AgentGender | null = null,
+  replyWithinMinutes: number | null = null,
 ): string {
   const ar = language === "ar";
   const name = ar ? embedLatin(agentName) : agentName;
@@ -249,6 +258,12 @@ export function guardrailReply(
         ? `نصيحة التمويل العقاري يعطيها الوكيل المرخّص، مو أنا. حوّلتك الآن إلى ${name}.`
         : `Mortgage advice has to come from a licensed agent, not from me. I've handed you to ${name}.`;
     case "human":
+      if (replyWithinMinutes != null) {
+        const wait = Math.max(1, Math.round(replyWithinMinutes));
+        return ar
+          ? `حاضر. حوّلتك الآن إلى ${name}. يرد خلال ${wait} دقيقة.`
+          : `Of course. I've handed you to ${name} now. They reply within ${wait} minutes.`;
+      }
       return ar
         ? `حاضر. حوّلتك الآن إلى ${name}.`
         : `Of course. I've handed you to ${name} now.`;

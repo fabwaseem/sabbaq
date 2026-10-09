@@ -42,9 +42,13 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       headers: { "content-type": "application/json" },
     });
   }
+  const responseHeaders = new Headers();
+  responseHeaders.set("content-type", response.headers.get("content-type") ?? "application/json");
+  const disposition = response.headers.get("content-disposition");
+  if (disposition) responseHeaders.set("content-disposition", disposition);
   return new NextResponse(text, {
     status: response.status,
-    headers: { "content-type": response.headers.get("content-type") ?? "application/json" },
+    headers: responseHeaders,
   });
 }
 

@@ -1,24 +1,52 @@
 import { env } from "./env";
 import type { CreatedWorkspace, DemoItem, DemoList, GuaranteeReport, InviteResult, RefundRow, WebhookRow, WorkspaceRow } from "./types";
 
-export function apiOrigin(): string {
-  const raw = env("API_URL")?.trim();
-  if (!raw) throw new Error("API_URL is not set");
+function originOf(name: string, raw: string | undefined): string {
+  if (!raw) throw new Error(`${name} is not set`);
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
-    throw new Error("API_URL is invalid");
+    throw new Error(`${name} is invalid`);
   }
-  if (url.username || url.password) throw new Error("API_URL must not include credentials");
-  if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("API_URL is invalid");
+  if (url.username || url.password) throw new Error(`${name} must not include credentials`);
+  if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error(`${name} is invalid`);
   return url.origin;
 }
 
-export function adminKey(): string {
-  const key = env("ADMIN_API_KEY")?.trim() ?? "";
-  if (key.length < 32) throw new Error("ADMIN_API_KEY is not set");
+function keyOf(name: string, raw: string | undefined): string {
+  const key = raw?.trim() ?? "";
+  if (key.length < 32) throw new Error(`${name} is not set`);
   return key;
+}
+
+/** Demo-request desk. DEMO_API_URL wins; API_URL still works when the split vars are unset. */
+export function demoApiOrigin(): string {
+  return originOf("DEMO_API_URL", env("DEMO_API_URL")?.trim() || env("API_URL")?.trim());
+}
+
+/** SS-01 console on the product API. */
+export function productApiOrigin(): string {
+  return originOf("PRODUCT_API_URL", env("PRODUCT_API_URL")?.trim());
+}
+
+/** @deprecated Prefer demoApiOrigin. Kept so existing API_URL setups keep loading the demo desk. */
+export function apiOrigin(): string {
+  return demoApiOrigin();
+}
+
+export function demoAdminKey(): string {
+  const dedicated = env("DEMO_ADMIN_API_KEY")?.trim();
+  return keyOf(dedicated ? "DEMO_ADMIN_API_KEY" : "ADMIN_API_KEY", dedicated || env("ADMIN_API_KEY"));
+}
+
+export function productAdminKey(): string {
+  return keyOf("PRODUCT_ADMIN_API_KEY", env("PRODUCT_ADMIN_API_KEY"));
+}
+
+/** @deprecated Prefer demoAdminKey. */
+export function adminKey(): string {
+  return demoAdminKey();
 }
 
 /** Headers the admin server sends. No Origin, cookie, or browser fetch metadata. */
@@ -95,9 +123,9 @@ async function consoleCall<T>(
   operator: Operator,
   init: { method?: "GET" | "POST"; body?: unknown } = {},
 ): Promise<T> {
-  const headers = adminRequestHeaders(adminKey(), operator.email, operator.ip);
+  const headers = adminRequestHeaders(productAdminKey(), operator.email, operator.ip);
   if (init.body !== undefined) headers["content-type"] = "application/json";
-  const res = await fetch(new URL(`/v1/admin/console/${path}`, `${apiOrigin()}/`), {
+  const res = await fetch(new URL(`/v1/admin/console/${path}`, `${productApiOrigin()}/`), {
     method: init.method ?? "GET",
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -177,7 +205,7 @@ export async function recordRefund(
 
 function deskUrl(id?: string): URL {
   const path = id ? `/v1/admin/demo-desk/${encodeURIComponent(id)}` : "/v1/admin/demo-desk";
-  return new URL(path, `${apiOrigin()}/`);
+  return new URL(path, `${demoApiOrigin()}/`);
 }
 
 function failureMessage(status: number, action: "load" | "save"): string {
@@ -208,7 +236,7 @@ export async function listDemoDesk(query: { status?: string; q?: string; page?: 
   if (query.q) url.searchParams.set("q", query.q);
   if (query.page) url.searchParams.set("page", query.page);
   const res = await fetch(url, {
-    headers: adminRequestHeaders(adminKey()),
+    headers: adminRequestHeaders(demoAdminKey()),
     cache: "no-store",
     signal: AbortSignal.timeout(8_000),
   });
@@ -234,7 +262,7 @@ export async function updateDemoRequest(
 ): Promise<DemoItem> {
   const res = await fetch(deskUrl(id), {
     method: "PATCH",
-    headers: { ...adminRequestHeaders(adminKey(), actor), "content-type": "application/json" },
+    headers: { ...adminRequestHeaders(demoAdminKey(), actor), "content-type": "application/json" },
     body: JSON.stringify({ status: patch.status, notes: patch.notes }),
     cache: "no-store",
     signal: AbortSignal.timeout(8_000),

@@ -60,6 +60,33 @@ export function pickAgent(input: {
   return { agent: null, nextCursor: input.cursor, reason: "no active agents" };
 }
 
+/** The next active agent after a missed SLA. The current agent is not chosen again. */
+export function reassignAgent(input: {
+  agents: RouteAgent[];
+  currentId: string | null;
+  area: string | null;
+  language: Language;
+  cursor: number;
+  now?: Date;
+  timeZone?: string;
+}): RouteDecision {
+  const others = input.agents.filter((agent) => agent.active && agent.id !== input.currentId);
+  if (others.length === 0) return { agent: null, nextCursor: input.cursor, reason: "no other agent" };
+  const decision = pickAgent({
+    agents: others,
+    area: input.area,
+    language: input.language,
+    cursor: input.cursor,
+    now: input.now,
+    timeZone: input.timeZone,
+    listingAgentId: null,
+  });
+  if (!decision.agent || decision.agent.id === input.currentId) {
+    return { agent: null, nextCursor: input.cursor, reason: "no other agent" };
+  }
+  return { ...decision, reason: `sla reassignment (${decision.agent.name})` };
+}
+
 function choose(pool: RouteAgent[], cursor: number, reason: string): RouteDecision {
   const index = ((cursor % pool.length) + pool.length) % pool.length;
   return { agent: pool[index], nextCursor: cursor + 1, reason };

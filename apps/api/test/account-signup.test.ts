@@ -154,12 +154,32 @@ describe("signup and verify", () => {
     const squatter = linkToken(await service.signup(parseSignup({ email: "victim@broker.ae", password: "squatter-pass" })));
     const own = linkToken(await service.signup(parseSignup({ email: "victim@broker.ae", password: "victim-pass-1" })));
     expect(db.users).toHaveLength(1);
+    expect(await compare("victim-pass-1", String(db.users[0]?.passwordHash))).toBe(true);
+    expect(await compare("squatter-pass", String(db.users[0]?.passwordHash))).toBe(false);
     await service.verifyEmail(own);
     const hashAfter = String(db.users[0]?.passwordHash);
     expect(await compare("victim-pass-1", hashAfter)).toBe(true);
-    expect(await compare("squatter-pass", hashAfter)).toBe(false);
-    await service.verifyEmail(squatter);
+    expect(code(await rejection(service.verifyEmail(squatter)))).toBe("invalid_token");
     expect(db.users[0]?.passwordHash).toBe(hashAfter);
+  });
+
+  it("drops a pre-verification password when the owner confirms through resend or magic", async () => {
+    const resentDb = memory();
+    const resent = authOf(resentDb);
+    await resent.service.signup(parseSignup({ email: "owner@broker.ae", password: "attacker-pass" }));
+    const resentLink = await resent.service.resendVerify({ email: "owner@broker.ae", locale: "en" });
+    await resent.service.verifyEmail(linkToken(resentLink));
+    expect(resentDb.users[0]?.emailVerifiedAt).toBeTruthy();
+    expect(await compare("attacker-pass", String(resentDb.users[0]?.passwordHash))).toBe(false);
+
+    const magicDb = memory();
+    const magic = authOf(magicDb);
+    const attacker = linkToken(await magic.service.signup(parseSignup({ email: "owner@broker.ae", password: "attacker-pass" })));
+    const sent = await magic.service.requestMagic({ email: "owner@broker.ae", locale: "en" });
+    expect(sent.link).toContain("/verify/");
+    await magic.service.verifyEmail(linkToken(sent));
+    expect(await compare("attacker-pass", String(magicDb.users[0]?.passwordHash))).toBe(false);
+    expect(code(await rejection(magic.service.verifyEmail(attacker)))).toBe("invalid_token");
   });
 
   it("resends only to an unverified login and always answers the same", async () => {
@@ -177,7 +197,9 @@ describe("signup and verify", () => {
     expect(await service.resendVerify({ email: "not an email", locale: "en" })).toEqual({ ok: true });
     expect(db.tokens).toHaveLength(before + 1);
     await service.verifyEmail(linkToken(resent));
-    expect(await compare("palm-pass-1", String(db.users.find((row) => row.email === "wait@broker.ae")?.passwordHash))).toBe(true);
+    const verified = db.users.find((row) => row.email === "wait@broker.ae");
+    expect(verified?.emailVerifiedAt).toBeTruthy();
+    expect(await compare("palm-pass-1", String(verified?.passwordHash))).toBe(false);
   });
 });
 
@@ -849,8 +871,13 @@ function memory() {
         return row;
       },
       findUnique: async ({ where }: { where: { tokenHash: string } }) => tokens.find((row) => row.tokenHash === where.tokenHash) ?? null,
-      updateMany: async ({ where, data }: { where: { id: string; usedAt?: null }; data: Record<string, unknown> }) => {
-        const rows = tokens.filter((item) => item.id === where.id && item.usedAt === null);
+      updateMany: async ({ where, data }: { where: { id?: string; email?: string; kind?: string; usedAt?: null }; data: Record<string, unknown> }) => {
+        const rows = tokens.filter((item) => {
+          if (where.id !== undefined && item.id !== where.id) return false;
+          if (where.email !== undefined && item.email !== where.email) return false;
+          if (where.kind !== undefined && item.kind !== where.kind) return false;
+          return item.usedAt === null;
+        });
         for (const row of rows) Object.assign(row, data);
         return { count: rows.length };
       },

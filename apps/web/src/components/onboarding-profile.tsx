@@ -60,7 +60,7 @@ function formOf(settings: Settings): ProfileForm {
     areas: settings.areas ?? [],
     languages: languages.length ? [...languages] : ["en", "ar"],
     hours,
-    holidays: settings.closedDates ?? [],
+    holidays: settings.closedDates?.dates ?? [],
   };
 }
 
@@ -121,7 +121,7 @@ export const ProfileStep = forwardRef<StepFormHandle, { t: Copy; external: Field
               areas: form.areas,
               languages: form.languages,
               businessHours: form.hours,
-              closedDates: form.holidays,
+              closedDates: { dates: form.holidays },
             }),
           });
           if (response.ok) return true;

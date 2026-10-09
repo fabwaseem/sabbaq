@@ -65,7 +65,7 @@ function readHttp(req: RawBodyRequest<Request>): DemoRequestHttp {
     contentType: req.header("content-type"),
     origin: req.header("origin"),
     userAgent: req.header("user-agent"),
-    realIp: req.header("x-real-ip"),
+    realIp: req.header("cf-connecting-ip") || req.header("x-real-ip"),
     forwardedFor: req.header("x-forwarded-for"),
     ip: req.ip,
   };

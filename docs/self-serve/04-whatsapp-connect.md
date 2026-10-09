@@ -84,8 +84,8 @@ Self-serve needs two templates the current bodies do not cover. Add them to `DEF
 |---|---|---|---|
 | `lead_followup_v1` | `en` | UTILITY | `Hi {{1}}, this is {{2}}. You asked about {{3}}. Reply here and we will continue.` |
 | `lead_followup_v1` | `ar` | UTILITY | Arabic equivalent, same three variables, reviewed by you before submit. |
-| `viewing_reminder_v1` | `en` | UTILITY | `Reminder: your viewing with {{1}} is on {{2}}. Reply if you need to change it.` |
-| `viewing_reminder_v1` | `ar` | UTILITY | Arabic equivalent. |
+| `viewing_reminder_v2` | `en` | UTILITY | `Reminder: your viewing with {{1}} is on {{2}}. Reply if you need to change it.` |
+| `viewing_reminder_v2` | `ar` | UTILITY | Arabic equivalent. |
 
 `createMessageTemplate` currently sends a BODY component with the raw string and no example values. Meta rejects variable templates without samples. Extend that function to pass `example.body_text` when the body contains `{{`. That is a small change in `apps/api/src/whatsapp.ts`, not a new submission system.
 

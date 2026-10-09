@@ -14,6 +14,7 @@ import {
   viewingSlotsFor,
   type BusinessHours,
   type Tone,
+  type ClosedDates,
   type SlotRules,
   type FaqEntry,
   type QuestionStep,
@@ -45,11 +46,11 @@ export interface ResolvedWorkspace {
   approverName: string | null;
   approverPhone: string | null;
   rrCursor: number;
-  beforeMedianMinutes: number;
-  beforeUnansweredPct: number;
-  beforeSlowPct: number;
-  beforeLeadsPerMonth: number;
-  beforeCostPerLeadAed: number;
+  beforeMedianMinutes: number | null;
+  beforeUnansweredPct: number | null;
+  beforeSlowPct: number | null;
+  beforeLeadsPerMonth: number | null;
+  beforeCostPerLeadAed: number | null;
   languages: string[];
   timezone: string;
   areas: WorkspaceArea[];
@@ -73,13 +74,15 @@ export interface ResolvedWorkspace {
   greetingAr: string | null;
   optOutEn: string | null;
   optOutAr: string | null;
+  disclosureEn: string | null;
+  disclosureAr: string | null;
   agentHint: boolean;
   reportRecipients: ReportRecipient[];
   businessHours: BusinessHours;
+  closedDates: ClosedDates | null;
   slotRules: SlotRules;
   licenceNumber: string | null;
   licenceDeferred: boolean;
-  closedDates: string[];
   logoKey: string | null;
   tone: Tone | null;
   doNotSay: string[];
@@ -106,11 +109,11 @@ type WorkspaceRow = {
   approverName?: string | null;
   approverPhone?: string | null;
   rrCursor: number;
-  beforeMedianMinutes: number;
-  beforeUnansweredPct: number;
-  beforeSlowPct: number;
-  beforeLeadsPerMonth: number;
-  beforeCostPerLeadAed: number;
+  beforeMedianMinutes?: number | null;
+  beforeUnansweredPct?: number | null;
+  beforeSlowPct?: number | null;
+  beforeLeadsPerMonth?: number | null;
+  beforeCostPerLeadAed?: number | null;
   areas: unknown;
   fixedDemoSlots: boolean;
   simulatorEnabled: boolean;
@@ -130,6 +133,8 @@ type WorkspaceRow = {
   greetingAr?: string | null;
   optOutEn?: string | null;
   optOutAr?: string | null;
+  disclosureEn?: string | null;
+  disclosureAr?: string | null;
   agentHint?: boolean;
   reportRecipients?: unknown;
   licenceNumber?: string | null;
@@ -210,13 +215,15 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     greetingAr: null,
     optOutEn: null,
     optOutAr: null,
+    disclosureEn: null,
+    disclosureAr: null,
     agentHint: false,
     reportRecipients: [],
     businessHours: DEMO_BUSINESS_HOURS,
+    closedDates: null,
     slotRules: DEMO_SLOT_RULES,
     licenceNumber: null,
     licenceDeferred: false,
-    closedDates: [],
     logoKey: null,
     tone: null,
     doNotSay: [],
@@ -248,16 +255,21 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     approverName: row.approverName ?? null,
     approverPhone: row.approverPhone ?? null,
     rrCursor: row.rrCursor,
-    beforeMedianMinutes: row.beforeMedianMinutes,
-    beforeUnansweredPct: row.beforeUnansweredPct,
-    beforeSlowPct: row.beforeSlowPct,
-    beforeLeadsPerMonth: row.beforeLeadsPerMonth,
-    beforeCostPerLeadAed: row.beforeCostPerLeadAed,
+    beforeMedianMinutes: finiteOrNull(row.beforeMedianMinutes),
+    beforeUnansweredPct: finiteOrNull(row.beforeUnansweredPct),
+    beforeSlowPct: finiteOrNull(row.beforeSlowPct),
+    beforeLeadsPerMonth: finiteOrNull(row.beforeLeadsPerMonth),
+    beforeCostPerLeadAed: finiteOrNull(row.beforeCostPerLeadAed),
     languages: row.languages?.length ? row.languages : ["en", "ar"],
     timezone: row.timezone || "Asia/Dubai",
     areas,
     areaLabels: areaLabels(areas),
-    slots: viewingSlotsFor({ timeZone: row.timezone || "Asia/Dubai", hours, rules, closedDates }),
+    slots: viewingSlotsFor({
+      timeZone: row.timezone || "Asia/Dubai",
+      hours,
+      rules,
+      closedDates,
+    }),
     fixedDemoSlots: Boolean(rules.fixedDemoSlots),
     simulatorEnabled: productMode() ? false : row.simulatorEnabled,
     webhookOverride: row.webhookOverride,
@@ -276,13 +288,15 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     greetingAr: row.greetingAr ?? null,
     optOutEn: row.optOutEn ?? null,
     optOutAr: row.optOutAr ?? null,
+    disclosureEn: row.disclosureEn ?? null,
+    disclosureAr: row.disclosureAr ?? null,
     agentHint: row.agentHint === true,
     reportRecipients: normalizeReportRecipients(row.reportRecipients),
     businessHours: hours,
+    closedDates,
     slotRules: rules,
     licenceNumber: row.licenceNumber?.trim() || null,
     licenceDeferred: row.licenceDeferred === true,
-    closedDates,
     logoKey: row.logoKey ?? null,
     tone: isTone(row.tone) ? row.tone : null,
     doNotSay: parseDoNotSay(row.doNotSay) ?? [],
@@ -328,17 +342,44 @@ export function assertDemoReset(workspace: ResolvedWorkspace) {
   throw new ForbiddenException("Reset is only available for the demo workspace");
 }
 
+/** Figures the demo shopper report used before workspaces could leave them blank. */
+export const DEMO_BEFORE_LEAK = {
+  beforeMedianMinutes: 78,
+  beforeUnansweredPct: 19,
+  beforeSlowPct: 30,
+  beforeLeadsPerMonth: 600,
+  beforeCostPerLeadAed: 60,
+} as const;
+
+/** Demo mode keeps those figures. Product mode stores null until the brokerage enters them. */
+export function newWorkspaceLeakInputs() {
+  if (productMode()) {
+    return {
+      beforeMedianMinutes: null,
+      beforeUnansweredPct: null,
+      beforeSlowPct: null,
+      beforeLeadsPerMonth: null,
+      beforeCostPerLeadAed: null,
+    };
+  }
+  return { ...DEMO_BEFORE_LEAK };
+}
+
 export function withoutDemoLeakNumbers<T extends Record<string, unknown>>(data: T) {
   return {
     ...data,
-    beforeMedianMinutes: 0,
-    beforeUnansweredPct: 0,
-    beforeSlowPct: 0,
-    beforeLeadsPerMonth: 0,
-    beforeCostPerLeadAed: 0,
+    beforeMedianMinutes: null,
+    beforeUnansweredPct: null,
+    beforeSlowPct: null,
+    beforeLeadsPerMonth: null,
+    beforeCostPerLeadAed: null,
     fixedDemoSlots: false,
     simulatorEnabled: false,
   };
+}
+
+function finiteOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
 export function assertWorkspaceMatch(workspace: ResolvedWorkspace, rowWorkspaceId: string | null | undefined) {

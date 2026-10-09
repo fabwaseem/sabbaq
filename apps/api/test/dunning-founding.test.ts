@@ -78,12 +78,25 @@ function matches(row: Record<string, unknown>, where: Record<string, unknown>): 
   });
 }
 
+function checkoutTxn(workspaceId: string): string {
+  return `txn_${workspaceId.replace(/\W/g, "")}`;
+}
+
 function db(rows: Ws[], spots: Array<{ workspaceId: string; number: number }> = []) {
   const queries: string[] = [];
+  const checkouts: Array<{ transactionId: string; workspaceId: string }> = [];
   const client = {
     rows,
     spots,
     queries,
+    checkouts,
+    bindCheckout(workspaceId: string) {
+      checkouts.push({ transactionId: checkoutTxn(workspaceId), workspaceId });
+    },
+    paddleCheckout: {
+      findUnique: async ({ where }: { where: { transactionId: string } }) =>
+        checkouts.find((row) => row.transactionId === where.transactionId) ?? null,
+    },
     workspace: {
       findUnique: async ({ where }: { where: { id: string } }) => {
         const row = rows.find((item) => item.id === where.id);
@@ -126,6 +139,7 @@ function activation(workspaceId: string, occurredAt: string, price = "pri_growth
       id: `sub_${workspaceId.replace(/\W/g, "")}`,
       status: "active",
       customer_id: `ctm_${workspaceId.replace(/\W/g, "")}`,
+      transaction_id: checkoutTxn(workspaceId),
       custom_data: { workspaceId },
       items: [{ price: { id: price } }],
       current_billing_period: { starts_at: occurredAt, ends_at: new Date(new Date(occurredAt).getTime() + 30 * DAY).toISOString() },
@@ -191,6 +205,7 @@ describe("founding spots", () => {
     const store = db(rows);
     const billing = new BillingService(store as unknown as PrismaService);
     for (let index = 0; index < 11; index++) {
+      store.bindCheckout(`ws-${index + 1}`);
       await billing.applyPaddleEvent(activation(`ws-${index + 1}`, `2026-11-${String(index + 1).padStart(2, "0")}T08:00:00Z`));
     }
     expect(store.spots.map((spot) => spot.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -203,6 +218,7 @@ describe("founding spots", () => {
   it("locks an annual founding price for 24 months and keeps the spot across a later renewal", async () => {
     const store = db([ws("ws-1")]);
     const billing = new BillingService(store as unknown as PrismaService);
+    store.bindCheckout("ws-1");
     await billing.applyPaddleEvent(activation("ws-1", "2026-11-10T00:00:00Z", "pri_growth_y"));
     expect(store.rows[0].priceLockedUntil?.toISOString()).toBe("2028-11-10T00:00:00.000Z");
     await billing.applyPaddleEvent(activation("ws-1", "2027-11-10T00:00:00Z", "pri_growth_y"));
@@ -212,6 +228,7 @@ describe("founding spots", () => {
 
   it("is closed after 31 December 2026 in Dubai", async () => {
     const store = db([ws("ws-1")]);
+    store.bindCheckout("ws-1");
     await new BillingService(store as unknown as PrismaService).applyPaddleEvent(activation("ws-1", "2026-12-31T20:30:00Z"));
     expect(store.spots).toHaveLength(0);
     expect(store.rows[0]).toMatchObject({ billingStatus: "active", founding: false });

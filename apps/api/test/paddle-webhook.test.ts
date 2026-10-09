@@ -46,7 +46,7 @@ function subscriptionEvent(
   eventType: string,
   status: string,
   occurredAt: string,
-  fields: { sub?: string; customer?: string; price?: string; workspaceId?: string | null; endsAt?: string } = {},
+  fields: { sub?: string; customer?: string; price?: string; workspaceId?: string | null; endsAt?: string; transaction?: string } = {},
 ) {
   return {
     event_id: eventId,
@@ -57,6 +57,7 @@ function subscriptionEvent(
       id: fields.sub ?? "sub_01",
       status,
       customer_id: fields.customer ?? "ctm_01",
+      ...(fields.transaction ? { transaction_id: fields.transaction } : {}),
       custom_data: fields.workspaceId === null ? null : { workspaceId: fields.workspaceId ?? "ws-1" },
       items: [{ price: { id: fields.price ?? "pri_growth_m" }, quantity: 1 }],
       current_billing_period: { starts_at: "2026-11-01T00:00:00Z", ends_at: fields.endsAt ?? "2026-12-01T00:00:00Z" },
@@ -140,10 +141,11 @@ describe("Paddle webhook route", () => {
 
   it("does not move paidUntil twice when the same event is delivered again", async () => {
     const db = workspaceDb([workspace("ws-1", { billingStatus: "trialing", plan: "trial" })]);
+    db.checkouts.push({ transactionId: "txn_bind", workspaceId: "ws-1" });
     const billing = new BillingService(db as unknown as PrismaService);
     const store = new PaddleStore();
     const inbox = new WebhookInbox(store, desk({ applyPaddleEvent: (event) => billing.applyPaddleEvent(event) }));
-    const body = subscriptionEvent("evt_01", "subscription.activated", "active", "2026-11-01T00:00:00Z");
+    const body = subscriptionEvent("evt_01", "subscription.activated", "active", "2026-11-01T00:00:00Z", { transaction: "txn_bind" });
     const ids = await inbox.stagePaddle(parsed(body), "ws-1");
     await inbox.process(ids[0]);
     expect(db.rows[0].paidUntil?.toISOString()).toBe("2026-12-01T00:00:00.000Z");
@@ -155,10 +157,11 @@ describe("Paddle webhook route", () => {
 
   it("leaves an unpriced activation failed so it shows in the admin list", async () => {
     const db = workspaceDb([workspace("ws-1", { billingStatus: "trialing", plan: "trial" })]);
+    db.checkouts.push({ transactionId: "txn_bind", workspaceId: "ws-1" });
     const billing = new BillingService(db as unknown as PrismaService);
     const store = new PaddleStore();
     const inbox = new WebhookInbox(store, desk({ applyPaddleEvent: (event) => billing.applyPaddleEvent(event) }));
-    const ids = await inbox.stagePaddle(parsed(subscriptionEvent("evt_x", "subscription.activated", "active", "2026-11-01T00:00:00Z", { price: "pri_unknown" })), "ws-1");
+    const ids = await inbox.stagePaddle(parsed(subscriptionEvent("evt_x", "subscription.activated", "active", "2026-11-01T00:00:00Z", { price: "pri_unknown", transaction: "txn_bind" })), "ws-1");
     await expect(inbox.process(ids[0])).rejects.toThrow(/not a configured plan/);
     expect(store.rows[0]).toMatchObject({ status: "failed", provider: "paddle" });
     expect(db.rows[0].billingStatus).toBe("trialing");
@@ -169,10 +172,11 @@ describe("Paddle webhook route", () => {
 describe("Paddle state machine", () => {
   it("walks trialing → active → past_due → active → canceled on one workspace", async () => {
     const db = workspaceDb([workspace("ws-1", { billingStatus: "trialing", plan: "trial", shadowMode: true, llmMonthlyCapUsd: 10 })]);
+    db.checkouts.push({ transactionId: "txn_bind", workspaceId: "ws-1" });
     const billing = new BillingService(db as unknown as PrismaService);
     const ws = db.rows[0];
 
-    expect(await billing.applyPaddleEvent(parsed(subscriptionEvent("e1", "subscription.created", "active", "2026-11-01T00:00:00Z")))).toMatchObject({ applied: true, status: "active" });
+    expect(await billing.applyPaddleEvent(parsed(subscriptionEvent("e1", "subscription.created", "active", "2026-11-01T00:00:00Z", { transaction: "txn_bind" })))).toMatchObject({ applied: true, status: "active" });
     expect(ws).toMatchObject({
       billingStatus: "active",
       plan: "growth",
@@ -209,21 +213,39 @@ describe("Paddle state machine", () => {
 
   it("skips an older event that arrives after a newer one", async () => {
     const db = workspaceDb([workspace("ws-1", { billingStatus: "trialing", plan: "trial" })]);
+    db.checkouts.push({ transactionId: "txn_bind", workspaceId: "ws-1" });
     const billing = new BillingService(db as unknown as PrismaService);
-    await billing.applyPaddleEvent(parsed(subscriptionEvent("n1", "subscription.updated", "active", "2026-11-10T00:00:00Z")));
+    await billing.applyPaddleEvent(parsed(subscriptionEvent("n1", "subscription.updated", "active", "2026-11-10T00:00:00Z", { transaction: "txn_bind" })));
     const late = await billing.applyPaddleEvent(parsed(subscriptionEvent("o1", "subscription.past_due", "past_due", "2026-11-09T00:00:00Z")));
     expect(late).toMatchObject({ applied: false, reason: "stale" });
     expect(db.rows[0].billingStatus).toBe("active");
   });
 
-  it("trusts customData.workspaceId only when the customer matches or is not set yet", async () => {
+  it("ignores client customData and links the checkout this server stored", async () => {
+    const db = workspaceDb([
+      workspace("ws-1", { billingStatus: "trialing", plan: "trial" }),
+      workspace("ws-2", { billingStatus: "trialing", plan: "trial" }),
+    ]);
+    const billing = new BillingService(db as unknown as PrismaService);
+    const forged = await billing.applyPaddleEvent(parsed(subscriptionEvent("f1", "subscription.created", "active", "2026-11-01T00:00:00Z", { workspaceId: "ws-1", customer: "ctm_attacker" })));
+    expect(forged).toMatchObject({ applied: false, reason: "no_workspace" });
+    expect(db.rows[0].paddleSubscriptionId).toBeNull();
+
+    db.checkouts.push({ transactionId: "txn_real", workspaceId: "ws-1" });
+    const bound = await billing.applyPaddleEvent(
+      parsed(subscriptionEvent("f2", "subscription.created", "active", "2026-11-01T00:01:00Z", { workspaceId: "ws-2", sub: "sub_real", customer: "ctm_attacker", transaction: "txn_real" })),
+    );
+    expect(bound).toMatchObject({ applied: true, workspaceId: "ws-1" });
+    expect(db.rows[0].paddleSubscriptionId).toBe("sub_real");
+    expect(db.rows[1].paddleSubscriptionId).toBeNull();
+  });
+
+  it("links by the Paddle customer once that id is already on one workspace", async () => {
     const db = workspaceDb([workspace("ws-1", { billingStatus: "trialing", plan: "trial", paddleCustomerId: "ctm_owner" })]);
     const billing = new BillingService(db as unknown as PrismaService);
-    const forged = await billing.applyPaddleEvent(parsed(subscriptionEvent("f1", "subscription.created", "active", "2026-11-01T00:00:00Z", { customer: "ctm_attacker" })));
+    const forged = await billing.applyPaddleEvent(parsed(subscriptionEvent("c1", "subscription.created", "active", "2026-11-01T00:00:00Z", { customer: "ctm_attacker" })));
     expect(forged).toMatchObject({ applied: false, reason: "no_workspace" });
-    expect(db.rows[0]).toMatchObject({ billingStatus: "trialing", paddleSubscriptionId: null });
-
-    const real = await billing.applyPaddleEvent(parsed(subscriptionEvent("f2", "subscription.created", "active", "2026-11-01T00:00:00Z", { customer: "ctm_owner", sub: "sub_real" })));
+    const real = await billing.applyPaddleEvent(parsed(subscriptionEvent("c2", "subscription.created", "active", "2026-11-01T00:00:00Z", { customer: "ctm_owner", sub: "sub_real" })));
     expect(real).toMatchObject({ applied: true, workspaceId: "ws-1" });
     expect(db.rows[0]).toMatchObject({ billingStatus: "active", paddleSubscriptionId: "sub_real" });
   });
@@ -286,6 +308,7 @@ function workspace(id: string, fields: Partial<Ws> = {}): Ws {
 }
 
 function workspaceDb(rows: Ws[]) {
+  const checkouts: Array<{ transactionId: string; workspaceId: string }> = [];
   const matches = (row: Ws, where: Record<string, unknown>): boolean =>
     Object.entries(where).every(([key, value]) => {
       if (key === "OR") return (value as Array<Record<string, unknown>>).some((branch) => matches(row, branch));
@@ -295,6 +318,11 @@ function workspaceDb(rows: Ws[]) {
     });
   return {
     rows,
+    checkouts,
+    paddleCheckout: {
+      findUnique: async ({ where }: { where: { transactionId: string } }) =>
+        checkouts.find((row) => row.transactionId === where.transactionId) ?? null,
+    },
     workspace: {
       findUnique: async ({ where }: { where: { id: string } }) => {
         const row = rows.find((item) => item.id === where.id);

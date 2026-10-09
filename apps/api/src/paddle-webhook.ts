@@ -17,7 +17,7 @@ export interface PaddleFacts {
   transactionId: string | null;
   status: string | null;
   priceIds: string[];
-  /** `custom_data.workspaceId`. Trusted only after the customer check in BillingService. */
+  /** `custom_data.workspaceId`. Stored for the inbox row only. Billing ignores it. */
   workspaceId: string | null;
   periodStart: Date | null;
   periodEnd: Date | null;
@@ -82,7 +82,7 @@ export function paddleFacts(event: PaddleEvent): PaddleFacts {
   return {
     subscriptionId: isSubscription ? prefixed(data.id, "sub_") : prefixed(data.subscription_id, "sub_"),
     customerId: prefixed(data.customer_id, "ctm_"),
-    transactionId: isTransaction ? prefixed(data.id, "txn_") : null,
+    transactionId: isTransaction ? prefixed(data.id, "txn_") : prefixed(data.transaction_id, "txn_"),
     status: text(data.status),
     priceIds: [...new Set(priceIds)],
     workspaceId: workspaceIdFrom(custom?.workspaceId),

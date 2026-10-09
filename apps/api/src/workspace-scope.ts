@@ -45,6 +45,7 @@ const TENANT_MODELS = new Set([
   "BillingCharge",
   "UsageNotice",
   "MailLog",
+  "ConsentEvent",
 ]);
 
 const LIST_OPS = new Set([
@@ -62,6 +63,16 @@ const LIST_OPS = new Set([
 const UNIQUE_OPS = new Set(["findUnique", "findUniqueOrThrow", "update", "delete", "upsert"]);
 
 const CREATE_OPS = new Set(["create", "createMany", "createManyAndReturn"]);
+
+/** Insert-only. A future retention job can delete under system scope, which returns before this set is checked. */
+const CONSENT_MUTATIONS = new Set([
+  "update",
+  "updateMany",
+  "updateManyAndReturn",
+  "delete",
+  "deleteMany",
+  "upsert",
+]);
 
 export interface QueryArgs {
   where?: Record<string, unknown>;
@@ -157,6 +168,9 @@ export async function runScopedOperation(input: {
   if (!scope) throw new UnauthorizedException("Workspace required");
   if (scope.kind === "system") return input.query(args);
   if (input.model === "Message") return scopeMessage(input, args, scope.workspaceId);
+  if (input.model === "ConsentEvent" && CONSENT_MUTATIONS.has(input.operation)) {
+    throw new UnauthorizedException("Consent ledger is append-only");
+  }
   return scopeTenant(input, args, scope.workspaceId);
 }
 

@@ -1,8 +1,8 @@
--- pgvector must be installed on the server (image pgvector/pgvector:pg16). Take a backup before the first run on production.
+-- pgvector must be installed on the server (image pgvector/pgvector:pg18). Take a backup before the first run on production.
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector') THEN
-    RAISE EXCEPTION 'pgvector is not installed on this Postgres server. Switch to the pgvector/pgvector:pg16 image (docs/self-serve/06-ai-knowledge-base-rag.md), then rerun migrations.';
+    RAISE EXCEPTION 'pgvector is not installed on this Postgres server. Switch to the pgvector/pgvector:pg18 image (docs/self-serve/06-ai-knowledge-base-rag.md), then rerun migrations.';
   END IF;
 END
 $$;

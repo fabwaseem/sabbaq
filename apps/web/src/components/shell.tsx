@@ -6,8 +6,11 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Calendar,
   CreditCard,
+  CalendarClock,
+  Building2,
   Flag,
   Inbox as InboxIcon,
+  BarChart3,
   LineChart,
   ListChecks,
   Receipt,
@@ -143,8 +146,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
     { href: "/conversations", id: "conversations", label: t.conversations, icon: MessageCircle, count: counts.total, live: false },
     { href: "/simulator", id: "simulator", label: t.simulator, icon: Smartphone, count: 0, live: false },
     { href: "/?tab=booked", id: "viewings", label: t.viewings, icon: Calendar, count: counts.booked, live: false },
+    { href: "/viewings", id: "today", label: t.todaysViewings, icon: CalendarClock, count: 0, live: false },
     { href: "/settings#agents", id: "agents", label: t.agents, icon: Users, count: 0, live: false },
     { href: "/metrics", id: "leak", label: t.leak, icon: LineChart, count: 0, live: false },
+    { href: "/reports", id: "weekly", label: t.weeklyReport, icon: BarChart3, count: 0, live: false },
     { href: "/costs", id: "costs", label: t.costsTitle, icon: Receipt, count: 0, live: false },
   ].filter(
     (link) =>
@@ -156,9 +161,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
   function active(id: string) {
     if (id === "inbox") return path === "/" && tab !== "booked";
     if (id === "viewings") return path === "/" && tab === "booked";
+    if (id === "today") return path.startsWith("/viewings");
     if (id === "conversations") return path.startsWith("/conversations") || path.startsWith("/leads");
     if (id === "simulator") return path.startsWith("/simulator");
     if (id === "leak") return path.startsWith("/metrics");
+    if (id === "weekly") return path.startsWith("/reports");
     if (id === "costs") return path.startsWith("/costs");
     return false;
   }
@@ -478,6 +485,8 @@ function sectionLabel(path: string, tab: string | null, t: ReturnType<typeof cop
   if (path.startsWith("/conversations") || path.startsWith("/leads")) return t.sectionConversations;
   if (path.startsWith("/simulator")) return t.sectionSimulator;
   if (path.startsWith("/metrics")) return t.sectionLeak;
+  if (path.startsWith("/reports")) return t.weeklyReport;
+  if (path.startsWith("/viewings")) return t.todaysViewings;
   if (path.startsWith("/costs")) return t.costsTitle;
   if (path.startsWith("/settings")) return t.sectionSettings;
   if (path.startsWith("/pilot")) return t.sectionPilot;

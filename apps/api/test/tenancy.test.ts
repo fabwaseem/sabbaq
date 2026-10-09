@@ -86,6 +86,133 @@ describe("workspace isolation", () => {
     expect((await desk.listListings("demo")).some((row) => row.ref === "JVC-S-2-01")).toBe(true);
   });
 
+  it("exports only that workspace's leads and keeps formula cells from executing", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    await db.agent.create({
+      data: {
+        id: "agent-north",
+        workspaceId: other.id,
+        name: "@North",
+        phone: "+971501000001",
+        languages: ["en"],
+        areas: [],
+      },
+    });
+    await db.conversation.create({
+      data: {
+        workspaceId: "demo",
+        leadPhone: "+971551110001",
+        leadName: "Demo Lead",
+        status: "new",
+        channel: "whatsapp",
+        state: {},
+        firstInboundAt: new Date("2026-10-08T06:00:00Z"),
+      },
+    });
+    await db.conversation.create({
+      data: {
+        workspaceId: other.id,
+        leadPhone: "+971551110002",
+        leadName: "=cmd|'/C calc'!A0",
+        status: "lost",
+        channel: "whatsapp",
+        state: {},
+        assignedAgentId: "agent-north",
+        firstInboundAt: new Date("2026-10-02T06:00:00Z"),
+        createdAt: new Date("2026-10-02T06:00:00Z"),
+      },
+    });
+    await db.conversation.create({
+      data: {
+        workspaceId: other.id,
+        leadPhone: "+971551110003",
+        leadName: "Kept",
+        status: "new",
+        channel: "whatsapp",
+        state: {},
+        firstInboundAt: new Date("2026-10-08T06:00:00Z"),
+      },
+    });
+
+    const demoCsv = (await desk.exportLeads("demo")).csv;
+    const otherCsv = (await desk.exportLeads(String(other.id))).csv;
+    expect(demoCsv).toContain("+971551110001");
+    expect(demoCsv).not.toContain("971551110002");
+    expect(demoCsv).not.toContain("971551110003");
+    expect(otherCsv).toContain("+971551110002");
+    expect(otherCsv).not.toContain("'+971551110002");
+    expect(otherCsv).toContain("'=cmd|'/C calc'!A0");
+    expect(otherCsv).toContain("'@North");
+    expect(otherCsv).not.toContain("971551110001");
+
+    const lost = await desk.exportLeads(String(other.id), { status: "lost" });
+    expect(lost.csv).toContain("971551110002");
+    expect(lost.csv).not.toContain("971551110003");
+    expect(db.lastConversationFindMany?.where).toMatchObject({
+      workspaceId: other.id,
+      status: "lost",
+      systemThread: false,
+    });
+    expect(db.lastConversationFindMany?.take).toBe(50_001);
+    expect(db.lastConversationFindMany?.orderBy).toEqual({ createdAt: "asc" });
+    const dated = await desk.exportLeads(String(other.id), { from: "2026-10-08", to: "2026-10-08" });
+    expect(dated.csv).toContain("971551110003");
+    expect(dated.csv).not.toContain("971551110002");
+    expect(JSON.stringify(db.lastConversationFindMany?.where)).toContain("firstInboundAt");
+    const assigned = await desk.exportLeads(String(other.id), { agent: "agent-north" });
+    expect(assigned.csv).toContain("971551110002");
+    expect(assigned.csv).not.toContain("971551110003");
+    expect(db.lastConversationFindMany?.where).toMatchObject({ assignedAgentId: "agent-north" });
+    const unassigned = await desk.exportLeads(String(other.id), { agent: "unassigned" });
+    expect(unassigned.csv).toContain("971551110003");
+    expect(unassigned.csv).not.toContain("971551110002");
+    expect(db.lastConversationFindMany?.where).toMatchObject({ assignedAgentId: null });
+    await expect(desk.exportLeads(String(other.id), { status: "nope" })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("caps a lead export at 50000 rows and sets X-Export-Truncated", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    for (let i = 0; i < 50_001; i += 1) {
+      db.conversations.push({
+        id: `cap-${i}`,
+        workspaceId: "demo",
+        leadPhone: `+97155${String(i).padStart(7, "0")}`,
+        leadName: "Cap",
+        language: "en",
+        status: "new",
+        channel: "whatsapp",
+        state: {},
+        systemThread: false,
+        isTest: false,
+        createdAt: new Date("2026-10-08T06:00:00Z"),
+        updatedAt: new Date("2026-10-08T06:00:00Z"),
+        firstInboundAt: new Date("2026-10-08T06:00:00Z"),
+        firstReplyAt: null,
+        assignedAgentId: null,
+      });
+    }
+    const exported = await desk.exportLeads("demo");
+    expect(exported.truncated).toBe(true);
+    expect(exported.csv.trim().split("\n")).toHaveLength(50_001);
+    expect(db.lastConversationFindMany?.take).toBe(50_001);
+    const headers = new Map<string, string>();
+    const controller = new DeskController(desk, {} as WhatsAppService);
+    await controller.exportLeads("demo", undefined, undefined, undefined, undefined, {
+      setHeader(name: string, value: string) {
+        headers.set(name.toLowerCase(), value);
+      },
+      send() {
+        return undefined;
+      },
+    } as unknown as Parameters<DeskController["exportLeads"]>[5]);
+    expect(headers.get("x-export-truncated")).toBe("true");
+  });
+
   it("hides another workspace's lead when the session has no header or the wrong workspace", async () => {
     const db = tenantDb();
     const desk = deskOf(db);
@@ -311,7 +438,7 @@ describe("workspace isolation", () => {
       other.id,
     );
     expect(saved.licenceNumber).toBe("12345678");
-    expect(saved.closedDates).toEqual(["2026-12-02", "2026-12-03"]);
+    expect(saved.closedDates).toEqual({ dates: ["2026-12-02", "2026-12-03"] });
     expect(saved.businessHours.sun).toEqual({ open: "08:00", close: "17:00" });
     expect(saved.businessHours.mon).toBeNull();
     expect(saved.languages).toEqual(["ar"]);
@@ -319,6 +446,21 @@ describe("workspace isolation", () => {
     const cleared = await desk.updateSettings({ licenceNumber: "", licenceDeferred: true }, other.id);
     expect(cleared.licenceNumber).toBeNull();
     expect(cleared.licenceDeferred).toBe(true);
+
+    await desk.updateSettings(
+      {
+        closedDates: {
+          dates: ["2026-12-02"],
+          ramadan: { from: "2026-03-01", to: "2026-03-29", open: "09:00", close: "15:00" },
+        },
+      },
+      other.id,
+    );
+    const kept = await desk.updateSettings({ closedDates: ["2026-12-03"] }, other.id);
+    expect(kept.closedDates).toEqual({
+      dates: ["2026-12-03"],
+      ramadan: { from: "2026-03-01", to: "2026-03-29", open: "09:00", close: "15:00" },
+    });
   });
 
   it("rejects a bad profile field with a code and field and writes nothing", async () => {
@@ -890,6 +1032,390 @@ describe("report recipients", () => {
       "demo",
     );
     expect(saved.reportRecipients).toEqual([{ name: "Hana", contact: "hana@example.com", weekday: 1, time: "09:00" }]);
+  });
+});
+
+describe("consent ledger and disclosure", () => {
+  it("records service consent once, blocks further sends, and keeps another workspace's rows out", async () => {
+    delete process.env.PRODUCT_MODE;
+    delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const north = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    const hello = await desk.ingest({ phone: "+971501006030", text: "Hi", channel: "whatsapp", workspaceId: "demo" });
+    const greeting = (hello?.messages ?? []).find((message) => message.direction === "out")?.body ?? "";
+    expect(greeting).not.toContain("AI assistant");
+    expect(db.consentEvents).toEqual([]);
+
+    const again = await desk.ingest({ phone: "+971501006030", text: "A villa", channel: "whatsapp", workspaceId: "demo" });
+    expect((again?.messages ?? []).filter((message) => message.direction === "out").at(-1)?.body ?? "").not.toContain("AI assistant");
+    expect(db.consentEvents).toEqual([]);
+
+    const stopped = await desk.ingest({ phone: "+971501006030", text: "  STOP  ", channel: "whatsapp", workspaceId: "demo" });
+    expect(stopped?.state.optedOut).toBe(true);
+    const quiet = await desk.ingest({ phone: "+971501006030", text: "Are you there?", channel: "whatsapp", workspaceId: "demo" });
+    expect((quiet?.messages ?? []).filter((message) => message.direction === "out")).toHaveLength(
+      (stopped?.messages ?? []).filter((message) => message.direction === "out").length,
+    );
+    const started = await desk.ingest({ phone: "+971501006030", text: "START", channel: "whatsapp", workspaceId: "demo" });
+    expect(started?.state.optedOut).toBe(false);
+
+    const arabic = await desk.ingest({ phone: "+971501006031", text: "توقف", channel: "whatsapp", workspaceId: "demo" });
+    expect(arabic?.state.optedOut).toBe(true);
+    expect(arabic?.state.language).toBe("ar");
+    expect((arabic?.messages ?? []).filter((message) => message.direction === "out").at(-1)?.body).toContain("لن نرسل");
+    const button = await desk.ingest({
+      phone: "+971501006032",
+      text: "Stop promotions",
+      buttonPayload: "Stop promotions",
+      channel: "whatsapp",
+      workspaceId: String(north.id),
+    });
+    expect(button?.state.optedOut).toBe(true);
+    expect(db.consentEvents).toEqual([]);
+
+    const marketed = await desk.ingest({
+      phone: "+971501006033",
+      text: "Yes",
+      selectionId: "consent:marketing",
+      channel: "whatsapp",
+      workspaceId: "demo",
+    });
+    expect(marketed?.state.optedOut).not.toBe(true);
+    expect(db.consentEvents).toEqual([]);
+
+    const demoCsv = await desk.exportConsent("demo");
+    expect(demoCsv.csv).not.toContain("+971501006030");
+    expect(demoCsv.csv).not.toContain("+971501006032");
+    await desk.updateSettings({ disclosureEn: "Hello from {brand}." }, "demo");
+    expect((await desk.getSettings("demo")).disclosureEn).toBe("Hello from {brand}.");
+  });
+
+  it("discloses on the first product reply and again after 30 days, including shadow drafts", async () => {
+    process.env.PRODUCT_MODE = "1";
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    try {
+      const db = tenantDb();
+      const desk = deskOf(db);
+      await desk.ensureSeed();
+      const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+      const workspaceId = String(other.id);
+      const phone = "+971501006040";
+      const first = await desk.ingest({ phone, text: "Hi", channel: "whatsapp", workspaceId });
+      const firstOut = (first?.messages ?? []).find((message) => message.direction === "out");
+      expect(firstOut?.status).toBe("draft");
+      expect(String(firstOut?.body)).toContain("AI assistant");
+      expect(String(firstOut?.body)).toContain("North Brand");
+
+      const soon = await desk.ingest({ phone, text: "Buy", channel: "whatsapp", workspaceId });
+      const soonOut = (soon?.messages ?? []).filter((message) => message.direction === "out");
+      expect(soonOut.filter((message) => String(message.body).includes("AI assistant"))).toHaveLength(1);
+
+      const row = db.conversations.find((item) => item.leadPhone === phone);
+      if (row) row.updatedAt = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
+      const later = await desk.ingest({ phone, text: "Still looking", channel: "whatsapp", workspaceId });
+      const laterOut = (later?.messages ?? []).filter((message) => message.direction === "out");
+      expect(laterOut.filter((message) => String(message.body).includes("AI assistant")).length).toBeGreaterThan(1);
+
+      const arabic = await desk.ingest({
+        phone: "+971501006041",
+        text: "مرحبا أريد شقة في دبي",
+        channel: "whatsapp",
+        workspaceId,
+      });
+      expect(arabic?.state.language).toBe("ar");
+      expect((arabic?.messages ?? []).find((message) => message.direction === "out")?.body).toContain("المساعد الذكي");
+      expect(first?.state.disclosedAt).toBeTruthy();
+      expect(db.consentEvents.filter((row) => row.purpose === "service" && row.action === "granted").length).toBeGreaterThan(0);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("records consent only in product mode and keeps each workspace's rows to itself", async () => {
+    process.env.PRODUCT_MODE = "1";
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    try {
+      const db = tenantDb();
+      const desk = deskOf(db);
+      await desk.ensureSeed();
+      const north = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+      const south = await desk.createWorkspace({ name: "South Legal", slug: "south", brandName: "South Brand" });
+      await desk.ingest({ phone: "+971501006070", text: "Hi", channel: "whatsapp", workspaceId: String(north.id) });
+      await desk.ingest({ phone: "+971501006070", text: "A villa", channel: "whatsapp", workspaceId: String(north.id) });
+      expect(db.consentEvents.filter((row) => row.purpose === "service" && row.action === "granted")).toHaveLength(1);
+      expect(db.consentEvents.filter((row) => row.purpose === "marketing")).toHaveLength(0);
+      await desk.ingest({ phone: "+971501006070", text: "STOP", channel: "whatsapp", workspaceId: String(north.id) });
+      await desk.ingest({
+        phone: "+971501006071",
+        text: "Yes",
+        selectionId: "consent:marketing",
+        channel: "whatsapp",
+        workspaceId: String(north.id),
+      });
+      await desk.ingest({
+        phone: "+971501006072",
+        text: "Stop promotions",
+        buttonPayload: "Stop promotions",
+        channel: "whatsapp",
+        workspaceId: String(south.id),
+      });
+      expect(db.consentEvents.filter((row) => row.workspaceId === north.id).map((row) => row.source).sort()).toEqual([
+        "explicit",
+        "keyword",
+        "whatsapp",
+        "whatsapp",
+      ]);
+      expect(db.consentEvents.filter((row) => row.workspaceId === south.id).map((row) => row.source)).toEqual(["whatsapp", "button"]);
+      const northCsv = await desk.exportConsent(String(north.id));
+      expect(northCsv.csv).toContain("+971501006070");
+      expect(northCsv.csv).not.toContain("+971501006072");
+      const southCsv = await desk.exportConsent(String(south.id));
+      expect(southCsv.csv).toContain("+971501006072");
+      expect(southCsv.csv).not.toContain("+971501006070");
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("keeps the exact disclosure after polish, including listings, lost replies, and the 30-day line", async () => {
+    process.env.PRODUCT_MODE = "1";
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    const line = "You're chatting with North Brand's AI assistant; an agent can take over anytime.";
+    try {
+      const db = tenantDb();
+      const llm = new GeminiService();
+      llm.polish = async () => ({ text: "REWRITTEN_PITCH", usage: null });
+      const desk = new DeskService(db as unknown as PrismaService, {} as WhatsAppService, llm, {
+        context: async () => null,
+      } as unknown as OnboardingService);
+      await desk.ensureSeed();
+      const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+      const workspaceId = String(other.id);
+      await db.listing.create({
+        data: {
+          workspaceId,
+          ref: "JVC-S-2-01",
+          title: "2BR apartment",
+          community: "JVC",
+          building: "Palm Vista Tower",
+          purpose: "sale",
+          bedrooms: 2,
+          bathrooms: 2,
+          sizeSqft: 1180,
+          priceAed: 1_150_000,
+          furnishing: "Furnished",
+          description: "Fictional 2-bedroom in Palm Vista Tower.",
+        },
+      });
+      await desk.updateSettings(
+        {
+          questionSteps: [
+            { id: "intent", enabled: false },
+            { id: "budget", enabled: false },
+            { id: "area", enabled: false },
+            { id: "bedrooms", enabled: false },
+            { id: "timeline", enabled: false },
+            { id: "financing", enabled: false },
+            { id: "purpose", enabled: false },
+          ],
+        },
+        workspaceId,
+      );
+
+      const listed = await desk.ingest({ phone: "+971501006080", text: "Hi", channel: "whatsapp", workspaceId });
+      const listedOut = (listed?.messages ?? []).find((message) => message.direction === "out");
+      expect(listedOut?.status).toBe("draft");
+      expect(String(listedOut?.body).startsWith(line)).toBe(true);
+      expect(String(listedOut?.body)).toContain("REWRITTEN_PITCH");
+      expect(String(listedOut?.body)).not.toContain("Palm Vista");
+      expect(listed?.state.disclosedAt).toBeTruthy();
+
+      const row = db.conversations.find((item) => item.leadPhone === "+971501006080");
+      if (row) row.updatedAt = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
+      const later = await desk.ingest({ phone: "+971501006080", text: "Still looking", channel: "whatsapp", workspaceId });
+      const laterOut = (later?.messages ?? []).filter((message) => message.direction === "out");
+      expect(laterOut.filter((message) => String(message.body).startsWith(line)).length).toBeGreaterThan(1);
+
+      const lost = await desk.ingest({ phone: "+971501006081", text: "not interested", channel: "whatsapp", workspaceId });
+      const lostOut = (lost?.messages ?? []).find((message) => message.direction === "out");
+      expect(String(lostOut?.body).startsWith(line)).toBe(true);
+      expect(String(lostOut?.body)).toContain("REWRITTEN_PITCH");
+      expect(String(lostOut?.body)).not.toContain("I'll stop here");
+      expect(lost?.state.disclosedAt).toBeTruthy();
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("puts the disclosure back when the link guard replaces the carrier, and does not stamp it otherwise", async () => {
+    process.env.PRODUCT_MODE = "1";
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    const line = "You're chatting with North Brand's AI assistant; an agent can take over anytime.";
+    const fixed = "I can't send a link I don't have.";
+    try {
+      const db = tenantDb();
+      const llm = new GeminiService();
+      llm.polish = async () => ({ text: "See the brochure [Listing Link]", usage: null });
+      const desk = new DeskService(db as unknown as PrismaService, {} as WhatsAppService, llm, {
+        context: async () => null,
+      } as unknown as OnboardingService);
+      await desk.ensureSeed();
+      const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+      const workspaceId = String(other.id);
+      await db.listing.create({
+        data: {
+          workspaceId,
+          ref: "JVC-S-2-01",
+          title: "2BR apartment",
+          community: "JVC",
+          building: "Palm Vista Tower",
+          purpose: "sale",
+          bedrooms: 2,
+          bathrooms: 2,
+          sizeSqft: 1180,
+          priceAed: 1_150_000,
+          furnishing: "Furnished",
+          description: "Fictional 2-bedroom in Palm Vista Tower.",
+        },
+      });
+      await desk.updateSettings(
+        {
+          questionSteps: [
+            { id: "intent", enabled: false },
+            { id: "budget", enabled: false },
+            { id: "area", enabled: false },
+            { id: "bedrooms", enabled: false },
+            { id: "timeline", enabled: false },
+            { id: "financing", enabled: false },
+            { id: "purpose", enabled: false },
+          ],
+        },
+        workspaceId,
+      );
+      const listed = await desk.ingest({ phone: "+971501006082", text: "Hi", channel: "whatsapp", workspaceId });
+      const listedOut = (listed?.messages ?? []).find((message) => message.direction === "out");
+      expect(String(listedOut?.body).startsWith(line)).toBe(true);
+      expect(String(listedOut?.body)).toContain(fixed);
+      expect(String(listedOut?.body)).not.toContain("[Listing Link]");
+      expect(listed?.state.disclosedAt).toBeTruthy();
+      const stamped = listed?.state.disclosedAt;
+
+      const again = await desk.ingest({ phone: "+971501006082", text: "Any update on that?", channel: "whatsapp", workspaceId });
+      const later = (again?.messages ?? []).filter((message) => message.audience === "lead" && message.direction === "out").at(-1);
+      expect(String(later?.body)).toContain(fixed);
+      expect(String(later?.body)).not.toContain(line);
+      expect(again?.state.disclosedAt).toBe(stamped);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("does not mark the lead disclosed when the send fails", async () => {
+    process.env.PRODUCT_MODE = "1";
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    const line = "You're chatting with North Brand's AI assistant; an agent can take over anytime.";
+    try {
+      const db = tenantDb();
+      const sent: string[] = [];
+      const whatsapp = new WhatsAppService();
+      whatsapp.sendOutbound = async () => {
+        throw new Error("send failed");
+      };
+      const onboarding = {
+        context: async () => ({ brokerageId: "north", phoneNumberId: "pn-north", accessToken: "token", label: "North" }),
+        approvedTemplate: async () => false,
+        markTokenInvalid: async () => undefined,
+      } as unknown as OnboardingService;
+      const desk = new DeskService(db as unknown as PrismaService, whatsapp, new GeminiService(), onboarding);
+      await desk.ensureSeed();
+      const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+      const workspaceId = String(other.id);
+      const now = new Date();
+      Object.assign(db.workspaceRows().find((row) => row.id === other.id)!, {
+        licenceNumber: "12345",
+        termsAcceptedAt: now,
+        dpaAcceptedAt: now,
+        managerPhone: "+971500000301",
+        approverPhone: "+971500000302",
+        billingStatus: "active",
+      });
+      await desk.createAgent({ name: "Ada", phone: "+971500000303", languages: ["en"], areas: [], isFallback: true }, other.id);
+      db.connections.push({ id: "conn-north", workspaceId: other.id, phoneNumberId: "pn-north", wabaId: "w-north", tokenIsValid: true, tokenInvalid: false, tokenCheckedAt: now });
+      db.users.push({ id: "user-north", email: "owner@north.test", emailVerifiedAt: now, memberships: [{ id: "mb-north", workspaceId: other.id, role: "owner" }] });
+      await desk.updateSettings({ areas: DEMO_AREAS }, workspaceId);
+      await desk.updateSettings({ shadowMode: false }, workspaceId);
+      db.message.findFirst = async () => ({ createdAt: new Date() });
+      const failed = await desk.ingest({ phone: "+971501006090", text: "Hi", channel: "whatsapp", workspaceId });
+      const failedOut = (failed?.messages ?? []).find((message) => message.direction === "out");
+      expect(failedOut?.status).toBe("not_sent");
+      expect(String(failedOut?.body)).toContain(line);
+      expect(failed?.state.disclosedAt).toBeFalsy();
+      expect(sent).toEqual([]);
+
+      whatsapp.sendOutbound = async (_ctx, _phone, outbound) => {
+        sent.push(outbound.text);
+        return "wa-out";
+      };
+      const retried = await desk.ingest({ phone: "+971501006090", text: "Buy", channel: "whatsapp", workspaceId });
+      const retriedOut = (retried?.messages ?? []).filter((message) => message.direction === "out").at(-1);
+      expect(retriedOut?.status).toBe("sent");
+      expect(String(retriedOut?.body).startsWith(line)).toBe(true);
+      expect(retried?.state.disclosedAt).toBeTruthy();
+      expect(sent[0]?.startsWith(line)).toBe(true);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("rejects a product disclosure that does not say it is AI", async () => {
+    process.env.PRODUCT_MODE = "1";
+    try {
+      const db = tenantDb();
+      const desk = deskOf(db);
+      await desk.ensureSeed();
+      const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+      const workspaceId = String(other.id);
+      await expect(desk.updateSettings({ disclosureEn: "Hello from {brand}." }, workspaceId)).rejects.toThrow(/English disclosure must include "AI"/);
+      await expect(desk.updateSettings({ disclosureAr: "مرحبا من {brand}." }, workspaceId)).rejects.toThrow(/Arabic disclosure/);
+      const saved = await desk.updateSettings(
+        { disclosureEn: "You're chatting with {brand}'s AI assistant.", disclosureAr: "هذا مساعد ذكي لدى {brand}." },
+        workspaceId,
+      );
+      expect(saved.disclosureEn).toContain("AI");
+      expect(saved.disclosureAr).toContain("مساعد ذكي");
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("still alerts the manager when the lead has opted out", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    await db.conversation.create({
+      data: {
+        workspaceId: "demo",
+        leadPhone: "+971501006050",
+        channel: "simulator",
+        status: "handed_off",
+        state: { ...emptyState(), status: "handed_off", optedOut: true },
+        handedOffAt: new Date(Date.now() - 30 * 60_000),
+        agentAckAt: null,
+        slaAlertedAt: null,
+      },
+    });
+    const result = await desk.runSlaCheck();
+    expect(result.alerts).toBeGreaterThan(0);
+    const manager = db.messages.filter((row) => row.audience === "manager");
+    expect(manager.length).toBeGreaterThan(0);
+    expect(manager.every((row) => row.phone !== "+971501006050")).toBe(true);
   });
 });
 
@@ -1703,7 +2229,7 @@ describe("knowledge in the reply", () => {
       const result = await desk.ingest({ phone: "+971501007001", text: "When can I come to see an apartment?", channel: "whatsapp", workspaceId });
       expect(searched).toEqual([{ workspaceId, query: "When can I come to see an apartment?" }]);
       expect(asked).toEqual([]);
-      const answer = leadOut(result).find((message) => message.body === "Viewings run every day from 9 to 6.");
+      const answer = leadOut(result).find((message) => message.body === "You're chatting with North Brand's AI assistant; an agent can take over anytime.\n\nViewings run every day from 9 to 6.");
       expect(answer?.status).toBe("draft");
       expect(answer?.meta).toMatchObject({ sources: [{ chunkId: "chunk-faq", sourceId: "src-faq", title: "FAQ" }] });
       expect(leadOut(result).filter((message) => (message.meta as { sources?: unknown }).sources)).toHaveLength(1);
@@ -1725,7 +2251,7 @@ describe("knowledge in the reply", () => {
       expect(asked).toHaveLength(1);
       const out = leadOut(result);
       const blocked = out.find((message) => (message.meta as { grounding?: string }).grounding === "blocked");
-      expect(blocked?.body).toBe("Let me check that with an agent and come back to you.");
+      expect(blocked?.body).toBe("You're chatting with North Brand's AI assistant; an agent can take over anytime.\n\nLet me check that with an agent and come back to you.");
       expect(blocked?.meta).toMatchObject({ sources: [{ chunkId: "chunk-pdf", title: "Brochure" }] });
       expect(JSON.stringify(out)).not.toContain("1,100,000");
     } finally {
@@ -1740,7 +2266,7 @@ describe("knowledge in the reply", () => {
         answer: "Our office is in JLT Cluster D, open Sunday to Thursday.",
       });
       const result = await desk.ingest({ phone: "+971501007003", text: "Where is your office and when is it open?", channel: "whatsapp", workspaceId });
-      const answer = leadOut(result).find((message) => message.body === "Our office is in JLT Cluster D, open Sunday to Thursday.");
+      const answer = leadOut(result).find((message) => message.body === "You're chatting with North Brand's AI assistant; an agent can take over anytime.\n\nOur office is in JLT Cluster D, open Sunday to Thursday.");
       expect(answer?.meta).toMatchObject({ grounding: "ok", sources: [{ chunkId: "chunk-note", sourceId: "src-note", title: "Office" }] });
     } finally {
       delete process.env.PRODUCT_MODE;
@@ -1825,6 +2351,34 @@ function deskOf(db: ReturnType<typeof tenantDb>) {
   );
 }
 
+function matchConversationWhere(row: Record<string, unknown>, where?: Record<string, unknown>): boolean {
+  if (!where) return true;
+  if (where.systemThread === false && row.systemThread === true) return false;
+  if (Array.isArray(where.AND) && !where.AND.every((item) => matchConversationWhere(row, item as Record<string, unknown>))) {
+    return false;
+  }
+  if (Array.isArray(where.OR) && !where.OR.some((item) => matchConversationWhere(row, item as Record<string, unknown>))) {
+    return false;
+  }
+  for (const [key, value] of Object.entries(where)) {
+    if (key === "AND" || key === "OR" || key === "systemThread") continue;
+    if (!matchConversationField(row[key], value)) return false;
+  }
+  return true;
+}
+
+function matchConversationField(raw: unknown, value: unknown): boolean {
+  if (value === null) return raw == null;
+  if (value instanceof Date || typeof value !== "object") return raw === value;
+  const filter = value as { gte?: Date; lte?: Date; not?: unknown };
+  if ("not" in filter) return filter.not === null ? raw != null : raw !== filter.not;
+  if (raw == null) return false;
+  const at = new Date(raw as string).getTime();
+  if (filter.gte != null && at < new Date(filter.gte).getTime()) return false;
+  if (filter.lte != null && at > new Date(filter.lte).getTime()) return false;
+  return true;
+}
+
 function tenantDb() {
   let seq = 0;
   const next = (prefix: string) => `${prefix}-${++seq}`;
@@ -1849,6 +2403,7 @@ function tenantDb() {
   const listings: Array<Record<string, unknown>> = [];
   const conversations: Array<Record<string, unknown>> = [];
   const messages: Array<Record<string, unknown>> = [];
+  const consentEvents: Array<Record<string, unknown>> = [];
   const costs: Array<Record<string, unknown>> = [];
   const connections: Array<Record<string, unknown>> = [];
   const templates: Array<Record<string, unknown>> = [];
@@ -1905,11 +2460,17 @@ function tenantDb() {
   }
 
   const api = {
+    lastConversationFindMany: null as null | {
+      where?: Record<string, unknown>;
+      take?: number;
+      orderBy?: Record<string, string>;
+    },
     users,
     connections,
     analyticsEvents,
     costs,
     workspaceRows: () => workspaces,
+    consentEvents,
     lastGroupBy: null as null | { by?: string[]; where?: { workspaceId?: string; systemThread?: boolean; status?: { in?: string[] } } },
     messageQueries: [] as Array<{ where?: { phone?: string; direction?: string; conversation?: { workspaceId?: string } } }>,
     settings: {
@@ -2101,17 +2662,21 @@ function tenantDb() {
         if (!row) return null;
         return withInclude(row, include, select);
       },
-      findMany: async ({
-        where,
-        include,
-      }: {
-        where?: { workspaceId?: string };
+      findMany: async (args: {
+        where?: Record<string, unknown>;
         include?: { messages?: { orderBy?: { createdAt?: string }; take?: number }; assignedAgent?: boolean };
-      } = {}) =>
-        conversations
-          .filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId)
-          .sort((a, b) => new Date(String(b.updatedAt)).getTime() - new Date(String(a.updatedAt)).getTime())
-          .map((row) => withInclude(row, include)),
+        orderBy?: { createdAt?: "asc" | "desc" };
+        take?: number;
+      } = {}) => {
+        api.lastConversationFindMany = args;
+        let rows = conversations.filter((row) => matchConversationWhere(row, args.where));
+        rows =
+          args.orderBy?.createdAt === "asc"
+            ? [...rows].sort((a, b) => new Date(String(a.createdAt)).getTime() - new Date(String(b.createdAt)).getTime())
+            : [...rows].sort((a, b) => new Date(String(b.updatedAt)).getTime() - new Date(String(a.updatedAt)).getTime());
+        if (typeof args.take === "number") rows = rows.slice(0, args.take);
+        return rows.map((row) => withInclude(row, args.include));
+      },
       create: async ({ data }: { data: Record<string, unknown> }) => {
         const row = {
           id: next("conv"),
@@ -2309,14 +2874,38 @@ function tenantDb() {
         Object.assign(row, data);
         return row;
       },
-      updateMany: async ({ where, data }: { where: { id: string; usedAt?: null }; data: Record<string, unknown> }) => {
-        const rows = authTokens.filter((item) => item.id === where.id && (where.usedAt !== null || item.usedAt === null));
+      updateMany: async ({ where, data }: { where: { id?: string; email?: string; kind?: string; usedAt?: null }; data: Record<string, unknown> }) => {
+        const rows = authTokens.filter((item) => {
+          if (where.id !== undefined && item.id !== where.id) return false;
+          if (where.email !== undefined && item.email !== where.email) return false;
+          if (where.kind !== undefined && item.kind !== where.kind) return false;
+          return where.usedAt !== null || item.usedAt === null;
+        });
         for (const row of rows) Object.assign(row, data);
         return { count: rows.length };
       },
       findMany: async ({ where }: { where?: { workspaceId?: string } } = {}) =>
         authTokens.filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId),
     },
+    consentEvent: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row = { id: next("consent"), createdAt: new Date(), language: null, conversationId: null, ...data };
+        consentEvents.push(row);
+        return row;
+      },
+      findMany: async ({
+        where,
+        take,
+      }: {
+        where?: { workspaceId?: string };
+        take?: number;
+      } = {}) => {
+        const rows = consentEvents
+          .filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId)
+          .sort((a, b) => new Date(String(a.createdAt)).getTime() - new Date(String(b.createdAt)).getTime());
+        return typeof take === "number" ? rows.slice(0, take) : rows;
+      },
+    },
   };
-  return Object.assign(api, { templates, authTokens, costs, conversations });
+  return Object.assign(api, { templates, authTokens, costs, conversations, messages });
 }

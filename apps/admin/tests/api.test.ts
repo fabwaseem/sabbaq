@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { adminRequestHeaders, apiOrigin, consoleFailure, fieldMessages } from "../src/lib/api";
+import { adminRequestHeaders, apiOrigin, consoleFailure, demoAdminKey, demoApiOrigin, fieldMessages, listDemoDesk, listWorkspaces, productAdminKey, productApiOrigin } from "../src/lib/api";
 
 const previousUrl = process.env.API_URL;
 const previousKey = process.env.ADMIN_API_KEY;
@@ -52,5 +52,32 @@ describe("admin api client", () => {
     expect(() => apiOrigin()).toThrow(/invalid/);
     delete process.env.API_URL;
     expect(() => apiOrigin()).toThrow(/not set/);
+  });
+
+  it("sends the demo desk to API_URL and the console to the product API", async () => {
+    process.env.API_URL = "http://demo.internal:3001";
+    process.env.ADMIN_API_KEY = "d".repeat(32);
+    process.env.PRODUCT_API_URL = "http://product.internal:3001/v1";
+    process.env.PRODUCT_ADMIN_API_KEY = "p".repeat(32);
+    expect(demoApiOrigin()).toBe("http://demo.internal:3001");
+    expect(productApiOrigin()).toBe("http://product.internal:3001");
+    expect(demoAdminKey()).toBe("d".repeat(32));
+    expect(productAdminKey()).toBe("p".repeat(32));
+    const calls: string[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+      calls.push(`${new Headers(init?.headers).get("authorization")} ${String(input)}`);
+      return new Response(JSON.stringify({ workspaces: [], items: [], page: 1, pageSize: 20, total: 0, newCount: 0 }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      await listWorkspaces({ email: "ops@example.com" });
+      await listDemoDesk({});
+    } finally {
+      globalThis.fetch = original;
+      delete process.env.PRODUCT_API_URL;
+      delete process.env.PRODUCT_ADMIN_API_KEY;
+    }
+    expect(calls[0]).toContain(`Bearer ${"p".repeat(32)} http://product.internal:3001/v1/admin/console/workspaces`);
+    expect(calls[1]).toContain(`Bearer ${"d".repeat(32)} http://demo.internal:3001/v1/admin/demo-desk`);
   });
 });

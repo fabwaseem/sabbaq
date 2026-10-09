@@ -69,8 +69,15 @@ export class LoginRateLimiter {
   }
 }
 
-export function clientIp(forwarded: string | undefined, fallback?: string): string {
-  const hop = forwarded?.split(",")[0]?.trim();
+function firstHop(value: string | null | undefined): string {
+  return value?.split(",")[0]?.trim() ?? "";
+}
+
+/** Cloudflare's connecting IP wins over the first X-Forwarded-For hop, which a client can set. */
+export function clientIp(forwarded: string | undefined, fallback?: string, connecting?: string | null): string {
+  const cf = firstHop(connecting);
+  if (cf) return cf;
+  const hop = firstHop(forwarded);
   if (hop) return hop;
   return fallback?.trim() || "unknown";
 }

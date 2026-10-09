@@ -13,7 +13,17 @@ import { applyPatch, nextQuestion } from "./qualification";
 import type { KnowledgeHit } from "./knowledge";
 import { permitValid, rankListings } from "./listings";
 import { pickAgent } from "./routing";
-import { VIEWING_SLOTS } from "./slots";
+import { productMode } from "./product-mode";
+import {
+  DEMO_BUSINESS_HOURS,
+  DEMO_SLOT_RULES,
+  VIEWING_SLOTS,
+  viewingSlotsFor,
+  type BusinessHours,
+  type ClosedDates,
+  type SlotRules,
+  type ViewingSlot,
+} from "./slots";
 
 export const LEAD_TOOL_NAMES = [
   "qualify",
@@ -25,6 +35,14 @@ export const LEAD_TOOL_NAMES = [
 ] as const;
 
 export type LeadToolName = (typeof LEAD_TOOL_NAMES)[number];
+
+export interface SlotOfferInput {
+  now?: Date;
+  timeZone?: string;
+  hours?: BusinessHours;
+  rules?: SlotRules;
+  closedDates?: ClosedDates | null;
+}
 
 export interface ToolContext {
   qualification: Qualification;
@@ -41,6 +59,8 @@ export interface ToolContext {
    * The tool never searches by itself, so a model-supplied workspace id has nothing to reach.
    */
   knowledge?: KnowledgeHit[];
+  /** Product mode offers these hours. Demo mode ignores them and keeps the three fixed slots. */
+  slots?: SlotOfferInput;
 }
 
 export type ToolResult =
@@ -74,7 +94,7 @@ export function runLeadTool(
     case "route_to_agent":
       return routeToAgent(args, ctx);
     case "offer_viewing_slots":
-      return offerSlots();
+      return offerSlots(ctx);
     case "request_handoff":
       return requestHandoff(args);
     default:
@@ -148,12 +168,13 @@ function routeToAgent(args: Record<string, unknown>, ctx: ToolContext): ToolResu
   };
 }
 
-function offerSlots(): ToolResult {
+function offerSlots(ctx: ToolContext): ToolResult {
+  const slots = productMode() ? productSlots(ctx.slots) : VIEWING_SLOTS;
   return {
     ok: true,
     data: {
       confirmed: false,
-      slots: VIEWING_SLOTS.map((slot) => ({
+      slots: slots.map((slot) => ({
         id: slot.id,
         titleEn: slot.titleEn,
         titleAr: slot.titleAr,
@@ -161,6 +182,17 @@ function offerSlots(): ToolResult {
       note: "A viewing is pending until the assigned agent confirms it.",
     },
   };
+}
+
+function productSlots(input?: SlotOfferInput): ViewingSlot[] {
+  const rules: SlotRules = { ...(input?.rules ?? DEMO_SLOT_RULES), fixedDemoSlots: false };
+  return viewingSlotsFor({
+    now: input?.now,
+    timeZone: input?.timeZone ?? "Asia/Dubai",
+    hours: input?.hours ?? DEMO_BUSINESS_HOURS,
+    rules,
+    closedDates: input?.closedDates ?? null,
+  });
 }
 
 function requestHandoff(args: Record<string, unknown>): ToolResult {

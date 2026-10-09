@@ -618,7 +618,7 @@ export class OnboardingService {
       if (!template.name || !template.language) continue;
       await this.prisma.whatsAppTemplate.upsert({
         where: { workspaceId_name_language: { workspaceId: id, name: template.name, language: template.language } },
-        update: { status: template.status || "UNKNOWN", category: template.category || "UTILITY" },
+        update: { status: template.status || "UNKNOWN", category: template.category || "UTILITY", error: null },
         create: {
           workspaceId: id,
           name: template.name,
@@ -644,25 +644,43 @@ export class OnboardingService {
       const ctx = row === primary ? primaryCtx : await this.context(id, row.phoneNumberId);
       if (!ctx) continue;
       for (const template of DEFAULT_TEMPLATES) {
-        let status: string;
         try {
-          status = await this.whatsapp.createMessageTemplate(row.wabaId, ctx.accessToken, template);
+          const status = await this.whatsapp.createMessageTemplate(row.wabaId, ctx.accessToken, template);
+          if (row !== primary) continue;
+          await this.prisma.whatsAppTemplate.upsert({
+            where: { workspaceId_name_language: { workspaceId: id, name: template.name, language: template.language } },
+            update: { status, category: template.category, error: null },
+            create: {
+              workspaceId: id,
+              name: template.name,
+              language: template.language,
+              category: template.category,
+              status,
+              error: null,
+            },
+          });
         } catch (error) {
-          const message = redactTokens(error instanceof Error ? error.message : "submit failed") ?? "submit failed";
-          // A name Meta already has keeps its own status; the sync below reads it.
+          const message = redactTokens(error instanceof Error ? error.message : "Template was rejected") ?? "Template was rejected";
           if (TEMPLATE_EXISTS.test(message)) continue;
           this.log.warn(`Template ${template.name}/${template.language} was not submitted to WABA ${row.wabaId} for workspace ${id}: ${message}`);
+          if (row === primary) {
+            await this.prisma.whatsAppTemplate.upsert({
+              where: { workspaceId_name_language: { workspaceId: id, name: template.name, language: template.language } },
+              update: { status: "ERROR", category: template.category, error: message },
+              create: {
+                workspaceId: id,
+                name: template.name,
+                language: template.language,
+                category: template.category,
+                status: "ERROR",
+                error: message,
+              },
+            });
+          }
           if (!failed.some((item) => item.name === template.name && item.language === template.language)) {
             failed.push({ name: template.name, language: template.language, message });
           }
-          continue;
         }
-        if (row !== primary) continue;
-        await this.prisma.whatsAppTemplate.upsert({
-          where: { workspaceId_name_language: { workspaceId: id, name: template.name, language: template.language } },
-          update: { status, category: template.category },
-          create: { workspaceId: id, name: template.name, language: template.language, category: template.category, status },
-        });
       }
     }
     let synced = true;

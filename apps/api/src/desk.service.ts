@@ -21,8 +21,20 @@ import {
   buildSummary,
   LISTING_TEMPLATE_CSV,
   defaultMetricsChannel,
+  hasDealValue,
+  inclusiveRangeDays,
+  attachDisclosure,
+  consentCsv,
+  disclosureIdentifiesAssistant,
+  isMarketingConsent,
+  leadExportWhere,
+  LEAD_EXPORT_CAP,
   leadLeakCsv,
+  leadsCsv,
+  leadsPerMonth,
   outcomeReport,
+  recoveredMonthlyAed,
+  selectOutcomeLeads,
   planAgentImport,
   planListingImport,
   failingChecks,
@@ -44,6 +56,10 @@ import {
   monthlyLedger,
   productMode,
   dayKey,
+  isAfterHours,
+  isoWeekOf,
+  isoWeekWindow,
+  weeklyClientReport,
   leadExportEvent,
   DEFAULT_COMPLAINT_KEYWORDS,
   escalationUpdate,
@@ -65,6 +81,7 @@ import {
   type FaqEntry,
   type QuestionStep,
   type LeadExportPayload,
+  type LeadExportRecord,
   shouldApplyStatus,
   applyAgentEcho,
   echoTimestamp,
@@ -87,6 +104,22 @@ import {
   relevantHits,
   resolveReplyLanguage,
   runLeadTool,
+  closedWindowTemplates,
+  disclosureLine,
+  fillTemplate,
+  formatBudgetRange,
+  calendarDate,
+  avoidDubaiQuietHours,
+  dubaiQuietHours,
+  formatConfirmedViewingTime,
+  viewingReminderAt,
+  reassignAgent,
+  roleForClosedWindow,
+  takeoverMessage,
+  templateBody,
+  templateParams,
+  type TemplateDetails,
+  type TemplateRole,
   type AgentGender,
   type DeskState,
   type EchoEvent,
@@ -100,10 +133,10 @@ import {
   type MetricsChannel,
   type MetricsPhase,
   type OutcomeLead,
+  type WeeklyLead,
   type StateSyncEvent,
 } from "@sabbaq/core";
 import { compare, hash } from "bcryptjs";
-
 /** Real bcrypt hash so a missing account still spends a compare. Not a login. */
 const DUMMY_PASSWORD_HASH = "$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi";
 import { allowedAmounts, clipGeminiTimeout, type LlmUsage } from "./gemini";
@@ -117,6 +150,7 @@ import {
   fromSettings,
   fromWorkspace,
   hasWorkspaceModel,
+  newWorkspaceLeakInputs,
   parseAreas,
   withoutDemoLeakNumbers,
   type ResolvedWorkspace,
@@ -152,6 +186,7 @@ type Channel = "simulator" | "whatsapp";
 
 const OPTED_OUT_MESSAGE = "This lead opted out. No further messages will be sent until they reply START.";
 const USAGE_PASS_INTERVAL_MS = 60 * 60 * 1000;
+const WINDOW_CLOSED_MESSAGE = "Window closed, template only";
 
 /** One scheduler tick across API instances. pg_try_advisory_xact_lock(int, int). */
 const SCHEDULER_LOCK_KEY_1 = 8142;
@@ -164,6 +199,7 @@ interface Inbound {
   phone: string;
   text: string;
   selectionId?: string | null;
+  buttonPayload?: string | null;
   profileName?: string;
   waMessageId?: string;
   channel: Channel;
@@ -188,6 +224,7 @@ export class DeskService implements OnModuleInit {
   /** Usage notices, lifecycle mail, and overage run hourly; the scheduler ticks every 15s. */
   private lastUsagePassAt = 0;
   private feedsRunning = false;
+  private viewingReminderScheduler: ((conversationId: string, startsAt: string, at: Date) => Promise<void>) | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -352,6 +389,11 @@ export class DeskService implements OnModuleInit {
     if (missing.includes("billing")) {
       throw new ForbiddenException({ code: "billing_required", field: "shadowMode", message: "Choose a plan before replying without approval", missing });
     }
+  }
+
+  /** pg-boss registers this once the queue is up. A down queue leaves the scheduler tick to send the reminder. */
+  setViewingReminderScheduler(schedule: (conversationId: string, startsAt: string, at: Date) => Promise<void>): void {
+    this.viewingReminderScheduler = schedule;
   }
 
   async onModuleInit() {
@@ -697,15 +739,23 @@ export class DeskService implements OnModuleInit {
     }
     if (typeof patch.managerName === "string") data.managerName = patch.managerName.trim();
     if (typeof patch.managerPhone === "string") data.managerPhone = normalizePhone(patch.managerPhone);
-    for (const key of [
-      "beforeMedianMinutes",
-      "beforeUnansweredPct",
-      "beforeSlowPct",
-      "beforeCostPerLeadAed",
-    ] as const) {
-      if (typeof patch[key] === "number") data[key] = patch[key] as number;
-    }
-    if (typeof patch.beforeLeadsPerMonth === "number") data.beforeLeadsPerMonth = Math.round(patch.beforeLeadsPerMonth);
+    const beforePatch = {
+      beforeMedianMinutes: optionalMetric(patch.beforeMedianMinutes),
+      beforeUnansweredPct: optionalMetric(patch.beforeUnansweredPct),
+      beforeSlowPct: optionalMetric(patch.beforeSlowPct),
+      beforeCostPerLeadAed: optionalMetric(patch.beforeCostPerLeadAed),
+      beforeLeadsPerMonth:
+        patch.beforeLeadsPerMonth === null
+          ? null
+          : typeof patch.beforeLeadsPerMonth === "number" && Number.isFinite(patch.beforeLeadsPerMonth)
+            ? Math.round(patch.beforeLeadsPerMonth)
+            : undefined,
+    };
+    if (typeof beforePatch.beforeMedianMinutes === "number") data.beforeMedianMinutes = beforePatch.beforeMedianMinutes;
+    if (typeof beforePatch.beforeUnansweredPct === "number") data.beforeUnansweredPct = beforePatch.beforeUnansweredPct;
+    if (typeof beforePatch.beforeSlowPct === "number") data.beforeSlowPct = beforePatch.beforeSlowPct;
+    if (typeof beforePatch.beforeCostPerLeadAed === "number") data.beforeCostPerLeadAed = beforePatch.beforeCostPerLeadAed;
+    if (typeof beforePatch.beforeLeadsPerMonth === "number") data.beforeLeadsPerMonth = beforePatch.beforeLeadsPerMonth;
     const questionSteps = Array.isArray(patch.questionSteps)
       ? normalizeQuestionSteps(patch.questionSteps as QuestionStep[])
       : undefined;
@@ -714,6 +764,9 @@ export class DeskService implements OnModuleInit {
     const greetingAr = optionalText(patch.greetingAr);
     const optOutEn = optionalText(patch.optOutEn);
     const optOutAr = optionalText(patch.optOutAr);
+    const disclosureEn = optionalText(patch.disclosureEn);
+    const disclosureAr = optionalText(patch.disclosureAr);
+    if (productMode()) assertDisclosureIdentifiesAssistant(disclosureEn, disclosureAr);
     const agentHint = typeof patch.agentHint === "boolean" ? patch.agentHint : undefined;
     const reportRecipients = Array.isArray(patch.reportRecipients) ? normalizeReportRecipients(patch.reportRecipients) : undefined;
     const complaintKeywords = Array.isArray(patch.complaintKeywords)
@@ -734,7 +787,7 @@ export class DeskService implements OnModuleInit {
           ? new CryptoService().encrypt(patch.leadExportSecret.trim())
           : null
         : undefined;
-    const profile = profilePatch(patch);
+    const profile = profilePatch(patch, workspace.closedDates);
     const nextAreas = Array.isArray(patch.areas) ? parseAreas(patch.areas) : workspace.areas;
     const nextShadow = typeof patch.shadowMode === "boolean" ? patch.shadowMode : workspace.shadowMode;
     const leavingShadow = workspace.shadowMode && nextShadow === false;
@@ -761,11 +814,11 @@ export class DeskService implements OnModuleInit {
           llmMonthlyCapUsd: !productMode() && typeof patch.llmMonthlyCapUsd === "number" ? patch.llmMonthlyCapUsd : undefined,
           ...profile,
           areas: areas as Prisma.InputJsonValue | undefined,
-          beforeMedianMinutes: typeof data.beforeMedianMinutes === "number" ? data.beforeMedianMinutes : undefined,
-          beforeUnansweredPct: typeof data.beforeUnansweredPct === "number" ? data.beforeUnansweredPct : undefined,
-          beforeSlowPct: typeof data.beforeSlowPct === "number" ? data.beforeSlowPct : undefined,
-          beforeCostPerLeadAed: typeof data.beforeCostPerLeadAed === "number" ? data.beforeCostPerLeadAed : undefined,
-          beforeLeadsPerMonth: typeof data.beforeLeadsPerMonth === "number" ? data.beforeLeadsPerMonth : undefined,
+          beforeMedianMinutes: beforePatch.beforeMedianMinutes,
+          beforeUnansweredPct: beforePatch.beforeUnansweredPct,
+          beforeSlowPct: beforePatch.beforeSlowPct,
+          beforeCostPerLeadAed: beforePatch.beforeCostPerLeadAed,
+          beforeLeadsPerMonth: beforePatch.beforeLeadsPerMonth,
           ...(exportUrl !== undefined ? { leadExportUrl: exportUrl } : {}),
           ...(exportSecret !== undefined ? { leadExportSecretEnc: exportSecret } : {}),
           ...(complaintKeywords !== undefined ? { complaintKeywords: complaintKeywords as unknown as Prisma.InputJsonValue } : {}),
@@ -778,6 +831,8 @@ export class DeskService implements OnModuleInit {
           ...(greetingAr !== undefined ? { greetingAr } : {}),
           ...(optOutEn !== undefined ? { optOutEn } : {}),
           ...(optOutAr !== undefined ? { optOutAr } : {}),
+          ...(disclosureEn !== undefined ? { disclosureEn } : {}),
+          ...(disclosureAr !== undefined ? { disclosureAr } : {}),
           ...(agentHint !== undefined ? { agentHint } : {}),
           ...(reportRecipients !== undefined ? { reportRecipients: reportRecipients as unknown as Prisma.InputJsonValue } : {}),
         },
@@ -1213,9 +1268,67 @@ export class DeskService implements OnModuleInit {
             : null;
         })(),
         deliveryWarning: deliveryWarning(row.messages),
+        optedOut: state.optedOut === true,
+        humanHeld: state.humanHeld === true,
+        serviceWindowOpen:
+          row.channel !== "whatsapp" ||
+          serviceWindowIsOpen(listedInboundAt(row.lastInboundAt, row.messages)),
         updatedAt: row.updatedAt,
       };
     });
+  }
+
+  /** Confirmed viewings whose stored time falls on today in the workspace timezone, grouped by agent. */
+  async todaysViewings(workspaceId?: string | null, now = new Date()) {
+    const settings = await this.getSettings(workspaceId);
+    const rows = await this.prisma.conversation.findMany({
+      where: { workspaceId: settings.id, isTest: false, systemThread: false },
+      include: { assignedAgent: true },
+    });
+    const date = calendarDate(now, settings.timezone) ?? "";
+    const groups = new Map<
+      string,
+      {
+        agentId: string | null;
+        agentName: string | null;
+        viewings: Array<{ conversationId: string; leadName: string | null; leadPhone: string; startsAt: string }>;
+      }
+    >();
+    const items = rows
+      .map((row) => {
+        const state = asState(row.state);
+        const startsAt = state.viewing?.status === "confirmed" ? state.viewing.startsAt : null;
+        if (!startsAt) return null;
+        if (calendarDate(new Date(startsAt), settings.timezone) !== date) return null;
+        return {
+          conversationId: row.id,
+          leadName: row.leadName,
+          leadPhone: row.leadPhone,
+          startsAt,
+          agentId: row.assignedAgent?.id ?? state.agentId ?? null,
+          agentName: row.assignedAgent?.name ?? state.agentName ?? null,
+        };
+      })
+      .filter((row): row is NonNullable<typeof row> => row !== null)
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+    for (const item of items) {
+      const key = item.agentId ?? "";
+      const group = groups.get(key) ?? { agentId: item.agentId, agentName: item.agentName, viewings: [] };
+      if (!group.agentName && item.agentName) group.agentName = item.agentName;
+      group.viewings.push({
+        conversationId: item.conversationId,
+        leadName: item.leadName,
+        leadPhone: item.leadPhone,
+        startsAt: item.startsAt,
+      });
+      groups.set(key, group);
+    }
+    const ordered = [...groups.values()].sort((a, b) => {
+      if (!a.agentId) return 1;
+      if (!b.agentId) return -1;
+      return (a.agentName ?? "").localeCompare(b.agentName ?? "");
+    });
+    return { date, timezone: settings.timezone, groups: ordered };
   }
 
   async getConversation(id: string, workspaceId?: string | null) {
@@ -1232,9 +1345,15 @@ export class DeskService implements OnModuleInit {
     assertWorkspaceMatch(workspace, (row as { workspaceId?: string }).workspaceId);
     const state = asState(row.state);
     const usd = row.costs.reduce((sum, cost) => sum + cost.usd, 0);
+    const lastInbound =
+      row.lastInboundAt ??
+      [...row.messages].reverse().find((message) => message.audience === "lead" && message.direction === "in")?.createdAt ??
+      null;
     return {
       ...row,
       state,
+      serviceWindowOpen: row.channel !== "whatsapp" || serviceWindowIsOpen(lastInbound ? new Date(lastInbound) : null),
+      humanHeld: state.humanHeld === true,
       summary: [
         buildSummary(state.qualification),
         state.handoffReason ? `Hand-off: ${state.handoffReason}` : "",
@@ -1261,53 +1380,66 @@ export class DeskService implements OnModuleInit {
       where: settings.legacy ? undefined : { workspaceId: settings.id },
       include: { assignedAgent: true },
     });
-    const report = outcomeReport(
-      rows.filter((row) => row.systemThread !== true).map((row) => this.outcomeLead(row)),
-      {
-        from: parseMetricBound(query.from, false),
-        to: parseMetricBound(query.to, true),
-        phase: parseMetricPhase(query.phase),
-        channel: parseMetricChannel(query.channel, defaultMetricsChannel(settings.slug)),
-        liveSince: settings.liveSince,
-        timeZone: settings.timezone,
-      },
-    );
+    const from = parseMetricBound(query.from, false);
+    const to = parseMetricBound(query.to, true);
+    const outcomeQuery = {
+      from,
+      to,
+      phase: parseMetricPhase(query.phase),
+      channel: parseMetricChannel(query.channel, defaultMetricsChannel(settings.slug)),
+      liveSince: settings.liveSince,
+      timeZone: settings.timezone,
+    };
+    const outcomeLeads = rows.filter((row) => row.systemThread !== true).map((row) => this.outcomeLead(row));
+    const report = outcomeReport(outcomeLeads, outcomeQuery);
+    const selected = selectOutcomeLeads(outcomeLeads, outcomeQuery);
+    const rangeDays = metricRangeDays(from, to, selected);
     const costs = await this.prisma.costEvent.aggregate({
       where: settings.legacy ? undefined : { workspaceId: settings.id },
       _sum: { usd: true },
     });
-    const beforeLeak = leakageAed(
-      settings.beforeLeadsPerMonth,
-      settings.beforeUnansweredPct,
-      settings.beforeSlowPct,
-      settings.beforeCostPerLeadAed,
-    );
-    const afterLeak = leakageAed(
-      settings.beforeLeadsPerMonth,
-      report.noReplyPct,
-      report.slowPct,
-      settings.beforeCostPerLeadAed,
-    );
+    const cost = hasDealValue(settings.beforeCostPerLeadAed) ? settings.beforeCostPerLeadAed : null;
+    const beforeLeak =
+      settings.beforeLeadsPerMonth != null && settings.beforeUnansweredPct != null
+        ? leakageAed(settings.beforeLeadsPerMonth, settings.beforeUnansweredPct, cost)
+        : null;
+    const afterLeak = leakageAed(report.leads, report.leakagePct, cost);
+    const monthlyLeads = leadsPerMonth(report.leads, rangeDays);
     return {
       before: {
         medianMinutes: settings.beforeMedianMinutes,
         unansweredPct: settings.beforeUnansweredPct,
         slowPct: settings.beforeSlowPct,
         leadsPerMonth: settings.beforeLeadsPerMonth,
-        costPerLeadAed: settings.beforeCostPerLeadAed,
+        costPerLeadAed: cost,
         leakageAed: beforeLeak,
       },
       after: {
         leads: report.leads,
+        replied: report.replied,
+        leaked: report.leaked,
+        leakagePct: report.leakagePct,
         medianFirstReplyMs: report.medianFirstReplyMs,
+        medianIsUnanswered: report.medianIsUnanswered,
         noReplyPct: report.noReplyPct,
         slowPct: report.slowPct,
         answeredUnderFiveMinPct: report.answeredUnderFiveMinPct,
         viewingsBooked: report.viewingsBooked,
         byStatus: report.byStatus,
         leakageAed: afterLeak,
+        leadsPerMonth: monthlyLeads,
       },
-      recoveredAed: Math.max(0, beforeLeak - afterLeak),
+      inputsProvided: cost != null,
+      /** AED per month. After volume is the range scaled to 30 days, not the raw lead count. */
+      recoveredAed: recoveredMonthlyAed({
+        beforeLeadsPerMonth: settings.beforeLeadsPerMonth,
+        beforeUnansweredPct: settings.beforeUnansweredPct,
+        afterLeads: report.leads,
+        afterLeakagePct: report.leakagePct,
+        rangeDays,
+        costPerLeadAed: cost,
+      }),
+      recoveredPer: "month" as const,
       spendUsd: costs._sum.usd ?? 0,
       spendAed: usdToAed(costs._sum.usd ?? 0),
       applied: {
@@ -1322,6 +1454,92 @@ export class DeskService implements OnModuleInit {
 
   metricsCsv(workspaceId?: string | null, query: { from?: string; to?: string; phase?: string; channel?: string } = {}) {
     return this.metrics(workspaceId, query).then((report) => leadLeakCsv(report.outcomes));
+  }
+
+  async weeklyReport(workspaceId?: string | null, week?: string) {
+    const settings = await this.getSettings(workspaceId);
+    const requested = week?.trim() || isoWeekOf(new Date(), settings.timezone);
+    const window = isoWeekWindow(requested, settings.timezone);
+    if (!window) throw new BadRequestException("week must be YYYY-Www");
+    const rows = await this.prisma.conversation.findMany({
+      where: settings.legacy ? undefined : { workspaceId: settings.id },
+      include: { assignedAgent: true },
+    });
+    const month = monthBounds(dayKey(new Date(), "Asia/Dubai").slice(0, 7), "Asia/Dubai");
+    const conversationsThisMonth = rows.filter((row) => {
+      if (row.systemThread === true || row.isTest === true || !row.firstInboundAt) return false;
+      return row.firstInboundAt >= month.start && row.firstInboundAt < month.end;
+    }).length;
+    const leads = rows.filter((row) => row.systemThread !== true).map((row) => this.weeklyLead(row, settings));
+    return weeklyClientReport(
+      leads,
+      {
+        from: window.from,
+        to: window.to,
+        phase: "all",
+        channel: defaultMetricsChannel(settings.slug),
+        liveSince: settings.liveSince,
+        timeZone: settings.timezone,
+        week: window.week,
+      },
+      { shadowMode: settings.shadowMode, conversationsThisMonth },
+    );
+  }
+
+  async exportLeads(
+    workspaceId?: string | null,
+    query: { from?: string; to?: string; status?: string; agent?: string } = {},
+  ) {
+    const settings = await this.getSettings(workspaceId);
+    const status = parseLeadStatus(query.status);
+    const agent = parseAgentFilter(query.agent);
+    const where = leadExportWhere(
+      {
+        from: parseMetricBound(query.from, false),
+        to: parseMetricBound(query.to, true),
+        status,
+        unassignedOnly: agent === "unassigned",
+        agentId: agent === "unassigned" ? null : agent,
+      },
+      settings.legacy ? null : settings.id,
+    );
+    const rows = await withWorkspace(settings.id, async () => {
+      return await this.prisma.conversation.findMany({
+        where,
+        include: { assignedAgent: true },
+        orderBy: { createdAt: "asc" },
+        take: LEAD_EXPORT_CAP + 1,
+      });
+    });
+    const truncated = rows.length > LEAD_EXPORT_CAP;
+    const csv = leadsCsv(rows.slice(0, LEAD_EXPORT_CAP).map((row) => leadExportRecord(row)));
+    return { csv, truncated };
+  }
+
+  async exportConsent(workspaceId?: string | null) {
+    const settings = await this.getSettings(workspaceId);
+    const where = settings.legacy ? {} : { workspaceId: settings.id };
+    const rows = await withWorkspace(settings.id, async () => {
+      if (typeof this.prisma.consentEvent?.findMany !== "function") return [];
+      return await this.prisma.consentEvent.findMany({
+        where,
+        orderBy: { createdAt: "asc" },
+        take: LEAD_EXPORT_CAP + 1,
+      });
+    });
+    const truncated = rows.length > LEAD_EXPORT_CAP;
+    const csv = consentCsv(
+      rows.slice(0, LEAD_EXPORT_CAP).map((row) => ({
+        createdAt: row.createdAt,
+        phone: row.phone,
+        purpose: row.purpose,
+        action: row.action,
+        source: row.source,
+        language: row.language,
+        conversationId: row.conversationId,
+      })),
+    );
+    return { csv, truncated };
   }
 
   async costs(workspaceId?: string | null, month?: string) {
@@ -1576,12 +1794,52 @@ export class DeskService implements OnModuleInit {
     let status = "sent";
     let reason: string | undefined;
     let sendFailed = false;
+    let storedBody = text;
     if (conversation.channel === "whatsapp") {
       const ctx = await this.onboarding.context(workspace.id, conversation.phoneNumberId);
+      const windowOpen = serviceWindowIsOpen(await this.lastLeadInbound(conversation.id));
       if (!ctx) {
         status = "not_sent";
         reason = "no_whatsapp_connection";
         this.log.warn(`WhatsApp reply not sent for conversation ${conversation.id}: no_whatsapp_connection`);
+      } else if (!windowOpen) {
+        const detected = roleForClosedWindow("lead", text);
+        const role = !productMode() && detected === "follow_up" ? null : detected;
+        const language = conversation.language === "ar" ? "ar" : "en";
+        const prepared = role
+          ? await this.prepareClosedTemplate({
+              workspaceId: workspace.id,
+              conversationId: conversation.id,
+              language,
+              role,
+              fallbackText: text,
+            })
+          : null;
+        if (!prepared) {
+          status = "window_closed";
+          reason = role ? "window_closed_no_template" : "window_closed";
+          await this.alertWindowClosed({
+            conversationId: conversation.id,
+            workspaceId: workspace.id,
+            leadPhone: message.phone,
+          });
+          await this.prisma.message.update({
+            where: { id: message.id },
+            data: { body: text, status, waMessageId: null, meta: replyMeta("approval", { reason }, draft) },
+          });
+          throw new BadRequestException(WINDOW_CLOSED_MESSAGE);
+        }
+        storedBody = prepared.text;
+        try {
+          waMessageId = await this.whatsapp.sendTemplate(ctx, message.phone, prepared.name, language, prepared.params);
+          status = "sent";
+        } catch (error) {
+          status = "not_sent";
+          sendFailed = true;
+          reason = sendFailureReason(error);
+          this.log.error(`Send failed for conversation ${conversation.id}: ${reason}`);
+          if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(workspace.id);
+        }
       } else {
         try {
           waMessageId = await this.whatsapp.sendOutbound(ctx, message.phone, {
@@ -1602,7 +1860,7 @@ export class DeskService implements OnModuleInit {
     await this.prisma.message.update({
       where: { id: message.id },
       data: {
-        body: text,
+        body: storedBody,
         status,
         waMessageId,
         meta: replyMeta("approval", reason ? { reason } : undefined, draft),
@@ -1647,10 +1905,16 @@ export class DeskService implements OnModuleInit {
         action,
         agentName: conversation.assignedAgent?.name ?? state.agentName ?? "Agent",
         agentGender: agentGender(conversation.assignedAgent?.gender),
+        now: new Date(),
       });
       if (result.error) return { error: result.error, conversation: await this.getConversation(conversationId, workspace.id) };
+      const confirmedNow =
+        action === "confirm" && result.state.viewing?.status === "confirmed" && !conversation.viewingConfirmedAt
+          ? new Date()
+          : undefined;
       await this.persistState(conversation.id, result.state, {
         agentAckAt: conversation.agentAckAt ?? new Date(),
+        ...(confirmedNow ? { viewingConfirmedAt: confirmedNow } : {}),
       });
       const agentPhone = conversation.assignedAgent?.phone ?? "";
       await this.prisma.message.create({
@@ -1691,6 +1955,7 @@ export class DeskService implements OnModuleInit {
       };
       return this.getConversation(conversationId, workspace.id);
     });
+    await this.scheduleConfirmedReminder(action, result);
     if (pending.job) await this.maybeExportLead(pending.job);
     return result;
   }
@@ -1701,26 +1966,30 @@ export class DeskService implements OnModuleInit {
     if (!conversation) throw new NotFoundException("Lead not found");
     assertWorkspaceMatch(workspace, (conversation as { workspaceId?: string }).workspaceId);
     const state = asState(conversation.state);
+    if (state.optedOut) throw new BadRequestException(OPTED_OUT_MESSAGE);
+    const text = body.trim();
+    if (!text) throw new BadRequestException("Message is empty");
+    const windowOpen = conversation.channel !== "whatsapp" || serviceWindowIsOpen(await this.lastLeadInbound(conversation.id));
+    if (!windowOpen) throw new BadRequestException(WINDOW_CLOSED_MESSAGE);
     state.agentAcknowledged = true;
     await this.persistState(conversation.id, state, { agentAckAt: conversation.agentAckAt ?? new Date() });
     const delivered = await this.deliver({
       conversationId: conversation.id,
       audience: "lead",
       phone: conversation.leadPhone,
-      outbound: { text: body.trim() },
+      outbound: { text },
       channel: conversation.channel as Channel,
       shadow: false,
       workspaceId: workspace.id,
       source: "human",
     });
-    if (state.optedOut) throw new BadRequestException(OPTED_OUT_MESSAGE);
     await this.prisma.message.create({
       data: {
         conversationId: conversation.id,
         audience: "agent",
         phone: state.agentId ? (await this.prisma.agent.findUnique({ where: { id: state.agentId } }))?.phone ?? "" : "",
         direction: "out",
-        body: body.trim(),
+        body: delivered.body || text,
         kind: "text",
         status: delivered.sent ? "sent" : "not_sent",
         meta: replyMeta("human"),
@@ -1729,23 +1998,372 @@ export class DeskService implements OnModuleInit {
     return this.getConversation(conversationId, workspace.id);
   }
 
+  async setHumanHandoff(conversationId: string, action: "take" | "return", workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: { assignedAgent: true },
+    });
+    if (!conversation) throw new NotFoundException("Lead not found");
+    assertWorkspaceMatch(workspace, (conversation as { workspaceId?: string }).workspaceId);
+    const state = asState(conversation.state);
+    const language = state.language === "ar" ? "ar" : "en";
+    if (action === "return") {
+      state.humanHeld = false;
+      await this.persistState(conversation.id, state, {});
+      await this.prisma.message.create({
+        data: {
+          conversationId: conversation.id,
+          audience: "agent",
+          phone: conversation.assignedAgent?.phone ?? "",
+          direction: "in",
+          body: language === "ar" ? "أُعيدت المحادثة للمساعد" : "Handed back to the assistant",
+          kind: "text",
+          status: "received",
+          meta: replyMeta("human", { handoff: "return" }),
+        },
+      });
+      return this.getConversation(conversationId, workspace.id);
+    }
+    if (state.humanHeld) return this.getConversation(conversationId, workspace.id);
+    const agentName = conversation.assignedAgent?.name || state.agentName || (language === "ar" ? "الوكيل" : "An agent");
+    state.humanHeld = true;
+    state.handoffReason = state.handoffReason ?? "human";
+    if (state.status === "new" || state.status === "qualifying") state.status = "handed_off";
+    if (!state.agentName && conversation.assignedAgent?.name) state.agentName = conversation.assignedAgent.name;
+    await this.persistState(conversation.id, state, {
+      handedOffAt: conversation.handedOffAt ?? new Date(),
+    });
+    await this.prisma.message.create({
+      data: {
+        conversationId: conversation.id,
+        audience: "agent",
+        phone: conversation.assignedAgent?.phone ?? "",
+        direction: "in",
+        body: language === "ar" ? `تولّى ${agentName} المحادثة` : `${agentName} took over the conversation`,
+        kind: "text",
+        status: "received",
+        meta: replyMeta("human", { handoff: "take" }),
+      },
+    });
+    if (!state.optedOut) {
+      const line = takeoverMessage(language, agentName, workspace.slaMinutes);
+      const disclosure =
+        !state.disclosedAt && productMode()
+          ? disclosureLine(language, workspace.brokerageName, {
+              disclosureEn: workspace.disclosureEn,
+              disclosureAr: workspace.disclosureAr,
+              disclosureRequired: true,
+            })
+          : null;
+      const delivery = await this.deliver({
+        conversationId: conversation.id,
+        audience: "lead",
+        phone: conversation.leadPhone,
+        outbound: { text: attachDisclosure(line, disclosure), verbatim: true },
+        channel: conversation.channel as Channel,
+        shadow: workspace.shadowMode,
+        workspaceId: workspace.id,
+        source: "human",
+        disclosure,
+      });
+      if (disclosure && (delivery.status === "sent" || delivery.status === "draft") && delivery.body.includes(disclosure)) {
+        state.disclosedAt = new Date().toISOString();
+        await this.persistState(conversation.id, state, {});
+      }
+    }
+    return this.getConversation(conversationId, workspace.id);
+  }
+
+  /** A follow-up, nudge, or viewing reminder. The reminder names the listing, Dubai time, and agent; a closed window sends that text as the template. */
+  async sendFollowUp(
+    conversationId: string,
+    role: "follow_up" | "nudge" | "viewing_reminder",
+    workspaceId?: string | null,
+    options?: { suppressAlert?: boolean },
+  ): Promise<{ sent: boolean; status: string; body: string; reason?: string }> {
+    const workspace = await this.getSettings(workspaceId);
+    const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (!conversation) throw new NotFoundException("Lead not found");
+    assertWorkspaceMatch(workspace, (conversation as { workspaceId?: string }).workspaceId);
+    if (asState(conversation.state).optedOut) throw new BadRequestException(OPTED_OUT_MESSAGE);
+    const language = conversation.language === "ar" ? "ar" : "en";
+    if (role === "viewing_reminder" && !formatConfirmedViewingTime(asState(conversation.state).viewing, language)) {
+      return { sent: false, status: "skipped", body: "" };
+    }
+    const templateRole: TemplateRole = role === "viewing_reminder" ? "viewing_reminder" : "follow_up";
+    const text =
+      role === "viewing_reminder"
+        ? await this.viewingReminderText(conversation.id, language)
+        : language === "ar"
+          ? "متابعة"
+          : "follow-up";
+    return this.deliver({
+      conversationId: conversation.id,
+      audience: "lead",
+      phone: conversation.leadPhone,
+      outbound: { text },
+      channel: conversation.channel as Channel,
+      shadow: false,
+      workspaceId: workspace.id,
+      templateRole,
+      source: "template",
+      suppressAlert: options?.suppressAlert,
+    });
+  }
+
+  /**
+   * The queued viewing reminder. One claim per stored start time.
+   * A cancelled viewing, an opted-out lead, a quiet hour, or a viewing that already started is skipped.
+   * An agent holding the chat still gets this reminder. It is informational and already agreed, and it does not resume qualification.
+   */
+  async sendScheduledViewingReminder(conversationId: string, startsAt: string, now = new Date()) {
+    if (dubaiQuietHours(now)) return { sent: false, status: "skipped", body: "" };
+    return withSystemScope(async () => {
+      const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+      if (!conversation) return { sent: false, status: "skipped", body: "" };
+      const state = asState(conversation.state);
+      const viewing = state.viewing;
+      if (!viewing || viewing.status !== "confirmed" || viewing.startsAt !== startsAt) {
+        return { sent: false, status: "skipped", body: "" };
+      }
+      if (viewingReminderWaiting(state, startsAt, now)) return { sent: false, status: "skipped", body: "" };
+      const start = new Date(startsAt);
+      if (Number.isNaN(start.getTime()) || start.getTime() <= now.getTime()) {
+        return { sent: false, status: "skipped", body: "" };
+      }
+      const workspaceId = String((conversation as { workspaceId?: string | null }).workspaceId ?? "").trim();
+      if (productMode() && !workspaceId) return { sent: false, status: "skipped", body: "" };
+      const scopeId = workspaceId || DEMO_WORKSPACE_ID;
+      return withWorkspace(
+        scopeId,
+        async () => await this.claimAndSendViewingReminder(conversationId, startsAt, scopeId, now),
+      );
+    });
+  }
+
+  private async claimAndSendViewingReminder(conversationId: string, startsAt: string, workspaceId: string, now: Date) {
+    const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (!conversation) return { sent: false, status: "skipped", body: "" };
+    const state = asState(conversation.state);
+    if (viewingReminderWaiting(state, startsAt, now)) return { sent: false, status: "skipped", body: "" };
+    const retryDue = viewingReminderRetryDue(state, startsAt, now);
+    if (conversation.viewingReminderFor === startsAt && !retryDue) return { sent: false, status: "skipped", body: "" };
+    if (!retryDue) {
+      const claimed = await this.prisma.conversation.updateMany({
+        where: {
+          id: conversationId,
+          OR: [{ viewingReminderFor: null }, { viewingReminderFor: { not: startsAt } }],
+        },
+        data: { viewingReminderFor: startsAt },
+      });
+      if (!claimed || claimed.count === 0) return { sent: false, status: "skipped", body: "" };
+    }
+    try {
+      const result = await this.sendFollowUp(conversationId, "viewing_reminder", workspaceId, { suppressAlert: true });
+      if (result.status === "sent" || result.status === "draft") {
+        await this.clearViewingReminderOutcome(conversationId, startsAt);
+        return result;
+      }
+      await this.recordViewingReminderFailure(conversationId, startsAt, workspaceId, result.reason || result.status || "not_sent", now);
+      return result;
+    } catch (error) {
+      const reason = error instanceof BadRequestException ? "opted_out" : sendFailureReason(error);
+      await this.recordViewingReminderFailure(conversationId, startsAt, workspaceId, reason, now);
+      return { sent: false, status: "not_sent", body: "", reason };
+    }
+  }
+
+  private async scheduleConfirmedReminder(action: "ack" | "confirm" | "decline", result: unknown): Promise<void> {
+    if (!productMode()) return;
+    if (action !== "confirm" || !result || typeof result !== "object") return;
+    if ("error" in result && (result as { error?: string }).error) return;
+    const row = result as {
+      id?: string;
+      viewingConfirmedAt?: Date | string | null;
+      state?: { viewing?: { status?: string; startsAt?: string | null } };
+    };
+    const startsAt = row.state?.viewing?.status === "confirmed" ? row.state.viewing.startsAt : null;
+    if (!row.id || !startsAt) return;
+    const confirmedAt = reminderConfirmedAt(row.viewingConfirmedAt);
+    const at = viewingReminderAt(startsAt, confirmedAt);
+    if (!at) return;
+    if (!this.viewingReminderScheduler) {
+      this.log.warn(`Viewing reminder for ${row.id} stays with the scheduler tick because pg-boss is down`);
+      return;
+    }
+    try {
+      await this.viewingReminderScheduler(row.id, startsAt, at);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`Viewing reminder for ${row.id} was not scheduled: ${message}`);
+    }
+  }
+
+  /** Drops a retry marker after the reminder is actually sent. The claim column stays. */
+  private async clearViewingReminderOutcome(conversationId: string, startsAt: string): Promise<void> {
+    const row = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (!row) return;
+    const state = asState(row.state);
+    if (!state.viewingReminder || state.viewingReminder.startsAt !== startsAt) return;
+    state.viewingReminder = null;
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { state: state as unknown as Prisma.InputJsonValue },
+    });
+  }
+
+  /**
+   * Keeps the claim. A permanent failure is recorded once and alerts the manager once.
+   * A transient failure waits 2 minutes, then 10 minutes, and the third failure is permanent.
+   * The next try is not placed in quiet hours or at or after the viewing.
+   */
+  private async recordViewingReminderFailure(
+    conversationId: string,
+    startsAt: string,
+    workspaceId: string,
+    reason: string,
+    now: Date,
+  ): Promise<void> {
+    const row = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (!row) return;
+    const state = asState(row.state);
+    const previous = state.viewingReminder?.startsAt === startsAt ? state.viewingReminder : null;
+    const attempts = (previous?.attempts ?? 0) + 1;
+    const transient = !viewingReminderFailureIsFinal(reason);
+    const delay = REMINDER_BACKOFF_MS[attempts - 1];
+    const next = transient && attempts < REMINDER_ATTEMPTS && delay != null
+      ? legalReminderRetryAt(new Date(now.getTime() + delay), startsAt)
+      : null;
+    const failed = !next;
+    state.viewingReminder = {
+      startsAt,
+      status: failed ? "failed" : "retrying",
+      reason,
+      attempts,
+      ...(next ? { nextAttemptAt: next.toISOString() } : {}),
+    };
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { state: state as unknown as Prisma.InputJsonValue },
+    });
+    if (failed) await this.alertViewingReminderOnce({ conversationId, workspaceId, leadPhone: row.leadPhone, startsAt, reason });
+  }
+
+  /** One manager note per conversation and stored viewing time. */
+  private async alertViewingReminderOnce(input: {
+    conversationId: string;
+    workspaceId: string;
+    leadPhone: string;
+    startsAt: string;
+    reason: string;
+  }): Promise<void> {
+    try {
+      if (typeof this.prisma.message.findMany === "function") {
+        const rows = await this.prisma.message.findMany({
+          where: { conversationId: input.conversationId, audience: "manager" },
+        });
+        if (rows.some((row) => asMeta(row.meta).viewingStartsAt === input.startsAt)) return;
+      }
+      const settings = await this.getSettings(input.workspaceId);
+      const phone = settings.managerPhone.trim();
+      if (!phone) return;
+      const conversation = await this.prisma.conversation.findUnique({ where: { id: input.conversationId } });
+      const alertLanguage = conversation?.language === "ar" ? "ar" : "en";
+      const text = managerAlertBody({
+        kind: "send_failed",
+        leadPhone: input.leadPhone,
+        reason: input.reason,
+        language: alertLanguage,
+      });
+      await this.writeRow(input.conversationId, () =>
+        this.prisma.message.create({
+          data: {
+            conversationId: input.conversationId,
+            audience: "manager",
+            phone,
+            direction: "out",
+            body: text,
+            kind: "text",
+            status: "internal",
+            meta: replyMeta("engine", {
+              reason: "viewing_reminder_failed",
+              viewingStartsAt: input.startsAt,
+              detail: input.reason,
+              internal: true,
+            }),
+          },
+        }),
+      );
+    } catch {
+      this.log.warn(`Viewing reminder alert was not stored for conversation ${input.conversationId}`);
+    }
+  }
+
+  /**
+   * Backup for a missed pg-boss job. Product mode only.
+   * Each tick sends a confirmed viewing whose reminder time has passed, that has not been claimed,
+   * and whose viewing has not started. A failed reminder stays claimed. A transient failure waits
+   * for its backoff. Quiet hours wait until morning.
+   */
+  private async sendDueViewingReminders(now = new Date()): Promise<void> {
+    if (!productMode() || dubaiQuietHours(now)) return;
+    const store = this.prisma.conversation;
+    if (!store || typeof store.findMany !== "function") return;
+    let rows: Array<{
+      id: string;
+      state?: unknown;
+      viewingReminderFor?: string | null;
+      viewingConfirmedAt?: Date | string | null;
+    }> = [];
+    try {
+      rows = await withSystemScope(
+        async () => await store.findMany({ where: { viewingConfirmedAt: { not: null } } }),
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`Viewing reminder scan skipped: ${message}`);
+      return;
+    }
+    for (const row of rows) {
+      if (!row?.id || !row.viewingConfirmedAt) continue;
+      const state = asState(row.state);
+      const startsAt = state.viewing?.startsAt ?? null;
+      if (state.viewing?.status !== "confirmed" || !startsAt) continue;
+      if (viewingReminderWaiting(state, startsAt, now)) continue;
+      if (row.viewingReminderFor === startsAt && !viewingReminderRetryDue(state, startsAt, now)) continue;
+      const start = new Date(startsAt);
+      if (Number.isNaN(start.getTime()) || start.getTime() <= now.getTime()) continue;
+      const at = viewingReminderAt(startsAt, reminderConfirmedAt(row.viewingConfirmedAt));
+      if (!at || at.getTime() > now.getTime()) continue;
+      await this.sendScheduledViewingReminder(row.id, startsAt, now);
+    }
+  }
+
   /** SLA and token health for this tick. A second instance skips the tick when the lock is held. */
-  async runSchedulerTick(): Promise<void> {
+  async runSchedulerTick(now = new Date()): Promise<void> {
     if (typeof this.prisma.$transaction !== "function") {
       await this.runSlaCheck();
       await this.runTokenHealth();
       await this.runBillingJobs();
+      await this.purgeRevokedSessions();
+      await this.sendDueViewingReminders(now);
+      this.kickListingFeeds();
       return;
     }
+    let ran = false;
     await this.prisma.$transaction(
       async (tx) => {
         if (!(await this.trySchedulerLock(tx))) return;
+        ran = true;
         await this.runSlaCheck();
         await this.runTokenHealth();
         await this.runBillingJobs();
+        await this.purgeRevokedSessions();
       },
       { maxWait: 2_000, timeout: SCHEDULER_TICK_TIMEOUT_MS },
     );
+    if (ran) await this.sendDueViewingReminders(now);
     this.kickListingFeeds();
   }
 
@@ -1761,6 +2379,14 @@ export class DeskService implements OnModuleInit {
       .finally(() => {
         this.feedsRunning = false;
       });
+  }
+
+  /** Drops logout rows once the copied cookie would have expired anyway. */
+  async purgeRevokedSessions(now = new Date()): Promise<{ deleted: number }> {
+    const store = this.prisma.revokedSession;
+    if (!store || typeof store.deleteMany !== "function") return { deleted: 0 };
+    const result = await store.deleteMany({ where: { expiresAt: { lt: now } } });
+    return { deleted: result.count ?? 0 };
   }
 
   private async trySchedulerLock(tx: { $queryRawUnsafe?: (query: string) => Promise<unknown> }): Promise<boolean> {
@@ -1928,8 +2554,70 @@ export class DeskService implements OnModuleInit {
         continue;
       }
       alerts += 1;
+      if (productMode()) await this.reassignMissedSla(row, settings, now);
     }
     return { alerts };
+  }
+
+  /** When the assigned agent misses the SLA, the next agent gets the lead's details. */
+  private async reassignMissedSla(
+    row: {
+      id: string;
+      leadPhone: string;
+      channel: string;
+      state: unknown;
+      assignedAgentId?: string | null;
+    },
+    settings: ResolvedWorkspace,
+    now: Date,
+  ) {
+    try {
+      if (typeof this.prisma.agent?.findMany !== "function") return;
+      const agents = await this.listAgents(settings.legacy ? undefined : settings.id);
+      const state = asState(row.state);
+      const decision = reassignAgent({
+        agents: agents.map((agent) => routeAgent(agent, 0)),
+        currentId: state.agentId ?? row.assignedAgentId ?? null,
+        area: state.qualification.area,
+        language: state.language === "ar" ? "ar" : "en",
+        cursor: settings.rrCursor,
+        now,
+        timeZone: settings.timezone,
+      });
+      if (!decision.agent) return;
+      state.agentId = decision.agent.id;
+      state.agentName = decision.agent.name;
+      state.routeReason = decision.reason;
+      await this.prisma.conversation.update({
+        where: { id: row.id },
+        data: {
+          assignedAgentId: decision.agent.id,
+          state: state as unknown as Prisma.InputJsonValue,
+        },
+      });
+      if (decision.nextCursor !== settings.rrCursor) {
+        if (settings.legacy) {
+          await this.prisma.settings.update({ where: { id: 1 }, data: { rrCursor: decision.nextCursor } });
+        } else if (typeof this.prisma.workspace?.update === "function") {
+          await this.prisma.workspace.update({ where: { id: settings.id }, data: { rrCursor: decision.nextCursor } });
+        }
+      }
+      await this.deliver({
+        conversationId: row.id,
+        audience: "agent",
+        phone: decision.agent.phone,
+        outbound: {
+          text: `New lead ${row.leadPhone}. ${buildSummary(state.qualification)}`,
+        },
+        channel: row.channel as Channel,
+        shadow: false,
+        workspaceId: settings.id,
+        suppressAlert: true,
+        templateRole: "assignment",
+      });
+    } catch {
+      this.log.warn(`SLA reassignment failed for conversation ${row.id}`);
+    }
   }
 
   private async ingestLocked(input: Inbound, pending: { job: LeadExportJob | null } = { job: null }) {
@@ -2021,7 +2709,19 @@ export class DeskService implements OnModuleInit {
         }),
       );
       if (!stored) return null;
+      const opened = !conversation.firstInboundAt;
       await this.touchInbound(conversation.id, conversation.firstInboundAt);
+      if (opened) {
+        await this.recordConsent({
+          workspaceId: settings.id,
+          conversationId: conversation.id,
+          phone: input.phone,
+          purpose: "service",
+          action: "granted",
+          source: input.channel,
+          language: null,
+        });
+      }
       const ask = settings.brokerageName;
       await this.deliver({
         conversationId: conversation.id,
@@ -2056,7 +2756,20 @@ export class DeskService implements OnModuleInit {
       }),
     );
     if (!inboundStored) return null;
+    const opened = !conversation.firstInboundAt;
+    const priorActivity = opened || !conversation.updatedAt ? null : new Date(conversation.updatedAt);
     await this.touchInbound(conversation.id, conversation.firstInboundAt);
+    if (opened) {
+      await this.recordConsent({
+        workspaceId: settings.id,
+        conversationId: conversation.id,
+        phone: input.phone,
+        purpose: "service",
+        action: "granted",
+        source: input.channel,
+        language: null,
+      });
+    }
 
     const state = asState(conversation.state);
     const exportBefore = {
@@ -2099,7 +2812,7 @@ export class DeskService implements OnModuleInit {
     }
     const turnArgs = (next: DeskState) => ({
       state: next,
-      input: { text, selectionId: input.selectionId, voice },
+      input: { text, selectionId: input.selectionId, buttonPayload: input.buttonPayload, voice },
       listings,
       agents: routeAgents,
       rrCursor: settings.rrCursor,
@@ -2118,6 +2831,12 @@ export class DeskService implements OnModuleInit {
       optOutEn: settings.optOutEn,
       optOutAr: settings.optOutAr,
       agentHint: settings.agentHint,
+      disclosureEn: settings.disclosureEn,
+      disclosureAr: settings.disclosureAr,
+      disclosureRequired: productMode(),
+      lastActivityAt: priorActivity,
+      pauseOnHandoff: productMode(),
+      slaMinutes: settings.slaMinutes,
     });
     const extractPromise =
       allowLlm && !input.selectionId && this.llm.configured
@@ -2194,18 +2913,21 @@ export class DeskService implements OnModuleInit {
     }
 
     const compliance = turned.result.events.includes("opt_out") || turned.result.events.includes("opt_in");
+    const disclosure = turned.result.disclosure ?? null;
+    let disclosureDelivered = false;
     let fallbackOutcome: "sent" | "draft" | "not_sent" = "sent";
     const answeredFromKnowledge = Boolean(knowledgeMeta) && turned.result.events.includes("faq");
     for (let i = 0; i < turned.result.lead.length; i += 1) {
       const outbound = turned.result.lead[i];
       if (await this.dropped(conversation.id)) return null;
-      const body = allowLlm ? (polished[i]?.text ?? outbound.text) : outbound.text;
-      const listingRefs = listings.filter((listing) => listing.ref && body.includes(listing.ref)).map((listing) => listing.ref);
+      const polishedText = allowLlm ? (polished[i]?.text ?? outbound.text) : outbound.text;
+      const text = i === 0 ? attachDisclosure(polishedText, disclosure) : polishedText;
+      const listingRefs = listings.filter((listing) => listing.ref && text.includes(listing.ref)).map((listing) => listing.ref);
       const delivery = await this.deliver({
         conversationId: conversation.id,
         audience: "lead",
         phone: input.phone,
-        outbound: { ...outbound, text: body },
+        outbound: { ...outbound, text },
         meta: {
           ...(i === 0 && answeredFromKnowledge ? knowledgeMeta : {}),
           ...(listingRefs.length ? { listingRefs } : {}),
@@ -2222,13 +2944,23 @@ export class DeskService implements OnModuleInit {
         }),
         replyForWaMessageId: input.waMessageId,
         replySlot: i,
+        disclosure: i === 0 ? disclosure : null,
       });
       if (delivery.status === "not_sent" || delivery.status === "failed" || delivery.status === "window_closed") {
         fallbackOutcome = "not_sent";
       } else if (delivery.status === "draft" && fallbackOutcome === "sent") {
         fallbackOutcome = "draft";
       }
+      if (
+        i === 0 &&
+        disclosure &&
+        (delivery.status === "sent" || delivery.status === "draft") &&
+        (delivery.body ?? "").includes(disclosure)
+      ) {
+        disclosureDelivered = true;
+      }
     }
+    if (disclosureDelivered) turned.result.state.disclosedAt = new Date().toISOString();
     if (llmDown && turned.result.lead.length > 0) {
       await this.recordManagerAlert({
         conversationId: conversation.id,
@@ -2241,6 +2973,13 @@ export class DeskService implements OnModuleInit {
     }
 
     if (await this.dropped(conversation.id)) return null;
+    await this.recordTurnConsent({
+      workspaceId: settings.id,
+      conversationId: conversation.id,
+      phone: input.phone,
+      language: turned.result.state.language,
+      events: turned.result.events,
+    });
     const agent = turned.result.state.agentId
       ? agents.find((item) => item.id === turned.result.state.agentId)
       : undefined;
@@ -2298,10 +3037,12 @@ export class DeskService implements OnModuleInit {
       text,
       state: turned.result.state,
     });
+    const stampAt = new Date();
     const persisted = await this.persistState(conversation.id, turned.result.state, {
       handedOffAt:
-        turned.result.state.handoffSent && !conversation.handedOffAt ? new Date() : conversation.handedOffAt,
+        turned.result.state.handoffSent && !conversation.handedOffAt ? stampAt : conversation.handedOffAt,
       leadName: input.profileName ?? conversation.leadName,
+      ...lifecycleStamps(conversation, turned.result.events, stampAt),
     });
     if (!persisted) return null;
     pending.job = {
@@ -2562,14 +3303,16 @@ export class DeskService implements OnModuleInit {
     /** Inbound Meta id. A reply_started row is committed before send so a lock timeout cannot double-reply. */
     replyForWaMessageId?: string;
     replySlot?: number;
-  }): Promise<{ sent: boolean; status: string }> {
+    /** Set only on the disclosure carrier, so a later rewrite can put the line back. */
+    disclosure?: string | null;
+    templateRole?: TemplateRole | null;
+  }): Promise<{ sent: boolean; status: string; body: string; reason?: string }> {
     const draft = input.audience === "lead" && input.shadow && !input.compliance;
     let outbound = input.outbound;
     if (input.audience === "lead" && fabricatedLinkIssues(outbound.text).length > 0) {
-      outbound = {
-        text:
-          "I can't send a link I don't have. I'll share the listing details here, and your agent can send anything else.",
-      };
+      const fixed =
+        "I can't send a link I don't have. I'll share the listing details here, and your agent can send anything else.";
+      outbound = { text: input.disclosure ? attachDisclosure(fixed, input.disclosure) : fixed };
     }
     let waMessageId: string | null = null;
     let status = draft ? "draft" : "sent";
@@ -2598,7 +3341,7 @@ export class DeskService implements OnModuleInit {
         this.log.warn(`WhatsApp reply not sent for conversation ${input.conversationId}: no_whatsapp_connection`);
       } else if (windowOpen) {
         const guard = await this.guardLeadSend(input, outbound, source);
-        if (guard.skip) return { sent: guard.sent, status: guard.status };
+        if (guard.skip) return { sent: guard.sent, status: guard.status, body: outbound.text };
         reservedId = guard.reservedId;
         try {
           waMessageId = await this.whatsapp.sendOutbound(ctx, input.phone, outbound);
@@ -2610,17 +3353,35 @@ export class DeskService implements OnModuleInit {
           if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(input.workspaceId, ctx.phoneNumberId);
         }
       } else {
-        const templateName = templateForOutbound(input.audience, outbound.text);
+        const detected = input.templateRole ?? roleForClosedWindow(input.audience, outbound.text);
+        const role = !input.templateRole && !productMode() && detected === "follow_up" ? null : detected;
         const language = await this.conversationLanguage(input.conversationId);
-        const workspaceId = input.workspaceId;
-        const approved = templateName ? await this.onboarding.approvedTemplate(workspaceId, templateName, language) : false;
-        if (templateName && approved) {
+        if (role === "viewing_reminder" && !(await this.confirmedViewingTime(input.conversationId, language))) {
+          return { sent: false, status: "skipped", body: "" };
+        }
+        const prepared = role
+          ? await this.prepareClosedTemplate({
+              workspaceId: input.workspaceId,
+              conversationId: input.conversationId,
+              language,
+              role,
+              fallbackText: outbound.text,
+            })
+          : null;
+        if (prepared) {
           source = "template";
+          outbound = { text: prepared.text };
           const guard = await this.guardLeadSend(input, outbound, source);
-          if (guard.skip) return { sent: guard.sent, status: guard.status };
+          if (guard.skip) return { sent: guard.sent, status: guard.status, body: outbound.text };
           reservedId = guard.reservedId;
           try {
-            waMessageId = await this.whatsapp.sendTemplate(ctx, input.phone, templateName, language, []);
+            waMessageId = await this.whatsapp.sendTemplate(
+              ctx,
+              input.phone,
+              prepared.name,
+              language,
+              prepared.params,
+            );
           } catch (error) {
             reason = sendFailureReason(error);
             this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
@@ -2628,12 +3389,28 @@ export class DeskService implements OnModuleInit {
             sendFailed = true;
             if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(input.workspaceId, ctx.phoneNumberId);
           }
-        } else if (templateName) {
+        } else if (role) {
           status = "not_sent";
           reason = "window_closed_no_template";
           this.log.warn(`WhatsApp reply not sent for conversation ${input.conversationId}: window_closed_no_template`);
+          if (!input.suppressAlert) {
+            await this.alertWindowClosed({
+              conversationId: input.conversationId,
+              workspaceId: input.workspaceId,
+              leadPhone: input.phone,
+            });
+          }
         } else {
           status = "window_closed";
+          reason = "window_closed";
+          this.log.warn(`WhatsApp reply not sent for conversation ${input.conversationId}: window_closed`);
+          if (!input.suppressAlert && input.audience === "lead") {
+            await this.alertWindowClosed({
+              conversationId: input.conversationId,
+              workspaceId: input.workspaceId,
+              leadPhone: input.phone,
+            });
+          }
         }
       }
     } else if (!draft) {
@@ -2675,7 +3452,7 @@ export class DeskService implements OnModuleInit {
             },
           }),
     );
-    if (!saved) return { sent, status };
+    if (!saved) return { sent, status, body: outbound.text };
     if (sendFailed && !input.suppressAlert && input.audience !== "manager") {
       await this.recordManagerAlert({
         conversationId: input.conversationId,
@@ -2696,7 +3473,80 @@ export class DeskService implements OnModuleInit {
         );
       }
     }
-    return { sent, status };
+    return { sent, status, body: outbound.text, ...(reason ? { reason } : {}) };
+  }
+
+  /** First approved template for this role, filled with the lead's real details. Does not call Meta. */
+  private async prepareClosedTemplate(input: {
+    workspaceId: string;
+    conversationId: string;
+    language: "en" | "ar";
+    role: TemplateRole;
+    fallbackText: string;
+  }): Promise<{ name: string; params: string[]; text: string } | null> {
+    let chosen: string | null = null;
+    for (const name of closedWindowTemplates(input.role)) {
+      try {
+        if (await this.onboarding.approvedTemplate(input.workspaceId, name, input.language)) {
+          chosen = name;
+          break;
+        }
+      } catch {
+        continue;
+      }
+    }
+    if (!chosen) return null;
+    const params = templateParams(chosen, await this.templateDetails(input.conversationId, input.language));
+    const body = templateBody(chosen, input.language);
+    const text = body ? (params.length > 0 ? fillTemplate(body, params) : body) : input.fallbackText;
+    return { name: chosen, params, text };
+  }
+
+  /** Open-window copy of viewing_reminder_v2, filled with the listing, Dubai time, and agent. */
+  private async viewingReminderText(conversationId: string, language: "en" | "ar"): Promise<string> {
+    const body = templateBody("viewing_reminder_v2", language);
+    const params = templateParams("viewing_reminder_v2", await this.templateDetails(conversationId, language));
+    if (!body) return language === "ar" ? "تذكير بالمعاينة" : "viewing reminder";
+    return fillTemplate(body, params);
+  }
+
+  private async templateDetails(conversationId: string, language: "en" | "ar"): Promise<TemplateDetails> {
+    const missing = language === "ar" ? "لم يُذكر" : "Not shared yet";
+    const row = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: { assignedAgent: true },
+    });
+    const state = asState(row?.state);
+    let listing = missing;
+    const ref = state.offeredListingRefs?.[0];
+    if (ref) {
+      try {
+        const listings = (await this.listListings((row as { workspaceId?: string } | null)?.workspaceId)) as Listing[];
+        const match = listings.find((item) => item.ref === ref);
+        if (match) listing = `${match.bedrooms} bed in ${match.building || match.community}`;
+      } catch {
+        listing = missing;
+      }
+    }
+    const budgetRaw = formatBudgetRange(state.qualification.budgetMinAed, state.qualification.budgetMaxAed).replace(
+      /\u00a0/g,
+      " ",
+    );
+    return {
+      leadName: row?.leadName?.trim() || row?.leadPhone || missing,
+      area: state.qualification.area || missing,
+      budget: !budgetRaw || budgetRaw === "—" ? missing : budgetRaw,
+      listing,
+      agentName: row?.assignedAgent?.name || state.agentName || (language === "ar" ? "الوكيل" : "your agent"),
+      leadLink: `${appOrigin()}/leads/${conversationId}`,
+      when: formatConfirmedViewingTime(state.viewing, language) ?? "",
+      language,
+    };
+  }
+
+  private async confirmedViewingTime(conversationId: string, language: "en" | "ar"): Promise<string | null> {
+    const row = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    return formatConfirmedViewingTime(asState(row?.state).viewing, language);
   }
 
   /**
@@ -2782,17 +3632,78 @@ export class DeskService implements OnModuleInit {
     return message?.createdAt ?? null;
   }
 
+  /** Inserts one ledger row. Consent rows are never updated or deleted here. */
+  private async recordConsent(input: {
+    workspaceId: string;
+    conversationId: string;
+    phone: string;
+    purpose: "service" | "marketing";
+    action: "granted" | "withdrawn";
+    source: string;
+    language: string | null;
+  }) {
+    if (!productMode()) return;
+    if (typeof this.prisma.consentEvent?.create !== "function") return;
+    await this.prisma.consentEvent.create({
+      data: {
+        workspaceId: input.workspaceId,
+        conversationId: input.conversationId,
+        phone: input.phone,
+        purpose: input.purpose,
+        action: input.action,
+        source: input.source,
+        language: input.language,
+      },
+    });
+  }
+
+  private async recordTurnConsent(input: {
+    workspaceId: string;
+    conversationId: string;
+    phone: string;
+    language: string;
+    events: string[];
+  }) {
+    if (input.events.includes("opt_out")) {
+      await this.recordConsent({
+        ...input,
+        purpose: "service",
+        action: "withdrawn",
+        source: input.events.includes("opt_out_button") ? "button" : "keyword",
+      });
+    }
+    if (input.events.includes("opt_in")) {
+      await this.recordConsent({
+        ...input,
+        purpose: "service",
+        action: "granted",
+        source: input.events.includes("opt_in_button") ? "button" : "keyword",
+      });
+    }
+    if (input.events.includes("marketing_consent")) {
+      await this.recordConsent({
+        ...input,
+        purpose: "marketing",
+        action: "granted",
+        source: "explicit",
+      });
+    }
+  }
+
   private async leadOptedOut(conversationId: string): Promise<boolean> {
     const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
     return asState(conversation?.state).optedOut === true;
   }
 
   private async lastLeadInbound(conversationId: string): Promise<Date | null> {
+    const row = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    if (row?.lastInboundAt) return new Date(row.lastInboundAt);
+    if (typeof this.prisma.message.findFirst !== "function") return null;
     const message = await this.prisma.message.findFirst({
       where: { conversationId, audience: "lead", direction: "in" },
       orderBy: { createdAt: "desc" },
     });
-    return message?.createdAt ?? null;
+    return message?.createdAt ? new Date(message.createdAt) : null;
   }
 
   async ingestEcho(event: EchoEvent, workspaceId?: string | null) {
@@ -3110,6 +4021,7 @@ export class DeskService implements OnModuleInit {
       shadowMode: true,
       fixedDemoSlots: false,
       simulatorEnabled: false,
+      ...newWorkspaceLeakInputs(),
       agentHint: true,
       complaintKeywords: DEFAULT_COMPLAINT_KEYWORDS,
       ...(owner
@@ -3377,11 +4289,26 @@ export class DeskService implements OnModuleInit {
   }
 
   /** Desk-side alert. A failed WhatsApp line is not asked to deliver this. */
+  private async alertWindowClosed(input: { conversationId: string; workspaceId: string; leadPhone: string }) {
+    if (!productMode()) return;
+    try {
+      if (typeof this.prisma.message.findMany === "function") {
+        const rows = await this.prisma.message.findMany({
+          where: { conversationId: input.conversationId, audience: "manager" },
+        });
+        if (rows.some((row) => asMeta(row.meta).reason === "window_closed")) return;
+      }
+    } catch {
+      this.log.warn(`Could not check an existing window alert for conversation ${input.conversationId}`);
+    }
+    await this.recordManagerAlert({ ...input, kind: "window_closed" });
+  }
+
   private async recordManagerAlert(input: {
     conversationId: string;
     workspaceId: string;
     leadPhone: string;
-    kind: "send_failed" | "llm_fallback" | "unreplied_inbound";
+    kind: "send_failed" | "llm_fallback" | "unreplied_inbound" | "window_closed";
     reason?: string;
     language?: "en" | "ar";
     outcome?: "sent" | "draft" | "not_sent";
@@ -3517,7 +4444,14 @@ export class DeskService implements OnModuleInit {
   private async persistState(
     id: string,
     state: DeskState,
-    extra: { handedOffAt?: Date | null; agentAckAt?: Date | null; leadName?: string | null },
+    extra: {
+      handedOffAt?: Date | null;
+      agentAckAt?: Date | null;
+      leadName?: string | null;
+      qualifiedAt?: Date;
+      viewingRequestedAt?: Date;
+      viewingConfirmedAt?: Date;
+    },
   ): Promise<boolean> {
     const saved = await this.writeRow(id, () =>
       this.prisma.conversation.update({
@@ -3530,18 +4464,37 @@ export class DeskService implements OnModuleInit {
           handedOffAt: extra.handedOffAt ?? undefined,
           agentAckAt: extra.agentAckAt ?? undefined,
           leadName: extra.leadName ?? undefined,
+          ...(extra.qualifiedAt ? { qualifiedAt: extra.qualifiedAt } : {}),
+          ...(extra.viewingRequestedAt ? { viewingRequestedAt: extra.viewingRequestedAt } : {}),
+          ...(extra.viewingConfirmedAt ? { viewingConfirmedAt: extra.viewingConfirmedAt } : {}),
         },
       }),
     );
     return saved != null;
   }
 
+  private weeklyLead(
+    row: Parameters<DeskService["outcomeLead"]>[0] & { qualifiedAt?: Date | null },
+    settings: { businessHours: ResolvedWorkspace["businessHours"]; timezone: string; closedDates: ResolvedWorkspace["closedDates"] },
+  ): WeeklyLead {
+    const at = row.firstInboundAt ?? row.createdAt;
+    return {
+      ...this.outcomeLead(row),
+      afterHours: isAfterHours(at, settings.businessHours, settings.timezone, settings.closedDates),
+      qualified: row.qualifiedAt != null,
+      optedOut: asState(row.state).optedOut === true,
+    };
+  }
+
   private async touchInbound(id: string, existing: Date | null) {
-    if (existing) return;
+    const now = new Date();
     await this.writeRow(id, () =>
       this.prisma.conversation.update({
         where: { id },
-        data: { firstInboundAt: new Date() },
+        data: {
+          ...(existing ? {} : { firstInboundAt: now }),
+          lastInboundAt: now,
+        },
       }),
     );
   }
@@ -3590,6 +4543,17 @@ export class DeskService implements OnModuleInit {
       release();
     }
   }
+}
+
+function lifecycleStamps(
+  conversation: { qualifiedAt?: Date | null; viewingRequestedAt?: Date | null },
+  events: string[],
+  now: Date,
+): { qualifiedAt?: Date; viewingRequestedAt?: Date } {
+  return {
+    ...(events.includes("qualified") && !conversation.qualifiedAt ? { qualifiedAt: now } : {}),
+    ...(events.includes("viewing_requested") && !conversation.viewingRequestedAt ? { viewingRequestedAt: now } : {}),
+  };
 }
 
 export function isMissingRow(error: unknown): boolean {
@@ -3678,6 +4642,22 @@ function seedAgentRow(agent: (typeof SEED_AGENTS)[number], workspaceId: string) 
   };
 }
 
+function metricRangeDays(from: Date | null, to: Date | null, leads: OutcomeLead[]): number {
+  let earliest = Number.POSITIVE_INFINITY;
+  let latest = Number.NEGATIVE_INFINITY;
+  for (const lead of leads) {
+    const at = (lead.firstInboundAt ?? lead.createdAt).getTime();
+    if (at < earliest) earliest = at;
+    if (at > latest) latest = at;
+  }
+  const observedFrom = Number.isFinite(earliest) ? new Date(earliest) : null;
+  const observedTo = Number.isFinite(latest) ? new Date(latest) : null;
+  const start = from ?? observedFrom;
+  const end = to ?? observedTo;
+  if (!start || !end) return 1;
+  return inclusiveRangeDays(start, end);
+}
+
 function parseMetricBound(value: string | undefined, end: boolean): Date | null {
   if (!value?.trim()) return null;
   const raw = value.trim();
@@ -3718,7 +4698,52 @@ function profileError(code: string, field: string, message: string): BadRequestE
  * Profile keys of the settings patch, validated before anything is written.
  * Timezone is not accepted: v1 is Asia/Dubai only.
  */
-function profilePatch(patch: Record<string, unknown>) {
+function holidayDates(value: unknown): string[] {
+  if (!Array.isArray(value)) throw profileError("invalid_date", "closedDates", "Use YYYY-MM-DD dates");
+  const dates: string[] = [];
+  for (const item of value) {
+    const text = typeof item === "string" ? item.trim() : item;
+    if (!isCalendarDate(text)) throw profileError("invalid_date", "closedDates", "Use YYYY-MM-DD dates");
+    dates.push(text);
+  }
+  const unique = [...new Set(dates)].sort();
+  if (unique.length > MAX_CLOSED_DATES) {
+    throw profileError("too_many_dates", "closedDates", `Up to ${MAX_CLOSED_DATES} holidays`);
+  }
+  return unique;
+}
+
+/** Writes `{dates, ramadan}`. A dates-only save keeps the Ramadan hours already stored. */
+function closedDatesValue(
+  value: unknown,
+  existing: { dates?: string[]; ramadan?: { from: string; to: string; open: string; close: string } | null } | null,
+): Prisma.InputJsonValue | typeof Prisma.JsonNull {
+  let dates: string[];
+  let ramadan: unknown = existing?.ramadan ?? null;
+  if (Array.isArray(value)) {
+    dates = holidayDates(value);
+  } else if (value && typeof value === "object") {
+    const raw = value as { dates?: unknown; ramadan?: unknown };
+    dates = raw.dates === undefined ? [...(existing?.dates ?? [])] : holidayDates(raw.dates);
+    if ("ramadan" in raw) {
+      if (raw.ramadan == null) ramadan = null;
+      else {
+        const parsed = parseClosedDates({ dates: ["2020-01-01"], ramadan: raw.ramadan });
+        if (!parsed?.ramadan) throw profileError("invalid_date", "closedDates.ramadan", "Check the Ramadan dates and hours");
+        ramadan = parsed.ramadan;
+      }
+    }
+  } else {
+    throw profileError("invalid_date", "closedDates", "Use YYYY-MM-DD dates");
+  }
+  const next = { ...(dates.length ? { dates } : {}), ...(ramadan ? { ramadan } : {}) };
+  return Object.keys(next).length ? (next as Prisma.InputJsonValue) : Prisma.JsonNull;
+}
+
+function profilePatch(
+  patch: Record<string, unknown>,
+  existingClosed: { dates?: string[]; ramadan?: { from: string; to: string; open: string; close: string } | null } | null,
+) {
   for (const field of ["name", "brokerageName"] as const) {
     const value = patch[field];
     if (typeof value !== "string" || !value.trim()) continue;
@@ -3732,7 +4757,7 @@ function profilePatch(patch: Record<string, unknown>) {
   const out: {
     licenceNumber?: string | null;
     licenceDeferred?: boolean;
-    closedDates?: string[];
+    closedDates?: Prisma.InputJsonValue | typeof Prisma.JsonNull;
     businessHours?: Prisma.InputJsonValue;
     languages?: string[];
     tone?: Tone | null;
@@ -3744,15 +4769,7 @@ function profilePatch(patch: Record<string, unknown>) {
     out.licenceNumber = licence || null;
   }
   if (typeof patch.licenceDeferred === "boolean") out.licenceDeferred = patch.licenceDeferred;
-  if (patch.closedDates !== undefined) {
-    if (!Array.isArray(patch.closedDates)) throw profileError("invalid_date", "closedDates", "Use YYYY-MM-DD dates");
-    const bad = patch.closedDates.find((item) => !isCalendarDate(typeof item === "string" ? item.trim() : item));
-    if (bad !== undefined) throw profileError("invalid_date", "closedDates", "Use YYYY-MM-DD dates");
-    if (new Set(patch.closedDates).size > MAX_CLOSED_DATES) {
-      throw profileError("too_many_dates", "closedDates", `Up to ${MAX_CLOSED_DATES} holidays`);
-    }
-    out.closedDates = parseClosedDates(patch.closedDates);
-  }
+  if (patch.closedDates !== undefined) out.closedDates = closedDatesValue(patch.closedDates, existingClosed);
   if (patch.businessHours !== undefined) {
     const hours = checkBusinessHours(patch.businessHours);
     if (!hours.ok) {
@@ -3786,6 +4803,74 @@ function profilePatch(patch: Record<string, unknown>) {
     if (index >= 0) throw profileError("faq_answer_required", `faqs.${index}`, "Add an answer in English or Arabic");
   }
   return out;
+}
+
+const LEAD_STATUSES = new Set(["new", "qualifying", "qualified", "handed_off", "viewing_booked", "lost"]);
+
+function parseLeadStatus(value: string | undefined): string | null {
+  const status = value?.trim() ?? "";
+  if (!status || status === "all") return null;
+  if (!LEAD_STATUSES.has(status)) throw new BadRequestException("status is not a lead status");
+  return status;
+}
+
+function parseAgentFilter(value: string | undefined): string | "unassigned" | null {
+  const agent = value?.trim() ?? "";
+  if (!agent || agent === "all") return null;
+  if (agent === "unassigned") return "unassigned";
+  return agent;
+}
+
+function optionalMetric(value: unknown): number | null | undefined {
+  if (value === null) return null;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  return undefined;
+}
+
+function leadExportRecord(row: {
+  id: string;
+  createdAt: Date;
+  firstInboundAt: Date | null;
+  firstReplyAt: Date | null;
+  leadPhone: string;
+  leadName: string | null;
+  language: string;
+  status: string;
+  channel: string;
+  assignedAgentId: string | null;
+  assignedAgent: { id: string; name: string } | null;
+  state: unknown;
+  isTest: boolean;
+}): LeadExportRecord {
+  const state = asState(row.state);
+  return {
+    id: row.id,
+    createdAt: row.createdAt,
+    firstInboundAt: row.firstInboundAt,
+    firstReplyAt: row.firstReplyAt,
+    phone: row.leadPhone,
+    name: row.leadName,
+    language: row.language,
+    status: row.status,
+    channel: row.channel,
+    agentId: row.assignedAgent?.id ?? row.assignedAgentId ?? null,
+    agentName: row.assignedAgent?.name ?? null,
+    area: state.qualification.area,
+    intent: state.qualification.intent,
+    budgetMinAed: state.qualification.budgetMinAed,
+    budgetMaxAed: state.qualification.budgetMaxAed,
+    bedrooms: state.qualification.bedrooms,
+    isTest: row.isTest === true,
+  };
+}
+
+function assertDisclosureIdentifiesAssistant(en: string | null | undefined, ar: string | null | undefined) {
+  const problems: string[] = [];
+  if (en && !disclosureIdentifiesAssistant("en", en)) problems.push('English disclosure must include "AI".');
+  if (ar && !disclosureIdentifiesAssistant("ar", ar)) {
+    problems.push('Arabic disclosure must include "الذكاء الاصطناعي", "مساعد ذكي", or "المساعد الذكي".');
+  }
+  if (problems.length) throw new BadRequestException(problems.join(" "));
 }
 
 function optionalText(value: unknown): string | null | undefined {
@@ -3852,6 +4937,16 @@ function agentSpecialities(value: unknown): string[] {
   return tags;
 }
 
+/** Newest included inbound when the column is still null. Messages are already newest-first. */
+function listedInboundAt(
+  lastInboundAt: Date | string | null | undefined,
+  messages: Array<{ audience: string; direction: string; createdAt: Date | string }> | null | undefined,
+): Date | null {
+  if (lastInboundAt) return new Date(lastInboundAt);
+  const inbound = (messages ?? []).find((message) => message.audience === "lead" && message.direction === "in");
+  return inbound?.createdAt ? new Date(inbound.createdAt) : null;
+}
+
 function deliveryWarning(
   messages: Array<{ audience?: string; direction: string; status: string; meta?: unknown; createdAt?: Date | string }>,
 ): { status: string; reason: string } | null {
@@ -3889,7 +4984,7 @@ function leadReplySource(input: {
 }
 
 function managerAlertBody(input: {
-  kind: "send_failed" | "llm_fallback" | "unreplied_inbound";
+  kind: "send_failed" | "llm_fallback" | "unreplied_inbound" | "window_closed";
   leadPhone: string;
   reason?: string;
   language: "en" | "ar";
@@ -3906,6 +5001,11 @@ function managerAlertBody(input: {
     return ar
       ? `وصل عميل ولم يُرسل رد.\nالعميل: ${input.leadPhone}`
       : `A lead message was stored and no reply was sent.\nLead: ${input.leadPhone}`;
+  }
+  if (input.kind === "window_closed") {
+    return ar
+      ? `نافذة الـ 24 ساعة مغلقة. لم يُرسل نص حر.\nالعميل: ${input.leadPhone}`
+      : `The 24-hour window is closed. A free-form message was not sent.\nLead: ${input.leadPhone}`;
   }
   if (input.kind === "send_failed") {
     const reason = input.reason || "send_failed";
@@ -3978,6 +5078,55 @@ function sendFailureReason(error: unknown): string {
   const raw = error instanceof Error ? error.message : "send_failed";
   const redacted = redactTokens(raw) ?? "send_failed";
   return redacted.replace(/\+?\d{8,}/g, "[redacted]").slice(0, 180);
+}
+
+/** Three tries. The waits before the second and third are 2m and 10m; 30m is the next gap, and the third failure stops. */
+const REMINDER_ATTEMPTS = 3;
+const REMINDER_BACKOFF_MS = [2 * 60_000, 10 * 60_000, 30 * 60_000];
+
+function viewingReminderFailureIsFinal(reason: string): boolean {
+  if (
+    reason === "no_whatsapp_connection" ||
+    reason === "window_closed_no_template" ||
+    reason === "window_closed" ||
+    reason === "opted_out"
+  ) {
+    return true;
+  }
+  // meta_ is only produced for WhatsappPermanentError: the terminal codes plus other final 4xx responses.
+  return /^meta_\d+$/.test(reason);
+}
+
+function viewingReminderRetryDue(state: DeskState, startsAt: string, now: Date): boolean {
+  const outcome = state.viewingReminder;
+  if (!outcome || outcome.startsAt !== startsAt || outcome.status !== "retrying") return false;
+  if (outcome.attempts >= REMINDER_ATTEMPTS) return false;
+  const next = new Date(outcome.nextAttemptAt ?? "").getTime();
+  return !Number.isNaN(next) && next <= now.getTime();
+}
+
+function viewingReminderWaiting(state: DeskState, startsAt: string, now: Date): boolean {
+  const outcome = state.viewingReminder;
+  if (!outcome || outcome.startsAt !== startsAt) return false;
+  if (outcome.status === "failed") return true;
+  return !viewingReminderRetryDue(state, startsAt, now);
+}
+
+function legalReminderRetryAt(proposed: Date, startsAt: string): Date | null {
+  const start = new Date(startsAt).getTime();
+  if (Number.isNaN(proposed.getTime()) || Number.isNaN(start)) return null;
+  const at = avoidDubaiQuietHours(proposed);
+  if (dubaiQuietHours(at) || at.getTime() >= start) return null;
+  return at;
+}
+
+function reminderConfirmedAt(value: Date | string | null | undefined): Date {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value;
+  if (typeof value === "string") {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  return new Date();
 }
 
 function asState(value: unknown): DeskState {

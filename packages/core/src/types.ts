@@ -130,6 +130,8 @@ export interface DeskState {
   deflections: number;
   greeted: boolean;
   optedOut?: boolean;
+  /** When the AI disclosure line was last attached. Absent until the first one. */
+  disclosedAt?: string | null;
   offeredListingRefs: string[];
   slotsOffered: boolean;
   viewing: {
@@ -137,9 +139,13 @@ export interface DeskState {
     labelEn: string;
     labelAr: string;
     status: "pending" | "confirmed" | "declined";
+    /** Absolute appointment time, Asia/Dubai, resolved when the lead picked the slot. */
+    startsAt?: string;
   } | null;
   handoffReason: HandoffReason | null;
   handoffSent: boolean;
+  /** An agent has the thread. The assistant stays silent until this is cleared. */
+  humanHeld?: boolean;
   agentId: string | null;
   agentName: string | null;
   routeReason: string | null;
@@ -147,11 +153,24 @@ export interface DeskState {
   agentAcknowledged: boolean;
   /** Most informative recent free-text quote. Button taps are not stored. */
   leadQuote: string | null;
+  /**
+   * Outcome of the scheduled viewing reminder for `startsAt`.
+   * `failed` is finished. `retrying` waits until `nextAttemptAt`.
+   */
+  viewingReminder?: {
+    startsAt: string;
+    status: "retrying" | "failed";
+    reason: string;
+    attempts: number;
+    nextAttemptAt?: string;
+  } | null;
 }
 
 export interface TurnInput {
   text: string;
   selectionId?: string | null;
+  /** Template quick-reply payload, separate from an in-chat list or button id. */
+  buttonPayload?: string | null;
   voice?: boolean;
 }
 
@@ -160,6 +179,11 @@ export interface TurnResult {
   lead: Outbound[];
   agent: Outbound[];
   events: string[];
+  /**
+   * Exact disclosure to prepend after polish. Unset when this turn should not disclose.
+   * disclosedAt is set by the desk only after a sent message or a shadow draft contains it.
+   */
+  disclosure?: string;
 }
 
 export function emptyQualification(): Qualification {
@@ -189,6 +213,7 @@ export function emptyState(language: Language = "en"): DeskState {
     viewing: null,
     handoffReason: null,
     handoffSent: false,
+    humanHeld: false,
     agentId: null,
     agentName: null,
     routeReason: null,

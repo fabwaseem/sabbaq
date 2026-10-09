@@ -79,11 +79,11 @@ export interface Settings {
   shadowMode: boolean;
   managerName: string;
   managerPhone: string;
-  beforeMedianMinutes: number;
-  beforeUnansweredPct: number;
-  beforeSlowPct: number;
-  beforeLeadsPerMonth: number;
-  beforeCostPerLeadAed: number;
+  beforeMedianMinutes: number | null;
+  beforeUnansweredPct: number | null;
+  beforeSlowPct: number | null;
+  beforeLeadsPerMonth: number | null;
+  beforeCostPerLeadAed: number | null;
   areas?: SettingsArea[];
   leadExportUrl?: string | null;
   leadExportSecretSet?: boolean;
@@ -98,6 +98,8 @@ export interface Settings {
   greetingAr?: string | null;
   optOutEn?: string | null;
   optOutAr?: string | null;
+  disclosureEn?: string | null;
+  disclosureAr?: string | null;
   agentHint?: boolean;
   reportRecipients?: Array<{ name: string; contact: string; weekday: number; time: string }>;
   name?: string;
@@ -108,7 +110,7 @@ export interface Settings {
   businessHours?: Partial<Record<Weekday, { open: string; close: string } | null>>;
   licenceNumber?: string | null;
   licenceDeferred?: boolean;
-  closedDates?: string[];
+  closedDates?: { dates?: string[]; ramadan?: { from: string; to: string; open: string; close: string } | null } | null;
   logoKey?: string | null;
   tone?: "formal" | "warm" | "brief" | null;
   doNotSay?: string[];
@@ -136,6 +138,9 @@ export interface ConversationSummary {
   agentAckAt: string | null;
   lastMessage: { body: string; direction: string; audience: string; createdAt: string } | null;
   deliveryWarning?: { status: string; reason: string } | null;
+  optedOut?: boolean;
+  humanHeld?: boolean;
+  serviceWindowOpen?: boolean;
   updatedAt: string;
 }
 

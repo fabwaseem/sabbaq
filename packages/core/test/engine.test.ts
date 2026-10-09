@@ -122,6 +122,48 @@ describe("loom conversation", () => {
     expect(acked).toBe(false);
   });
 
+  it("stores the viewing time when the lead picks the slot and keeps it at confirmation", () => {
+    const monday = new Date("2026-10-05T06:00:00Z");
+    const picked = handleTurn({
+      state: emptyState("en"),
+      input: { text: "Tomorrow 10:00", selectionId: "slot:tomorrow_10" },
+      listings: SEED_LISTINGS,
+      agents: SEED_AGENTS,
+      rrCursor: 0,
+      brokerageName: "Meridian Properties",
+      leadPhone: "+971551000001",
+      now: monday,
+    });
+    expect(picked.result.state.viewing?.status).toBe("pending");
+    expect(picked.result.state.viewing?.startsAt).toBe("2026-10-06T10:00:00+04:00");
+    const confirmed = handleAgentAction({
+      state: picked.result.state,
+      action: "confirm",
+      agentName: "Layla Hassan",
+      now: new Date("2026-10-06T08:00:00Z"),
+    });
+    expect(confirmed.state.viewing?.status).toBe("confirmed");
+    expect(confirmed.state.viewing?.startsAt).toBe("2026-10-06T10:00:00+04:00");
+  });
+
+  it("does not invent a viewing time when the lead never stored one", () => {
+    const state = emptyState("en");
+    state.viewing = {
+      slotId: "slot:tomorrow_10",
+      labelEn: "tomorrow at 10:00 GST",
+      labelAr: "غداً الساعة 10:00 صباحاً",
+      status: "pending",
+    };
+    const confirmed = handleAgentAction({
+      state,
+      action: "confirm",
+      agentName: "Layla Hassan",
+      now: new Date("2026-10-06T08:00:00Z"),
+    });
+    expect(confirmed.state.viewing?.status).toBe("confirmed");
+    expect(confirmed.state.viewing?.startsAt).toBeUndefined();
+  });
+
   it("refuses to confirm a viewing before an agent does", () => {
     let state = emptyState();
     const first = turn(state, { text: "I want to buy a 2 bed in JVC, budget 1.5 million, cash, this month" });

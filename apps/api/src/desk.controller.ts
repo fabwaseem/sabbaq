@@ -22,7 +22,7 @@ import {
 } from "@nestjs/common";
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { parseCloudWebhook, productMode } from "@sabbaq/core";
+import { parseCloudWebhook, productMode, resolveSessionSecret, weeklyReportCsv } from "@sabbaq/core";
 import {
   ACCOUNT_LIMITS,
   DPA_VERSION,
@@ -143,7 +143,7 @@ export class DeskController {
     const forwarded = typeof req.header === "function" ? req.header("x-forwarded-for") : undefined;
     const decision = await take(
       this.rates,
-      `webhook:ip:${clientIp(forwarded, req.ip)}`,
+      `webhook:ip:${clientIp(forwarded, req.ip, typeof req.header === "function" ? req.header("cf-connecting-ip") : undefined)}`,
       PUBLIC_LIMITS.webhookIp,
       PUBLIC_LIMITS.webhookWindowMs,
     );
@@ -206,7 +206,7 @@ export class DeskController {
     const forwarded = typeof req.header === "function" ? req.header("x-forwarded-for") : undefined;
     const decision = await take(
       this.rates,
-      `webhook:ip:${clientIp(forwarded, req.ip)}`,
+      `webhook:ip:${clientIp(forwarded, req.ip, typeof req.header === "function" ? req.header("cf-connecting-ip") : undefined)}`,
       PUBLIC_LIMITS.webhookIp,
       PUBLIC_LIMITS.webhookWindowMs,
     );
@@ -261,6 +261,7 @@ export class DeskController {
         phone: event.from,
         text: event.text,
         selectionId: event.selectionId,
+        buttonPayload: event.buttonPayload,
         profileName: event.profileName,
         waMessageId: event.waMessageId,
         channel: "whatsapp",
@@ -634,6 +635,15 @@ export class DeskController {
     return this.desk.agentAction(id, body.action, workspaceId);
   }
 
+  @Post("conversations/:id/handoff")
+  handoff(
+    @Param("id") id: string,
+    @Body() body: { action?: "take" | "return" },
+    @Headers("x-workspace-id") workspaceId?: string,
+  ) {
+    return this.desk.setHumanHandoff(id, body.action === "return" ? "return" : "take", workspaceId);
+  }
+
   @Post("conversations/:id/reply")
   reply(
     @Param("id") id: string,
@@ -641,6 +651,36 @@ export class DeskController {
     @Headers("x-workspace-id") workspaceId?: string,
   ) {
     return this.desk.agentReply(id, body.body ?? "", workspaceId);
+  }
+
+  @Get("viewings/today")
+  todaysViewings(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.todaysViewings(workspaceId);
+  }
+
+  @Get("leads/export")
+  async exportLeads(
+    @Headers("x-workspace-id") workspaceId: string | undefined,
+    @Query("from") from: string | undefined,
+    @Query("to") to: string | undefined,
+    @Query("status") status: string | undefined,
+    @Query("agent") agent: string | undefined,
+    @Res() res: Response,
+  ) {
+    const exported = await this.desk.exportLeads(workspaceId, { from, to, status, agent });
+    res.setHeader("content-type", "text/csv; charset=utf-8");
+    res.setHeader("content-disposition", 'attachment; filename="leads.csv"');
+    if (exported.truncated) res.setHeader("X-Export-Truncated", "true");
+    res.send(exported.csv);
+  }
+
+  @Get("consent/export")
+  async exportConsent(@Headers("x-workspace-id") workspaceId: string | undefined, @Res() res: Response) {
+    const exported = await this.desk.exportConsent(workspaceId);
+    res.setHeader("content-type", "text/csv; charset=utf-8");
+    res.setHeader("content-disposition", 'attachment; filename="consent.csv"');
+    if (exported.truncated) res.setHeader("X-Export-Truncated", "true");
+    res.send(exported.csv);
   }
 
   @Get("metrics/export")
@@ -661,6 +701,25 @@ export class DeskController {
   @Get("costs")
   costs(@Headers("x-workspace-id") workspaceId: string | undefined, @Query("month") month?: string) {
     return this.desk.costs(workspaceId, month);
+  }
+
+  @Get("reports/weekly")
+  async weeklyReport(
+    @Headers("x-workspace-id") workspaceId: string | undefined,
+    @Query("week") week: string | undefined,
+    @Query("format") format: string | undefined,
+    @Headers("accept") accept: string | undefined,
+    @Res() res: Response,
+  ) {
+    const report = await this.desk.weeklyReport(workspaceId, week);
+    const csv = format === "csv" || (accept ?? "").includes("text/csv");
+    if (csv) {
+      res.setHeader("content-type", "text/csv; charset=utf-8");
+      res.setHeader("content-disposition", `attachment; filename="weekly-${report.week}.csv"`);
+      res.send(weeklyReportCsv(report));
+      return;
+    }
+    res.json(report);
   }
 
   @Get("metrics")
@@ -768,7 +827,7 @@ export class DeskController {
     this.assertProduct();
     await this.rejectWhenLimited(res, [
       {
-        key: `impersonate:ip:${clientIp(forwarded, req?.ip)}`,
+        key: `impersonate:ip:${clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"))}`,
         limit: PUBLIC_LIMITS.impersonateIp,
         windowMs: PUBLIC_LIMITS.authWindowMs,
       },
@@ -793,7 +852,7 @@ export class DeskController {
         action: "impersonate.exit",
         workspaceId: workspaceId?.trim() || null,
         targetId: workspaceId?.trim() || null,
-        ip: clientIp(forwarded, req?.ip),
+        ip: clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip")),
       });
     }
     return this.authService().revoke(email);
@@ -807,7 +866,7 @@ export class DeskController {
     @Res({ passthrough: true }) res?: Response,
   ) {
     const email = (body.email ?? "").trim().toLowerCase();
-    const ip = clientIp(forwarded, req?.ip);
+    const ip = clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"));
     try {
       await this.loginLimits.assertWithin(ip, email);
     } catch (error) {
@@ -834,7 +893,7 @@ export class DeskController {
     @Req() req?: Request,
     @Res({ passthrough: true }) res?: Response,
   ) {
-    const ip = clientIp(forwarded, req?.ip);
+    const ip = clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"));
     await this.rejectWhenLimited(res, [
       { key: `demo-password:ip:${ip}`, limit: PUBLIC_LIMITS.demoPasswordIp, windowMs: PUBLIC_LIMITS.authWindowMs },
     ]);
@@ -850,7 +909,7 @@ export class DeskController {
   ) {
     this.assertProduct();
     const email = (body.email ?? "").trim().toLowerCase();
-    const ip = clientIp(forwarded, req?.ip);
+    const ip = clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"));
     const checks: LimitCheck[] = [
       { key: `forgot:ip:${ip}`, limit: PUBLIC_LIMITS.forgotIp, windowMs: PUBLIC_LIMITS.authWindowMs },
     ];
@@ -873,7 +932,7 @@ export class DeskController {
     this.assertProduct();
     await this.rejectWhenLimited(res, [
       {
-        key: `reset:ip:${clientIp(forwarded, req?.ip)}`,
+        key: `reset:ip:${clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"))}`,
         limit: PUBLIC_LIMITS.resetIp,
         windowMs: PUBLIC_LIMITS.authWindowMs,
       },
@@ -891,7 +950,7 @@ export class DeskController {
     this.assertProduct();
     await this.rejectWhenLimited(res, [
       {
-        key: `accept:ip:${clientIp(forwarded, req?.ip)}`,
+        key: `accept:ip:${clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"))}`,
         limit: PUBLIC_LIMITS.acceptIp,
         windowMs: PUBLIC_LIMITS.authWindowMs,
       },
@@ -909,7 +968,7 @@ export class DeskController {
   ) {
     this.assertProduct();
     const input = parseSignup(body);
-    const ip = clientIp(forwarded, req?.ip);
+    const ip = clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"));
     await this.rejectWhenLimited(res, [
       { key: `signup:ip:${ip}`, limit: PUBLIC_LIMITS.signupIp, windowMs: PUBLIC_LIMITS.authWindowMs },
       { key: `signup:email:${input.email}`, limit: PUBLIC_LIMITS.signupEmail, windowMs: PUBLIC_LIMITS.authWindowMs },
@@ -929,7 +988,7 @@ export class DeskController {
   ) {
     this.assertProduct();
     await this.rejectWhenLimited(res, [
-      { key: `verify:ip:${clientIp(forwarded, req?.ip)}`, limit: PUBLIC_LIMITS.verifyIp, windowMs: PUBLIC_LIMITS.authWindowMs },
+      { key: `verify:ip:${clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"))}`, limit: PUBLIC_LIMITS.verifyIp, windowMs: PUBLIC_LIMITS.authWindowMs },
     ]);
     return this.authService().verifyEmail(typeof body?.token === "string" ? body.token : "");
   }
@@ -943,7 +1002,7 @@ export class DeskController {
   ) {
     this.assertProduct();
     const email = normalizeEmail(body?.email);
-    const ip = clientIp(forwarded, req?.ip);
+    const ip = clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"));
     const checks: LimitCheck[] = [
       { key: `verify-resend:ip:${ip}`, limit: PUBLIC_LIMITS.forgotIp, windowMs: PUBLIC_LIMITS.authWindowMs },
     ];
@@ -966,7 +1025,7 @@ export class DeskController {
   ) {
     this.assertProduct();
     const email = normalizeEmail(body?.email);
-    const ip = clientIp(forwarded, req?.ip);
+    const ip = clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"));
     const checks: LimitCheck[] = [
       { key: `magic:ip:${ip}`, limit: PUBLIC_LIMITS.magicIp, windowMs: PUBLIC_LIMITS.authWindowMs },
     ];
@@ -989,7 +1048,7 @@ export class DeskController {
   ) {
     this.assertProduct();
     if (!this.google.enabled) throw new NotFoundException();
-    const ip = clientIp(forwarded, req?.ip);
+    const ip = clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"));
     await this.rejectWhenLimited(res, [
       { key: `google:ip:${ip}`, limit: PUBLIC_LIMITS.magicIp, windowMs: PUBLIC_LIMITS.authWindowMs },
     ]);
@@ -1008,7 +1067,7 @@ export class DeskController {
     this.assertProduct();
     if (!this.google.enabled) throw new NotFoundException();
     await this.rejectWhenLimited(res, [
-      { key: `google-callback:ip:${clientIp(forwarded, req?.ip)}`, limit: PUBLIC_LIMITS.verifyIp, windowMs: PUBLIC_LIMITS.authWindowMs },
+      { key: `google-callback:ip:${clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"))}`, limit: PUBLIC_LIMITS.verifyIp, windowMs: PUBLIC_LIMITS.authWindowMs },
     ]);
     const identity = await this.google.finish({ code: body?.code, state: body?.state, stateBlob: body?.stateBlob });
     if (this.abuse.deniedEmail(identity.email)) throw accountError("google_failed", "Use a work email address");
@@ -1025,7 +1084,7 @@ export class DeskController {
   ) {
     this.assertProduct();
     await this.rejectWhenLimited(res, [
-      { key: `magic-accept:ip:${clientIp(forwarded, req?.ip)}`, limit: PUBLIC_LIMITS.verifyIp, windowMs: PUBLIC_LIMITS.authWindowMs },
+      { key: `magic-accept:ip:${clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"))}`, limit: PUBLIC_LIMITS.verifyIp, windowMs: PUBLIC_LIMITS.authWindowMs },
     ]);
     return this.authService().acceptMagic(typeof body?.token === "string" ? body.token : "");
   }
@@ -1070,7 +1129,7 @@ export class DeskController {
           action: "legal.accept",
           workspaceId: workspace.id,
           targetId: account.id,
-          ip: clientIp(forwarded, req?.ip),
+          ip: clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip")),
           meta: { termsVersion: TERMS_VERSION, dpaVersion: DPA_VERSION },
         });
       } catch (error) {
@@ -1084,6 +1143,12 @@ export class DeskController {
       workspace: { id: workspace.id, slug: workspace.slug, brandName: workspace.brandName || workspace.name },
       session,
     };
+  }
+
+  @Post("auth/logout")
+  logout(@Headers("x-desk-session") token?: string) {
+    this.assertProduct();
+    return this.authService().logoutSession(token, resolveSessionSecret(process.env));
   }
 
   @Post("auth/revoke")

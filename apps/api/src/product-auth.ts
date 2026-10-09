@@ -67,7 +67,7 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   if (verb === "POST" && path === "/session/workspace") return "session";
   // Signed in, workspace optional: a verified signup creates its first workspace here.
   if (verb === "POST" && path === "/workspaces") return "session";
-  if (verb === "POST" && (path === "/auth/revoke" || path === "/auth/impersonate/exit")) return "session";
+  if (verb === "POST" && (path === "/auth/revoke" || path === "/auth/logout" || path === "/auth/impersonate/exit")) return "session";
   // Workspace admin moved to the admin app (/admin/console, admin key only). No session reaches these.
   if (path === "/admin/workspaces" || path === "/admin/users" || path === "/admin/invites") return "deny";
   if (path === "/admin/superadmin" || path.startsWith("/admin/superadmin/")) return "deny";
@@ -83,13 +83,14 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   if (verb === "POST" && path === "/users/invite") return "users";
   if (verb === "POST" && /^\/users\/[^/]+\/reset$/.test(path)) return "users";
   if (verb === "DELETE" && /^\/users\/[^/]+$/.test(path)) return "users";
-  if (verb === "POST" && /^\/conversations\/[^/]+\/(reply|approve|agent)$/.test(path)) return "reply";
+  if (verb === "POST" && /^\/conversations\/[^/]+\/(reply|approve|agent|handoff)$/.test(path)) return "reply";
   // Read-only for anyone who works the inbox: SLA, shadow flag, brand name, and the agent roster.
   if (verb === "GET" && (path === "/settings" || path === "/agents")) return "inbox";
   if (verb === "GET" && (path === "/onboarding" || path === "/onboarding/golive")) return "inbox";
   if (verb === "PUT" && path === "/onboarding") return "settings";
   if (verb === "POST" && path === "/playground/turn") return "settings";
   if (verb === "POST" && /^\/onboarding\/[^/]+\/(complete|skip|viewed)$/.test(path)) return "settings";
+  if (verb === "GET" && (path === "/leads/export" || path === "/consent/export" || path === "/viewings/today" || path === "/reports/weekly")) return "inbox";
   if (path === "/conversations" || path.startsWith("/conversations/")) return "inbox";
   if (
     path === "/settings" ||
@@ -101,6 +102,7 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
     path.startsWith("/knowledge/") ||
     path === "/metrics" ||
     path.startsWith("/metrics/") ||
+    path === "/reports/weekly" ||
     path === "/simulator/inbound" ||
     path === "/simulator/thread" ||
     path === "/admin/reset"
@@ -124,9 +126,14 @@ export async function resolveProductActor(input: {
   secret: string;
   now?: number;
   loadUser: (email: string) => Promise<SessionUser | null>;
+  /** Primary-key lookup. Cookies with no sid skip it and stay valid until they expire. */
+  sessionRevoked?: (sid: string) => Promise<boolean>;
 }): Promise<DeskActor> {
   const claims = readDeskSession(input.token, input.secret, input.now ?? Date.now());
   if (!claims) throw new UnauthorizedException("Sign in required");
+  if (claims.sid && input.sessionRevoked && (await input.sessionRevoked(claims.sid))) {
+    throw new UnauthorizedException("Sign in required");
+  }
   const user = await input.loadUser(claims.email);
   if (!user) throw new UnauthorizedException("Sign in required");
   if (!versionsMatch(claims, user)) throw new UnauthorizedException("Sign in required");
@@ -156,6 +163,7 @@ export async function authorizeProductRequest(
     secret: string;
     now?: number;
     loadUser: (email: string) => Promise<SessionUser | null>;
+    sessionRevoked?: (sid: string) => Promise<boolean>;
   },
 ): Promise<void> {
   if (!productMode()) return;
@@ -167,6 +175,7 @@ export async function authorizeProductRequest(
     secret: deps.secret,
     now: deps.now,
     loadUser: deps.loadUser,
+    sessionRevoked: deps.sessionRevoked,
   });
   writeActor(req, actor);
   if (kind === "deny" || !roleAllows(actor, kind)) throw new ForbiddenException("Not allowed");

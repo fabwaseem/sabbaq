@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { cleanMembershipId } from "@sabbaq/core";
 
 export interface DeskSessionClaims {
@@ -11,6 +11,8 @@ export interface DeskSessionClaims {
   membershipId?: string;
   /** Set only on the 15-minute session the admin app's "Open" issues. */
   impersonating?: boolean;
+  /** Missing on cookies signed before per-session logout. */
+  sid?: string;
   exp: number;
 }
 
@@ -22,11 +24,18 @@ export interface DeskSessionInput {
   sessionVersion?: number;
   membershipId?: string | null;
   impersonating?: boolean;
+  /** Pass null to sign a legacy cookie with no session id. */
+  sid?: string | null;
+}
+
+export function newSessionId(): string {
+  return randomBytes(16).toString("base64url");
 }
 
 /** Same `v1.<body>.<hex>` cookie the dashboard signs. */
 export function signDeskSession(claims: DeskSessionInput, secret: string, exp: number): string {
   const membershipId = cleanMembershipId(claims.membershipId);
+  const sid = claims.sid === null ? "" : claims.sid?.trim() || newSessionId();
   const payload: DeskSessionClaims = {
     workspaceId: claims.workspaceId,
     role: claims.role,
@@ -35,6 +44,7 @@ export function signDeskSession(claims: DeskSessionInput, secret: string, exp: n
     sessionVersion: claims.sessionVersion ?? 0,
     ...(membershipId ? { membershipId } : {}),
     ...(claims.impersonating ? { impersonating: true } : {}),
+    ...(sid ? { sid } : {}),
     exp,
   };
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -59,6 +69,7 @@ export function readDeskSession(token: string | undefined, secret: string, now =
     // Empty workspace is a real state: a superadmin, or a verified signup before its first workspace.
     const workspaceId = typeof parsed.workspaceId === "string" ? parsed.workspaceId : "";
     const membershipId = cleanMembershipId(parsed.membershipId);
+    const sid = typeof parsed.sid === "string" ? parsed.sid.trim() : "";
     return {
       workspaceId,
       role: typeof parsed.role === "string" ? parsed.role : "",
@@ -67,6 +78,7 @@ export function readDeskSession(token: string | undefined, secret: string, now =
       sessionVersion: typeof parsed.sessionVersion === "number" ? parsed.sessionVersion : 0,
       ...(membershipId ? { membershipId } : {}),
       ...(parsed.impersonating === true && superadmin ? { impersonating: true } : {}),
+      ...(sid ? { sid } : {}),
       exp: parsed.exp,
     };
   } catch {
