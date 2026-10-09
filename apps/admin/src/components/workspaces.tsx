@@ -12,6 +12,22 @@ const TOKEN_LABEL: Record<string, string> = {
   missing: "No token",
 };
 
+const PLAN_LABEL: Record<string, string> = {
+  trial: "Trial",
+  starter: "Starter",
+  growth: "Growth",
+  scale: "Scale",
+  enterprise: "Enterprise",
+};
+
+const BILLING_LABEL: Record<string, string> = {
+  trialing: "Trialing",
+  active: "Active",
+  past_due: "Past due",
+  paused: "Paused",
+  canceled: "Canceled",
+};
+
 type Panel = { kind: "create" } | { kind: "invite"; row: WorkspaceRow } | null;
 
 export function Workspaces({ rows }: { rows: WorkspaceRow[] }) {
@@ -101,6 +117,8 @@ export function Workspaces({ rows }: { rows: WorkspaceRow[] }) {
                 <th>Slug</th>
                 <th>WhatsApp</th>
                 <th>Token</th>
+                <th>Plan</th>
+                <th>Billing</th>
                 <th>Simulator</th>
                 <th>Id</th>
                 <th aria-label="Actions" />
@@ -121,6 +139,14 @@ export function Workspaces({ rows }: { rows: WorkspaceRow[] }) {
                   <td>{row.connected ? <span className="pill pill-won">Connected</span> : <span className="pill">Not connected</span>}</td>
                   <td>
                     <span className={`pill token-${row.tokenStatus}`}>{TOKEN_LABEL[row.tokenStatus] ?? row.tokenStatus}</span>
+                  </td>
+                  <td>
+                    {PLAN_LABEL[row.plan ?? ""] ?? row.plan ?? "—"}
+                    {row.founding ? <span className="muted"> · Founding</span> : null}
+                  </td>
+                  <td>
+                    <span className={`pill billing-${row.billingStatus ?? "none"}`}>{BILLING_LABEL[row.billingStatus ?? ""] ?? row.billingStatus ?? "None"}</span>
+                    {row.shadowForced ? <span className="muted"> · Drafts only</span> : null}
                   </td>
                   <td>{row.simulatorEnabled ? "On" : "Off"}</td>
                   <td className="mono muted">{row.id}</td>

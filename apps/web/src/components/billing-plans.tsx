@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { PAID_PLANS, PLAN_LIMITS, planPrice } from "@sabbaq/core";
+import { FOUNDING_SPOTS, PAID_PLANS, PLAN_LIMITS, planPrice } from "@sabbaq/core";
 import type { Copy } from "@/lib/i18n";
 import { fill } from "@/lib/onboarding";
 import { openPaddleCheckout } from "@/lib/paddle";
@@ -70,6 +70,11 @@ export function BillingPlans({ t, state, allowed }: { t: Copy; state: BillingSta
           ))}
         </div>
       </div>
+      {!paying && !state.founding && (state.foundingSpotsLeft ?? 0) > 0 ? (
+        <p className="text-sm font-medium">
+          {fill(b.foundingLeft, { left: number(state.foundingSpotsLeft ?? 0), total: number(FOUNDING_SPOTS) })}
+        </p>
+      ) : null}
       <div className="grid gap-3 md:grid-cols-3">
         {PAID_PLANS.map((plan) => {
           const price = planPrice(plan, interval);

@@ -22,9 +22,9 @@ import {
 } from "lucide-react";
 import { canPerform } from "@sabbaq/core";
 import { holdDeskPage, missingProductWorkspace } from "@/lib/desk-workspace";
-import { fill, whatsappAttention, type OnboardingErrorCode } from "@/lib/onboarding";
+import { billingAttention, fill, whatsappAttention, type OnboardingErrorCode } from "@/lib/onboarding";
 import { usePoll } from "@/lib/use-poll";
-import type { Agent, ConversationSummary, Settings as DeskSettings } from "@/lib/types";
+import type { Agent, BillingState, ConversationSummary, Settings as DeskSettings } from "@/lib/types";
 import { agentsLine, copy } from "@/lib/i18n";
 import { slaOf } from "@/lib/sla";
 import { cn } from "@/lib/utils";
@@ -66,6 +66,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const watchWhatsapp = product && !parked && canPerform(session ?? {}, "whatsapp");
   const { data: whatsapp } = usePoll<{ numbers?: WhatsappNumberHealth[] }>(watchWhatsapp ? "/api/desk/whatsapp/connection" : null, 60000);
   const attention = watchWhatsapp ? whatsappAttention(whatsapp?.numbers) : null;
+  const { data: billing } = usePoll<BillingState>(product && !parked ? "/api/desk/billing" : null, 300000);
+  const billingAlert = product && !parked ? billingAttention(billing) : null;
   const [q, setQ] = useState("");
   const [shadowBusy, setShadowBusy] = useState(false);
   const [shadowError, setShadowError] = useState<OnboardingErrorCode | null>(null);
@@ -303,6 +305,22 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Link href="/onboarding/whatsapp" className="ms-auto font-medium underline underline-offset-2">
                 {t.onboarding.whatsapp.bannerAction}
               </Link>
+            </div>
+          ) : null}
+          {billingAlert && !path.startsWith("/billing") ? (
+            <div role="alert" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-danger-tint px-4 py-2 text-[13px] text-danger sm:px-5">
+              <span>
+                {billingAlert.kind === "grace"
+                  ? fill(t.onboarding.billing.pastDueGrace, {
+                      date: billingAlert.until.toLocaleDateString(locale === "ar" ? "ar-AE" : "en-GB", { day: "numeric", month: "long" }),
+                    })
+                  : t.onboarding.billing.pastDueForced}
+              </span>
+              {canPerform(session ?? {}, "billing") ? (
+                <Link href="/billing" className="ms-auto font-medium underline underline-offset-2">
+                  {t.onboarding.billing.bannerAction}
+                </Link>
+              ) : null}
             </div>
           ) : null}
           <header className="sb-app-header flex h-[60px] shrink-0 items-center gap-2 border-b border-border bg-bg px-4 sm:px-5">

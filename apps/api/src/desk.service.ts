@@ -219,6 +219,10 @@ export class DeskService implements OnModuleInit {
     return this.billing.applyPaddleEvent(event);
   }
 
+  billingPortal(workspaceId: string | null | undefined) {
+    return this.billing.portal(this.requiredWorkspace(workspaceId));
+  }
+
   async runBillingJobs(now = new Date()): Promise<{ trialsExpired: number; usageNotices: number; overageCharged: number }> {
     const outcome = { trialsExpired: 0, usageNotices: 0, overageCharged: 0 };
     if (!productMode()) return outcome;
@@ -227,6 +231,12 @@ export class DeskService implements OnModuleInit {
       if (outcome.trialsExpired) this.log.log(`Ended ${outcome.trialsExpired} shadow trial(s)`);
     } catch (error) {
       this.log.warn(`Trial expiry pass failed: ${error instanceof Error ? error.message.slice(0, 200) : "error"}`);
+    }
+    try {
+      const forced = await this.billing.enforceDunning(now);
+      if (forced) this.log.log(`Forced shadow on ${forced} past-due workspace(s)`);
+    } catch (error) {
+      this.log.warn(`Dunning pass failed: ${error instanceof Error ? error.message.slice(0, 200) : "error"}`);
     }
     if (now.getTime() - this.lastUsagePassAt < USAGE_PASS_INTERVAL_MS) return outcome;
     this.lastUsagePassAt = now.getTime();
@@ -1522,6 +1532,9 @@ export class DeskService implements OnModuleInit {
       where: { id: messageId, conversationId, status: "draft" },
     });
     if (!message) throw new NotFoundException("Draft not found");
+    if (productMode() && workspace.shadowForced) {
+      throw new ConflictException({ code: "billing_inactive", message: "Billing is not active. Replies stay drafts until it is." });
+    }
     const prior = asMeta(message.meta);
     const original = message.body;
     const draft = typeof prior.draft === "string" && prior.draft ? prior.draft : original;
@@ -3027,6 +3040,11 @@ export class DeskService implements OnModuleInit {
           checkedAt: primary?.tokenCheckedAt ?? null,
         }),
         simulatorEnabled: row.simulatorEnabled,
+        plan: row.plan ?? null,
+        billingStatus: row.billingStatus ?? null,
+        paidUntil: row.paidUntil ? row.paidUntil.toISOString() : null,
+        shadowForced: row.shadowForced === true,
+        founding: row.founding === true,
       };
     });
   }

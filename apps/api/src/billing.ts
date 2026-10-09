@@ -1,10 +1,14 @@
 import { BadRequestException, ConflictException, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import {
+  FOUNDING_LOCK_MONTHS,
   OVERAGE_BLOCK_PRICE,
   PAID_PLANS,
+  PAST_DUE_GRACE_DAYS,
   PLAN_LIMITS,
+  addMonths,
   dayKey,
+  foundingSpotsLeft,
   isBillingInterval,
   isPaidPlan,
   monthBounds,
@@ -47,6 +51,12 @@ export interface BillingSummary {
   /** Included lead conversations a month. Null for custom (enterprise). */
   cap: number | null;
   overageBlocks: number;
+  /** `10 - count(FoundingSpot)` while the offer runs, else 0. */
+  foundingSpotsLeft: number;
+  /** The owner can open the Paddle portal (there is a Paddle customer and an API key). */
+  portal: boolean;
+  /** past_due: when it started, so the page can say how long the grace lasts. */
+  pastDueSince: string | null;
 }
 
 export interface UsageMeter {
@@ -74,6 +84,8 @@ const BILLING_SELECT = {
   shadowForced: true,
   founding: true,
   timezone: true,
+  paddleCustomerId: true,
+  pastDueSince: true,
 } as const;
 
 type BillingRow = {
@@ -84,6 +96,8 @@ type BillingRow = {
   shadowForced: boolean;
   founding: boolean;
   timezone: string;
+  paddleCustomerId?: string | null;
+  pastDueSince?: Date | null;
 };
 
 const DEFAULT_TIMEZONE = "Asia/Dubai";
@@ -100,6 +114,7 @@ const PADDLE_SELECT = {
   id: true,
   billingStatus: true,
   paidUntil: true,
+  pastDueSince: true,
   paddleCustomerId: true,
   paddleSubscriptionId: true,
 } as const;
@@ -108,9 +123,14 @@ type PaddleWorkspace = {
   id: string;
   billingStatus: string | null;
   paidUntil: Date | null;
+  pastDueSince?: Date | null;
   paddleCustomerId: string | null;
   paddleSubscriptionId: string | null;
 };
+
+/** pg_advisory_xact_lock(int, int) for founding spots. Distinct from the scheduler's pair. */
+const FOUNDING_LOCK_KEY_1 = 727_001;
+const FOUNDING_LOCK_KEY_2 = 10;
 
 type PaddleTarget = "active" | "trialing" | "past_due" | "paused" | "canceled";
 
@@ -136,7 +156,17 @@ export class BillingService {
   }
 
   private async withMeter(workspaceId: string, row: BillingRow, now: Date): Promise<BillingSummary> {
-    return { ...present(row, now), ...(await this.usage(workspaceId, row.plan, row.timezone, now)) };
+    return {
+      ...present(row, now),
+      ...(await this.usage(workspaceId, row.plan, row.timezone, now)),
+      foundingSpotsLeft: foundingSpotsLeft(await this.foundingTaken(), now),
+    };
+  }
+
+  private async foundingTaken(): Promise<number> {
+    const spots = (this.prisma as unknown as { foundingSpot?: { count?: unknown } }).foundingSpot;
+    if (typeof spots?.count !== "function") return 0;
+    return await withSystemScope(async () => await this.prisma.foundingSpot.count());
   }
 
   /**
@@ -445,34 +475,137 @@ export class BillingService {
       ...(facts.occurredAt ? { paddleEventAt: facts.occurredAt } : {}),
       ...(!workspace.paddleCustomerId && facts.customerId ? { paddleCustomerId: facts.customerId } : {}),
     };
+    const at = facts.occurredAt ?? new Date();
+    let priced: { id: string; plan: PaidPlan; interval: BillingInterval } | null = null;
     if (target === "active") {
       const config = paddleConfig();
-      const priced = facts.priceIds.map((id) => ({ id, plan: planForPrice(id, config)?.plan })).find((item) => item.plan);
-      if (!priced?.plan) throw new Error(`Paddle price ${facts.priceIds.join(",") || "(none)"} is not a configured plan`);
+      priced =
+        facts.priceIds
+          .map((id) => {
+            const match = planForPrice(id, config);
+            return match ? { id, ...match } : null;
+          })
+          .find((item) => item !== null) ?? null;
+      if (!priced) throw new Error(`Paddle price ${facts.priceIds.join(",") || "(none)"} is not a configured plan`);
       Object.assign(data, {
         billingStatus: "active",
         plan: priced.plan,
         paddlePriceId: priced.id,
         paidUntil: facts.periodEnd ?? workspace.paidUntil,
         shadowForced: false,
+        pastDueSince: null,
         llmMonthlyCapUsd: planLimits(priced.plan).llmMonthlyCapUsd,
       });
     } else if (target === "trialing") {
       data.billingStatus = "trialing";
     } else if (target === "past_due") {
       data.billingStatus = "past_due";
+      if (workspace.billingStatus !== "past_due" || !workspace.pastDueSince) data.pastDueSince = at;
     } else {
       data.billingStatus = target;
       data.shadowForced = true;
+      data.pastDueSince = null;
     }
 
     const where: Prisma.WorkspaceWhereInput = facts.occurredAt
       ? { id: workspace.id, OR: [{ paddleEventAt: null }, { paddleEventAt: { lte: facts.occurredAt } }] }
       : { id: workspace.id };
-    const result = await withWorkspace(workspace.id, async () => await this.prisma.workspace.updateMany({ where, data }));
+    const apply = async (db: PrismaService) => {
+      const result = await db.workspace.updateMany({ where, data });
+      if (result.count === 0 || !priced) return { count: result.count, spot: null as number | null };
+      return { count: result.count, spot: await this.claimFoundingSpot(db, workspace.id, priced.interval, at) };
+    };
+    const result = await withWorkspace(workspace.id, async () =>
+      typeof this.prisma.$transaction === "function"
+        ? await this.prisma.$transaction(async (tx) => await apply(tx as unknown as PrismaService))
+        : await apply(this.prisma),
+    );
     if (result.count === 0) return { applied: false, reason: "stale", workspaceId: workspace.id };
-    this.log.log(`Paddle ${event.eventType} moved workspace ${workspace.id} to ${String(data.billingStatus)}`);
+    this.log.log(
+      `Paddle ${event.eventType} moved workspace ${workspace.id} to ${String(data.billingStatus)}${result.spot ? ` (founding spot ${result.spot})` : ""}`,
+    );
     return { applied: true, workspaceId: workspace.id, status: target };
+  }
+
+  /**
+   * Inside the activation transaction: take the next founding spot if one is left and the offer
+   * has not closed. The advisory lock serialises concurrent activations, so two webhooks cannot
+   * both take spot 10. A workspace keeps the spot it already has. Returns the spot number taken.
+   */
+  private async claimFoundingSpot(db: PrismaService, workspaceId: string, interval: BillingInterval, at: Date): Promise<number | null> {
+    const spots = (db as unknown as { foundingSpot?: { count?: unknown } }).foundingSpot;
+    if (typeof spots?.count !== "function") return null;
+    if (foundingSpotsLeft(0, at) === 0) return null;
+    const raw = db as unknown as { $queryRawUnsafe?: (query: string) => Promise<unknown> };
+    if (typeof raw.$queryRawUnsafe === "function") {
+      await raw.$queryRawUnsafe(`SELECT pg_advisory_xact_lock(${FOUNDING_LOCK_KEY_1}, ${FOUNDING_LOCK_KEY_2})::text AS locked`);
+    }
+    const existing = await db.foundingSpot.findUnique({ where: { workspaceId }, select: { number: true } });
+    if (existing) return null;
+    const taken = await db.foundingSpot.count();
+    if (foundingSpotsLeft(taken, at) === 0) return null;
+    const number = taken + 1;
+    await db.foundingSpot.create({ data: { workspaceId, number, claimedAt: at } });
+    await db.workspace.updateMany({
+      where: { id: workspaceId },
+      data: { founding: true, priceLockedUntil: addMonths(at, FOUNDING_LOCK_MONTHS[interval]) },
+    });
+    return number;
+  }
+
+  /**
+   * Three days into `past_due`, shadow is forced. Until then the workspace keeps the shadow flag
+   * it had, so a card retry does not pull a live brokerage offline the same hour.
+   */
+  async enforceDunning(now = new Date()): Promise<number> {
+    const workspaces = this.prisma.workspace as { findMany?: unknown; updateMany?: unknown } | undefined;
+    if (typeof workspaces?.findMany !== "function" || typeof workspaces.updateMany !== "function") return 0;
+    const cutoff = new Date(now.getTime() - PAST_DUE_GRACE_DAYS * 24 * 60 * 60 * 1000);
+    const due = await withSystemScope(
+      async () =>
+        await this.prisma.workspace.findMany({
+          where: { billingStatus: "past_due", shadowForced: false, pastDueSince: { lte: cutoff } },
+          select: { id: true },
+        }),
+    );
+    let forced = 0;
+    for (const { id } of due) {
+      const result = await withWorkspace(
+        id,
+        async () =>
+          await this.prisma.workspace.updateMany({
+            where: { id, billingStatus: "past_due", shadowForced: false, pastDueSince: { lte: cutoff } },
+            data: { shadowForced: true },
+          }),
+      );
+      forced += result.count;
+    }
+    return forced;
+  }
+
+  /** A Paddle customer-portal link for this workspace's own customer: cancel, card, invoices. */
+  async portal(workspaceId: string): Promise<{ url: string }> {
+    const config = paddleConfig();
+    if (!config.apiKey) throw new ServiceUnavailableException({ code: "portal_unavailable", message: "The billing portal is not configured" });
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { plan: true, paddleCustomerId: true, paddleSubscriptionId: true },
+    });
+    if (!workspace) throw new NotFoundException("Workspace not found");
+    if (workspace.plan === "enterprise") {
+      throw new ConflictException({ code: "enterprise_plan", message: "Enterprise is invoiced directly. Contact us to change it." });
+    }
+    if (!workspace.paddleCustomerId) {
+      throw new ConflictException({ code: "no_billing_account", message: "Choose a plan first. The portal opens once you have paid." });
+    }
+    const paddle = this.paddle ?? new PaddleClient(config);
+    try {
+      return await paddle.createPortalSession(workspace.paddleCustomerId, workspace.paddleSubscriptionId ? [workspace.paddleSubscriptionId] : []);
+    } catch (error) {
+      if (!(error instanceof PaddleError)) throw error;
+      this.log.warn(`Paddle portal failed for workspace ${workspaceId}: ${error.code} ${error.message}`);
+      throw new ServiceUnavailableException({ code: "portal_failed", message: "Paddle did not open the portal. Try again in a minute." });
+    }
   }
 
   /** An overage transaction carries no plan change. Its id goes on the charge row we already claimed. */
@@ -604,7 +737,7 @@ function normalizedEmail(value: string | null | undefined): string | null {
   return EMAIL.test(email) ? email : null;
 }
 
-function present(row: BillingRow, now: Date): Omit<BillingSummary, keyof UsageMeter> {
+function present(row: BillingRow, now: Date): Omit<BillingSummary, keyof UsageMeter | "foundingSpotsLeft"> {
   const iso = (value: Date | null) => (value ? new Date(value).toISOString() : null);
   const config = paddleConfig();
   const checkoutEnabled = config.checkoutEnabled && Boolean(config.clientToken);
@@ -619,5 +752,7 @@ function present(row: BillingRow, now: Date): Omit<BillingSummary, keyof UsageMe
     founding: row.founding,
     checkoutEnabled,
     checkout: checkoutEnabled ? { clientToken: config.clientToken, environment: config.environment } : null,
+    portal: Boolean(config.apiKey && row.paddleCustomerId && row.plan !== "enterprise"),
+    pastDueSince: row.billingStatus === "past_due" ? iso(row.pastDueSince ?? null) : null,
   };
 }

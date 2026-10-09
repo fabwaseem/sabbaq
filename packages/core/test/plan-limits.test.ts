@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   PLAN_LIMITS,
+  addMonths,
   billingActive,
+  foundingSpotsLeft,
+  pastDueGraceOver,
   billingStarted,
   effectiveShadow,
   overageBlocks,
@@ -13,6 +16,29 @@ import {
   trialExpired,
   usageThresholdsReached,
 } from "../src";
+
+describe("founding and dunning", () => {
+  it("counts spots down from the table and closes after 31 Dec 2026 in Dubai", () => {
+    const before = new Date("2026-12-31T19:59:00Z");
+    expect(foundingSpotsLeft(0, before)).toBe(10);
+    expect(foundingSpotsLeft(7, before)).toBe(3);
+    expect(foundingSpotsLeft(12, before)).toBe(0);
+    expect(foundingSpotsLeft(0, new Date("2026-12-31T20:00:00Z"))).toBe(0);
+  });
+
+  it("adds calendar months without overflowing short months", () => {
+    expect(addMonths(new Date("2026-11-15T10:00:00Z"), 12).toISOString()).toBe("2027-11-15T10:00:00.000Z");
+    expect(addMonths(new Date("2027-01-31T00:00:00Z"), 1).toISOString()).toBe("2027-02-28T00:00:00.000Z");
+    expect(addMonths(new Date("2026-12-10T00:00:00Z"), 24).toISOString()).toBe("2028-12-10T00:00:00.000Z");
+  });
+
+  it("forces shadow from day 3 of past_due, not day 2", () => {
+    const since = new Date("2026-11-01T00:00:00Z");
+    expect(pastDueGraceOver(since, new Date("2026-11-03T00:00:00Z"))).toBe(false);
+    expect(pastDueGraceOver(since, new Date("2026-11-04T00:00:00Z"))).toBe(true);
+    expect(pastDueGraceOver(null)).toBe(false);
+  });
+});
 
 describe("usage and overage", () => {
   it("rounds extra conversations up to whole blocks of 100", () => {

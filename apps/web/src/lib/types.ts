@@ -188,6 +188,9 @@ export interface BillingState {
   usage?: number;
   cap?: number | null;
   overageBlocks?: number;
+  foundingSpotsLeft?: number;
+  portal?: boolean;
+  pastDueSince?: string | null;
 }
 
 export type PaidPlan = "starter" | "growth" | "scale";

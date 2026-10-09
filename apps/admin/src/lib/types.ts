@@ -30,6 +30,12 @@ export interface WorkspaceRow {
   connected: boolean;
   tokenStatus: string;
   simulatorEnabled: boolean;
+  /** Billing fields. Older API builds omit them. */
+  plan?: string;
+  billingStatus?: string | null;
+  paidUntil?: string | null;
+  shadowForced?: boolean;
+  founding?: boolean;
 }
 
 export interface InviteResult {

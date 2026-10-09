@@ -53,6 +53,10 @@ export const ONBOARDING_ERROR_CODES = [
   "enterprise_plan",
   "already_subscribed",
   "owner_email_required",
+  "billing_inactive",
+  "portal_unavailable",
+  "portal_failed",
+  "no_billing_account",
   "file_required",
   "unsupported_file",
   "too_many_pages",
@@ -175,6 +179,23 @@ export interface WhatsappAttention {
   /** The number to name in the banner: its label, else its display number. Null with one number. */
   number: string | null;
   daysLeft: number | null;
+}
+
+const PAST_DUE_GRACE_MS = 3 * 24 * 60 * 60 * 1000;
+
+/**
+ * The app-wide billing banner. During the 3-day past_due grace replies still go out, so the
+ * banner gives the deadline; once billing has forced shadow it says replies are drafts.
+ */
+export function billingAttention(
+  state: { status: string | null; shadowForced?: boolean; pastDueSince?: string | null } | null | undefined,
+): { kind: "grace"; until: Date } | { kind: "forced" } | null {
+  if (!state) return null;
+  if (state.status === "paused" || (state.status === "past_due" && state.shadowForced)) return { kind: "forced" };
+  if (state.status !== "past_due") return null;
+  const since = state.pastDueSince ? new Date(state.pastDueSince).getTime() : Number.NaN;
+  if (Number.isNaN(since)) return { kind: "forced" };
+  return { kind: "grace", until: new Date(since + PAST_DUE_GRACE_MS) };
 }
 
 /**

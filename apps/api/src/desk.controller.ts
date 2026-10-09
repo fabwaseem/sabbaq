@@ -379,6 +379,12 @@ export class DeskController {
     return this.desk.startTrial(workspaceId);
   }
 
+  @Post("billing/portal")
+  billingPortal(@Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.billingPortal(workspaceId);
+  }
+
   @Post("billing/checkout")
   billingCheckout(
     @Body() body: { plan?: unknown; interval?: unknown },

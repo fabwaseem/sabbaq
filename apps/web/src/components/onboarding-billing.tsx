@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { Check } from "lucide-react";
-import type { OnboardingView } from "@sabbaq/core";
+import { FOUNDING_SPOTS, type OnboardingView } from "@sabbaq/core";
 import type { Copy } from "@/lib/i18n";
-import { fill } from "@/lib/onboarding";
+import { billingAttention, fill } from "@/lib/onboarding";
 import type { BillingState } from "@/lib/types";
 import { usePoll } from "@/lib/use-poll";
 import { cn } from "@/lib/utils";
@@ -64,6 +64,11 @@ export function BillingStep({ t, allowed, onStarted }: { t: Copy; allowed: boole
               </li>
             ))}
           </ul>
+          {(state.foundingSpotsLeft ?? 0) > 0 ? (
+            <p className="mt-3 text-sm font-medium">
+              {fill(b.foundingLeft, { left: state.foundingSpotsLeft ?? 0, total: FOUNDING_SPOTS })}
+            </p>
+          ) : null}
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button type="button" className={btnPrimary} disabled={busy || !allowed} aria-busy={busy} onClick={() => void start()}>
               {busy ? b.starting : b.startTrial}
@@ -97,6 +102,7 @@ export function BillingStatus({ t, state }: { t: Copy; state: BillingState }) {
   const date = (value: string | null) =>
     value ? new Date(value).toLocaleDateString(locale === "ar" ? "ar-AE" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
   if (state.status === null) return null;
+  const attention = billingAttention(state);
   return (
     <section className="rounded-lg border border-border bg-surface p-5 text-sm" role="status">
       {state.status === "trialing" ? (
@@ -106,7 +112,54 @@ export function BillingStatus({ t, state }: { t: Copy; state: BillingState }) {
       ) : (
         <p className="font-medium">{fill(b.active, { plan: b.plans[(state.plan ?? "trial") as keyof typeof b.plans] ?? state.plan ?? "" })}</p>
       )}
+      {attention ? (
+        <p className="mt-2 font-medium text-danger">
+          {attention.kind === "grace" ? fill(b.pastDueGrace, { date: date(attention.until.toISOString()) }) : b.pastDueForced}
+        </p>
+      ) : null}
+      {state.founding ? <p className="mt-2 text-text-muted">{b.foundingYours}</p> : null}
       {!state.checkoutEnabled && state.status !== "active" ? <p className="mt-2 text-text-muted">{b.paidSoon}</p> : null}
     </section>
+  );
+}
+
+/** Opens Paddle's own portal (card, cancel, invoices). The API scopes the session to this workspace's customer. */
+export function BillingPortalButton({ t, allowed }: { t: Copy; allowed: boolean }) {
+  const b = t.onboarding.billing;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<FieldError | null>(null);
+
+  async function open() {
+    if (busy || !allowed) return;
+    setBusy(true);
+    setError(null);
+    const result = await deskJson<{ url: string }>("/api/desk/billing/portal", "POST");
+    if (!result.ok) {
+      setBusy(false);
+      setError(result.error);
+      return;
+    }
+    if (!/^https:\/\//.test(result.data.url)) {
+      setBusy(false);
+      setError({ code: "portal_failed", field: null });
+      return;
+    }
+    window.location.assign(result.data.url);
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className={btnSecondary} disabled={busy || !allowed} aria-busy={busy} onClick={() => void open()}>
+          {busy ? b.opening_portal : b.manage}
+        </button>
+        <span className="text-[12.5px] text-text-muted">{allowed ? b.manageHint : b.ownerOnlyPay}</span>
+      </div>
+      {error ? (
+        <p role="alert" className="text-sm text-danger">
+          {t.onboarding.errors[error.code]}
+        </p>
+      ) : null}
+    </div>
   );
 }

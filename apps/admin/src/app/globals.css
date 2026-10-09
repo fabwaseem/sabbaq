@@ -299,6 +299,9 @@ tbody tr.static { cursor: default; }
 .token-ok { background: var(--ok-tint); color: var(--ok); }
 .token-expiring { background: var(--tint); color: var(--ember); }
 .token-expired, .token-invalid { background: var(--danger-tint); color: var(--danger); }
+.billing-active { background: var(--ok-tint); color: var(--ok); }
+.billing-trialing { background: var(--tint); color: var(--ember); }
+.billing-past_due, .billing-paused, .billing-canceled { background: var(--danger-tint); color: var(--danger); }
 
 .field input {
   width: 100%;

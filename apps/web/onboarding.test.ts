@@ -35,6 +35,7 @@ import {
   templateProgress,
   whatsappAttention,
   whatsappReady,
+  billingAttention,
 } from "./src/lib/onboarding.ts";
 
 test("signup failures keep their code, and only Meta-side ones carry Meta's redacted reason", () => {
@@ -108,6 +109,17 @@ test("the WhatsApp banner picks a broken number over an expiring one and names i
     { state: "broken", number: "+971 50 111", daysLeft: null },
   );
   assert.equal(whatsappAttention([{ tokenStatus: "expired", daysLeft: -2 }])?.state, "broken");
+});
+
+test("the billing banner gives the grace deadline, then says replies are drafts", () => {
+  assert.equal(billingAttention(null), null);
+  assert.equal(billingAttention({ status: "active" }), null);
+  assert.equal(billingAttention({ status: "trialing", shadowForced: false }), null);
+  const grace = billingAttention({ status: "past_due", shadowForced: false, pastDueSince: "2026-11-01T00:00:00.000Z" });
+  assert.equal(grace?.kind, "grace");
+  assert.equal(grace?.kind === "grace" ? grace.until.toISOString() : "", "2026-11-04T00:00:00.000Z");
+  assert.deepEqual(billingAttention({ status: "past_due", shadowForced: true, pastDueSince: "2026-11-01T00:00:00.000Z" }), { kind: "forced" });
+  assert.deepEqual(billingAttention({ status: "paused" }), { kind: "forced" });
 });
 
 test("knowledge files are checked by name and size before the upload starts", () => {

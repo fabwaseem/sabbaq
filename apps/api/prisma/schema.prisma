@@ -56,6 +56,8 @@ model Workspace {
   priceLockedUntil     DateTime?
   /// occurred_at of the last applied Paddle subscription event. Paddle does not guarantee delivery order.
   paddleEventAt        DateTime?
+  /// When the subscription went past_due. Shadow is forced 3 days later. Cleared on recovery.
+  pastDueSince         DateTime?
   managerName          String
   managerPhone         String
   approverName         String?
@@ -130,6 +132,7 @@ model Workspace {
   knowledgeChunks      KnowledgeChunk[]
   billingCharges       BillingCharge[]
   usageNotices         UsageNotice[]
+  foundingSpot         FoundingSpot?
 
   @@index([billingStatus, trialEndsAt])
   @@index([paddleCustomerId])
@@ -162,6 +165,16 @@ model BillingCharge {
 
   @@unique([workspaceId, kind, month])
   @@index([status, updatedAt])
+}
+
+/// The first 10 paying brokerages. Written in the same transaction as the first flip to active, under a lock.
+model FoundingSpot {
+  id          String    @id @default(cuid())
+  workspaceId String    @unique
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// 1 to 10, in the order they paid.
+  number      Int       @unique
+  claimedAt   DateTime  @default(now())
 }
 
 /// One owner email per threshold (80 or 100 percent of the conversation cap) per month.

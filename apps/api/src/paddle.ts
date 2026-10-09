@@ -47,6 +47,17 @@ export class PaddleClient {
     return { id: data.id };
   }
 
+  /** A short-lived, authenticated customer-portal link. Scoped to the customer we pass, never one the client names. */
+  async createPortalSession(customerId: string, subscriptionIds: string[]): Promise<{ url: string }> {
+    if (!/^ctm_[A-Za-z0-9]+$/.test(customerId)) throw new PaddleError(400, "invalid_customer", "Not a Paddle customer id");
+    const data = await this.call<{ urls?: { general?: { overview?: unknown } } }>("POST", `/customers/${customerId}/portal-sessions`, {
+      subscription_ids: subscriptionIds.filter((id) => /^sub_[A-Za-z0-9]+$/.test(id)),
+    });
+    const url = data.urls?.general?.overview;
+    if (typeof url !== "string" || !/^https:\/\//.test(url)) throw new PaddleError(502, "bad_response", "Paddle returned no portal link");
+    return { url };
+  }
+
   /** One-time charge on an existing subscription, billed now against the saved payment method. */
   async chargeSubscription(subscriptionId: string, item: { priceId: string; quantity: number }): Promise<void> {
     if (!/^sub_[A-Za-z0-9]+$/.test(subscriptionId)) throw new PaddleError(400, "invalid_subscription", "Not a Paddle subscription id");

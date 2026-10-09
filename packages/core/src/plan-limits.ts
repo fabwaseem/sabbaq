@@ -108,6 +108,36 @@ export function trialExpired(input: { billingStatus?: unknown; trialEndsAt?: Dat
   return !Number.isNaN(end) && end <= now.getTime();
 }
 
+/** First 10 paying brokerages, or until the end of 31 Dec 2026 in Dubai, whichever comes first. */
+export const FOUNDING_SPOTS = 10;
+export const FOUNDING_ENDS_AT = new Date("2026-12-31T20:00:00.000Z");
+/** Founding price lock: 12 months on a monthly price, 24 on an annual one. */
+export const FOUNDING_LOCK_MONTHS = { month: 12, year: 24 } as const;
+
+/** Spots still open, or 0 once the offer is over. Reads the FoundingSpot count, never a constant. */
+export function foundingSpotsLeft(taken: number, now = new Date()): number {
+  if (now.getTime() >= FOUNDING_ENDS_AT.getTime()) return 0;
+  return Math.max(0, FOUNDING_SPOTS - Math.max(0, Math.floor(taken)));
+}
+
+/** Calendar months later, clamped to the last day (31 Jan + 1 month is 28 or 29 Feb). */
+export function addMonths(start: Date, months: number): Date {
+  const date = new Date(start.getTime());
+  const day = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(day, last));
+  return date;
+}
+
+/** `past_due` for at least PAST_DUE_GRACE_DAYS: shadow is forced from here on. */
+export function pastDueGraceOver(since: Date | string | null | undefined, now = new Date()): boolean {
+  if (!since) return false;
+  const start = new Date(since).getTime();
+  return !Number.isNaN(start) && now.getTime() - start >= PAST_DUE_GRACE_DAYS * 24 * 60 * 60 * 1000;
+}
+
 /** Extra lead conversations are sold in blocks of 100: AED 50, charged as USD 13.61 (doc 05). */
 export const OVERAGE_BLOCK_SIZE = 100;
 export const OVERAGE_BLOCK_PRICE = { aed: 50, usd: 13.61 } as const;
