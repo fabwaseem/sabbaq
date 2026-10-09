@@ -319,9 +319,12 @@ model WebhookEvent {
   receivedAt    DateTime  @default(now())
   processedAt   DateTime?
   nextAttemptAt DateTime  @default(now())
+  /// Per-lead lane. Later events for this lane wait until earlier ones are done or dead.
+  lane          String    @default("")
 
   @@index([status, nextAttemptAt])
   @@index([workspaceId])
+  @@index([lane, status, receivedAt])
 }
 
 /// Shared fixed-window counters for public POST limits. Not brokerage data.

@@ -26,7 +26,7 @@ describe("unreplied inbound alert", () => {
     expect(alerts[0]?.meta).toMatchObject({ reason: "unreplied_inbound", internal: true, source: "engine" });
   });
 
-  it("stays quiet when a live outbound reply is already stored", async () => {
+  it("stays quiet when a live outbound reply was sent after that inbound", async () => {
     process.env.PRODUCT_MODE = "1";
     const db = alertDb();
     db.messages.push({
@@ -34,15 +34,45 @@ describe("unreplied inbound alert", () => {
       audience: "lead",
       direction: "out",
       status: "sent",
+      createdAt: new Date("2026-10-09T00:05:00.000Z"),
       meta: { source: "ai" },
     });
     const desk = new DeskService(db as unknown as PrismaService, {} as WhatsAppService, new GeminiService(), {} as OnboardingService);
     await desk.alertUnrepliedInbound("wamid.stored");
     expect(db.messages.filter((row) => row.audience === "manager")).toHaveLength(0);
   });
+
+  it("still alerts when the only lead reply was sent before that inbound", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const db = alertDb();
+    db.messages.push({
+      conversationId: "conv-1",
+      audience: "lead",
+      direction: "out",
+      status: "sent",
+      createdAt: new Date("2026-10-08T00:00:00.000Z"),
+      meta: { source: "ai" },
+    });
+    const desk = new DeskService(db as unknown as PrismaService, {} as WhatsAppService, new GeminiService(), {} as OnboardingService);
+    await desk.alertUnrepliedInbound("wamid.stored");
+    expect(db.messages.filter((row) => row.audience === "manager" && row.status === "internal")).toHaveLength(1);
+  });
+
+  it("skips handed-off and human-mode conversations", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const handed = alertDb({ handedOffAt: new Date("2026-10-09T00:02:00.000Z") });
+    const human = alertDb({ state: { ...emptyState(), agentAcknowledged: true } });
+    const handedDesk = new DeskService(handed as unknown as PrismaService, {} as WhatsAppService, new GeminiService(), {} as OnboardingService);
+    const humanDesk = new DeskService(human as unknown as PrismaService, {} as WhatsAppService, new GeminiService(), {} as OnboardingService);
+    await handedDesk.alertUnrepliedInbound("wamid.stored");
+    await humanDesk.alertUnrepliedInbound("wamid.stored");
+    expect(handed.messages.filter((row) => row.audience === "manager")).toHaveLength(0);
+    expect(human.messages.filter((row) => row.audience === "manager")).toHaveLength(0);
+  });
 });
 
-function alertDb() {
+function alertDb(conversationPatch: Record<string, unknown> = {}) {
+  const inboundAt = new Date("2026-10-09T00:01:00.000Z");
   const messages: Array<Record<string, unknown>> = [
     {
       id: "msg-in",
@@ -51,6 +81,7 @@ function alertDb() {
       direction: "in",
       status: "received",
       waMessageId: "wamid.stored",
+      createdAt: inboundAt,
     },
   ];
   const workspace = {
@@ -82,7 +113,10 @@ function alertDb() {
         workspaceId: "north",
         leadPhone: "+971501112233",
         language: "en",
+        status: "new",
+        handedOffAt: null,
         state: emptyState(),
+        ...conversationPatch,
       }),
     },
     message: {

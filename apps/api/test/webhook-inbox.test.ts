@@ -3,10 +3,12 @@ import { shouldApplyStatus } from "@sabbaq/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { DeskController } from "../src/desk.controller";
 import type { DeskService } from "../src/desk.service";
+import { withPrismaPoolLimit } from "../src/prisma.service";
 import {
   LAST_ERROR_LIMIT,
   WebhookInbox,
   isWaMessageUnique,
+  leadLane,
   retryDelayMs,
   webhookRows,
   type NewWebhookRow,
@@ -22,6 +24,7 @@ import {
   SCHEDULER_INTERVAL_SECONDS,
   SCHEDULER_QUEUE,
   WEBHOOK_QUEUE,
+  WEBHOOK_QUEUE_PREVIOUS,
   WebhookJobs,
   type BossHandle,
   type BossStartOptions,
@@ -30,6 +33,18 @@ import {
 import type { WhatsAppService } from "../src/whatsapp";
 
 const limits = { maxAttempts: 5, staleMinutes: 5, retrySeconds: 2, schema: "pgboss" };
+
+describe("prisma pool limit", () => {
+  it("adds connection_limit to DATABASE_URL when the parameter is absent", () => {
+    expect(withPrismaPoolLimit("postgres://db.example/sabbaq")).toBe("postgres://db.example/sabbaq?connection_limit=10");
+    expect(withPrismaPoolLimit("postgres://db.example/sabbaq?schema=public")).toBe(
+      "postgres://db.example/sabbaq?schema=public&connection_limit=10",
+    );
+    expect(withPrismaPoolLimit("postgres://db.example/sabbaq?connection_limit=4")).toBe(
+      "postgres://db.example/sabbaq?connection_limit=4",
+    );
+  });
+});
 
 describe("webhook rows", () => {
   it("uses the Meta message id and status:<id>:<status>, and drops a duplicate in the same body", () => {
@@ -268,6 +283,93 @@ describe("durable webhook inbox", () => {
     expect(store.rows[0]?.attempts).toBe(0);
     await expect(inbox.retry("missing")).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it("runs two events for the same lead in arrival order when different workers fetch them", async () => {
+    const store = new MemoryWebhookStore();
+    const order: string[] = [];
+    const inbox = new WebhookInbox(
+      store,
+      deskOf({
+        ingest: async (input) => {
+          order.push(input.waMessageId ?? "");
+        },
+      }),
+      limits,
+    );
+    const [earlier, later] = await inbox.stage(payload(["wamid.first", "wamid.second"]));
+    await Promise.all([inbox.process(later!), inbox.process(earlier!)]);
+    expect(order).toEqual(["wamid.first", "wamid.second"]);
+    expect(store.rows.every((row) => row.status === "done")).toBe(true);
+  });
+
+  it("does not fail or block another lead when one event throws", async () => {
+    const store = new MemoryWebhookStore();
+    const inbox = new WebhookInbox(
+      store,
+      deskOf({
+        ingest: async (input) => {
+          if (input.phone.endsWith("111")) throw new Error("lead exploded");
+        },
+      }),
+      limits,
+    );
+    const [bad] = await inbox.stage(payload(["wamid.bad"], [], "971500000111"));
+    const [good] = await inbox.stage(payload(["wamid.good"], [], "971500000222"));
+    const [failed, ok] = await Promise.allSettled([inbox.process(bad!), inbox.process(good!)]);
+    expect(failed.status).toBe("rejected");
+    expect(ok.status).toBe("fulfilled");
+    expect(store.rows.find((row) => row.dedupeKey === "wamid.bad")?.status).toBe("failed");
+    expect(store.rows.find((row) => row.dedupeKey === "wamid.good")?.status).toBe("done");
+  });
+
+  it("holds a lead's later message until the earlier failure is done or dead", async () => {
+    const store = new MemoryWebhookStore();
+    let fail = true;
+    const applied: string[] = [];
+    const inbox = new WebhookInbox(
+      store,
+      deskOf({
+        ingest: async (input) => {
+          if (input.waMessageId === "wamid.m1" && fail) throw new Error("boom");
+          applied.push(input.waMessageId ?? "");
+        },
+      }),
+      limits,
+    );
+    const [first, second] = await inbox.stage(payload(["wamid.m1", "wamid.m2"]));
+    await expect(inbox.process(first!)).rejects.toThrow("boom");
+    const held = await inbox.process(second!);
+    expect(held.deferred).toBe(true);
+    expect(applied).toEqual([]);
+    expect(store.rows.find((row) => row.id === second)?.status).toBe("pending");
+    fail = false;
+    await inbox.process(first!);
+    await inbox.process(second!);
+    expect(applied).toEqual(["wamid.m1", "wamid.m2"]);
+    expect(store.rows.every((row) => row.status === "done")).toBe(true);
+  });
+
+  it("lets a lead's later message proceed after the earlier one is dead", async () => {
+    const store = new MemoryWebhookStore();
+    const applied: string[] = [];
+    const inbox = new WebhookInbox(
+      store,
+      deskOf({
+        ingest: async (input) => {
+          if (input.waMessageId === "wamid.m1") throw new Error("boom");
+          applied.push(input.waMessageId ?? "");
+        },
+      }),
+      { ...limits, maxAttempts: 1 },
+    );
+    const [first, second] = await inbox.stage(payload(["wamid.m1", "wamid.m2"]));
+    const dead = await inbox.process(first!);
+    expect(store.rows.find((row) => row.id === first)?.status).toBe("dead");
+    expect(dead.wake).toBe(second);
+    await inbox.process(second!);
+    expect(applied).toEqual(["wamid.m2"]);
+    expect(store.rows.find((row) => row.id === second)?.status).toBe("done");
+  });
 });
 
 describe("webhook controller", () => {
@@ -340,10 +442,16 @@ describe("pg-boss schedules", () => {
     expect(started.boss.workers).toContain(WEBHOOK_QUEUE);
     expect(started.boss.workers).toContain(SCHEDULER_QUEUE);
     expect(started.boss.workOptions.get(WEBHOOK_QUEUE)).toMatchObject({
-      batchSize: 5,
+      batchSize: 1,
       localConcurrency: 5,
       pollingIntervalSeconds: 0.5,
     });
+    expect(started.boss.workers).not.toContain(WEBHOOK_QUEUE_PREVIOUS);
+    expect(started.boss.deletedQueues).not.toContain(WEBHOOK_QUEUE_PREVIOUS);
+    expect(started.boss.deletedQueued).toContain(WEBHOOK_QUEUE_PREVIOUS);
+    expect(started.boss.deletedStored).toContain(WEBHOOK_QUEUE_PREVIOUS);
+    expect(started.boss.deletedStored).toContain(SCHEDULER_QUEUE);
+    expect(started.boss.queues.get(WEBHOOK_QUEUE)).toMatchObject({ policy: "key_strict_fifo" });
     expect(started.boss.queues.get(SCHEDULER_QUEUE)).toMatchObject({ expireInSeconds: SCHEDULER_EXPIRE_SECONDS });
     await started.jobs.onModuleDestroy();
     expect(started.boss.stopped).toBe(true);
@@ -358,6 +466,8 @@ describe("pg-boss schedules", () => {
       `${SCHEDULER_QUEUE} scheduler-tick ${SCHEDULER_INTERVAL_SECONDS}`,
     ]);
     expect(started.boss.unscheduled).toEqual([SCHEDULER_QUEUE]);
+    expect(started.boss.deletedQueued).toContain(SCHEDULER_QUEUE);
+    expect(started.boss.deletedStored).toContain(SCHEDULER_QUEUE);
     expect(started.boss.queues.get(WEBHOOK_QUEUE)).toMatchObject({ retryLimit: 4, retryBackoff: true, retryDelay: 2 });
     expect(started.boss.queues.get(SCHEDULER_QUEUE)).toMatchObject({
       expireInSeconds: SCHEDULER_EXPIRE_SECONDS,
@@ -386,6 +496,35 @@ describe("pg-boss schedules", () => {
     await jobs.onModuleDestroy();
   });
 
+  it("adopts pending rows onto the new queue and completes a failing job", async () => {
+    process.env.SCHEDULER_ENABLED = "false";
+    process.env.DATABASE_URL = "postgres://example";
+    const seen: string[] = [];
+    const inbox = {
+      sweep: async () => [],
+      adopt: async () => ["evt-old"],
+      leadKey: async (id: string) => `lead:${id}`,
+      retryAt: async () => new Date(Date.now() + 2_000),
+      process: async (id: string) => {
+        seen.push(id);
+        if (id === "bad") throw new Error("db exploded");
+        return { deferred: false, wake: id === "head" ? "next" : null };
+      },
+    } as unknown as WebhookInbox;
+    const boss = fakeBoss();
+    const jobs = new WebhookJobs(inbox, { runSchedulerTick: async () => undefined } as unknown as DeskService, () => boss);
+    await jobs.onModuleInit();
+    expect(boss.sent).toContain(`${WEBHOOK_QUEUE} lead:evt-old`);
+    expect(boss.deletedQueues).not.toContain(WEBHOOK_QUEUE_PREVIOUS);
+    const handler = boss.handlers.get(WEBHOOK_QUEUE);
+    await expect(handler!([{ data: { id: "bad" } }])).resolves.toBeUndefined();
+    await expect(handler!([{ data: { id: "head" } }])).resolves.toBeUndefined();
+    expect(seen).toEqual(["bad", "head"]);
+    expect(boss.sent.some((row) => row.startsWith(`${WEBHOOK_QUEUE} lead:bad `))).toBe(true);
+    expect(boss.sent).toContain(`${WEBHOOK_QUEUE} lead:next`);
+    await jobs.onModuleDestroy();
+  });
+
   it("skips pg-boss when DATABASE_URL is unset", async () => {
     delete process.env.DATABASE_URL;
     let built = 0;
@@ -398,7 +537,7 @@ describe("pg-boss schedules", () => {
   });
 });
 
-function payload(messageIds: string[], statuses: Array<{ id: string; status: string }> = []) {
+function payload(messageIds: string[], statuses: Array<{ id: string; status: string }> = [], from = "971500000000") {
   return {
     entry: [
       {
@@ -408,7 +547,7 @@ function payload(messageIds: string[], statuses: Array<{ id: string; status: str
             field: "messages",
             value: {
               metadata: { phone_number_id: "pn-north" },
-              messages: messageIds.map((id) => ({ from: "971500000000", id, text: { body: "Hi" }, timestamp: "1" })),
+              messages: messageIds.map((id) => ({ from, id, text: { body: "Hi" }, timestamp: "1" })),
               statuses: statuses.map((row) => ({ id: row.id, status: row.status, recipient_id: "971500000000", timestamp: "2" })),
             },
           },
@@ -439,7 +578,7 @@ class MemoryWebhookStore implements WebhookEventStore {
   async insertMany(rows: NewWebhookRow[]): Promise<void> {
     for (const row of rows) {
       if (this.rows.some((stored) => stored.dedupeKey === row.dedupeKey)) continue;
-      const now = new Date();
+      const now = new Date(Date.now() + this.next);
       this.rows.push({
         id: `evt-${this.next++}`,
         provider: "whatsapp",
@@ -452,6 +591,7 @@ class MemoryWebhookStore implements WebhookEventStore {
         receivedAt: now,
         processedAt: null,
         nextAttemptAt: now,
+        lane: leadLane(row.payload.event),
       });
     }
   }
@@ -475,7 +615,40 @@ class MemoryWebhookStore implements WebhookEventStore {
     if (patch.processedAt !== undefined) row.processedAt = patch.processedAt;
     if (patch.nextAttemptAt) row.nextAttemptAt = patch.nextAttemptAt;
     if (patch.workspaceId !== undefined) row.workspaceId = patch.workspaceId;
+    if (patch.lane !== undefined) row.lane = patch.lane;
     return row;
+  }
+
+  async earlierOpen(lane: string, receivedAt: Date, id: string) {
+    const match = this.rows
+      .filter((row) => row.id !== id && row.lane === lane && (row.status === "pending" || row.status === "processing" || row.status === "failed"))
+      .filter((row) => row.receivedAt.getTime() < receivedAt.getTime() || (row.receivedAt.getTime() === receivedAt.getTime() && row.id < id))
+      .sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime() || (a.id < b.id ? -1 : 1));
+    const head = match[0];
+    return head ? { id: head.id } : null;
+  }
+
+  async nextReady(lane: string, now: Date) {
+    const open = this.rows
+      .filter((row) => row.lane === lane && (row.status === "pending" || row.status === "processing" || row.status === "failed"))
+      .sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime() || (a.id < b.id ? -1 : 1));
+    const head = open[0];
+    if (!head) return null;
+    if (head.status === "processing") return null;
+    if (head.status === "failed" && head.nextAttemptAt.getTime() > now.getTime()) return null;
+    return head.id;
+  }
+
+  async listOpen() {
+    return this.rows
+      .filter((row) => row.status === "pending" || row.status === "processing")
+      .map((row) => ({ id: row.id, status: row.status }));
+  }
+
+  async listDueFailed(now: Date) {
+    return this.rows
+      .filter((row) => row.status === "failed" && row.nextAttemptAt.getTime() <= now.getTime())
+      .map((row) => row.id);
   }
 
   async listStale(cutoff: Date) {
@@ -551,7 +724,13 @@ async function receive(controller: DeskController, body: unknown, res: ReturnTyp
 }
 
 function inboxStub() {
-  return { sweep: async () => [], process: async () => undefined } as unknown as WebhookInbox;
+  return {
+    sweep: async () => [],
+    adopt: async () => [],
+    process: async () => ({ deferred: false, wake: null }),
+    retryAt: async () => null,
+    leadKey: async () => "lead",
+  } as unknown as WebhookInbox;
 }
 
 function fakeBoss(): BossHandle & {
@@ -560,6 +739,10 @@ function fakeBoss(): BossHandle & {
   queues: Map<string, unknown>;
   workOptions: Map<string, WebhookWorkOptions>;
   unscheduled: string[];
+  deletedQueues: string[];
+  deletedQueued: string[];
+  deletedStored: string[];
+  handlers: Map<string, (jobs: Array<{ data?: { id?: string } }>) => Promise<void>>;
   stopped: boolean;
 } {
   const sent: string[] = [];
@@ -567,6 +750,10 @@ function fakeBoss(): BossHandle & {
   const queues = new Map<string, unknown>();
   const workOptions = new Map<string, WebhookWorkOptions>();
   const unscheduled: string[] = [];
+  const deletedQueues: string[] = [];
+  const deletedQueued: string[] = [];
+  const deletedStored: string[] = [];
+  const handlers = new Map<string, (jobs: Array<{ data?: { id?: string } }>) => Promise<void>>();
   const policies = new Map<string, string>();
   const boss = {
     sent,
@@ -574,6 +761,10 @@ function fakeBoss(): BossHandle & {
     queues,
     workOptions,
     unscheduled,
+    deletedQueues,
+    deletedQueued,
+    deletedStored,
+    handlers,
     stopped: false,
     on() {
       return undefined;
@@ -593,12 +784,20 @@ function fakeBoss(): BossHandle & {
       return { policy: policies.get(name) };
     },
     async deleteQueue(name: string) {
+      deletedQueues.push(name);
       queues.delete(name);
       policies.delete(name);
     },
-    async work(name: string, options: WebhookWorkOptions) {
+    async deleteQueuedJobs(name: string) {
+      deletedQueued.push(name);
+    },
+    async deleteStoredJobs(name: string) {
+      deletedStored.push(name);
+    },
+    async work(name: string, options: WebhookWorkOptions, handler: (jobs: Array<{ data?: { id?: string } }>) => Promise<void>) {
       workers.push(name);
       workOptions.set(name, options);
+      handlers.set(name, handler);
       return name;
     },
     async send(name: string, _data: object | null, options?: { singletonKey?: string }) {

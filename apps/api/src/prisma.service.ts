@@ -80,15 +80,29 @@ function scopedClient(base: PrismaClient): PrismaClient {
   return base.$extends(extensionFor(originals)) as unknown as PrismaClient;
 }
 
+/**
+ * Prisma reads `connection_limit` from DATABASE_URL. When the parameter is absent
+ * the API uses 10 so webhook workers and request handlers are not stuck on the
+ * default pool. pg-boss keeps a separate pool and is not given this parameter.
+ */
+export function withPrismaPoolLimit(databaseUrl: string, limit = 10): string {
+  const url = databaseUrl.trim();
+  if (!url || /(?:\?|&)connection_limit=/.test(url)) return url;
+  const size = Number.isInteger(limit) && limit > 0 ? limit : 10;
+  return `${url}${url.includes("?") ? "&" : "?"}connection_limit=${size}`;
+}
+
 /** Used by the listings CLI, which does not boot Nest. */
 export function createScopedPrisma(): PrismaClient {
-  return scopedClient(new PrismaClient());
+  const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
+  return scopedClient(databaseUrl ? new PrismaClient({ datasourceUrl: withPrismaPoolLimit(databaseUrl) }) : new PrismaClient());
 }
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor() {
-    super();
+    const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
+    super(databaseUrl ? { datasourceUrl: withPrismaPoolLimit(databaseUrl) } : {});
     const extended = scopedClient(this);
     const models = extended as unknown as Record<string, unknown>;
     for (const name of DELEGATES) {

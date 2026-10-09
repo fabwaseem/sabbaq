@@ -3,6 +3,7 @@ import { join } from "path";
 import { NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { currentWorkspaceScope, runScopedOperation, scopeCallbackProblems, withSystemScope, withWorkspace, type QueryArgs } from "../src/workspace-scope";
+import { WorkspaceScopeInterceptor } from "../src/workspace-scope.interceptor";
 
 const previousMode = process.env.PRODUCT_MODE;
 
@@ -139,6 +140,36 @@ function tsFiles(dir: string): string[] {
   }
   return found;
 }
+
+describe("workspace interceptor", () => {
+  it("forwards a synchronous throw from the workspace callback as a subscriber error", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const interceptor = new WorkspaceScopeInterceptor();
+    const context = {
+      switchToHttp: () => ({
+        getRequest: () => ({
+          method: "GET",
+          path: "/conversations",
+          url: "/conversations",
+          header: (name: string) => (name.toLowerCase() === "x-workspace-id" ? "alpha" : undefined),
+          headers: { "x-workspace-id": "alpha" },
+        }),
+      }),
+    };
+    const next = {
+      handle: () => {
+        throw new Error("subscribe failed");
+      },
+    };
+    const error = await new Promise<Error>((resolve, reject) => {
+      interceptor.intercept(context as never, next as never).subscribe({
+        next: () => reject(new Error("expected an error")),
+        error: (err: Error) => resolve(err),
+      });
+    });
+    expect(error.message).toBe("subscribe failed");
+  });
+});
 
 function recorder(options?: { row?: unknown }) {
   const calls: QueryArgs[] = [];
