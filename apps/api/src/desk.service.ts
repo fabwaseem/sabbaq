@@ -207,6 +207,10 @@ export class DeskService implements OnModuleInit {
     return { ...billing, onboarding };
   }
 
+  billingCheckout(workspaceId: string | null | undefined, body: { plan?: unknown; interval?: unknown }, callerEmail?: string | null) {
+    return this.billing.checkout(this.requiredWorkspace(workspaceId), body ?? {}, callerEmail);
+  }
+
   async runBillingJobs(): Promise<{ trialsExpired: number }> {
     if (!productMode()) return { trialsExpired: 0 };
     try {

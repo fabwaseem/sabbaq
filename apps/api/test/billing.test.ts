@@ -189,6 +189,162 @@ describe("billing gates", () => {
   }
 });
 
+describe("Paddle checkout", () => {
+  const keys = [
+    "BILLING_CHECKOUT_ENABLED",
+    "PADDLE_ENV",
+    "PADDLE_API_KEY",
+    "PADDLE_CLIENT_TOKEN",
+    "PADDLE_PRICE_GROWTH_MONTH",
+    "PADDLE_PRICE_GROWTH_YEAR",
+    "APP_ORIGIN",
+  ] as const;
+  const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  const originalFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    for (const key of keys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  });
+
+  function enable() {
+    process.env.BILLING_CHECKOUT_ENABLED = "true";
+    process.env.PADDLE_ENV = "sandbox";
+    process.env.PADDLE_API_KEY = "pdl_sdbx_apikey_test";
+    process.env.PADDLE_CLIENT_TOKEN = "test_client_token";
+    process.env.PADDLE_PRICE_GROWTH_MONTH = "pri_growth_month";
+    process.env.PADDLE_PRICE_GROWTH_YEAR = "pri_growth_year";
+    process.env.APP_ORIGIN = "https://app.example.com";
+  }
+
+  function checkoutDb(fields: Record<string, unknown> = {}) {
+    const row: Record<string, unknown> = { id: "ws-1", plan: "trial", billingStatus: "trialing", paddleCustomerId: null, paddleSubscriptionId: null, brandName: "Desk Realty", ...fields };
+    return {
+      row,
+      workspace: {
+        findUnique: async () => ({ ...row }),
+        updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+          const hit = Object.entries(where).every(([key, value]) => key === "id" || row[key] === value);
+          if (hit) Object.assign(row, data);
+          return { count: hit ? 1 : 0 };
+        },
+      },
+      membership: { findMany: async () => [{ user: { email: "Owner@Example.com" } }] },
+    };
+  }
+
+  function paddleFetch() {
+    const calls: Array<{ url: string; body: Record<string, unknown>; auth: string | null }> = [];
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+      const url = String(input);
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      calls.push({ url, body, auth: new Headers(init?.headers).get("authorization") });
+      if (url.endsWith("/customers")) return Response.json({ data: { id: "ctm_01new" } }, { status: 201 });
+      if (url.endsWith("/transactions")) return Response.json({ data: { id: "txn_01abc" } }, { status: 201 });
+      return Response.json({ error: { code: "not_found" } }, { status: 404 });
+    }) as typeof fetch;
+    return calls;
+  }
+
+  it("picks the price id on the server and ignores one sent by the client", async () => {
+    enable();
+    const db = checkoutDb();
+    const calls = paddleFetch();
+    const billing = new BillingService(db as unknown as PrismaService);
+    const session = await billing.checkout("ws-1", { plan: "growth", interval: "month", priceId: "pri_free" } as never, "admin@sabbaq.com");
+    expect(session).toMatchObject({
+      transactionId: "txn_01abc",
+      plan: "growth",
+      interval: "month",
+      price: { aed: 1490, usd: 406 },
+      clientToken: "test_client_token",
+      environment: "sandbox",
+      successUrl: "https://app.example.com/billing?checkout=return",
+    });
+    expect(calls.map((call) => call.url)).toEqual(["https://sandbox-api.paddle.com/customers", "https://sandbox-api.paddle.com/transactions"]);
+    expect(calls[0].body).toMatchObject({ email: "owner@example.com", name: "Desk Realty" });
+    expect(calls[1].body).toEqual({
+      items: [{ price_id: "pri_growth_month", quantity: 1 }],
+      customer_id: "ctm_01new",
+      custom_data: { workspaceId: "ws-1" },
+      collection_mode: "automatic",
+    });
+    expect(calls[1].auth).toBe("Bearer pdl_sdbx_apikey_test");
+    expect(db.row.paddleCustomerId).toBe("ctm_01new");
+    expect(db.row.billingStatus).toBe("trialing");
+
+    await billing.checkout("ws-1", { plan: "growth", interval: "year" });
+    expect(calls.slice(2).map((call) => call.url)).toEqual(["https://sandbox-api.paddle.com/transactions"]);
+    expect(calls[2].body.items).toEqual([{ price_id: "pri_growth_year", quantity: 1 }]);
+  });
+
+  it("reuses the customer Paddle already has for that email", async () => {
+    enable();
+    const db = checkoutDb();
+    globalThis.fetch = (async (input: unknown) => {
+      if (String(input).endsWith("/customers")) {
+        return Response.json(
+          { error: { type: "request_error", code: "customer_already_exists", detail: "customer email conflicts with customer of id ctm_01existing" } },
+          { status: 409 },
+        );
+      }
+      return Response.json({ data: { id: "txn_01abc" } }, { status: 201 });
+    }) as typeof fetch;
+    await new BillingService(db as unknown as PrismaService).checkout("ws-1", { plan: "growth" });
+    expect(db.row.paddleCustomerId).toBe("ctm_01existing");
+  });
+
+  it("returns 503 rather than a checkout when the flag, key, or price is missing", async () => {
+    const calls = paddleFetch();
+    const billing = new BillingService(checkoutDb() as unknown as PrismaService);
+    const off = await failure(() => billing.checkout("ws-1", { plan: "growth" }));
+    expect(off.getStatus()).toBe(503);
+    expect(off.getResponse()).toMatchObject({ code: "checkout_unavailable" });
+
+    enable();
+    delete process.env.PADDLE_PRICE_GROWTH_MONTH;
+    expect((await failure(() => billing.checkout("ws-1", { plan: "growth" }))).getStatus()).toBe(503);
+    enable();
+    delete process.env.PADDLE_API_KEY;
+    expect((await failure(() => billing.checkout("ws-1", { plan: "growth" }))).getStatus()).toBe(503);
+    enable();
+    expect((await failure(() => billing.checkout("ws-1", { plan: "scale" }))).getStatus()).toBe(503);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("refuses an unknown plan, enterprise, and a workspace that already pays", async () => {
+    enable();
+    const calls = paddleFetch();
+    const fresh = new BillingService(checkoutDb() as unknown as PrismaService);
+    expect((await failure(() => fresh.checkout("ws-1", { plan: "enterprise" }))).getResponse()).toMatchObject({ code: "invalid_plan" });
+    expect((await failure(() => fresh.checkout("ws-1", { plan: "growth", interval: "week" }))).getResponse()).toMatchObject({ field: "interval" });
+    const enterprise = new BillingService(checkoutDb({ plan: "enterprise", billingStatus: "active" }) as unknown as PrismaService);
+    expect((await failure(() => enterprise.checkout("ws-1", { plan: "growth" }))).getResponse()).toMatchObject({ code: "enterprise_plan" });
+    const paying = new BillingService(checkoutDb({ plan: "starter", billingStatus: "active", paddleSubscriptionId: "sub_1" }) as unknown as PrismaService);
+    expect((await failure(() => paying.checkout("ws-1", { plan: "growth" }))).getResponse()).toMatchObject({ code: "already_subscribed" });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("turns a Paddle failure into checkout_failed without leaking the response", async () => {
+    enable();
+    globalThis.fetch = (async () => Response.json({ error: { code: "forbidden", detail: "invalid api key pdl_sdbx_apikey_test" } }, { status: 403 })) as typeof fetch;
+    const error = await failure(() => new BillingService(checkoutDb() as unknown as PrismaService).checkout("ws-1", { plan: "growth" }));
+    expect(error.getStatus()).toBe(503);
+    expect(JSON.stringify(error.getResponse())).not.toContain("pdl_");
+  });
+
+  it("only exposes the client token while checkout is on", async () => {
+    const db = billingDb([row("ws-1", { billingStatus: "trialing", plan: "trial", trialEndsAt: new Date(Date.now() + DAY) })]);
+    const billing = new BillingService(db as unknown as PrismaService);
+    expect((await billing.summary("ws-1")).checkout).toBeNull();
+    enable();
+    expect(await billing.summary("ws-1")).toMatchObject({ checkoutEnabled: true, checkout: { clientToken: "test_client_token", environment: "sandbox" } });
+  });
+});
+
 function workspace(fields: Record<string, unknown>): ResolvedWorkspace {
   return fromWorkspace({
     id: "ws-1",

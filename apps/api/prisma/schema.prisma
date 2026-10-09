@@ -45,6 +45,15 @@ model Workspace {
   /// Period end, or the trial end while trialing.
   paidUntil            DateTime?
   trialEndsAt          DateTime?
+  /// Not unique: one owner email with two workspaces is one Paddle customer.
+  paddleCustomerId     String?
+  paddleSubscriptionId String?   @unique
+  /// The Paddle price id they are locked to.
+  paddlePriceId        String?
+  /// Took a founding price (first 10 paying brokerages, until 31 Dec 2026).
+  founding             Boolean   @default(false)
+  /// Founding monthly: start + 12 months. Founding annual: start + 24 months.
+  priceLockedUntil     DateTime?
   managerName          String
   managerPhone         String
   approverName         String?
@@ -119,6 +128,7 @@ model Workspace {
   knowledgeChunks      KnowledgeChunk[]
 
   @@index([billingStatus, trialEndsAt])
+  @@index([paddleCustomerId])
 }
 
 /// Which wizard step the workspace is on. Draft values live on Workspace, Agent, and Listing.

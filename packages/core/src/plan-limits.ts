@@ -25,6 +25,34 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
   enterprise: { agents: null, numbers: 10, conversations: null, llmMonthlyCapUsd: null },
 };
 
+export const PAID_PLANS = ["starter", "growth", "scale"] as const;
+export type PaidPlan = (typeof PAID_PLANS)[number];
+export const BILLING_INTERVALS = ["month", "year"] as const;
+export type BillingInterval = (typeof BILLING_INTERVALS)[number];
+
+/**
+ * Display prices, excluding VAT. Paddle charges the USD figure; AED is shown next to it.
+ * Annual is 10 × monthly. Must match `apps/site/src/lib/plans.ts` and the Paddle catalog.
+ */
+export const PLAN_PRICES: Record<PaidPlan, { aed: number; usd: number }> = {
+  starter: { aed: 790, usd: 215 },
+  growth: { aed: 1490, usd: 406 },
+  scale: { aed: 2990, usd: 814 },
+};
+
+export function isPaidPlan(value: unknown): value is PaidPlan {
+  return typeof value === "string" && (PAID_PLANS as readonly string[]).includes(value);
+}
+
+export function isBillingInterval(value: unknown): value is BillingInterval {
+  return typeof value === "string" && (BILLING_INTERVALS as readonly string[]).includes(value);
+}
+
+export function planPrice(plan: PaidPlan, interval: BillingInterval): { aed: number; usd: number } {
+  const monthly = PLAN_PRICES[plan];
+  return interval === "year" ? { aed: monthly.aed * 10, usd: monthly.usd * 10 } : { ...monthly };
+}
+
 export const TRIAL_DAYS = 14;
 /** After an ended trial, drafts keep working this long so the brokerage can export. */
 export const TRIAL_DRAFT_GRACE_DAYS = 7;

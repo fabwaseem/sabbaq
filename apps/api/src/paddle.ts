@@ -1,0 +1,66 @@
+import { paddleConfig, type PaddleConfig } from "./config";
+
+const PADDLE_TIMEOUT_MS = 10_000;
+
+export class PaddleError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "PaddleError";
+  }
+}
+
+/** The few Paddle Billing calls the API makes. The API key never leaves the server. */
+export class PaddleClient {
+  constructor(
+    private readonly config: PaddleConfig = paddleConfig(),
+    private readonly fetchImpl?: typeof fetch,
+  ) {}
+
+  /** A customer for this email. Paddle refuses duplicates with the existing id, which we reuse. */
+  async createCustomer(email: string, name?: string): Promise<string> {
+    try {
+      const data = await this.call<{ id?: unknown }>("POST", "/customers", { email, ...(name?.trim() ? { name: name.trim().slice(0, 200) } : {}) });
+      if (typeof data.id !== "string" || !data.id) throw new PaddleError(502, "bad_response", "Paddle returned no customer id");
+      return data.id;
+    } catch (error) {
+      if (error instanceof PaddleError && error.code === "customer_already_exists") {
+        const existing = error.message.match(/\bctm_[a-z0-9]+\b/i)?.[0];
+        if (existing) return existing;
+      }
+      throw error;
+    }
+  }
+
+  /** A draft transaction the overlay opens. `customData` comes back on every webhook for it. */
+  async createTransaction(input: { priceId: string; customerId: string; customData: Record<string, string> }): Promise<{ id: string }> {
+    const data = await this.call<{ id?: unknown }>("POST", "/transactions", {
+      items: [{ price_id: input.priceId, quantity: 1 }],
+      customer_id: input.customerId,
+      custom_data: input.customData,
+      collection_mode: "automatic",
+    });
+    if (typeof data.id !== "string" || !data.id) throw new PaddleError(502, "bad_response", "Paddle returned no transaction id");
+    return { id: data.id };
+  }
+
+  private async call<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<T> {
+    const response = await (this.fetchImpl ?? fetch)(`${this.config.apiBase}${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${this.config.apiKey}`, "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(PADDLE_TIMEOUT_MS),
+    });
+    const payload = (await response.json().catch(() => null)) as { data?: T; error?: { code?: unknown; detail?: unknown } } | null;
+    if (!response.ok) {
+      const code = typeof payload?.error?.code === "string" ? payload.error.code : `http_${response.status}`;
+      const detail = typeof payload?.error?.detail === "string" ? payload.error.detail.slice(0, 300) : `HTTP ${response.status}`;
+      throw new PaddleError(response.status, code, detail);
+    }
+    if (!payload?.data) throw new PaddleError(502, "bad_response", "Paddle returned no data");
+    return payload.data;
+  }
+}

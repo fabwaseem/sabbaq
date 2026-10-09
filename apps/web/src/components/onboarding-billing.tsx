@@ -7,10 +7,12 @@ import type { Copy } from "@/lib/i18n";
 import { fill } from "@/lib/onboarding";
 import type { BillingState } from "@/lib/types";
 import { usePoll } from "@/lib/use-poll";
+import { cn } from "@/lib/utils";
+import { BillingPlans } from "./billing-plans";
 import type { FieldError } from "./onboarding-profile";
 import { deskJson } from "./onboarding-request";
 import { usePrefs } from "./preferences";
-import { btnPrimary } from "./ui";
+import { btnPrimary, btnSecondary } from "./ui";
 
 /** The wizard's plan step: start the cardless shadow trial, or see where the trial stands. */
 export function BillingStep({ t, allowed, onStarted }: { t: Copy; allowed: boolean; onStarted: (view: OnboardingView) => void }) {
@@ -19,10 +21,8 @@ export function BillingStep({ t, allowed, onStarted }: { t: Copy; allowed: boole
   const [local, setLocal] = useState<BillingState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<FieldError | null>(null);
-  const { locale } = usePrefs();
+  const [showPlans, setShowPlans] = useState(false);
   const state = local ?? polled.data;
-  const date = (value: string | null) =>
-    value ? new Date(value).toLocaleDateString(locale === "ar" ? "ar-AE" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
 
   async function start() {
     if (busy || !allowed) return;
@@ -72,20 +72,41 @@ export function BillingStep({ t, allowed, onStarted }: { t: Copy; allowed: boole
           </div>
         </section>
       ) : (
-        <section className="rounded-lg border border-border bg-surface p-5 text-sm" role="status">
-          {state.status === "trialing" ? (
-            <p className="font-medium">{fill(b.running, { days: state.trialDaysLeft ?? 0, date: date(state.trialEndsAt) })}</p>
-          ) : state.status === "canceled" && state.plan === "trial" ? (
-            <p className="font-medium text-danger">{fill(b.ended, { date: date(state.trialEndsAt) })}</p>
-          ) : (
-            <p className="font-medium">{fill(b.active, { plan: b.plans[(state.plan ?? "trial") as keyof typeof b.plans] ?? state.plan ?? "" })}</p>
-          )}
-          {!state.checkoutEnabled && state.status !== "active" ? <p className="mt-2 text-text-muted">{b.paidSoon}</p> : null}
-        </section>
+        <BillingStatus t={t} state={state} />
       )}
       {error ? (
         <p role="alert" className="text-sm text-danger">{t.onboarding.errors[error.code]}</p>
       ) : null}
+      {state.checkoutEnabled && state.status !== "active" ? (
+        showPlans ? (
+          <BillingPlans t={t} state={state} allowed={allowed} />
+        ) : (
+          <button type="button" className={cn(btnSecondary, "self-start")} onClick={() => setShowPlans(true)}>
+            {b.payNow}
+          </button>
+        )
+      ) : null}
     </div>
+  );
+}
+
+/** Where the plan stands: trial days left, trial ended, or the paid plan. */
+export function BillingStatus({ t, state }: { t: Copy; state: BillingState }) {
+  const b = t.onboarding.billing;
+  const { locale } = usePrefs();
+  const date = (value: string | null) =>
+    value ? new Date(value).toLocaleDateString(locale === "ar" ? "ar-AE" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
+  if (state.status === null) return null;
+  return (
+    <section className="rounded-lg border border-border bg-surface p-5 text-sm" role="status">
+      {state.status === "trialing" ? (
+        <p className="font-medium">{fill(b.running, { days: state.trialDaysLeft ?? 0, date: date(state.trialEndsAt) })}</p>
+      ) : state.status === "canceled" && state.plan === "trial" ? (
+        <p className="font-medium text-danger">{fill(b.ended, { date: date(state.trialEndsAt) })}</p>
+      ) : (
+        <p className="font-medium">{fill(b.active, { plan: b.plans[(state.plan ?? "trial") as keyof typeof b.plans] ?? state.plan ?? "" })}</p>
+      )}
+      {!state.checkoutEnabled && state.status !== "active" ? <p className="mt-2 text-text-muted">{b.paidSoon}</p> : null}
+    </section>
   );
 }

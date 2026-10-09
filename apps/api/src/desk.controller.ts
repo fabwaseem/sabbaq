@@ -321,6 +321,16 @@ export class DeskController {
     return this.desk.startTrial(workspaceId);
   }
 
+  @Post("billing/checkout")
+  billingCheckout(
+    @Body() body: { plan?: unknown; interval?: unknown },
+    @Headers("x-workspace-id") workspaceId?: string,
+    @Headers("x-desk-email") email?: string,
+  ) {
+    this.assertProduct();
+    return this.desk.billingCheckout(workspaceId, { plan: body?.plan, interval: body?.interval }, email);
+  }
+
   @Put("onboarding")
   setOnboardingStep(@Body() body: { currentStep?: unknown } | undefined, @Headers("x-workspace-id") workspaceId?: string) {
     this.assertProduct();

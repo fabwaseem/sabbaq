@@ -181,5 +181,20 @@ export interface BillingState {
   trialDaysLeft: number | null;
   shadowForced: boolean;
   limits: { agents: number | null; numbers: number; conversations: number | null };
+  founding?: boolean;
   checkoutEnabled: boolean;
+  checkout?: { clientToken: string; environment: "sandbox" | "production" } | null;
+}
+
+export type PaidPlan = "starter" | "growth" | "scale";
+export type BillingInterval = "month" | "year";
+
+export interface CheckoutSession {
+  transactionId: string;
+  plan: PaidPlan;
+  interval: BillingInterval;
+  price: { aed: number; usd: number };
+  clientToken: string;
+  environment: "sandbox" | "production";
+  successUrl: string;
 }

@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Calendar,
+  CreditCard,
   Flag,
   Inbox as InboxIcon,
   LineChart,
@@ -221,6 +222,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 )}
                 {showUsers ? (
                   <NavLink href="/users" id="users" label={t.people} icon={Users} count={0} live={false} on={path.startsWith("/users")} />
+                ) : null}
+                {product && showBilling ? (
+                  <NavLink
+                    href="/billing"
+                    id="billing"
+                    label={t.onboarding.billing.pageTitle}
+                    icon={CreditCard}
+                    count={0}
+                    live={false}
+                    on={path.startsWith("/billing")}
+                  />
                 ) : null}
               </nav>
             </>
