@@ -5,7 +5,8 @@ import { localeParam } from "@/lib/account";
 import { googleEnabled } from "@/lib/google";
 import { copy } from "@/lib/i18n";
 import { requestLocale } from "@/lib/request-locale";
-import { SignupForm } from "./signup-form";
+import { localBookingUrl, parseSignupStatus, signupBookingUrl, signupFormOpen, type SignupStatus } from "@/lib/signup-status";
+import { SignupClosed, SignupForm } from "./signup-form";
 
 export const dynamic = "force-dynamic";
 
@@ -21,5 +22,22 @@ export default async function SignupPage({
   if (!productMode()) notFound();
   const params = await searchParams;
   const raw = Array.isArray(params.locale) ? params.locale[0] : params.locale;
-  return <SignupForm requestedLocale={localeParam(raw ?? null)} google={googleEnabled()} />;
+  const requestedLocale = localeParam(raw ?? null);
+  const status = await loadSignupStatus();
+  if (!signupFormOpen(status)) {
+    return <SignupClosed requestedLocale={requestedLocale} bookingUrl={signupBookingUrl(status, localBookingUrl())} />;
+  }
+  return <SignupForm requestedLocale={requestedLocale} google={googleEnabled()} />;
+}
+
+async function loadSignupStatus(): Promise<SignupStatus | null> {
+  try {
+    const response = await fetch(`${process.env.API_URL || "http://127.0.0.1:3001"}/v1/public/signup-status`, {
+      cache: "no-store",
+    });
+    if (!response.ok) return null;
+    return parseSignupStatus(await response.json());
+  } catch {
+    return null;
+  }
 }

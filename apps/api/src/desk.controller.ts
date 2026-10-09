@@ -54,6 +54,7 @@ import { WebhookInbox } from "./webhook-inbox";
 import { WebhookJobs } from "./webhook-jobs";
 import { withWorkspace } from "./workspace-scope";
 import { SIGNUP_ABUSE, SignupAbuse } from "./signup-abuse";
+import { signupOpen, signupUnavailable } from "./signup-availability";
 import { GOOGLE_AUTH, GoogleAuth } from "./google-auth";
 
 const AGENT_CSV_MAX_CHARS = 1_000_000;
@@ -967,6 +968,7 @@ export class DeskController {
     @Res({ passthrough: true }) res?: Response,
   ) {
     this.assertProduct();
+    if (!signupOpen()) throw signupUnavailable();
     const input = parseSignup(body);
     const ip = clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"));
     await this.rejectWhenLimited(res, [

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { productMode } from "@sabbaq/core";
 import { secureRequest } from "@/lib/enter";
 import { passwordOk, sessionToken, signSession } from "@/lib/session";
+import { forwardedFor } from "@/lib/session-cookie";
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { password?: string; email?: string };
@@ -23,13 +24,13 @@ export async function POST(request: Request) {
     });
     return response;
   }
-  const forwarded = request.headers.get("x-forwarded-for");
-  const ip = forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  const ip = forwardedFor(request) || "unknown";
   const upstream = await fetch(`${process.env.API_URL || "http://127.0.0.1:3001"}/v1/auth/login`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       "x-desk-key": process.env.DESK_INTERNAL_KEY || "dev-internal",
+      "cf-connecting-ip": ip,
       "x-forwarded-for": ip,
     },
     body: JSON.stringify({ email, password: body.password ?? "" }),
@@ -80,14 +81,14 @@ export async function POST(request: Request) {
 
 /** Asks the API to count this IP. If the API is down, the demo password still works. */
 async function blockDemoPassword(request: Request): Promise<NextResponse | null> {
-  const forwarded = request.headers.get("x-forwarded-for");
-  const ip = forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  const ip = forwardedFor(request) || "unknown";
   try {
     const upstream = await fetch(`${process.env.API_URL || "http://127.0.0.1:3001"}/v1/auth/demo-attempt`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
         "x-desk-key": process.env.DESK_INTERNAL_KEY || "dev-internal",
+        "cf-connecting-ip": ip,
         "x-forwarded-for": ip,
       },
       body: "{}",

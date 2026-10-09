@@ -114,6 +114,7 @@ test("google button needs product mode and a client id; callback paths stay on t
   assert.equal(googleErrorPath(400, { code: "email_unverified" }), "/login?error=email_unverified");
   assert.equal(googleErrorPath(400, { code: "invalid_slug" }), "/login?error=google_failed");
   assert.equal(googleErrorPath(429, {}), "/login?error=rate_limited");
+  assert.equal(googleErrorPath(503, { code: "signup_unavailable" }), "/signup");
   assert.equal(loginErrorCode("google_state"), "google_state");
   assert.equal(loginErrorCode("<script>"), null);
   assert.equal(isOpenAppPath("/auth/google"), true);

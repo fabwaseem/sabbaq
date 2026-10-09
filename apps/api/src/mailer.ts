@@ -43,12 +43,12 @@ export function verifyMail(input: { link: string; locale: "en" | "ar" }): { subj
   if (input.locale === "ar") {
     return {
       subject: "أكّد بريدك الإلكتروني في سبّاق",
-      text: `أكّد بريدك الإلكتروني لفتح حسابك في سبّاق:\n${input.link}\n\nيعمل هذا الرابط مرة واحدة وتنتهي صلاحيته خلال 24 ساعة. إن لم تنشئ حساباً، تجاهل هذه الرسالة.`,
+      text: `أكّد بريدك الإلكتروني لفتح حسابك في سبّاق:\n${input.link}\n\nيعمل هذا الرابط مرة واحدة وتنتهي صلاحيته خلال 24 ساعة. لم تسجّل؟ تجاهل هذه الرسالة ولن يُنشأ أي حساب.`,
     };
   }
   return {
     subject: "Confirm your email for Sabbaq",
-    text: `Confirm your email to open your Sabbaq account: ${input.link}\n\nThis link works once and expires in 24 hours. If you didn't sign up, you can ignore this email.`,
+    text: `Confirm your email to open your Sabbaq account: ${input.link}\n\nThis link works once and expires in 24 hours. Didn't sign up? Ignore this email and no account will be created.`,
   };
 }
 

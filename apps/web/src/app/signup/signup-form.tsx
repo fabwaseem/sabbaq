@@ -14,6 +14,41 @@ import { copy } from "@/lib/i18n";
 import { rememberSignup } from "@/lib/signup-memory";
 import { cn } from "@/lib/utils";
 
+export function SignupClosed({
+  requestedLocale,
+  bookingUrl,
+}: {
+  requestedLocale: "en" | "ar" | null;
+  bookingUrl: string | null;
+}) {
+  const { locale, setLocale } = usePrefs();
+  const t = copy(locale);
+  const applied = useRef(false);
+
+  useEffect(() => {
+    if (applied.current) return;
+    applied.current = true;
+    if (requestedLocale && requestedLocale !== locale) setLocale(requestedLocale);
+  }, [requestedLocale, locale, setLocale]);
+
+  return (
+    <AuthPanel title={t.signupTitle} lede={t.signupLede} corner={<PrefsToggle />}>
+      <p className="mt-4 text-sm text-text">
+        {bookingUrl ? (
+          <>
+            {t.signupClosedBefore}
+            <a href={bookingUrl} className="text-text underline">
+              {t.signupClosedLink}
+            </a>
+          </>
+        ) : (
+          `${t.signupClosedBefore}${t.signupClosedLink}`
+        )}
+      </p>
+    </AuthPanel>
+  );
+}
+
 export function SignupForm({ requestedLocale, google = false }: { requestedLocale: "en" | "ar" | null; google?: boolean }) {
   const router = useRouter();
   const { locale, setLocale } = usePrefs();

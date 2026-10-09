@@ -418,6 +418,7 @@ describe("role enforcement per endpoint", () => {
     ["GET", "/v1/health", "manager", true],
     ["POST", "/v1/webhooks/whatsapp", "manager", true],
     ["POST", "/v1/public/demo-request", "manager", true],
+    ["GET", "/v1/public/signup-status", "manager", true],
     ["GET", "/v1/admin/demo-desk", "manager", true],
   ];
 

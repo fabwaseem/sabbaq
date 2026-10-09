@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg18
     environment:
       POSTGRES_USER: awwal
       POSTGRES_PASSWORD: awwal
@@ -8,7 +8,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - awwal_pg:/var/lib/postgresql/data
+      - awwal_pg:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U awwal -d awwal"]
       interval: 5s

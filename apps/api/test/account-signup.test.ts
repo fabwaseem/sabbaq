@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { compare } from "bcryptjs";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Response } from "express";
@@ -18,16 +18,29 @@ import type { AuditInput, AuditLog } from "../src/audit";
 import { AuthService, hashAuthToken } from "../src/auth.service";
 import { DeskController } from "../src/desk.controller";
 import type { DeskService } from "../src/desk.service";
-import { deliverAuthMail, type OutboundMail } from "../src/mailer";
+import { deliverAuthMail, verifyMail, type OutboundMail } from "../src/mailer";
 import type { PrismaService } from "../src/prisma.service";
 import { authorizeProductRequest, permissionFor } from "../src/product-auth";
 import { signDeskSession } from "../src/signed-session";
 import { SignupAbuse, isDeniedDomain, parseDenyDomains, type SignupAbuseOptions } from "../src/signup-abuse";
+import { bookingUrl, readSignupStatus, signupOpen } from "../src/signup-availability";
+import { PublicDemoController } from "../src/public-demo.controller";
 import { GOOGLE_STATE_TTL_MS, GoogleAuth, googleConfig, readGoogleState, signGoogleState } from "../src/google-auth";
 import { createHash } from "crypto";
 import type { WhatsAppService } from "../src/whatsapp";
 
-const envKeys = ["PRODUCT_MODE", "NODE_ENV"] as const;
+const envKeys = [
+  "PRODUCT_MODE",
+  "NODE_ENV",
+  "RESEND_API_KEY",
+  "EMAIL_FROM",
+  "TURNSTILE_SECRET_KEY",
+  "TURNSTILE_SITE_KEY",
+  "NEXT_PUBLIC_TURNSTILE_SITE_KEY",
+  "BOOKING_URL",
+  "NEXT_PUBLIC_BOOKING_URL",
+  "NEXT_PUBLIC_CALENDAR_URL",
+] as const;
 const previous = Object.fromEntries(envKeys.map((key) => [key, process.env[key]])) as Record<string, string | undefined>;
 
 afterEach(() => {
@@ -105,7 +118,15 @@ describe("signup and verify", () => {
     expect(db.tokens[0]?.expiresAt).toEqual(new Date(start + VERIFY_TTL_MS));
     expect(JSON.stringify(db.tokens)).not.toContain(token);
     expect(mail[0]?.subject).toMatch(/[\u0600-\u06FF]/);
+    expect(mail[0]?.text).toContain("لم تسجّل؟ تجاهل هذه الرسالة ولن يُنشأ أي حساب.");
     expect(db.memberships).toHaveLength(0);
+  });
+
+  it("tells a stranger that ignoring the verify email creates no account", () => {
+    const en = verifyMail({ link: "https://app.example/verify/abc", locale: "en" });
+    expect(en.text).toContain("Didn't sign up? Ignore this email and no account will be created.");
+    const ar = verifyMail({ link: "https://app.example/verify/abc", locale: "ar" });
+    expect(ar.text).toContain("لم تسجّل؟ تجاهل هذه الرسالة ولن يُنشأ أي حساب.");
   });
 
   it("answers a taken email exactly like a new one and sends nothing for a verified login", async () => {
@@ -161,6 +182,23 @@ describe("signup and verify", () => {
     expect(await compare("victim-pass-1", hashAfter)).toBe(true);
     expect(code(await rejection(service.verifyEmail(squatter)))).toBe("invalid_token");
     expect(db.users[0]?.passwordHash).toBe(hashAfter);
+  });
+
+  it("overwrites the pending password and invalidates the earlier verify token on re-register", async () => {
+    const db = memory();
+    const { service } = authOf(db);
+    const first = linkToken(await service.signup(parseSignup({ email: "owner@broker.ae", password: "first-pass-1" })));
+    const firstRow = db.tokens[0];
+    const second = linkToken(await service.signup(parseSignup({ email: "owner@broker.ae", password: "second-pass" })));
+    expect(db.users).toHaveLength(1);
+    expect(firstRow?.usedAt).toBeTruthy();
+    expect(db.tokens.filter((row) => row.usedAt === null)).toHaveLength(1);
+    expect(await compare("second-pass", String(db.users[0]?.passwordHash))).toBe(true);
+    expect(code(await rejection(service.verifyEmail(first)))).toBe("invalid_token");
+    expect(await compare("second-pass", String(db.users[0]?.passwordHash))).toBe(true);
+    await service.verifyEmail(second);
+    expect(await compare("second-pass", String(db.users[0]?.passwordHash))).toBe(true);
+    expect(await compare("first-pass-1", String(db.users[0]?.passwordHash))).toBe(false);
   });
 
   it("drops a pre-verification password when the owner confirms through resend or magic", async () => {
@@ -357,6 +395,112 @@ describe("signup abuse", () => {
     expect(db.users).toHaveLength(1);
   });
 
+  it("returns 503 signup_unavailable in production when mail or Turnstile is missing", async () => {
+    process.env.NODE_ENV = "production";
+    process.env.RESEND_API_KEY = "re_test";
+    process.env.EMAIL_FROM = "Sabbaq <hello@getsabbaq.com>";
+    process.env.TURNSTILE_SECRET_KEY = "ts-secret";
+    process.env.TURNSTILE_SITE_KEY = "site-key";
+    const { abuse } = turnstile(human);
+    const open = guarded(abuse);
+    const created = await open.controller.signup(
+      { email: "new@broker.ae", password: "palm-pass-1", turnstileToken: "good-token" },
+      "203.0.113.8",
+      undefined,
+      open.res,
+    );
+    expect(created).toEqual({ ok: true });
+    expect(open.db.users).toHaveLength(1);
+    expect(created).not.toHaveProperty("link");
+
+    delete process.env.EMAIL_FROM;
+    const closedMail = guarded(abuse);
+    const mailError = await rejection(
+      closedMail.controller.signup(
+        { email: "new@broker.ae", password: "palm-pass-1", turnstileToken: "good-token" },
+        "203.0.113.8",
+        undefined,
+        closedMail.res,
+      ),
+    );
+    expect(mailError).toBeInstanceOf(ServiceUnavailableException);
+    expect((mailError as ServiceUnavailableException).getStatus()).toBe(503);
+    expect(code(mailError)).toBe("signup_unavailable");
+    expect(closedMail.db.users).toHaveLength(0);
+
+    process.env.EMAIL_FROM = "Sabbaq <hello@getsabbaq.com>";
+    delete process.env.RESEND_API_KEY;
+    const closedResend = guarded(abuse);
+    expect(
+      code(
+        await rejection(
+          closedResend.controller.signup(
+            { email: "new@broker.ae", password: "palm-pass-1", turnstileToken: "good-token" },
+            "203.0.113.8",
+            undefined,
+            closedResend.res,
+          ),
+        ),
+      ),
+    ).toBe("signup_unavailable");
+    expect(closedResend.db.users).toHaveLength(0);
+
+    process.env.RESEND_API_KEY = "re_test";
+    delete process.env.TURNSTILE_SECRET_KEY;
+    const closedSecret = guarded(new SignupAbuse({ failClosed: true }));
+    const secretError = await rejection(
+      closedSecret.controller.signup({ email: "new@broker.ae", password: "palm-pass-1" }, "203.0.113.8", undefined, closedSecret.res),
+    );
+    expect(secretError).toBeInstanceOf(ServiceUnavailableException);
+    expect(code(secretError)).toBe("signup_unavailable");
+    expect(closedSecret.db.users).toHaveLength(0);
+
+    process.env.TURNSTILE_SECRET_KEY = "ts-secret";
+    delete process.env.TURNSTILE_SITE_KEY;
+    delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+    const closedSite = guarded(abuse);
+    expect(
+      code(
+        await rejection(
+          closedSite.controller.signup(
+            { email: "new@broker.ae", password: "palm-pass-1", turnstileToken: "good-token" },
+            "203.0.113.9",
+            undefined,
+            closedSite.res,
+          ),
+        ),
+      ),
+    ).toBe("signup_unavailable");
+    expect(closedSite.db.users).toHaveLength(0);
+  });
+
+  it("publishes signup status without a session and keeps http booking links off", () => {
+    expect(signupOpen({ NODE_ENV: "development" })).toBe(true);
+    expect(signupOpen({ NODE_ENV: "production", RESEND_API_KEY: "k", EMAIL_FROM: "a@b.co", TURNSTILE_SECRET_KEY: "s" })).toBe(false);
+    expect(
+      signupOpen({
+        NODE_ENV: "production",
+        RESEND_API_KEY: "k",
+        EMAIL_FROM: "a@b.co",
+        TURNSTILE_SECRET_KEY: "s",
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: "site",
+      }),
+    ).toBe(true);
+    expect(bookingUrl({ BOOKING_URL: "http://calendly.com/sabbaq/demo" })).toBeNull();
+    expect(bookingUrl({ NEXT_PUBLIC_CALENDAR_URL: "https://calendly.com/sabbaq/demo" })).toBe("https://calendly.com/sabbaq/demo");
+    process.env.NODE_ENV = "production";
+    delete process.env.RESEND_API_KEY;
+    delete process.env.EMAIL_FROM;
+    delete process.env.TURNSTILE_SECRET_KEY;
+    process.env.BOOKING_URL = "https://calendly.com/sabbaq/demo";
+    const body = new PublicDemoController({} as never).signupStatus();
+    expect(body).toEqual({ open: false, bookingUrl: "https://calendly.com/sabbaq/demo" });
+    expect(readSignupStatus({ NODE_ENV: "test" }).open).toBe(true);
+    expect(permissionFor("GET", "/v1/public/signup-status")).toBe("public");
+    expect(permissionFor("POST", "/v1/public/signup-status")).toBe("deny");
+    expect(permissionFor("GET", "/v1/public/signup-status/extra")).toBe("deny");
+  });
+
   it("fails closed when siteverify is down, on the wrong hostname, or unset in production", async () => {
     const down = new SignupAbuse({ secret: "s", fetch: async () => Promise.reject(new Error("timeout")) });
     expect(await down.verify("good-token", "signup")).toBe(false);
@@ -540,6 +684,25 @@ describe("google sign-in", () => {
     expect(row?.googleSub).toBe("g-new");
     expect(String(row?.passwordHash)).toMatch(/^\$2[aby]\$/);
     expect(await service.googleSignIn({ sub: "g-new", email: "new@broker.ae", emailVerified: true })).toEqual(claims);
+    expect(db.users).toHaveLength(1);
+  });
+
+  it("does not create a Google account when production signup is closed, and still signs an existing one in", async () => {
+    process.env.NODE_ENV = "production";
+    delete process.env.RESEND_API_KEY;
+    delete process.env.EMAIL_FROM;
+    delete process.env.TURNSTILE_SECRET_KEY;
+    delete process.env.TURNSTILE_SITE_KEY;
+    const db = memory();
+    const { service } = authOf(db);
+    const error = await rejection(service.googleSignIn({ sub: "g-new", email: "new@broker.ae", emailVerified: true }));
+    expect(error).toBeInstanceOf(ServiceUnavailableException);
+    expect((error as ServiceUnavailableException).getStatus()).toBe(503);
+    expect(code(error)).toBe("signup_unavailable");
+    expect(db.users).toHaveLength(0);
+    db.users.push(user({ id: "u-ok", email: "ok@broker.ae", emailVerifiedAt: new Date(clock), googleSub: "g-ok" }));
+    const claims = await service.googleSignIn({ sub: "g-ok", email: "ok@broker.ae", emailVerified: true });
+    expect(claims.email).toBe("ok@broker.ae");
     expect(db.users).toHaveLength(1);
   });
 

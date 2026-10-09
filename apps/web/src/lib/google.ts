@@ -38,6 +38,7 @@ const LOGIN_ERRORS = new Set<AuthErrorCode>([
 export function googleErrorPath(status: number, body: unknown): string {
   if (status === 429) return "/login?error=rate_limited";
   const raw = body && typeof body === "object" ? (body as { code?: unknown }).code : undefined;
+  if (raw === "signup_unavailable") return "/signup";
   return `/login?error=${loginErrorCode(typeof raw === "string" ? raw : null) ?? "google_failed"}`;
 }
 
