@@ -36,6 +36,8 @@ import {
   type RateWindowStore,
 } from "./rate-limit";
 import { WhatsAppService } from "./whatsapp";
+import { WebhookInbox } from "./webhook-inbox";
+import { WebhookJobs } from "./webhook-jobs";
 import { withWorkspace } from "./workspace-scope";
 
 @Controller()
@@ -51,6 +53,8 @@ export class DeskController {
     @Optional() private readonly auth?: AuthService,
     @Optional() limits?: LoginRateLimiter,
     @Optional() @Inject(RATE_LIMIT_STORE) rates?: RateWindowStore,
+    @Optional() private readonly inbox?: WebhookInbox,
+    @Optional() private readonly jobs?: WebhookJobs,
   ) {
     this.rates = rates ?? new MemoryFixedWindowStore();
     this.loginLimits = limits ?? new LoginRateLimiter(undefined, undefined, rates);
@@ -128,6 +132,10 @@ export class DeskController {
       res.status(401).send("Invalid signature");
       return;
     }
+    if (this.inbox) {
+      await this.acceptDurableWebhook(req.body, slug, res);
+      return;
+    }
     res.status(200).json({ ok: true });
     for (const event of parseCloudWebhook(req.body)) {
       try {
@@ -138,6 +146,27 @@ export class DeskController {
         const message = error instanceof Error ? error.message : "error";
         this.log.warn(`Webhook event failed: ${message}`);
       }
+    }
+  }
+
+  /** Insert, then 200, then enqueue. A failed insert is a 500 so Meta retries. */
+  private async acceptDurableWebhook(body: unknown, slug: string | undefined, res: Response) {
+    let ids: string[] = [];
+    try {
+      ids = await this.inbox!.stage(body, slug);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`Webhook inbox insert failed: ${message.slice(0, 200)}`);
+      res.status(500).json({ ok: false });
+      return;
+    }
+    res.status(200).json({ ok: true });
+    if (!this.jobs) return;
+    try {
+      await this.jobs.enqueue(ids);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`Webhook enqueue failed: ${message.slice(0, 200)}`);
     }
   }
 
@@ -612,6 +641,22 @@ export class DeskController {
   @Post("admin/sla-check")
   sla() {
     return this.desk.runSlaCheck();
+  }
+
+  @Get("admin/superadmin/webhook-events")
+  deadLetters(@Headers("x-superadmin") superadmin?: string) {
+    this.assertSuperadmin(superadmin);
+    if (!this.inbox) throw new NotFoundException();
+    return this.inbox.list();
+  }
+
+  @Post("admin/superadmin/webhook-events/:id/retry")
+  async retryDeadLetter(@Headers("x-superadmin") superadmin: string | undefined, @Param("id") id: string) {
+    this.assertSuperadmin(superadmin);
+    if (!this.inbox || !this.jobs) throw new NotFoundException();
+    const eventId = await this.inbox.retry(id);
+    await this.jobs.enqueue([eventId]);
+    return { id: eventId, status: "pending" as const };
   }
 
   private async rejectWhenLimited(res: Response | undefined, checks: LimitCheck[]): Promise<void> {

@@ -303,6 +303,27 @@ model DemoRequest {
   @@index([status, createdAt])
 }
 
+/// Meta webhook deliveries. Inserted before the HTTP 200. Not a tenant table:
+/// workspaceId stays null until the worker resolves phone_number_id.
+model WebhookEvent {
+  id            String    @id @default(cuid())
+  provider      String    @default("whatsapp")
+  /// Meta message id, or status:<id>:<status>. Unique so a duplicate delivery is a no-op.
+  dedupeKey     String    @unique
+  workspaceId   String?
+  payload       Json
+  /// pending | processing | done | failed | dead
+  status        String    @default("pending")
+  attempts      Int       @default(0)
+  lastError     String?
+  receivedAt    DateTime  @default(now())
+  processedAt   DateTime?
+  nextAttemptAt DateTime  @default(now())
+
+  @@index([status, nextAttemptAt])
+  @@index([workspaceId])
+}
+
 /// Shared fixed-window counters for public POST limits. Not brokerage data.
 model RateLimitCounter {
   key         String

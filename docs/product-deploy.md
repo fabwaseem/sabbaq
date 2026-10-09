@@ -25,7 +25,7 @@ Generate these for the product deployment. Do not reuse the demo values.
 |---|---|
 | `DATABASE_URL` | Product database. Newly generated |
 | `PRODUCT_MODE` | `1` |
-| `SCHEDULER_ENABLED` | `true` on the single API process that should run the SLA and token-health timer. `false` on every extra replica. Unset means `true` |
+| `SCHEDULER_ENABLED` | `true` on the single API process that should publish the SLA and token-health pg-boss schedule. `false` on every extra replica. Unset means `true`. Replicas with it off still process queued jobs |
 | `DESK_INTERNAL_KEY` | Newly generated. Same value as the dashboard. The dashboard still sends it. In product mode it is not enough on its own: the API also requires a signed session |
 | `SESSION_SECRET` | Same newly generated value as the dashboard. The API verifies the session cookie |
 | `DATA_ENCRYPTION_KEY` | Newly generated |
@@ -120,3 +120,30 @@ Roles are enforced on the API. An owner can manage billing, WhatsApp connect, an
 The network split is unchanged: prefer to keep the dashboard API on Coolify's internal network, and publish only what the webhook needs. `DESK_INTERNAL_KEY` still must not reach a browser.
 
 Generate a separate `WHATSAPP_VERIFY_TOKEN` for the product API. Meta's app-level callback stays on the demo API at `api.getsabbaq.com` and keeps the demo token. Do not copy that token onto the product, and do not rotate it for this deploy. The product value is what you set when configuring a per-WABA webhook override. The product API verifies it on `GET /v1/webhooks/whatsapp/home`.
+
+## Webhook inbox
+
+`POST /v1/webhooks/whatsapp` and `POST /v1/webhooks/whatsapp/:slug` insert one `WebhookEvent` row per inbound message and per status before they return 200. The dedupe key is the Meta message id for messages and `status:<id>:<status>` for statuses. A duplicate delivery hits the unique key and does not create a second row. If that insert fails, the API returns 500 so Meta retries. The API then enqueues the row on pg-boss, which runs inside the API process and uses the same Postgres. There is no Redis.
+
+pg-boss creates and migrates its own schema the first time the API starts. The default schema name is `pgboss`. It is not part of the Prisma migration. A redeploy of the demo stack, which runs this same code with `PRODUCT_MODE` unset, creates that schema in the demo database and adds `WebhookEvent` when migrations run. No new variable is required. Leave `SCHEDULER_ENABLED` unset on the one API process that should publish the schedule, and set it to `false` on extra replicas.
+
+| Name | Default | Notes |
+|---|---|---|
+| `PGBOSS_SCHEMA` | `pgboss` | Schema pg-boss owns. Letters, numbers, and underscore only. Anything else falls back to `pgboss` |
+| `WEBHOOK_INBOX_MAX_ATTEMPTS` | `5` | After this many processing attempts the row becomes `dead` |
+| `WEBHOOK_INBOX_STALE_MINUTES` | `5` | On boot, and on the scheduler tick, pending or processing rows older than this are queued again |
+| `WEBHOOK_INBOX_RETRY_SECONDS` | `2` | Base delay. Each retry waits twice as long as the previous one |
+
+Processing uses the same phone-number lookup as before, then `withWorkspace` for the brokerage write. The same Meta message id cannot create a second inbound message or a second reply: the worker checks `Message.waMessageId`, and a unique violation on that column is treated as already handled. Status updates still only move forward (`sent`, then `delivered`, then `read`).
+
+Inspect dead letters without opening payload bodies:
+
+```sql
+SELECT id, "workspaceId", status, attempts, "lastError", "receivedAt", "processedAt", "nextAttemptAt"
+FROM "WebhookEvent"
+WHERE status IN ('failed', 'dead')
+ORDER BY "receivedAt" DESC
+LIMIT 100;
+```
+
+A superadmin can list the same columns at `GET /v1/admin/superadmin/webhook-events` and retry one row with `POST /v1/admin/superadmin/webhook-events/:id/retry`. The dashboard Workspaces page shows the list and a Retry button. Retry sets the row back to `pending` and enqueues it. pg-boss job rows live in `"pgboss".job` (or `PGBOSS_SCHEMA`). Prefer the retry endpoint. Do not edit those rows by hand.

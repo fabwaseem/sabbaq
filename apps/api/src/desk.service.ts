@@ -890,8 +890,9 @@ export class DeskService implements OnModuleInit {
           },
         }),
       );
-    } catch {
+    } catch (error) {
       this.log.warn("WhatsApp status was not recorded");
+      throw error;
     }
   }
 
@@ -2254,6 +2255,11 @@ export class DeskService implements OnModuleInit {
       (await this.prisma.workspace.findUnique({ where: { slug: key } }));
     if (!row) throw new NotFoundException("Workspace not found");
     return fromWorkspace(row);
+  }
+
+  /** True when this Meta id is already stored on Message.waMessageId. */
+  async inboundAlreadyStored(waMessageId: string): Promise<boolean> {
+    return this.seen(waMessageId);
   }
 
   private async seen(waMessageId: string): Promise<boolean> {

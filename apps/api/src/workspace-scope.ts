@@ -14,6 +14,11 @@ import { productMode } from "@sabbaq/core";
  * query with no scope throws. System scope is an explicit opt-in for the few
  * lookups that have to run before a workspace is known (login, webhook
  * routing, superadmin workspace list, scheduler enumeration).
+ *
+ * WebhookEvent is not a tenant model. The row is inserted before
+ * phone_number_id is resolved, and the superadmin dead-letter list reads
+ * across workspaces. The worker calls withWorkspace only when it touches
+ * brokerage rows.
  */
 
 export type WorkspaceScope =
