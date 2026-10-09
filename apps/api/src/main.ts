@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { existsSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
 import { loadConfig } from "./config";
 import { adminDemoCorsMiddleware, adminDemoCorsOverride } from "./admin-demo";
@@ -32,7 +33,9 @@ function loadEnvFile() {
 loadEnvFile();
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { rawBody: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
+  // Listing files may be 5 MB. Routes check their own smaller caps after parsing.
+  app.useBodyParser("json", { limit: "6mb" });
   app.setGlobalPrefix("v1");
   app.use(securityHeadersMiddleware);
   // Restricts only POST /v1/public/demo-request. Every other route keeps global CORS.

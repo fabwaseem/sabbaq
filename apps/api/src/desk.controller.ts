@@ -55,6 +55,7 @@ import { SIGNUP_ABUSE, SignupAbuse } from "./signup-abuse";
 import { GOOGLE_AUTH, GoogleAuth } from "./google-auth";
 
 const AGENT_CSV_MAX_CHARS = 1_000_000;
+const LISTING_CSV_MAX_CHARS = 5_000_000;
 
 @Controller()
 export class DeskController {
@@ -327,7 +328,7 @@ export class DeskController {
   ) {
     const csv = typeof body?.csv === "string" ? body.csv : "";
     if (csv.length > AGENT_CSV_MAX_CHARS) {
-      throw new BadRequestException({ code: "file_too_large", field: "csv", message: "The agent file is larger than 1 MB" });
+      throw new BadRequestException({ code: "file_too_large", field: "csv", message: "The agent file is larger than 1 MB", limit: 1 });
     }
     return this.desk.importAgents(csv, {
       workspaceId,
@@ -397,6 +398,37 @@ export class DeskController {
     });
   }
 
+  @Post("listings")
+  createListing(@Body() body: Record<string, unknown> | undefined, @Headers("x-workspace-id") workspaceId?: string) {
+    if (!body || typeof body !== "object") throw new BadRequestException({ code: "invalid_listing", field: null, message: "Send the listing as JSON" });
+    return this.desk.createListing(body, workspaceId);
+  }
+
+  @Patch("listings/:id")
+  updateListing(
+    @Param("id") id: string,
+    @Body() body: Record<string, unknown> | undefined,
+    @Headers("x-workspace-id") workspaceId?: string,
+  ) {
+    if (!body || typeof body !== "object") throw new BadRequestException({ code: "invalid_listing", field: null, message: "Send the listing as JSON" });
+    return this.desk.updateListing(id, body, workspaceId);
+  }
+
+  @Get("listings/feed")
+  listingFeed(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.listingFeed(workspaceId);
+  }
+
+  @Put("listings/feed")
+  setListingFeed(@Body() body: { url?: unknown } | undefined, @Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.setListingFeed(body?.url, workspaceId);
+  }
+
+  @Post("listings/feed/sync")
+  syncListingFeed(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.syncListingFeedNow(workspaceId);
+  }
+
   @Post("listings/import")
   importListings(
     @Body() body: { csv: string },
@@ -404,7 +436,11 @@ export class DeskController {
     @Query("strategy") strategy: string,
     @Headers("x-workspace-id") workspaceId?: string,
   ) {
-    return this.desk.importListings(body.csv ?? "", {
+    const csv = typeof body?.csv === "string" ? body.csv : "";
+    if (csv.length > LISTING_CSV_MAX_CHARS) {
+      throw new BadRequestException({ code: "file_too_large", field: "csv", message: "The listing file is larger than 5 MB", limit: 5 });
+    }
+    return this.desk.importListings(csv, {
       workspaceId,
       mode: mode === "apply" ? "apply" : "dry-run",
       strategy: strategy === "upsert" ? "upsert" : "replace",

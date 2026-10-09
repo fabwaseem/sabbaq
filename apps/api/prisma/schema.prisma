@@ -81,6 +81,12 @@ model Workspace {
   closedDates          String[]  @default([])
   /// Object key in the knowledge bucket, never the bytes.
   logoKey              String?
+  /// https URL fetched every 6 hours by the scheduler.
+  listingFeedUrl       String?
+  /// pending, ok, or error.
+  listingFeedStatus    String?
+  listingFeedError     String?
+  listingFeedCheckedAt DateTime?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
   agents               Agent[]
@@ -253,6 +259,8 @@ model Listing {
   description String
   active      Boolean @default(true)
   agentId     String?
+  permitNumber    String?
+  permitExpiresOn DateTime? @db.Date
 
   @@unique([workspaceId, ref])
   @@index([workspaceId])

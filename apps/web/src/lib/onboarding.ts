@@ -21,6 +21,17 @@ export const ONBOARDING_ERROR_CODES = [
   "invalid_specialities",
   "plan_limit",
   "file_too_large",
+  "invalid_listing",
+  "duplicate_ref",
+  "invalid_file",
+  "url_invalid",
+  "url_https",
+  "url_blocked",
+  "url_fetch_failed",
+  "url_http_status",
+  "url_too_large",
+  "feed_missing",
+  "feed_unavailable",
   "agent_required",
   "fallback_required",
   "manager_phone_required",
@@ -111,6 +122,40 @@ export const AGENT_TEMPLATE_CSV =
   "name,phone,languages,areas,gender,active,brn,specialities\nNoor Haddad,+971501234567,en|ar,Dubai Marina|JVC,female,true,,off-plan|luxury\n";
 
 export const SPECIALITY_TAGS = ["off-plan", "ready", "rent", "luxury"] as const;
+
+export const LISTING_TEMPLATE_CSV = [
+  "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description,active,permitNumber,permitExpiresOn",
+  "JVC-S-2-01,2BR apartment,JVC,Example Tower,sale,2,2,1180,1150000,Furnished,Mid-floor 2-bedroom with pool view.,true,7112345678,2027-12-31",
+  "",
+].join("\n");
+
+export const LISTING_CSV_MAX_BYTES = 5_000_000;
+
+export type PermitState = "ok" | "missing" | "expired";
+
+/** `today` is YYYY-MM-DD. A stored expiry is UTC midnight, so the first ten characters are the date. */
+export function permitState(listing: { permitNumber?: string | null; permitExpiresOn?: string | null }, today: string): PermitState {
+  if (!listing.permitNumber?.trim()) return "missing";
+  const expiry = isoDay(listing.permitExpiresOn);
+  if (expiry && expiry < today) return "expired";
+  return "ok";
+}
+
+export function missingPermits(listings: ReadonlyArray<{ permitNumber?: string | null; permitExpiresOn?: string | null }>, today: string): number {
+  return listings.filter((listing) => permitState(listing, today) !== "ok").length;
+}
+
+export function isoDay(value: string | null | undefined): string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : "";
+}
+
+/** A whole number from a form field, or null. Commas and spaces in "1,150,000" are allowed. */
+export function wholeNumber(value: string): number | null {
+  const clean = value.replace(/[\s,]/g, "");
+  if (!/^\d+$/.test(clean)) return null;
+  const number = Number(clean);
+  return Number.isSafeInteger(number) ? number : null;
+}
 
 /** `{name}` placeholders in a copy string. */
 export function fill(template: string, values: Record<string, string | number>): string {

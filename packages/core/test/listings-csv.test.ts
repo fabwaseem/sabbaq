@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEMO_AREAS, LISTING_TEMPLATE_CSV, planListingImport } from "../src";
+import { classifyListingFeed, DEMO_AREAS, LISTING_TEMPLATE_CSV, planListingImport, validateListingInput } from "../src";
 
 const header = "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description,active";
 
@@ -80,5 +80,71 @@ describe("listing csv import", () => {
       "3:sizeSqft",
     ]);
     expect(plan.toDeactivate).toEqual(["OLD-1"]);
+  });
+
+  it("reads permits, and a missing or expired permit is a warning, not a row error", () => {
+    const permitHeader = `${header},Permit Number,permit_expires_on`;
+    const csv = [
+      permitHeader,
+      `${row({ ref: "P-1" })},71000001,2027-01-31`,
+      `${row({ ref: "P-2" })},,`,
+      `${row({ ref: "P-3" })},71000003,2026-01-01`,
+    ].join("\n");
+    const plan = planListingImport(csv, DEMO_AREAS, [], "upsert", "2026-10-09");
+    expect(plan.valid).toBe(true);
+    expect(plan.errors).toEqual([]);
+    expect(plan.rows.map((item) => [item.ref, item.permitNumber, item.permitExpiresOn])).toEqual([
+      ["P-1", "71000001", "2027-01-31"],
+      ["P-2", null, null],
+      ["P-3", "71000003", "2026-01-01"],
+    ]);
+    expect(plan.missingPermits).toBe(2);
+    expect(plan.warnings.map((warning) => `${warning.row}:${warning.field}`)).toEqual(["3:permitNumber", "4:permitExpiresOn"]);
+  });
+
+  it("leaves permits untouched when the file has no permit column", () => {
+    const plan = planListingImport(`${header}\n${row()}`, DEMO_AREAS, [], "upsert", "2026-10-09");
+    expect(plan.valid).toBe(true);
+    expect(plan.rows[0]).not.toHaveProperty("permitNumber");
+    expect(plan.rows[0]).not.toHaveProperty("permitExpiresOn");
+    expect(plan.missingPermits).toBe(1);
+  });
+
+  it("rejects a bad permit date", () => {
+    const plan = planListingImport(`${header},permitNumber,permitExpiresOn\n${row()},71000001,31/12/2027`, DEMO_AREAS, [], "upsert");
+    expect(plan.valid).toBe(false);
+    expect(plan.errors.map((error) => error.field)).toEqual(["permitExpiresOn"]);
+  });
+
+  it("validates one manual listing, including purpose", () => {
+    const base = {
+      ref: "M-1",
+      title: "Flat",
+      community: "marina",
+      building: "",
+      purpose: "rent",
+      bedrooms: 1,
+      bathrooms: "1",
+      sizeSqft: 700,
+      priceAed: 95000,
+      furnishing: "furnished",
+      description: "",
+      permitNumber: "71000009",
+      permitExpiresOn: "2027-03-01",
+    };
+    const ok = validateListingInput(base, DEMO_AREAS);
+    expect(ok).toMatchObject({ ok: true, row: { community: "Dubai Marina", furnishing: "Furnished", bedrooms: 1, active: true } });
+    const bad = validateListingInput({ ...base, purpose: "lease", priceAed: 0 }, DEMO_AREAS);
+    expect(bad.ok).toBe(false);
+    expect(!bad.ok && bad.errors.map((error) => error.field)).toEqual(["purpose", "priceAed"]);
+    expect(validateListingInput({ ...base, permitNumber: "" }, DEMO_AREAS)).toMatchObject({ ok: true, row: { permitNumber: null } });
+  });
+
+  it("classifies a feed body without guessing at portal XML", () => {
+    expect(classifyListingFeed(LISTING_TEMPLATE_CSV)).toBe("csv");
+    expect(classifyListingFeed(`\uFEFF  ${header}\r\n${row()}`)).toBe("csv");
+    expect(classifyListingFeed('<?xml version="1.0"?><list><property/></list>')).toBe("xml");
+    expect(classifyListingFeed("name,price\nA,1")).toBe("unknown");
+    expect(classifyListingFeed("")).toBe("unknown");
   });
 });

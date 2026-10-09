@@ -1,4 +1,5 @@
 import { communityInAreas, type WorkspaceArea } from "./areas";
+import { isCalendarDate } from "./slots";
 
 export interface ListingCsvRow {
   ref: string;
@@ -13,6 +14,10 @@ export interface ListingCsvRow {
   furnishing: "Furnished" | "Unfurnished" | "Semi-furnished";
   description: string;
   active: boolean;
+  /** Undefined when the file has no permit column, so an update keeps the stored permit. */
+  permitNumber?: string | null;
+  /** YYYY-MM-DD. */
+  permitExpiresOn?: string | null;
 }
 
 export interface ListingCsvError {
@@ -29,6 +34,9 @@ export interface ExistingListingRef {
 export interface ListingImportPlan {
   valid: boolean;
   errors: ListingCsvError[];
+  /** Missing or expired permits. They never block an import. */
+  warnings: ListingCsvError[];
+  missingPermits: number;
   rows: ListingCsvRow[];
   toCreate: string[];
   toUpdate: string[];
@@ -36,12 +44,14 @@ export interface ListingImportPlan {
 }
 
 export const LISTING_TEMPLATE_CSV = [
-  "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description,active",
-  "JVC-S-2-01,2BR apartment,JVC,Example Tower,sale,2,2,1180,1150000,Furnished,Mid-floor 2-bedroom with pool view.,true",
-  "MAR-R-ST-02,Studio,Dubai Marina,Example Residences,rent,0,1,460,72000,Unfurnished,Annual rent. Studio near the tram.,true",
+  "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description,active,permitNumber,permitExpiresOn",
+  "JVC-S-2-01,2BR apartment,JVC,Example Tower,sale,2,2,1180,1150000,Furnished,Mid-floor 2-bedroom with pool view.,true,7112345678,2027-12-31",
+  "MAR-R-ST-02,Studio,Dubai Marina,Example Residences,rent,0,1,460,72000,Unfurnished,Annual rent. Studio near the tram.,true,7198765432,2027-12-31",
 ].join("\n");
 
-const HEADER_ALIAS: Record<string, keyof ListingCsvRow | "sizeSqft" | "priceAed"> = {
+export const MAX_PERMIT_LENGTH = 40;
+
+const HEADER_ALIAS: Record<string, keyof ListingCsvRow> = {
   ref: "ref",
   title: "title",
   community: "community",
@@ -56,7 +66,19 @@ const HEADER_ALIAS: Record<string, keyof ListingCsvRow | "sizeSqft" | "priceAed"
   furnishing: "furnishing",
   description: "description",
   active: "active",
+  permitnumber: "permitNumber",
+  permit: "permitNumber",
+  trakheesi: "permitNumber",
+  permitexpireson: "permitExpiresOn",
+  permitexpiry: "permitExpiresOn",
+  permitexpires: "permitExpiresOn",
 };
+
+const REQUIRED_FIELDS = ["ref", "community", "purpose", "bedrooms", "bathrooms", "sizeSqft", "priceAed", "furnishing"];
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 /** RFC-style CSV: quoted commas and newlines, doubled quotes, BOM, and CRLF. */
 export function parseCsvTable(text: string): string[][] {
@@ -111,19 +133,24 @@ export function planListingImport(
   areas: WorkspaceArea[],
   existing: ExistingListingRef[],
   strategy: "replace" | "upsert" = "replace",
+  today: string = todayIso(),
 ): ListingImportPlan {
   const table = parseCsvTable(csv);
   const errors: ListingCsvError[] = [];
+  const warnings: ListingCsvError[] = [];
+  const empty = { warnings, missingPermits: 0, rows: [], toCreate: [], toUpdate: [], toDeactivate: [] };
   if (table.length === 0) {
-    return { valid: false, errors: [{ row: 1, field: "header", message: "The file has no header row" }], rows: [], toCreate: [], toUpdate: [], toDeactivate: [] };
+    return { valid: false, errors: [{ row: 1, field: "header", message: "The file has no header row" }], ...empty };
   }
-  const header = table[0].map((cell) => HEADER_ALIAS[cell.trim().toLowerCase()] ?? "");
+  const header = table[0].map((cell) => HEADER_ALIAS[cell.trim().toLowerCase().replace(/[\s_-]+/g, "")] ?? "");
   const index = (name: string) => header.indexOf(name as (typeof header)[number]);
-  for (const required of ["ref", "community", "purpose", "bedrooms", "bathrooms", "sizeSqft", "priceAed", "furnishing"]) {
+  for (const required of REQUIRED_FIELDS) {
     if (index(required) < 0) errors.push({ row: 1, field: required, message: `Missing ${required} column` });
   }
+  const permitColumns = index("permitNumber") >= 0;
   const rows: ListingCsvRow[] = [];
   const seen = new Set<string>();
+  let missingPermits = 0;
   if (errors.length === 0) {
     for (let i = 1; i < table.length; i += 1) {
       const cells = table[i];
@@ -136,8 +163,14 @@ export function planListingImport(
         if (seen.has(key)) errors.push({ row: rowNumber, field: "ref", message: `ref ${ref} is repeated in this file` });
         else seen.add(key);
       }
-      const parsed = parseDataRow(get, rowNumber, areas, errors);
-      if (parsed) rows.push(parsed);
+      const parsed = parseDataRow(get, rowNumber, areas, errors, { permitColumns, expiryColumn: index("permitExpiresOn") >= 0 });
+      if (!parsed) continue;
+      rows.push(parsed);
+      const warning = permitWarning(parsed, rowNumber, today);
+      if (warning) {
+        warnings.push(warning);
+        missingPermits += 1;
+      }
     }
   }
   const existingByRef = new Map(existing.map((row) => [row.ref.toLowerCase(), row]));
@@ -148,7 +181,61 @@ export function planListingImport(
     strategy === "replace"
       ? existing.filter((row) => row.active && !fileRefs.has(row.ref.toLowerCase())).map((row) => row.ref)
       : [];
-  return { valid: errors.length === 0, errors, rows: errors.length === 0 ? rows : [], toCreate, toUpdate, toDeactivate };
+  return {
+    valid: errors.length === 0,
+    errors,
+    warnings,
+    missingPermits,
+    rows: errors.length === 0 ? rows : [],
+    toCreate,
+    toUpdate,
+    toDeactivate,
+  };
+}
+
+export type ListingFeedKind = "csv" | "xml" | "unknown";
+
+/**
+ * What a feed URL returned. Only our CSV columns are a recognised feed. Portal XML
+ * (Property Finder, Bayut, Dubizzle) has no published schema here, so it is reported, not guessed at.
+ */
+export function classifyListingFeed(body: string): ListingFeedKind {
+  const text = body.replace(/^\uFEFF/, "").trimStart();
+  if (!text) return "unknown";
+  if (text.startsWith("<")) return "xml";
+  const header = parseCsvTable(text.split(/\r?\n/, 1)[0] ?? "")[0] ?? [];
+  const fields = new Set(header.map((cell) => HEADER_ALIAS[cell.trim().toLowerCase().replace(/[\s_-]+/g, "")]).filter(Boolean));
+  return REQUIRED_FIELDS.every((field) => fields.has(field as keyof ListingCsvRow)) ? "csv" : "unknown";
+}
+
+/** A permit that is missing, or expired before `today` (YYYY-MM-DD). */
+export function permitWarning(
+  row: Pick<ListingCsvRow, "ref" | "permitNumber" | "permitExpiresOn">,
+  rowNumber: number,
+  today: string = todayIso(),
+): ListingCsvError | null {
+  if (!row.permitNumber) {
+    return { row: rowNumber, field: "permitNumber", message: `${row.ref} has no permit number. The assistant will not describe it.` };
+  }
+  if (row.permitExpiresOn && row.permitExpiresOn < today) {
+    return { row: rowNumber, field: "permitExpiresOn", message: `${row.ref} permit expired on ${row.permitExpiresOn}. The assistant will not describe it.` };
+  }
+  return null;
+}
+
+export type ListingInputResult = { ok: true; row: ListingCsvRow } | { ok: false; errors: ListingCsvError[] };
+
+/** One listing from a form, with the same rules as a CSV row. Numbers may arrive as numbers or strings. */
+export function validateListingInput(input: Record<string, unknown>, areas: WorkspaceArea[]): ListingInputResult {
+  const get = (name: string) => {
+    const value = input[name];
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
+    if (typeof value === "boolean") return String(value);
+    return typeof value === "string" ? value.trim() : "";
+  };
+  const errors: ListingCsvError[] = [];
+  const row = parseDataRow(get, 1, areas, errors, { permitColumns: true, expiryColumn: true });
+  return row && errors.length === 0 ? { ok: true, row } : { ok: false, errors };
 }
 
 function parseDataRow(
@@ -156,6 +243,7 @@ function parseDataRow(
   row: number,
   areas: WorkspaceArea[],
   errors: ListingCsvError[],
+  permits: { permitColumns: boolean; expiryColumn: boolean } = { permitColumns: false, expiryColumn: false },
 ): ListingCsvRow | null {
   const before = errors.length;
   const ref = get("ref");
@@ -181,10 +269,22 @@ function parseDataRow(
     errors.push({ row, field: "furnishing", message: "furnishing must be Furnished, Unfurnished, or Semi-furnished" });
   }
   const active = parseActive(get("active"), row, errors);
+  const permitNumber = get("permitNumber");
+  if (permitNumber.length > MAX_PERMIT_LENGTH || /[\u0000-\u001f]/.test(permitNumber)) {
+    errors.push({ row, field: "permitNumber", message: `permitNumber must be ${MAX_PERMIT_LENGTH} characters or fewer` });
+  }
+  const expiry = get("permitExpiresOn");
+  if (expiry && !isCalendarDate(expiry)) {
+    errors.push({ row, field: "permitExpiresOn", message: "permitExpiresOn must be a date like 2027-12-31" });
+  }
   if (errors.length > before || !purpose || !furnishing || bedrooms == null || bathrooms == null || sizeSqft == null || priceAed == null || !area) {
     return null;
   }
+  const permitFields: Pick<ListingCsvRow, "permitNumber" | "permitExpiresOn"> = {};
+  if (permits.permitColumns) permitFields.permitNumber = permitNumber || null;
+  if (permits.expiryColumn) permitFields.permitExpiresOn = expiry || null;
   return {
+    ...permitFields,
     ref,
     title: get("title"),
     community: area.name,

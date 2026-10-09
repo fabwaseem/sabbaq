@@ -13,6 +13,9 @@ import {
   outcomeReport,
   planAgentImport,
   planListingImport,
+  classifyListingFeed,
+  validateListingInput,
+  type ListingCsvRow,
   emptyState,
   handleAgentAction,
   handleTurn,
@@ -87,7 +90,8 @@ import {
 import { CryptoService } from "./crypto.service";
 import { leadExportBody, postLeadExport } from "./lead-export";
 import { checkedAddress, SafeUrlError } from "./safe-url";
-import { fetchListingCsv } from "./listing-csv-url";
+import { fetchListingCsv, ListingFetchError } from "./listing-csv-url";
+import { listingData } from "./listing-data";
 import { LISTING_IMPORT_TX } from "./listing-tx";
 import { LlmService } from "./llm";
 import { OnboardingService } from "./onboarding";
@@ -135,6 +139,7 @@ export class DeskService implements OnModuleInit {
   private readonly log = new Logger(DeskService.name);
   private readonly locks = new Map<string, Promise<unknown>>();
   private readonly progress: OnboardingStates;
+  private feedsRunning = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -679,13 +684,15 @@ export class DeskService implements OnModuleInit {
     const summary = {
       valid: plan.valid,
       errors: plan.errors,
+      warnings: plan.warnings,
+      missingPermits: plan.missingPermits,
       toCreate: plan.toCreate,
       toUpdate: plan.toUpdate,
       toDeactivate: plan.toDeactivate,
     };
     if (options?.mode !== "apply") return summary;
     if (!plan.valid) {
-      throw new BadRequestException("Fix the listing file before applying it");
+      throw new BadRequestException({ code: "invalid_file", field: "csv", message: "Fix the listing file before applying it" });
     }
     const apply = async (tx: ListingWriter) => {
       for (const ref of plan.toDeactivate) {
@@ -695,7 +702,7 @@ export class DeskService implements OnModuleInit {
         });
       }
       for (const row of plan.rows) {
-        const data = { ...row, workspaceId: workspace.id };
+        const data = listingData(row, workspace.id);
         const current = workspace.legacy
           ? await tx.listing.findUnique({ where: { ref: row.ref } as Prisma.ListingWhereUniqueInput })
           : await tx.listing.findFirst({ where: { workspaceId: workspace.id, ref: row.ref } });
@@ -720,9 +727,145 @@ export class DeskService implements OnModuleInit {
       csv = await fetchListingCsv(url);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Listing CSV fetch failed";
-      throw new BadRequestException(message);
+      const code = error instanceof ListingFetchError ? error.code : "url_fetch_failed";
+      throw new BadRequestException({ code, field: "url", message });
     }
     return this.importListings(csv, options);
+  }
+
+  /** `POST /v1/listings`. Same rules as one CSV row. */
+  async createListing(input: Record<string, unknown>, workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    const row = listingInput(input, workspace.areas);
+    await this.assertListingRefFree(workspace, row.ref, null);
+    return this.prisma.listing.create({ data: listingData(row, workspace.id) });
+  }
+
+  /** `PATCH /v1/listings/:id`. The patch is merged onto the stored row and the whole row is checked again. */
+  async updateListing(id: string, patch: Record<string, unknown>, workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    const current = await this.prisma.listing.findUnique({ where: { id } });
+    if (!current || (!workspace.legacy && current.workspaceId !== workspace.id)) throw new NotFoundException("Listing not found");
+    const stored: Record<string, unknown> = {
+      ...current,
+      permitExpiresOn: current.permitExpiresOn ? toIsoDate(current.permitExpiresOn) : "",
+      permitNumber: current.permitNumber ?? "",
+    };
+    const merged: Record<string, unknown> = { ...stored };
+    for (const key of LISTING_INPUT_FIELDS) {
+      if (patch[key] !== undefined) merged[key] = patch[key] === null ? "" : patch[key];
+    }
+    const row = listingInput(merged, workspace.areas);
+    if (row.ref.toLowerCase() !== String(current.ref).toLowerCase()) await this.assertListingRefFree(workspace, row.ref, id);
+    return this.prisma.listing.update({ where: { id }, data: listingData(row, workspace.id) });
+  }
+
+  private async assertListingRefFree(workspace: ResolvedWorkspace, ref: string, exceptId: string | null) {
+    const rows = await this.prisma.listing.findMany(workspace.legacy ? undefined : { where: { workspaceId: workspace.id } });
+    const key = ref.toLowerCase();
+    if (rows.some((row) => row.id !== exceptId && String(row.ref).toLowerCase() === key)) {
+      throw new ConflictException({ code: "duplicate_ref", field: "ref", message: `A listing with ref ${ref} already exists` });
+    }
+  }
+
+  async listingFeed(workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    if (workspace.legacy) return feedView(null);
+    return feedView(await this.prisma.workspace.findUnique({ where: { id: workspace.id } }));
+  }
+
+  /** Saving a URL queues it for the next scheduler pass. An empty URL turns the feed off and keeps the listings. */
+  async setListingFeed(url: unknown, workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    if (workspace.legacy) throw new BadRequestException({ code: "feed_unavailable", field: "url", message: "Listing feeds need a workspace" });
+    const value = typeof url === "string" ? url.trim() : "";
+    if (value) assertFeedUrl(value);
+    const row = await this.prisma.workspace.update({
+      where: { id: workspace.id },
+      data: {
+        listingFeedUrl: value || null,
+        listingFeedStatus: value ? "pending" : null,
+        listingFeedError: null,
+        listingFeedCheckedAt: null,
+      },
+    });
+    return feedView(row);
+  }
+
+  /** `POST /v1/listings/feed/sync`. Runs now instead of waiting for the 6 hour pass. */
+  async syncListingFeedNow(workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    if (workspace.legacy) throw new BadRequestException({ code: "feed_unavailable", field: "url", message: "Listing feeds need a workspace" });
+    const row = await this.prisma.workspace.findUnique({ where: { id: workspace.id } });
+    if (!row?.listingFeedUrl) throw new BadRequestException({ code: "feed_missing", field: "url", message: "Save a feed URL first" });
+    await this.prisma.workspace.update({ where: { id: workspace.id }, data: { listingFeedCheckedAt: new Date() } });
+    return feedView(await this.syncListingFeed(workspace.id, row.listingFeedUrl));
+  }
+
+  /**
+   * Fetch, classify, and upsert. A failure only records the status. Listings are never
+   * deactivated by a feed, so a broken or unknown body cannot wipe them.
+   */
+  async syncListingFeed(workspaceId: string, url: string) {
+    const outcome = await withWorkspace(workspaceId, async () => {
+      let body: string;
+      try {
+        body = await fetchListingCsv(url);
+      } catch (error) {
+        return { status: "error", error: error instanceof ListingFetchError ? error.code : "url_fetch_failed" };
+      }
+      const kind = classifyListingFeed(body);
+      if (kind !== "csv") return { status: "error", error: kind === "xml" ? "feed_xml" : "feed_unknown" };
+      const plan = await this.importListings(body, { workspaceId, mode: "dry-run", strategy: "upsert" });
+      if (!plan.valid) return { status: "error", error: "feed_rows" };
+      await this.importListings(body, { workspaceId, mode: "apply", strategy: "upsert" });
+      return { status: "ok", error: null };
+    });
+    return withSystemScope(
+      async () =>
+        await this.prisma.workspace.update({
+          where: { id: workspaceId },
+          data: { listingFeedStatus: outcome.status, listingFeedError: outcome.error },
+        }),
+    );
+  }
+
+  /**
+   * Feeds due for their 6 hour pass. Each one is claimed by moving `listingFeedCheckedAt`
+   * with a compare-and-set, so two API instances never fetch the same feed.
+   */
+  async runListingFeeds(now = new Date()) {
+    if (!hasWorkspaceModel(this.prisma) || typeof this.prisma.workspace.updateMany !== "function") return { synced: 0 };
+    const due = new Date(now.getTime() - LISTING_FEED_INTERVAL_MS);
+    const candidates = await withSystemScope(
+      async () =>
+        await this.prisma.workspace.findMany({
+          where: { listingFeedUrl: { not: null }, OR: [{ listingFeedCheckedAt: null }, { listingFeedCheckedAt: { lt: due } }] },
+          select: { id: true, listingFeedUrl: true, listingFeedCheckedAt: true },
+          orderBy: { listingFeedCheckedAt: { sort: "asc", nulls: "first" } },
+          take: LISTING_FEEDS_PER_PASS,
+        }),
+    );
+    let synced = 0;
+    for (const candidate of candidates) {
+      if (!candidate.listingFeedUrl) continue;
+      const claim = await withSystemScope(
+        async () =>
+          await this.prisma.workspace.updateMany({
+            where: { id: candidate.id, listingFeedCheckedAt: candidate.listingFeedCheckedAt },
+            data: { listingFeedCheckedAt: now },
+          }),
+      );
+      if (claim.count !== 1) continue;
+      try {
+        await this.syncListingFeed(candidate.id, candidate.listingFeedUrl);
+        synced += 1;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "error";
+        this.log.warn(`Listing feed for workspace ${candidate.id} failed: ${message.slice(0, 200)}`);
+      }
+    }
+    return { synced };
   }
 
   async listConversations(workspaceId?: string | null) {
@@ -1296,6 +1439,21 @@ export class DeskService implements OnModuleInit {
       },
       { maxWait: 2_000, timeout: SCHEDULER_TICK_TIMEOUT_MS },
     );
+    this.kickListingFeeds();
+  }
+
+  /** Feed fetches can take tens of seconds, so they run outside the tick transaction and its job timeout. */
+  private kickListingFeeds() {
+    if (this.feedsRunning) return;
+    this.feedsRunning = true;
+    void this.runListingFeeds()
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : "error";
+        this.log.warn(`Listing feed pass failed: ${message.slice(0, 200)}`);
+      })
+      .finally(() => {
+        this.feedsRunning = false;
+      });
   }
 
   private async trySchedulerLock(tx: { $queryRawUnsafe?: (query: string) => Promise<unknown> }): Promise<boolean> {
@@ -3167,6 +3325,62 @@ function asState(value: unknown): DeskState {
   const state = value as DeskState;
   if (!state.qualification) return emptyState();
   return state;
+}
+
+const LISTING_FEED_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const LISTING_FEEDS_PER_PASS = 3;
+const MAX_FEED_URL_LENGTH = 2000;
+
+const LISTING_INPUT_FIELDS = [
+  "ref",
+  "title",
+  "community",
+  "building",
+  "purpose",
+  "bedrooms",
+  "bathrooms",
+  "sizeSqft",
+  "priceAed",
+  "furnishing",
+  "description",
+  "active",
+  "permitNumber",
+  "permitExpiresOn",
+] as const;
+
+function listingInput(input: Record<string, unknown>, areas: ResolvedWorkspace["areas"]): ListingCsvRow {
+  const result = validateListingInput(input, areas);
+  if (result.ok) return result.row;
+  const first = result.errors[0];
+  throw new BadRequestException({ code: "invalid_listing", field: first?.field ?? null, message: first?.message ?? "Check the listing", errors: result.errors });
+}
+
+function toIsoDate(value: Date | string): string {
+  return (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10);
+}
+
+function assertFeedUrl(value: string) {
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new BadRequestException({ code: "url_invalid", field: "url", message: "Enter a full https URL" });
+  }
+  if (parsed.protocol !== "https:") throw new BadRequestException({ code: "url_https", field: "url", message: "Listing feed URL must be https" });
+  if (value.length > MAX_FEED_URL_LENGTH || parsed.username || parsed.password) {
+    throw new BadRequestException({ code: "url_invalid", field: "url", message: "Enter a full https URL" });
+  }
+}
+
+function feedView(
+  row: { listingFeedUrl?: string | null; listingFeedStatus?: string | null; listingFeedError?: string | null; listingFeedCheckedAt?: Date | null } | null,
+) {
+  return {
+    url: row?.listingFeedUrl ?? null,
+    status: row?.listingFeedStatus ?? null,
+    error: row?.listingFeedError ?? null,
+    checkedAt: row?.listingFeedCheckedAt ? new Date(row.listingFeedCheckedAt).toISOString() : null,
+  };
 }
 
 interface ListingWriter {

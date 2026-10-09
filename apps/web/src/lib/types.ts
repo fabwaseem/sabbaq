@@ -147,4 +147,15 @@ export interface Listing {
   priceAed: number;
   furnishing: string;
   description: string;
+  active?: boolean;
+  permitNumber?: string | null;
+  /** ISO timestamp at UTC midnight. */
+  permitExpiresOn?: string | null;
+}
+
+export interface ListingFeed {
+  url: string | null;
+  status: "pending" | "ok" | "error" | null;
+  error: string | null;
+  checkedAt: string | null;
 }

@@ -6,9 +6,14 @@ import {
   errorDay,
   errorField,
   fill,
+  isoDay,
+  LISTING_TEMPLATE_CSV,
   licenceInput,
+  missingPermits,
   nameHint,
+  permitState,
   slaInput,
+  wholeNumber,
   neighbourSteps,
   withArea,
   withHoliday,
@@ -77,6 +82,28 @@ test("team helpers", () => {
   assert.equal(nameHint("noor.haddad@palm.ae"), "Noor Haddad");
   assert.equal(nameHint(undefined), "");
   assert.equal(onboardingErrorCode(402, { code: "plan_limit", limit: 5 }), "plan_limit");
+});
+
+test("listing helpers", () => {
+  const today = "2026-10-09";
+  assert.equal(permitState({ permitNumber: "71000001", permitExpiresOn: "2027-01-01T00:00:00.000Z" }, today), "ok");
+  assert.equal(permitState({ permitNumber: "71000001", permitExpiresOn: null }, today), "ok");
+  assert.equal(permitState({ permitNumber: "71000001", permitExpiresOn: "2026-10-08T00:00:00.000Z" }, today), "expired");
+  assert.equal(permitState({ permitNumber: "71000001", permitExpiresOn: "2026-10-09" }, today), "ok");
+  assert.equal(permitState({ permitNumber: " ", permitExpiresOn: null }, today), "missing");
+  assert.equal(permitState({}, today), "missing");
+  assert.equal(missingPermits([{ permitNumber: "1" }, {}, { permitNumber: "2", permitExpiresOn: "2020-01-01" }], today), 2);
+  assert.equal(isoDay("2027-01-01T00:00:00.000Z"), "2027-01-01");
+  assert.equal(isoDay(null), "");
+  assert.equal(isoDay("soon"), "");
+  assert.equal(wholeNumber("1,150,000"), 1150000);
+  assert.equal(wholeNumber(" 0 "), 0);
+  assert.equal(wholeNumber("1.5"), null);
+  assert.equal(wholeNumber("-1"), null);
+  assert.equal(wholeNumber(""), null);
+  assert.ok(LISTING_TEMPLATE_CSV.split("\n")[0]?.endsWith(",permitNumber,permitExpiresOn"));
+  assert.equal(onboardingErrorCode(409, { code: "duplicate_ref" }), "duplicate_ref");
+  assert.equal(onboardingErrorCode(400, { code: "url_blocked" }), "url_blocked");
 });
 
 test("the inbox checklist hides for agents and once setup is finished", () => {

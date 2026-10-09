@@ -1270,6 +1270,104 @@ describe("lead export", () => {
       setHostLookupForTests(null);
     }
   });
+
+  it("adds and edits one listing with the CSV rules", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    const base = {
+      ref: "MAN-1",
+      title: "Flat",
+      community: "jvc",
+      building: "Crest",
+      purpose: "sale",
+      bedrooms: 2,
+      bathrooms: 2,
+      sizeSqft: 900,
+      priceAed: 1_200_000,
+      furnishing: "Furnished",
+      description: "Pool view",
+    };
+    const lease = await desk.createListing({ ...base, purpose: "lease" }, "demo").catch((error: unknown) => error);
+    expect(lease).toBeInstanceOf(BadRequestException);
+    expect((lease as BadRequestException).getResponse()).toMatchObject({ code: "invalid_listing", field: "purpose" });
+
+    const created = (await desk.createListing({ ...base, permitNumber: "71000001", permitExpiresOn: "2027-05-01" }, "demo")) as Record<string, unknown>;
+    expect(created).toMatchObject({ ref: "MAN-1", community: "JVC", workspaceId: "demo", permitNumber: "71000001" });
+    expect(created.permitExpiresOn).toEqual(new Date("2027-05-01T00:00:00.000Z"));
+
+    const duplicate = await desk.createListing({ ...base, ref: "man-1" }, "demo").catch((error: unknown) => error);
+    expect(duplicate).toBeInstanceOf(ConflictException);
+    expect((duplicate as ConflictException).getResponse()).toMatchObject({ code: "duplicate_ref", field: "ref" });
+    const elsewhere = await desk.createListing({ ...base }, String(other.id)).catch((error: unknown) => error);
+    expect((elsewhere as BadRequestException).getResponse()).toMatchObject({ code: "invalid_listing", field: "community" });
+
+    const id = String(created.id);
+    const edited = (await desk.updateListing(id, { priceAed: "1150000", permitNumber: null }, "demo")) as Record<string, unknown>;
+    expect(edited).toMatchObject({ priceAed: 1_150_000, permitNumber: null, purpose: "sale", bedrooms: 2 });
+    expect(edited.permitExpiresOn).toEqual(new Date("2027-05-01T00:00:00.000Z"));
+    await expect(desk.updateListing(id, { purpose: "lease" }, "demo")).rejects.toBeInstanceOf(BadRequestException);
+    await expect(desk.updateListing(id, { priceAed: 1 }, String(other.id))).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it("warns about missing permits in a dry-run without blocking it", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const csv = [
+      "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description,active,permitNumber,permitExpiresOn",
+      "PER-1,Tower,JVC,Crest,sale,2,2,900,1500000,Furnished,A flat,true,71000001,2099-01-01",
+      "PER-2,Tower,JVC,Crest,sale,2,2,900,1500000,Furnished,A flat,true,,",
+    ].join("\n");
+    const preview = await desk.importListings(csv, { workspaceId: "demo", mode: "dry-run", strategy: "upsert" });
+    expect(preview).toMatchObject({ valid: true, missingPermits: 1 });
+    expect(preview.warnings.map((warning) => warning.row)).toEqual([3]);
+    await desk.importListings(csv, { workspaceId: "demo", mode: "apply", strategy: "upsert" });
+    const rows = await desk.listListings("demo");
+    expect(rows.find((row) => row.ref === "PER-1")).toMatchObject({ permitNumber: "71000001" });
+    expect(rows.find((row) => row.ref === "PER-2")).toMatchObject({ permitNumber: null, permitExpiresOn: null });
+  });
+
+  it("records an unknown XML feed as an error and keeps the listings", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const before = (await desk.listListings("demo")).length;
+    await expect(desk.setListingFeed("http://feeds.example.test/pf.xml", "demo")).rejects.toBeInstanceOf(BadRequestException);
+    await expect(desk.syncListingFeedNow("demo")).rejects.toBeInstanceOf(BadRequestException);
+    await expect(desk.setListingFeed("https://feeds.example.test/pf.xml", "demo")).resolves.toMatchObject({
+      url: "https://feeds.example.test/pf.xml",
+      status: "pending",
+    });
+    const { setHostLookupForTests } = await import("../src/safe-url");
+    const original = globalThis.fetch;
+    let body = '<?xml version="1.0"?><list><property><reference_number>X</reference_number></property></list>';
+    globalThis.fetch = (async () => new Response(body, { status: 200 })) as typeof fetch;
+    try {
+      setHostLookupForTests(async () => ["203.0.113.10"]);
+      await expect(desk.syncListingFeedNow("demo")).resolves.toMatchObject({ status: "error", error: "feed_xml" });
+      expect((await desk.listListings("demo")).length).toBe(before);
+
+      body = [
+        "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description,active",
+        "FEED-1,Tower,JVC,Crest,sale,2,2,900,1500000,Furnished,A flat,true",
+      ].join("\n");
+      await expect(desk.syncListingFeedNow("demo")).resolves.toMatchObject({ status: "ok", error: null });
+      const rows = await desk.listListings("demo");
+      expect(rows.length).toBe(before + 1);
+      expect(rows.some((row) => row.ref === "FEED-1")).toBe(true);
+
+      setHostLookupForTests(async () => ["10.0.0.5"]);
+      await expect(desk.syncListingFeedNow("demo")).resolves.toMatchObject({ status: "error", error: "url_blocked" });
+      expect((await desk.listListings("demo")).length).toBe(before + 1);
+    } finally {
+      globalThis.fetch = original;
+      setHostLookupForTests(null);
+    }
+    await expect(desk.setListingFeed("", "demo")).resolves.toMatchObject({ url: null, status: null });
+    await expect(desk.listingFeed("demo")).resolves.toMatchObject({ url: null });
+  });
 });
 
 describe("product route isolation", () => {
@@ -1704,7 +1802,7 @@ function tenantDb() {
       update: async ({ where, data }: { where: { id?: string; ref?: string }; data: Record<string, unknown> }) => {
         const row = listings.find((item) => (where.id ? item.id === where.id : item.ref === where.ref));
         if (!row) throw new Error("missing listing");
-        Object.assign(row, data);
+        Object.assign(row, Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)));
         return row;
       },
       updateMany: async ({

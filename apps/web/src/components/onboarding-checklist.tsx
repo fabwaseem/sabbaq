@@ -58,6 +58,9 @@ export function OnboardingChecklist() {
           </li>
         ))}
       </ol>
+      {view.checklist.some((item) => item.step === "listings" && item.status === "skipped") ? (
+        <p className="mt-2 text-[12.5px] text-text-muted">{o.listings.skippedNote}</p>
+      ) : null}
     </section>
   );
 }

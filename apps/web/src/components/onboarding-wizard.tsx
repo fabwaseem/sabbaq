@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { OnboardingProgress } from "./onboarding-progress";
 import { ProfileStep, type FieldError, type StepFormHandle } from "./onboarding-profile";
 import { deskJson } from "./onboarding-request";
+import { ListingsStep } from "./onboarding-listings";
 import { TeamStep } from "./onboarding-team";
 import { usePrefs } from "./preferences";
 import { btnGhost, btnPrimary, btnSecondary } from "./ui";
@@ -143,6 +144,8 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
           <ProfileStep ref={form} t={t} external={error?.field ? error : null} />
         ) : step === "team" ? (
           <TeamStep ref={form} t={t} external={error?.field ? error : null} />
+        ) : step === "listings" ? (
+          <ListingsStep t={t} />
         ) : editHref ? (
           <section className="rounded-lg border border-border bg-surface p-5">
             <p className="text-sm text-text-muted">{o.editHint}</p>
@@ -161,7 +164,15 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
                       {o.steps[item.step]}
                     </Link>
                     <span className={cn(item.status === "done" ? "text-success" : "text-text-muted")}>
-                      {item.status === "done" ? o.done : item.status === "skipped" ? o.skipped : item.required ? o.todo : o.optional}
+                      {item.status === "done"
+                        ? o.done
+                        : item.status === "skipped"
+                          ? item.step === "listings"
+                            ? o.listings.skippedNote
+                            : o.skipped
+                          : item.required
+                            ? o.todo
+                            : o.optional}
                     </span>
                   </li>
                 ))}

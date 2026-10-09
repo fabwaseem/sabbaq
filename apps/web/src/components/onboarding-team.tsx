@@ -171,7 +171,7 @@ export const TeamStep = forwardRef<StepFormHandle, { t: Copy; external: FieldErr
     setCsvNote("");
     if (!file) return;
     if (file.size > 1_000_000) {
-      setCsvNote(errors.file_too_large);
+      setCsvNote(fill(errors.file_too_large, { limit: 1 }));
       return;
     }
     const text = await file.text();
