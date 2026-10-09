@@ -7,6 +7,7 @@ import {
   isOnboardingStep,
   onboardingSteps,
   onboardingView,
+  permitValid,
   productMode,
   tokenHealth,
   type GoLiveFacts,
@@ -331,11 +332,7 @@ export function countMissingPermits(
   listings: ReadonlyArray<{ permitNumber: string | null; permitExpiresOn: Date | string | null }>,
   today = new Date().toISOString().slice(0, 10),
 ): number {
-  return listings.filter((listing) => {
-    if (!listing.permitNumber?.trim()) return true;
-    const expiry = listing.permitExpiresOn ? new Date(listing.permitExpiresOn).toISOString().slice(0, 10) : "";
-    return Boolean(expiry) && expiry < today;
-  }).length;
+  return listings.filter((listing) => !permitValid(listing, today)).length;
 }
 
 export function stepFailure(step: OnboardingStep, facts: StepFacts): StepFailure | null {

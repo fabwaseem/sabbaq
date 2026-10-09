@@ -41,6 +41,11 @@ export function isBareFinancingAnswer(text: string): boolean {
   );
 }
 
+/** A named off-topic subject (weather, poems, code). A generic question is not hard off-topic. */
+export function isHardOffTopic(text: string): boolean {
+  return OFF_TOPIC.test(normalize(text));
+}
+
 export function classifyGuardrail(
   text: string,
   opts?: { selectionId?: string | null },

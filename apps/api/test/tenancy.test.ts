@@ -1643,6 +1643,134 @@ describe("product route isolation", () => {
   });
 });
 
+describe("knowledge in the reply", () => {
+  type Hit = { chunkId: string; sourceId: string; title: string; text: string; kind: string; similarity: number | null; keyword: boolean; score: number };
+
+  async function knowledgeDesk(options: { hits: Hit[]; answer?: string | null; product?: boolean }) {
+    if (options.product !== false) process.env.PRODUCT_MODE = "1";
+    const db = tenantDb();
+    const searched: Array<{ workspaceId: string; query: string }> = [];
+    const asked: string[] = [];
+    const search = {
+      search: async (workspaceId: string, query: string) => {
+        searched.push({ workspaceId, query });
+        return { hits: options.hits, inputTokens: 11, vectorError: null };
+      },
+    };
+    const llm = {
+      provider: "openai",
+      configured: true,
+      circuitOpen: false,
+      replyTimeoutMs: 4000,
+      extractTimeoutMs: 2000,
+      extract: async () => ({ patch: {}, usage: null }),
+      classifyFaq: async () => ({ label: null, usage: null }),
+      polish: async (outbound: { text: string }) => ({ text: outbound.text, usage: null }),
+      transcribe: async () => ({ text: "", usage: null }),
+      answerFromKnowledge: async (question: string) => {
+        asked.push(question);
+        return { text: options.answer ?? null, usage: null };
+      },
+    };
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {} as WhatsAppService,
+      llm as never,
+      { context: async () => null, approvedTemplate: async () => false } as unknown as OnboardingService,
+      undefined,
+      search as never,
+    );
+    await desk.ensureSeed();
+    const workspace = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    await desk.updateSettings(
+      {
+        areas: DEMO_AREAS,
+        faqs: [{ label: "Viewings", answerEn: "Viewings run every day from 9 to 6.", answerAr: "المعاينات يوميًا من ٩ إلى ٦.", keywords: ["viewing hours"] }],
+      },
+      workspace.id,
+    );
+    return { db, desk, workspaceId: String(workspace.id), searched, asked };
+  }
+
+  const leadOut = (conversation: { messages?: Array<Record<string, unknown>> } | null) =>
+    (conversation?.messages ?? []).filter((message) => message.audience === "lead" && message.direction === "out");
+
+  it("a simulator-style turn that needs a FAQ answers with the FAQ text and cites the FAQ title in Message.meta", async () => {
+    try {
+      const { db, desk, workspaceId, searched, asked } = await knowledgeDesk({
+        hits: [{ chunkId: "chunk-faq", sourceId: "src-faq", title: "FAQ", text: "Viewings\nViewings run every day from 9 to 6.", kind: "faq", similarity: 0.71, keyword: true, score: 0.03 }],
+      });
+      const result = await desk.ingest({ phone: "+971501007001", text: "When can I come to see an apartment?", channel: "whatsapp", workspaceId });
+      expect(searched).toEqual([{ workspaceId, query: "When can I come to see an apartment?" }]);
+      expect(asked).toEqual([]);
+      const answer = leadOut(result).find((message) => message.body === "Viewings run every day from 9 to 6.");
+      expect(answer?.status).toBe("draft");
+      expect(answer?.meta).toMatchObject({ sources: [{ chunkId: "chunk-faq", sourceId: "src-faq", title: "FAQ" }] });
+      expect(leadOut(result).filter((message) => (message.meta as { sources?: unknown }).sources)).toHaveLength(1);
+      expect(db.costs.filter((row) => row.kind === "embedding")).toEqual([
+        expect.objectContaining({ workspaceId, kind: "embedding", inputTokens: 11, detail: "knowledge:query", conversationId: result?.id }),
+      ]);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("a made-up price is replaced by the check-with-agent reply and never stored as a sendable draft", async () => {
+    try {
+      const { desk, workspaceId, asked } = await knowledgeDesk({
+        hits: [{ chunkId: "chunk-pdf", sourceId: "src-pdf", title: "Brochure", text: "Units from AED 1,100,000 with a 60/40 plan.", kind: "file", similarity: 0.82, keyword: false, score: 0.02 }],
+        answer: "The brochure says units start at AED 1,100,000.",
+      });
+      const result = await desk.ingest({ phone: "+971501007002", text: "What does the brochure say about the payment plan?", channel: "whatsapp", workspaceId });
+      expect(asked).toHaveLength(1);
+      const out = leadOut(result);
+      const blocked = out.find((message) => (message.meta as { grounding?: string }).grounding === "blocked");
+      expect(blocked?.body).toBe("Let me check that with an agent and come back to you.");
+      expect(blocked?.meta).toMatchObject({ sources: [{ chunkId: "chunk-pdf", title: "Brochure" }] });
+      expect(JSON.stringify(out)).not.toContain("1,100,000");
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("a grounded model answer is used and cited", async () => {
+    try {
+      const { desk, workspaceId } = await knowledgeDesk({
+        hits: [{ chunkId: "chunk-note", sourceId: "src-note", title: "Office", text: "Our office is in JLT Cluster D and opens Sunday to Thursday.", kind: "note", similarity: 0.77, keyword: true, score: 0.03 }],
+        answer: "Our office is in JLT Cluster D, open Sunday to Thursday.",
+      });
+      const result = await desk.ingest({ phone: "+971501007003", text: "Where is your office and when is it open?", channel: "whatsapp", workspaceId });
+      const answer = leadOut(result).find((message) => message.body === "Our office is in JLT Cluster D, open Sunday to Thursday.");
+      expect(answer?.meta).toMatchObject({ grounding: "ok", sources: [{ chunkId: "chunk-note", sourceId: "src-note", title: "Office" }] });
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("guardrail handoffs, named off-topic subjects, unrelated hits, and non-product mode skip retrieval answers", async () => {
+    try {
+      const unrelated = await knowledgeDesk({
+        hits: [{ chunkId: "far", sourceId: "src", title: "Office", text: "Parking is free.", kind: "note", similarity: 0.1, keyword: false, score: 0.01 }],
+        answer: "Parking is free.",
+      });
+      const skipped = await unrelated.desk.ingest({ phone: "+971501007004", text: "What is the capital of France?", channel: "whatsapp", workspaceId: unrelated.workspaceId });
+      expect(unrelated.searched).toEqual([]);
+      expect(leadOut(skipped).some((message) => (message.meta as { sources?: unknown }).sources)).toBe(false);
+      await unrelated.desk.ingest({ phone: "+971501007005", text: "Can I talk to an agent please?", channel: "whatsapp", workspaceId: unrelated.workspaceId });
+      expect(unrelated.searched).toEqual([]);
+      const far = await unrelated.desk.ingest({ phone: "+971501007006", text: "Is parking included with the flat?", channel: "whatsapp", workspaceId: unrelated.workspaceId });
+      expect(unrelated.searched).toHaveLength(1);
+      expect(unrelated.asked).toEqual([]);
+      expect(leadOut(far).some((message) => (message.meta as { sources?: unknown }).sources)).toBe(false);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+    const legacy = await knowledgeDesk({ hits: [], product: false });
+    await legacy.desk.ingest({ phone: "+971501007007", text: "When can I come to see an apartment?", channel: "whatsapp", workspaceId: legacy.workspaceId });
+    expect(legacy.searched).toEqual([]);
+  });
+});
+
 function deskOf(db: ReturnType<typeof tenantDb>) {
   return new DeskService(
     db as unknown as PrismaService,
@@ -1735,6 +1863,7 @@ function tenantDb() {
     users,
     connections,
     analyticsEvents,
+    costs,
     workspaceRows: () => workspaces,
     lastGroupBy: null as null | { by?: string[]; where?: { workspaceId?: string; systemThread?: boolean; status?: { in?: string[] } } },
     messageQueries: [] as Array<{ where?: { phone?: string; direction?: string; conversation?: { workspaceId?: string } } }>,

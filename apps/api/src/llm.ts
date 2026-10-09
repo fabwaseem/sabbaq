@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
-import { doNotSayHits, type AgentGender, type Outbound, type Qualification } from "@sabbaq/core";
+import { doNotSayHits, type AgentGender, type KnowledgeHit, type Outbound, type Qualification } from "@sabbaq/core";
 import { GeminiService } from "./gemini";
 import type { PersonaPrompt } from "./llm-prompt";
 import { geminiBlockedWarning, geminiUsable, llmStartupFault, openaiKeyPresent } from "./llm-gate";
@@ -85,6 +85,18 @@ export class LlmService implements OnModuleInit {
     const client = this.active;
     if (!client) return Promise.resolve({ label: null, usage: null });
     return client.classifyFaq(text, labels, timeoutMs);
+  }
+
+  /** An answer drawn only from retrieved passages, or null when they do not answer it. */
+  answerFromKnowledge(
+    question: string,
+    hits: ReadonlyArray<Pick<KnowledgeHit, "title" | "text">>,
+    language: "en" | "ar",
+    timeoutMs?: number,
+  ): Promise<{ text: string | null; usage: LlmUsage | null }> {
+    const client = this.active;
+    if (!client) return Promise.resolve({ text: null, usage: null });
+    return client.answerFromKnowledge(question, hits, language, timeoutMs);
   }
 
   extract(text: string, timeoutMs?: number): Promise<{ patch: Partial<Qualification>; usage: LlmUsage | null }> {

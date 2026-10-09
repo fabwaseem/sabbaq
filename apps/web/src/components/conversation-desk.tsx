@@ -266,6 +266,8 @@ export function ConversationDesk({
                       earlier={t.earlier}
                       outside={t.outsideWindow}
                       voiceLabel={t.voiceNote}
+                      sourcesLabel={t.sources}
+                      groundingBlocked={t.groundingBlocked}
                     />
                     {item.draft ? (
                       <div className="flex w-[var(--sb-chat-max-width)] flex-col gap-2 self-end">

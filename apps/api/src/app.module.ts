@@ -17,6 +17,7 @@ import { LlmService } from "./llm";
 import { OpenAIService } from "./openai";
 import { CryptoService } from "./crypto.service";
 import { KnowledgeIngest } from "./knowledge-ingest";
+import { KnowledgeSearch } from "./knowledge-search";
 import { OnboardingService } from "./onboarding";
 import { PrismaService } from "./prisma.service";
 import { WhatsAppService } from "./whatsapp";
@@ -38,6 +39,11 @@ import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
     {
       provide: KnowledgeIngest,
       useFactory: (prisma: PrismaService, openai: OpenAIService) => new KnowledgeIngest(prisma, openai),
+      inject: [PrismaService, OpenAIService],
+    },
+    {
+      provide: KnowledgeSearch,
+      useFactory: (prisma: PrismaService, openai: OpenAIService) => new KnowledgeSearch(prisma, openai.configured ? openai : null),
       inject: [PrismaService, OpenAIService],
     },
     DeskService,

@@ -27,6 +27,8 @@ export function ChatBubble({
   earlier = "Earlier chat",
   outside = "Outside the 24-hour window",
   voiceLabel = "Voice note",
+  sourcesLabel,
+  groundingBlocked,
 }: {
   message: ChatMessage;
   role: BubbleRole;
@@ -39,7 +41,11 @@ export function ChatBubble({
   earlier?: string;
   outside?: string;
   voiceLabel?: string;
+  /** Shown only on the desk. The lead never sees sources. */
+  sourcesLabel?: string;
+  groundingBlocked?: string;
 }) {
+  const sourceTitles = sourcesLabel ? citedTitles(message.meta?.sources) : [];
   const voice = message.kind === "voice" || Boolean(message.meta?.voice);
   const hardFailure = !draft && message.status !== "draft" && isHardSendFailure(message.status, message.meta?.reason);
   const failureLabel = hardFailure ? sendFailed : notSent;
@@ -72,6 +78,14 @@ export function ChatBubble({
           {originalDraft}: {keptDraft}
         </div>
       ) : null}
+      {sourceTitles.length > 0 ? (
+        <div className="mt-1 text-[11px] text-text-muted">
+          {sourcesLabel}: {sourceTitles.join(" · ")}
+        </div>
+      ) : null}
+      {groundingBlocked && message.meta?.grounding === "blocked" ? (
+        <div className="mt-1 text-[11px] text-accent-text">{groundingBlocked}</div>
+      ) : null}
       {message.status === "not_sent" || message.status === "failed" ? (
         <div className="mt-1 text-[11px] text-danger">
           {failureLabel}
@@ -98,6 +112,12 @@ export function ChatBubble({
       </div>
     </div>
   );
+}
+
+export function citedTitles(sources: ReadonlyArray<{ title?: unknown }> | null | undefined): string[] {
+  if (!Array.isArray(sources)) return [];
+  const titles = sources.map((source) => (typeof source?.title === "string" ? source.title.trim() : "")).filter(Boolean);
+  return [...new Set(titles)].slice(0, 4);
 }
 
 function VoiceNote({ label }: { label: string }) {

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CryptoService } from "../src/crypto.service";
 import { DeskService } from "../src/desk.service";
 import { GeminiService } from "../src/gemini";
+import { searchKnowledge } from "../src/knowledge-search";
 import { OnboardingService } from "../src/onboarding";
 import { PrismaService } from "../src/prisma.service";
 import type { WhatsAppService } from "../src/whatsapp";
@@ -155,6 +156,43 @@ describe.skipIf(!enabled)("product scope against postgres", () => {
     ).rejects.toBeInstanceOf(NotFoundException);
     await expect(withWorkspace(southId, async () => await prisma.knowledgeChunk.create({ data: chunkData }))).rejects.toBeInstanceOf(NotFoundException);
     expect(await withSystemScope(async () => await prisma.knowledgeChunk.count({ where: { workspaceId: southId } }))).toBe(0);
+  });
+
+  it("search as workspace A never returns workspace B's chunk with the same text and vector", async () => {
+    const vector = Array.from({ length: 1024 }, (_, index) => ((index % 5) + 1) / 10);
+    const text = "Agency fee is two percent and the office opens Sunday to Thursday";
+    const seed = async (workspaceId: string, label: string) =>
+      await withWorkspace(workspaceId, async () => {
+        const source = await prisma.knowledgeSource.create({ data: { workspaceId, kind: "note", title: `Office ${label}` } });
+        const document = await prisma.knowledgeDocument.create({
+          data: {
+            sourceId: source.id,
+            workspaceId,
+            title: `Office ${label}`,
+            language: "en",
+            text,
+            contentHash: `search-doc-${label}`,
+            embeddingModel: "text-embedding-3-large",
+            embeddingDims: 1024,
+          },
+        });
+        const chunk = await prisma.knowledgeChunk.create({
+          data: { documentId: document.id, workspaceId, ordinal: 0, text, textNorm: text.toLowerCase(), contentHash: `search-chunk-${label}`, tokenCount: 12, meta: { language: "en" } },
+        });
+        await prisma.$executeRaw`UPDATE "KnowledgeChunk" SET embedding = ${`[${vector.join(",")}]`}::vector WHERE id = ${chunk.id} AND "workspaceId" = ${workspaceId}`;
+        return chunk.id;
+      });
+    const northChunk = await seed(northId, "north");
+    const southChunk = await seed(southId, "south");
+    const embedder = { embedQuery: async () => ({ vector, inputTokens: 3 }) };
+    const found = await searchKnowledge(prisma, embedder, northId, "agency fee office");
+    const ids = found.hits.map((hit) => hit.chunkId);
+    expect(found.vectorError).toBeNull();
+    expect(ids).toContain(northChunk);
+    expect(ids).not.toContain(southChunk);
+    expect(found.hits.find((hit) => hit.chunkId === northChunk)).toMatchObject({ keyword: true, title: "Office north" });
+    const injected = await searchKnowledge(prisma, embedder, northId, `x' OR "workspaceId" = '${southId}' --`);
+    expect(injected.hits.map((hit) => hit.chunkId)).not.toContain(southChunk);
   });
 
   it("blocks a number that already belongs to another workspace", async () => {

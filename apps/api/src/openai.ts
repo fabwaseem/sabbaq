@@ -7,9 +7,12 @@ import {
   attachWawBeforeIsolate,
   finishModelReply,
   keepsConfiguredNames,
+  knowledgeAnswerFromModel,
+  knowledgeAnswerPrompt,
   openaiCostUsd,
   replyIsSafe,
   type AgentGender,
+  type KnowledgeHit,
   type Outbound,
   type Qualification,
 } from "@sabbaq/core";
@@ -301,6 +304,53 @@ export class OpenAIService {
     } finally {
       this.embedRelease();
     }
+  }
+
+  /**
+   * One search query on the reply path. It skips the ingest slots so a large file cannot
+   * delay a reply, and it uses the reply's own time budget.
+   */
+  async embedQuery(text: string, timeoutMs = this.config.openaiExtractTimeoutMs): Promise<{ vector: number[]; inputTokens: number }> {
+    if (!this.injected && !this.configured) throw new EmbeddingError("embeddings_unavailable", false);
+    const client = this.client().embeddings;
+    if (!client) throw new EmbeddingError("embeddings_unavailable", false);
+    if (timeoutMs <= 0) throw new EmbeddingError("embedding_timeout", true);
+    try {
+      const response = await client.create(
+        { model: EMBEDDING_MODEL, input: [text], dimensions: EMBEDDING_DIMS },
+        { signal: AbortSignal.timeout(Math.min(timeoutMs, EMBED_TIMEOUT_MS)) },
+      );
+      const vector = response.data?.[0]?.embedding ?? [];
+      if (vector.length !== EMBEDDING_DIMS || vector.some((value) => !Number.isFinite(value))) throw new EmbeddingError("embedding_shape", true);
+      return { vector, inputTokens: response.usage?.prompt_tokens ?? response.usage?.total_tokens ?? 0 };
+    } catch (error) {
+      if (error instanceof EmbeddingError) throw error;
+      const status = error instanceof APIError ? error.status : undefined;
+      const permanent = status === 400 || status === 401 || status === 403 || status === 404;
+      throw new EmbeddingError(permanent ? "embedding_rejected" : `embedding_${failureReason(error)}`, !permanent);
+    }
+  }
+
+  async answerFromKnowledge(
+    question: string,
+    hits: ReadonlyArray<Pick<KnowledgeHit, "title" | "text">>,
+    language: "en" | "ar",
+    timeoutMs = this.config.openaiReplyTimeoutMs,
+  ): Promise<{ text: string | null; usage: LlmUsage | null }> {
+    if (!this.configured || hits.length === 0 || !question.trim()) return { text: null, usage: null };
+    if (this.circuit.blocking() || timeoutMs <= 0) return { text: null, usage: null };
+    if (await this.capReached()) return { text: null, usage: null };
+    const result = await this.complete(this.config.openaiReplyModel, knowledgeAnswerPrompt(question, hits, language), false, timeoutMs);
+    if (!result.ok) {
+      this.note(this.config.openaiReplyModel, result);
+      return { text: null, usage: this.failed("reply", this.config.openaiReplyModel, result) };
+    }
+    this.circuit.success();
+    this.noteTokens(result.inputTokens, result.outputTokens);
+    return {
+      text: knowledgeAnswerFromModel(result.text),
+      usage: this.usage("reply", this.config.openaiReplyModel, result.inputTokens, result.outputTokens, "ok"),
+    };
   }
 
   private async embedSlot(): Promise<void> {

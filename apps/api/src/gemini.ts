@@ -6,9 +6,12 @@ import {
   attachWawBeforeIsolate,
   finishModelReply,
   keepsConfiguredNames,
+  knowledgeAnswerFromModel,
+  knowledgeAnswerPrompt,
   replyIsSafe,
   transcribeCostUsd,
   type AgentGender,
+  type KnowledgeHit,
   type Listing,
   type Outbound,
   type Qualification,
@@ -118,6 +121,27 @@ export class GeminiService {
     return {
       label: faqLabelFromModel(result.text, labels),
       usage: this.usage("extract", this.config.geminiExtractModel, result.inputTokens, result.outputTokens, 0, "ok"),
+    };
+  }
+
+  async answerFromKnowledge(
+    question: string,
+    hits: ReadonlyArray<Pick<KnowledgeHit, "title" | "text">>,
+    language: "en" | "ar",
+    timeoutMs = this.config.geminiReplyTimeoutMs,
+  ): Promise<{ text: string | null; usage: LlmUsage | null }> {
+    if (!this.configured || hits.length === 0 || !question.trim()) return { text: null, usage: null };
+    if (this.circuit.blocking() || timeoutMs <= 0) return { text: null, usage: null };
+    const prompt = knowledgeAnswerPrompt(question, hits, language);
+    const result = await this.generate(this.config.geminiReplyModel, [{ text: prompt }], false, timeoutMs);
+    if (!result.ok) {
+      this.note(this.config.geminiReplyModel, result);
+      return { text: null, usage: this.failed("reply", this.config.geminiReplyModel, result) };
+    }
+    this.circuit.success();
+    return {
+      text: knowledgeAnswerFromModel(result.text),
+      usage: this.usage("reply", this.config.geminiReplyModel, result.inputTokens, result.outputTokens, 0, "ok"),
     };
   }
 

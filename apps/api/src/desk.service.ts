@@ -70,6 +70,22 @@ import {
   fabricatedLinkIssues,
   serviceWindowIsOpen,
   templateForOutbound,
+  EMBEDDING_MODEL,
+  asksQuestion,
+  checkWithAgentReply,
+  classifyGuardrail,
+  detectLanguage,
+  doNotSayHits,
+  embeddingCostUsd,
+  faqAnswer,
+  faqLabelOfChunk,
+  groundingIssues,
+  isHardOffTopic,
+  knowledgeCitations,
+  permitValid,
+  relevantHits,
+  resolveReplyLanguage,
+  runLeadTool,
   type AgentGender,
   type DeskState,
   type EchoEvent,
@@ -111,6 +127,7 @@ import { fetchListingCsv, ListingFetchError } from "./listing-csv-url";
 import { listingData } from "./listing-data";
 import { LISTING_IMPORT_TX } from "./listing-tx";
 import { KnowledgeIngest } from "./knowledge-ingest";
+import { KnowledgeSearch, runKnowledgeTool } from "./knowledge-search";
 import { LlmService } from "./llm";
 import { OnboardingService } from "./onboarding";
 import { normalizePhone, toWhatsappNumber } from "./phone";
@@ -165,6 +182,7 @@ export class DeskService implements OnModuleInit {
     private readonly llm: LlmService,
     private readonly onboarding: OnboardingService,
     @Optional() private readonly knowledge?: KnowledgeIngest,
+    @Optional() private readonly knowledgeSearch?: KnowledgeSearch,
   ) {
     this.progress = new OnboardingStates(prisma);
   }
@@ -1655,7 +1673,8 @@ export class DeskService implements OnModuleInit {
   private async ingestLocked(input: Inbound, pending: { job: LeadExportJob | null } = { job: null }) {
     const settings = await this.getSettings(input.workspaceId);
     if (input.channel === "simulator") assertSimulator(settings);
-    const listings = (await this.listListings(settings.legacy ? undefined : settings.id)) as Listing[];
+    const stocked = (await this.listListings(settings.legacy ? undefined : settings.id)) as Listing[];
+    const listings = productMode() && !settings.legacy ? stocked.filter((listing) => permitValid(listing)) : stocked;
     const agents = (await this.listAgents(settings.legacy ? undefined : settings.id)) as RouteAgent[];
     const allowLlm = await this.llmAllowed(settings);
     let text = input.text?.trim() ?? "";
@@ -1782,6 +1801,16 @@ export class DeskService implements OnModuleInit {
     const listingCounts: Record<string, number> = {};
     for (const listing of listings) listingCounts[listing.community] = (listingCounts[listing.community] ?? 0) + 1;
     let faq = input.selectionId ? null : matchFaq(text, settings.faqs);
+    let knowledgeMeta: Record<string, unknown> | null = null;
+    let queryTokens = 0;
+    if (!faq && !input.selectionId) {
+      const found = await this.knowledgeTurn({ settings, text, listings, state, allowLlm, clip, conversationId: conversation.id, noteUsage });
+      if (found) {
+        faq = found.faq;
+        knowledgeMeta = found.meta;
+        queryTokens = found.queryTokens;
+      }
+    }
     if (!faq && !input.selectionId && settings.faqs?.length && allowLlm && this.llm.configured) {
       try {
         const classified = await this.llm.classifyFaq(
@@ -1899,14 +1928,21 @@ export class DeskService implements OnModuleInit {
 
     const compliance = turned.result.events.includes("opt_out") || turned.result.events.includes("opt_in");
     let fallbackOutcome: "sent" | "draft" | "not_sent" = "sent";
+    const answeredFromKnowledge = Boolean(knowledgeMeta) && turned.result.events.includes("faq");
     for (let i = 0; i < turned.result.lead.length; i += 1) {
       const outbound = turned.result.lead[i];
       if (await this.dropped(conversation.id)) return null;
+      const body = allowLlm ? (polished[i]?.text ?? outbound.text) : outbound.text;
+      const listingRefs = listings.filter((listing) => listing.ref && body.includes(listing.ref)).map((listing) => listing.ref);
       const delivery = await this.deliver({
         conversationId: conversation.id,
         audience: "lead",
         phone: input.phone,
-        outbound: { ...outbound, text: allowLlm ? (polished[i]?.text ?? outbound.text) : outbound.text },
+        outbound: { ...outbound, text: body },
+        meta: {
+          ...(i === 0 && answeredFromKnowledge ? knowledgeMeta : {}),
+          ...(listingRefs.length ? { listingRefs } : {}),
+        },
         channel: input.channel,
         shadow: compliance ? false : settings.shadowMode,
         compliance,
@@ -1971,6 +2007,21 @@ export class DeskService implements OnModuleInit {
         }),
       );
     }
+    if (queryTokens > 0) {
+      await this.logCost(conversation.id, () =>
+        this.prisma.costEvent.create({
+          data: {
+            conversationId: conversation.id,
+            workspaceId: settings.id,
+            kind: "embedding",
+            model: EMBEDDING_MODEL,
+            inputTokens: queryTokens,
+            usd: embeddingCostUsd(queryTokens),
+            detail: "knowledge:query",
+          },
+        }),
+      );
+    }
 
     await this.maybeEscalate({
       settings,
@@ -1998,6 +2049,91 @@ export class DeskService implements OnModuleInit {
     return this.conversationOrNull(conversation.id, settings.id);
   }
 
+  /**
+   * Retrieval for a question the keyword FAQs did not catch. A retrieved FAQ chunk answers with
+   * the brokerage's own FAQ text. Other chunks go through the model, and the draft is checked
+   * against this turn's listings and chunks before it can be used. Guardrail handoffs and
+   * named off-topic subjects never reach retrieval.
+   */
+  private async knowledgeTurn(args: {
+    settings: ResolvedWorkspace;
+    text: string;
+    listings: Listing[];
+    state: DeskState;
+    allowLlm: boolean;
+    clip: (capMs: number) => number;
+    conversationId: string;
+    noteUsage: (usage: LlmUsage | null | undefined) => void;
+  }): Promise<{ faq: FaqEntry | null; meta: Record<string, unknown> | null; queryTokens: number } | null> {
+    const search = this.knowledgeSearch;
+    if (!search || !productMode() || args.settings.legacy || !asksQuestion(args.text)) return null;
+    const guard = classifyGuardrail(args.text);
+    if (guard !== "ok" && !(guard === "off_topic" && !isHardOffTopic(args.text))) return null;
+    let found;
+    try {
+      const tool = await runKnowledgeTool(
+        search,
+        { workspaceId: args.settings.id, timeoutMs: args.clip(this.llm.extractTimeoutMs || KNOWLEDGE_QUERY_TIMEOUT_MS) },
+        { query: args.text },
+      );
+      if (!tool.ok) return null;
+      found = tool.result;
+    } catch (error) {
+      this.log.warn(`Knowledge search failed for conversation ${args.conversationId}: ${errorText(error)}`);
+      return null;
+    }
+    const queryTokens = found.inputTokens;
+    const none = { faq: null, meta: null, queryTokens };
+    const hits = relevantHits(found.hits);
+    if (hits.length === 0) return none;
+    const language = resolveReplyLanguage({ established: args.state.language, detected: detectLanguage(args.text), text: args.text }) === "ar" ? "ar" : "en";
+
+    const top = hits[0]!;
+    if (top.kind === "faq") {
+      const label = faqLabelOfChunk(top.text);
+      const entry = args.settings.faqs?.find((item) => item.label.trim() === label);
+      if (entry && faqAnswer(entry, language)) return { faq: entry, meta: { sources: knowledgeCitations([top]) }, queryTokens };
+    }
+    if (!args.allowLlm || !this.llm.configured) return none;
+
+    const answered = await this.llm
+      .answerFromKnowledge(args.text, hits, language, args.clip(this.llm.replyTimeoutMs))
+      .catch(() => ({ text: null, usage: null }));
+    args.noteUsage(answered.usage);
+    if (!answered.text) return none;
+
+    const today = new Date().toISOString().slice(0, 10);
+    const listed = runLeadTool("search_listings", {}, {
+      qualification: args.state.qualification,
+      listings: args.listings,
+      agents: [],
+      rrCursor: 0,
+      language,
+      leadPhone: "",
+      brokerageName: args.settings.brokerageName,
+      today,
+    });
+    const shown = listed.ok ? (listed.data.listings as Array<{ ref: string; title: string; community: string; building?: string; priceAed: number }>) : [];
+    const issues = [
+      ...groundingIssues(answered.text, {
+        listingAmounts: shown.map((row) => row.priceAed),
+        groundedTexts: [...shown.map((row) => [row.ref, row.title, row.community, row.building ?? ""].join(" ")), ...hits.map((hit) => hit.text)],
+        names: args.listings.flatMap((listing) => [listing.building, listing.community]).filter((name): name is string => Boolean(name?.trim())),
+      }),
+      ...doNotSayHits(answered.text, args.settings.doNotSay ?? []).map(() => "do_not_say"),
+    ];
+    const sources = knowledgeCitations(hits);
+    if (issues.length > 0) {
+      this.log.warn(`Knowledge draft blocked for conversation ${args.conversationId}: ${issues.map((issue) => issue.split(":")[0]).join(",")}`);
+      return {
+        faq: { label: "knowledge", answerEn: checkWithAgentReply("en"), answerAr: checkWithAgentReply("ar"), keywords: [] },
+        meta: { sources, grounding: "blocked" },
+        queryTokens,
+      };
+    }
+    return { faq: { label: top.title, answerEn: answered.text, answerAr: answered.text, keywords: [] }, meta: { sources, grounding: "ok" }, queryTokens };
+  }
+
   private polishLead(
     lead: Outbound[],
     state: DeskState,
@@ -2022,6 +2158,8 @@ export class DeskService implements OnModuleInit {
     audience: "lead" | "agent" | "manager";
     phone: string;
     outbound: Outbound;
+    /** Citations, grounding, and listing refs for `Message.meta`. */
+    meta?: Record<string, unknown>;
     channel: Channel;
     shadow: boolean;
     compliance?: boolean;
@@ -2110,7 +2248,7 @@ export class DeskService implements OnModuleInit {
     const replyMark = input.replyForWaMessageId
       ? { replyFor: input.replyForWaMessageId, replySlot: input.replySlot ?? 0 }
       : {};
-    const meta = replyMeta(source, { ...replyMark, ...(reason ? { reason } : {}) }, draftText);
+    const meta = replyMeta(source, { ...(input.meta ?? {}), ...replyMark, ...(reason ? { reason } : {}) }, draftText);
     const sent = status === "sent";
     const interactive = outbound.interactive ? (outbound.interactive as unknown as Prisma.InputJsonValue) : undefined;
     const kind = outbound.interactive?.kind ?? "text";
@@ -3420,6 +3558,12 @@ function asState(value: unknown): DeskState {
 }
 
 const LISTING_FEED_INTERVAL_MS = 6 * 60 * 60 * 1000;
+/** Query embedding budget when no LLM provider sets one. */
+const KNOWLEDGE_QUERY_TIMEOUT_MS = 2_500;
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message.slice(0, 160) : "unknown";
+}
 const LISTING_FEEDS_PER_PASS = 3;
 const MAX_FEED_URL_LENGTH = 2000;
 

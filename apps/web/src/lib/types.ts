@@ -45,6 +45,9 @@ export interface ChatMessage {
     source?: "ai" | "fallback" | "template" | "human" | "approval" | "engine";
     draft?: string;
     internal?: boolean;
+    sources?: Array<{ chunkId: string; sourceId: string; title: string }>;
+    grounding?: "ok" | "blocked";
+    listingRefs?: string[];
   } | null;
   createdAt: string;
 }

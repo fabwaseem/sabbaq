@@ -200,3 +200,137 @@ export function faqKnowledgeText(faqs: readonly FaqEntry[] | null | undefined): 
 export function embeddingCostUsd(tokens: number): number {
   return (Math.max(0, tokens) * EMBEDDING_USD_PER_MILLION_TOKENS) / 1_000_000;
 }
+
+/** Reciprocal rank fusion constant. Score = sum of 1 / (k + rank). */
+export const RRF_K = 60;
+/** Candidates taken from each of the vector and keyword lists. */
+export const KNOWLEDGE_CANDIDATES = 20;
+/** Chunks handed to the model. */
+export const KNOWLEDGE_RESULT_LIMIT = 6;
+/** A vector-only hit below this cosine similarity is treated as unrelated. */
+export const KNOWLEDGE_MIN_SIMILARITY = 0.4;
+export const MAX_KNOWLEDGE_QUERY = 500;
+
+export interface KnowledgeHit {
+  chunkId: string;
+  sourceId: string;
+  title: string;
+  text: string;
+  kind: string;
+  /** Cosine similarity, null when the vector list did not return the chunk. */
+  similarity: number | null;
+  keyword: boolean;
+  score: number;
+}
+
+/** What `Message.meta.sources` stores. The lead never sees chunk ids. */
+export interface KnowledgeCitation {
+  chunkId: string;
+  sourceId: string;
+  title: string;
+}
+
+/** Fuses ranked id lists. Ties keep the order of first appearance. */
+export function fuseRanks(lists: ReadonlyArray<readonly string[]>, k = RRF_K): Array<{ id: string; score: number }> {
+  const scores = new Map<string, number>();
+  for (const list of lists) {
+    const seen = new Set<string>();
+    list.forEach((id, index) => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      scores.set(id, (scores.get(id) ?? 0) + 1 / (k + index + 1));
+    });
+  }
+  return [...scores.entries()].map(([id, score]) => ({ id, score })).sort((a, b) => b.score - a.score);
+}
+
+/** A keyword hit is precise. A vector-only hit has to be close enough to mean something. */
+export function relevantHits(hits: readonly KnowledgeHit[], minSimilarity = KNOWLEDGE_MIN_SIMILARITY): KnowledgeHit[] {
+  return hits.filter((hit) => hit.keyword || (hit.similarity ?? 0) >= minSimilarity);
+}
+
+export function knowledgeCitations(hits: readonly KnowledgeHit[]): KnowledgeCitation[] {
+  const seen = new Set<string>();
+  const out: KnowledgeCitation[] = [];
+  for (const hit of hits) {
+    if (seen.has(hit.chunkId)) continue;
+    seen.add(hit.chunkId);
+    out.push({ chunkId: hit.chunkId, sourceId: hit.sourceId, title: hit.title });
+  }
+  return out;
+}
+
+const QUESTION =
+  /[?؟]|^(how|what|whats|what's|why|when|who|where|which|is|are|do|does|did|can|could|will|would|should|any|tell me)\b|\b(how (much|many|long|do|does|can)|what (is|are|about)|do you|does it|is there|are there|can i|can you)\b|^(هل|كيف|ليش|لماذا|متى|وين|اين|أين|شو|ايش|إيش|وش|كم|ماذا|ما هو|ما هي)\s|(^|\s)(ممكن|عندكم)(\s|$)/i;
+
+/** Worth a knowledge lookup: a question, not a bare answer to the qualification flow. */
+export function asksQuestion(text: string): boolean {
+  const trimmed = text.trim();
+  if (trimmed.length < 6 || trimmed.length > MAX_KNOWLEDGE_QUERY) return false;
+  return QUESTION.test(trimmed.toLowerCase());
+}
+
+const STOPWORDS = new Set(
+  (
+    "a an the is are was were be been am do does did can could will would should shall may might must have has had " +
+    "i me my we our you your it its they them their he she his her this that these those there here what whats which who whom " +
+    "how when where why of to in on at by for from with about as into over under and or but if not no yes so than then too very " +
+    "just please tell know any some much many get give need want like also more most there's it's i'm " +
+    "هل كيف ليش لماذا متى وين اين شو ايش وش كم ماذا ما هو هي في من على الى عن مع هذا هذه ذلك تلك انا انت انتم نحن " +
+    "عندكم عندك ممكن لو يا او و ثم بس كل اي ابي ابغي ابغى اريد"
+  )
+    .split(/\s+/)
+    .map((word) => searchText(word)),
+);
+
+/** Search terms of a question: folded words without stopwords, at most 12. */
+export function queryTerms(query: string): string[] {
+  const words = searchText(query.slice(0, MAX_KNOWLEDGE_QUERY))
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length >= 2 && !STOPWORDS.has(word));
+  return [...new Set(words)].slice(0, 12);
+}
+
+/** A keyword hit counts as relevant when it covers at least two terms, or the only term. */
+export function keywordRelevant(terms: readonly string[], chunkText: string): boolean {
+  if (terms.length === 0) return false;
+  const words = new Set(searchText(chunkText).split(/[^\p{L}\p{N}]+/u));
+  const matched = terms.filter((term) => words.has(term)).length;
+  return matched >= Math.min(2, terms.length);
+}
+
+/** First line of a FAQ chunk is the FAQ label. */
+export function faqLabelOfChunk(text: string): string {
+  return text.split("\n", 1)[0]?.trim() ?? "";
+}
+
+export function knowledgeAnswerPrompt(question: string, hits: readonly Pick<KnowledgeHit, "title" | "text">[], language: "en" | "ar"): string {
+  const passages = hits.map((hit, index) => `[${index + 1}] ${hit.title}\n${hit.text}`).join("\n\n");
+  return [
+    "You answer a property lead for a Dubai brokerage, using only the passages below.",
+    "If the passages do not answer the question, reply with exactly NONE.",
+    "Do not state any price, rent, fee amount, or availability. Prices come only from the listings.",
+    "Do not add facts, names, projects, or numbers that are not in the passages.",
+    "No legal or mortgage advice. Do not confirm a viewing.",
+    language === "ar" ? "Reply in short polite Gulf Arabic, at most three sentences." : "Reply in short clear English, at most three sentences.",
+    "Return only the message.",
+    "",
+    "Passages:",
+    passages,
+    "",
+    `Question: ${question.slice(0, MAX_KNOWLEDGE_QUERY)}`,
+  ].join("\n");
+}
+
+/** NONE, empty, or a bracketed refusal means the passages did not answer. */
+export function knowledgeAnswerFromModel(raw: string): string | null {
+  const text = raw.trim().replace(/^["'`]+|["'`]+$/g, "").trim();
+  if (!text || /^none\b/i.test(text) || /^\[?none\]?\.?$/i.test(text)) return null;
+  return text.length > 1200 ? null : text;
+}
+
+export function checkWithAgentReply(language: "en" | "ar"): string {
+  return language === "ar"
+    ? "خلني أتأكد من هالمعلومة مع الوكيل وأرجع لك."
+    : "Let me check that with an agent and come back to you.";
+}
