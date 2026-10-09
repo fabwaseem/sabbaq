@@ -8,7 +8,7 @@
     "route-property-leads-by-area-language",
     "does-meta-charge-for-ai-replies-whatsapp"
   ],
-  "lastChecked": "2026-10-08",
+  "lastChecked": "2026-10-09",
   "verify": [
     "Do not name a CRM or a portal, and do not describe its auto-reply, until that product's own help page is cited."
   ],
@@ -28,7 +28,7 @@
       {
         "h2": "Working beside the CRM",
         "paragraphs": [
-          "On the pilot, leads are logged in Google Sheets. Sabbaq is the first minutes on WhatsApp. Your CRM can stay the system you already run. This page does not describe a two-way CRM sync, because that is not what the pilot includes."
+          "On Starter, leads are logged in Google Sheets. Sabbaq is the first minutes on WhatsApp. Your CRM can stay the system you already run. Scale includes a CRM push. This page does not describe a two-way sync on Starter or Growth."
         ]
       }
     ],
@@ -102,7 +102,7 @@
         {
           "label": "Sits beside the CRM",
           "cells": [
-            "Sheets on the pilot. The CRM stays yours",
+            "Sheets on Starter. CRM push on Scale",
             "It is the CRM's own feature"
           ]
         },
@@ -138,7 +138,7 @@
       {
         "h2": "العمل إلى جانب النظام",
         "paragraphs": [
-          "في التجربة تُسجَّل العملاء في <bdi dir=\"ltr\">Google</bdi> <bdi dir=\"ltr\">Sheets.</bdi> سبّاق هو الدقائق الأولى على واتساب. ويبقى نظامكم هو النظام الذي تديرونه. لا تصف هذه الصفحة مزامنة في الاتجاهين، لأن التجربة لا تشمل ذلك."
+          "في الباقة الأساسية تُسجَّل العملاء في <bdi dir=\"ltr\">Google</bdi> <bdi dir=\"ltr\">Sheets.</bdi> سبّاق هو الدقائق الأولى على واتساب. ويبقى نظامكم هو النظام الذي تديرونه. باقة التوسّع تشمل دفع العملاء إلى نظامكم. لا تصف هذه الصفحة مزامنة في الاتجاهين على الأساسية أو النمو."
         ]
       }
     ],
@@ -212,7 +212,7 @@
         {
           "label": "إلى جانب نظام العملاء",
           "cells": [
-            "جداول في التجربة. والنظام يبقى لكم",
+            "جداول في الأساسية، ودفع إلى النظام في التوسّع",
             "هي ميزة النظام نفسه"
           ]
         },

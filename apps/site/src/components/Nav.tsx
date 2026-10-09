@@ -1,4 +1,5 @@
 import { LogoArabic, LogoPrimary } from "./brand/Logo";
+import { Rich } from "./Rich";
 import { TrackedLink } from "./TrackedLink";
 import type { Locale } from "@/lib/config";
 import { text, type Dict } from "@/lib/types";
@@ -16,9 +17,9 @@ export function Nav({
 }) {
   const other = locale === "en" ? "ar" : "en";
   const nav = copy.nav as string[];
-  const hrefs = ["#problem", "#how", "#demo", "#pilot"];
+  const hrefs = ["#problem", "#how", "#demo", `/${locale}/pricing`];
   const ui = copy.ui as Dict;
-  const section = (hash: string) => (suffix ? `/${locale}${hash}` : hash);
+  const section = (hash: string) => (hash.startsWith("/") ? hash : suffix ? `/${locale}${hash}` : hash);
   return (
     <header className="nav">
       <div className="wrap">
@@ -36,7 +37,7 @@ export function Nav({
           <span lang={other}>{text(copy.other_label)}</span>
         </a>
         <TrackedLink className="btn btn-ghost-dark btn-sm" href={section("#request")} event="cta_book_demo" eventParams={{ section: "nav", locale }}>
-          {text(copy.nav_cta)}
+          <Rich html={text(copy.nav_cta)} />
         </TrackedLink>
       </div>
     </header>

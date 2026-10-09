@@ -8,7 +8,7 @@
     "does-whatsapp-allow-ai-chatbots-business",
     "route-property-leads-by-area-language"
   ],
-  "lastChecked": "2026-10-08",
+  "lastChecked": "2026-10-09",
   "verify": [
     "Do not name a chatbot builder or describe a named product's Arabic, AI or pricing. Any such cell stays 'check with the vendor' until that vendor's current docs are cited."
   ],
@@ -35,7 +35,7 @@
       {
         "h2": "Cost",
         "paragraphs": [
-          "A builder's subscription is whatever that vendor charges, plus your time, plus Meta's message fees. Sabbaq's published price is AED 990 for a 30-day pilot, then plans from AED 2,990 a month plus AED 3,500 setup, excluding VAT. Meta bills you directly, with no Sabbaq markup. The number stays in your Meta account."
+          "A builder's subscription is whatever that vendor charges, plus your time, plus Meta's message fees. Sabbaq's published price is a 14-day free trial, then plans from AED 790 a month (Growth AED 1,490, Scale AED 2,990). Setup is free, excluding VAT. Meta bills you directly, with no Sabbaq markup. The number stays in your Meta account."
         ]
       }
     ],
@@ -98,21 +98,21 @@
         {
           "label": "Lead Leak Report",
           "cells": [
-            "Included on the pilot",
+            "Weekly on Growth",
             "You build it"
           ]
         },
         {
           "label": "Shadow mode",
           "cells": [
-            "First 7 days of the pilot",
+            "The 14-day shadow trial",
             "Varies. Check with the vendor"
           ]
         },
         {
           "label": "Setup",
           "cells": [
-            "Included in the pilot",
+            "Included. Setup is free",
             "Your time"
           ]
         },
@@ -155,7 +155,7 @@
       {
         "h2": "التكلفة",
         "paragraphs": [
-          "اشتراك أداة البناء هو ما يفرضه مزوّدها، إضافة إلى وقتكم، ورسوم رسائل <bdi dir=\"ltr\">Meta.</bdi> السعر المنشور لسبّاق <bdi dir=\"ltr\">990</bdi> درهماً لتجربة <bdi dir=\"ltr\">30</bdi> يوماً، ثم باقات من <bdi dir=\"ltr\">2990</bdi> درهماً شهرياً إضافة إلى <bdi dir=\"ltr\">3500</bdi> درهم للإعداد، من دون الضريبة. تفوتركم <bdi dir=\"ltr\">Meta</bdi> مباشرة ومن دون هامش. ويبقى الرقم في حسابكم لدى <bdi dir=\"ltr\">Meta.</bdi>"
+          "اشتراك أداة البناء هو ما يفرضه مزوّدها، إضافة إلى وقتكم، ورسوم رسائل <bdi dir=\"ltr\">Meta.</bdi> السعر المنشور لسبّاق تجربة مجانية لمدة <bdi dir=\"ltr\">14</bdi> يوماً، ثم باقات من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً (النمو <bdi dir=\"ltr\">1,490</bdi>، والتوسّع <bdi dir=\"ltr\">2,990</bdi>). والإعداد مجاني، من دون الضريبة. تفوتركم <bdi dir=\"ltr\">Meta</bdi> مباشرة ومن دون هامش. ويبقى الرقم في حسابكم لدى <bdi dir=\"ltr\">Meta.</bdi>"
         ]
       }
     ],
@@ -218,21 +218,21 @@
         {
           "label": "تقرير تسرب العملاء",
           "cells": [
-            "مشمول في التجربة",
+            "تقرير أسبوعي في باقة النمو",
             "تبنيه أنت"
           ]
         },
         {
           "label": "وضع الظل",
           "cells": [
-            "أول <bdi dir=\"ltr\">7</bdi> أيام من التجربة",
+            "تجربة الظل لمدة <bdi dir=\"ltr\">14</bdi> يوماً",
             "يختلف. اسألوا المزوّد"
           ]
         },
         {
           "label": "الإعداد",
           "cells": [
-            "مشمول في التجربة",
+            "مشمول، والإعداد مجاني",
             "وقتكم"
           ]
         },

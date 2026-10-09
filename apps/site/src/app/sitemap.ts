@@ -4,6 +4,7 @@ import { site, type Locale } from "@/lib/config";
 import { alternateLanguages } from "@/lib/seo";
 
 const LOCALES: Locale[] = ["en", "ar"];
+const UPDATED = "2026-10-09";
 
 function entry(path: string, locales: Locale[], lastModified?: string): MetadataRoute.Sitemap {
   const languages = Object.fromEntries(
@@ -16,20 +17,28 @@ function entry(path: string, locales: Locale[], lastModified?: string): Metadata
   }));
 }
 
+function latestChecked(kind: "faq" | "compare", locales: Locale[]): string {
+  const dates = allDocuments()
+    .filter((doc) => doc.kind === kind && locales.some((locale) => doc[locale].status === "published"))
+    .map((doc) => doc.lastChecked)
+    .filter((value): value is string => Boolean(value))
+    .sort();
+  return dates.at(-1) ?? UPDATED;
+}
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const pages: MetadataRoute.Sitemap = [
-    ...entry("", LOCALES),
-    ...entry("/privacy", LOCALES),
-    ...entry("/terms", LOCALES),
+    ...entry("", LOCALES, UPDATED),
+    ...entry("/pricing", LOCALES, UPDATED),
   ];
   for (const kind of ["faq", "compare"] as const) {
     const locales = LOCALES.filter((locale) => hubCopy(kind, locale).status === "published");
-    if (locales.length) pages.push(...entry(kind === "faq" ? "/faq" : "/compare", locales));
+    if (locales.length) pages.push(...entry(kind === "faq" ? "/faq" : "/compare", locales, latestChecked(kind, locales)));
   }
   for (const doc of allDocuments()) {
     const locales = LOCALES.filter((locale) => doc[locale].status === "published");
     if (!locales.length) continue;
-    pages.push(...entry(pathFor(doc), locales, doc.lastChecked));
+    pages.push(...entry(pathFor(doc), locales, doc.lastChecked ?? UPDATED));
   }
   return pages;
 }

@@ -8,7 +8,7 @@
     "ai-whatsapp-lead-desk-cost-dubai",
     "who-owns-whatsapp-number-lead-data"
   ],
-  "lastChecked": "2026-10-08",
+  "lastChecked": "2026-10-09",
   "verify": [
     "On the day this page is published, open https://www.wati.io/pricing and https://respond.io/pricing and quote the plan name, billing period and currency exactly. A search summary has mentioned Wati from USD 59 a month and respond.io from USD 159 a month billed annually. Do not print those figures until the vendor pages confirm them.",
     "Every feature cell for Wati and respond.io needs their own docs, or it stays 'check with the vendor'.",
@@ -31,7 +31,7 @@
         "h2": "Pricing",
         "paragraphs": [
           "Wati and respond.io publish their prices on their own sites. This page does not quote a starting price, a plan name or a seat fee.",
-          "Sabbaq's published price is AED 990 for 30 days, then plans from AED 2,990 a month plus AED 3,500 setup, excluding VAT. Meta bills the brokerage directly, with no Sabbaq markup."
+          "Sabbaq's published price is a 14-day free trial, then Starter at AED 790, Growth at AED 1,490 and Scale at AED 2,990 a month. Setup is free, excluding VAT. Meta bills the brokerage directly, with no Sabbaq markup."
         ]
       },
       {
@@ -66,7 +66,7 @@
         {
           "label": "Starting price",
           "cells": [
-            "AED 990 for 30 days, then from AED 2,990 a month",
+            "14-day free trial, then from AED 790 a month",
             "Check the vendor's pricing page"
           ]
         },
@@ -122,7 +122,7 @@
         {
           "label": "Lead Leak Report",
           "cells": [
-            "On the pilot",
+            "Weekly on Growth",
             "Check with the vendor"
           ]
         },
@@ -136,7 +136,7 @@
         {
           "label": "Setup done with you",
           "cells": [
-            "Included in the pilot",
+            "Included. Setup is free",
             "Check with the vendor"
           ]
         },
@@ -180,7 +180,7 @@
         "h2": "الأسعار",
         "paragraphs": [
           "تنشر <bdi dir=\"ltr\">Wati</bdi> و<bdi dir=\"ltr\">respond.io</bdi> أسعارهما على موقعيهما. لا تذكر هذه الصفحة سعراً ابتدائياً أو اسم باقة أو رسم مقعد.",
-          "السعر المنشور لسبّاق <bdi dir=\"ltr\">990</bdi> درهماً لثلاثين يوماً، ثم باقات من <bdi dir=\"ltr\">2990</bdi> درهماً شهرياً إضافة إلى <bdi dir=\"ltr\">3500</bdi> درهم للإعداد، من دون الضريبة. وتفوتر <bdi dir=\"ltr\">Meta</bdi> الوكالة مباشرة ومن دون هامش."
+          "السعر المنشور لسبّاق تجربة مجانية لمدة <bdi dir=\"ltr\">14</bdi> يوماً، ثم الأساسية <bdi dir=\"ltr\">790</bdi> درهماً، والنمو <bdi dir=\"ltr\">1,490</bdi>، والتوسّع <bdi dir=\"ltr\">2,990</bdi> شهرياً. والإعداد مجاني، من دون الضريبة. وتفوتر <bdi dir=\"ltr\">Meta</bdi> الوكالة مباشرة ومن دون هامش."
         ]
       },
       {
@@ -215,7 +215,7 @@
         {
           "label": "السعر الابتدائي",
           "cells": [
-            "<bdi dir=\"ltr\">990</bdi> درهماً لثلاثين يوماً، ثم من <bdi dir=\"ltr\">2990</bdi> درهماً شهرياً",
+            "تجربة مجانية <bdi dir=\"ltr\">14</bdi> يوماً، ثم من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً",
             "راجعوا صفحة أسعار المزوّد"
           ]
         },
@@ -271,7 +271,7 @@
         {
           "label": "تقرير تسرب العملاء",
           "cells": [
-            "في التجربة",
+            "تقرير أسبوعي في باقة النمو",
             "اسألوا المزوّد"
           ]
         },
@@ -285,7 +285,7 @@
         {
           "label": "إعداد معكم",
           "cells": [
-            "مشمول في التجربة",
+            "مشمول، والإعداد مجاني",
             "اسألوا المزوّد"
           ]
         },

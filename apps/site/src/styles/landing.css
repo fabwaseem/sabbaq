@@ -51,7 +51,10 @@ bdi,.ltr{direction:ltr;unicode-bidi:isolate}
 .hero::before{content:'';position:absolute;inset:0;background:url('/brand/kufic-field_dark.svg') 0 0/132px;opacity:.55;-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 55%);mask-image:linear-gradient(90deg,transparent 0%,#000 55%)}
 [dir=rtl] .hero::before{-webkit-mask-image:linear-gradient(270deg,transparent 0%,#000 55%);mask-image:linear-gradient(270deg,transparent 0%,#000 55%)}
 .hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr);gap:56px;align-items:center;padding-block:88px 128px}
-.hero h1{font-size:80px;line-height:80px;font-weight:600;letter-spacing:-.045em;margin-top:28px;text-wrap:balance}
+.hero h1{font-size:80px;line-height:80px;font-weight:600;letter-spacing:-.045em;margin-top:0;text-wrap:balance}
+.hero h1 .eyebrow{display:flex;align-items:center;gap:10px;width:fit-content;margin-bottom:28px;font:500 12px/1 var(--sb-font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--sb-c-signal-dark)}
+.hero h1 .eyebrow::before{content:'';width:8px;height:8px;background:var(--sb-c-signal);flex:none}
+[lang=ar] .hero h1 .eyebrow{font-family:var(--sb-font-arabic);font-size:14px;font-weight:600;letter-spacing:0;line-height:1.5;text-transform:none}
 .hero h1 em{font-style:normal;color:var(--sb-c-signal-dark)}
 [lang=ar] .hero h1{font-size:76px;line-height:112px;letter-spacing:0;font-weight:600}
 .hero .sub{font-size:20px;line-height:32px;color:var(--sb-c-fog);margin-top:28px;max-width:600px;text-wrap:pretty}
@@ -189,14 +192,14 @@ bdi,.ltr{direction:ltr;unicode-bidi:isolate}
 .price .amt b{font-size:104px;line-height:96px;font-weight:600;letter-spacing:-.05em}
 .price .per{font-size:18px;color:var(--sb-c-fog);margin-top:12px}
 .timeline{margin-top:36px}
-.timeline .tl{display:grid;grid-template-columns:7fr 23fr;gap:4px;height:10px}
+.timeline .tl{display:grid;grid-template-columns:14fr 30fr;gap:4px;height:10px}
 .timeline .tl i{border-radius:3px;background:var(--sb-c-line-dark-strong)}
 .timeline .tl i+i{background:var(--sb-c-signal-dark)}
 .timeline .tk{display:grid;gap:10px;margin-top:18px;font-size:14px;line-height:21px;color:var(--sb-c-fog)}
 [lang=ar] .timeline .tk{line-height:26px}
 .timeline .tk div{display:flex;gap:10px;align-items:baseline}
 .timeline .tk i{flex:none;width:10px;height:10px;border-radius:3px;background:var(--sb-c-line-dark-strong);position:relative;top:1px}
-.timeline .tk div+div i{background:var(--sb-c-signal-dark)}
+.timeline .tk div:last-child i{background:var(--sb-c-signal-dark)}
 .timeline .tk b{color:var(--sb-c-chalk);font-weight:600}
 .price .btn{margin-top:auto;align-self:flex-start}
 .price .after-pilot{margin-top:20px;font-size:13px;color:var(--sb-c-fog)}
@@ -248,6 +251,44 @@ bdi,.ltr{direction:ltr;unicode-bidi:isolate}
 .foot .bot{display:flex;color:var(--sb-c-steel);justify-content:space-between;gap:20px;padding-block:22px 28px;border-top:1px solid var(--sb-c-line-dark);font-size:13px}
 .foot .band{height:28px;background:url('/brand/sadu-band_dark.svg') left bottom/auto 28px repeat-x;opacity:.9}
 
+/* pricing */
+.pricing-top{padding-bottom:0}
+.pricing-top h1{font-size:56px;line-height:60px;font-weight:600;letter-spacing:-.03em;margin-top:18px}
+[lang=ar] .pricing-top h1{font-size:48px;line-height:72px;letter-spacing:0}
+.pricing-top .lede{max-width:640px}
+.crumbs{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--sb-c-steel);min-height:20px}
+.crumbs a:hover{color:var(--sb-c-graphite)}
+.plan-grid{display:grid;grid-template-columns:1fr;gap:16px}
+.plan{display:flex;flex-direction:column;background:var(--sb-c-white);border-radius:24px;padding:28px;box-shadow:inset 0 0 0 1px var(--sb-c-line);min-height:100%}
+.plan.is-popular{background:var(--sb-c-graphite);color:var(--sb-c-chalk)}
+.plan-badge{min-height:28px;font:500 12px/1 var(--sb-font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--sb-c-signal-dark)}
+[lang=ar] .plan-badge{font-family:var(--sb-font-arabic);font-size:14px;font-weight:600;letter-spacing:0;text-transform:none}
+.plan h3{font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.02em;margin-top:8px}
+[lang=ar] .plan h3{letter-spacing:0;line-height:42px}
+.plan .who{margin-top:6px;color:var(--sb-c-steel);min-height:44px}
+.plan.is-popular .who,.plan.is-popular .per{color:var(--sb-c-fog)}
+.plan .amt{margin-top:16px;font-size:32px;line-height:36px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+[lang=ar] .plan .amt{letter-spacing:0;line-height:44px}
+.plan .per{margin-top:6px;font-size:14px;color:var(--sb-c-steel)}
+.plan ul{list-style:none;display:grid;gap:10px;margin-top:22px}
+.plan li{display:flex;gap:10px;font-size:15px;line-height:22px}
+[lang=ar] .plan li{line-height:28px}
+.plan li .ic{width:18px;height:18px;color:var(--sb-c-ember);stroke-width:2.2;margin-top:2px;flex:none}
+.plan .btn{margin-top:auto;align-self:flex-start}
+.pricing-block{padding-top:0}
+.pricing .narrow{max-width:760px}
+.pricing-points{display:grid;gap:12px;margin-top:18px;padding-inline-start:1.1em}
+.pricing-points li{line-height:1.55}
+.pricing .split{display:grid;grid-template-columns:1fr;gap:28px}
+.pricing .incl h2{font:500 12px/1 var(--sb-font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--sb-c-steel)}
+[lang=ar] .pricing .incl h2{font-family:var(--sb-font-arabic);font-size:14px;letter-spacing:0;font-weight:600;text-transform:none}
+.faq-list{display:grid;gap:10px;margin-top:8px}
+.faq-list details{border-top:1px solid var(--sb-c-line);padding-top:12px}
+.faq-list summary{cursor:pointer;font-weight:600;line-height:1.45}
+.faq-list details p{margin-top:8px;color:var(--sb-c-steel);line-height:1.55}
+.pricing .guarantee{margin-top:0}
+.pricing .guarantee h2{font-size:18px;line-height:24px;font-weight:600}
+
 /* responsive */
 @media (max-width:1100px){
   .hero h1{font-size:64px;line-height:66px}
@@ -275,7 +316,8 @@ bdi,.ltr{direction:ltr;unicode-bidi:isolate}
   .nav .btn{display:none}
   .hero{padding-top:68px}
   .hero .wrap{padding-block:36px 96px;gap:72px}
-  .hero h1{font-size:46px;line-height:48px;letter-spacing:-.04em;margin-top:22px}
+  .hero h1{font-size:46px;line-height:48px;letter-spacing:-.04em;margin-top:0}
+  .hero h1 .eyebrow{margin-bottom:22px}
   [lang=ar] .hero h1{font-size:44px;line-height:68px}
   .hero .sub{font-size:17px;line-height:27px;margin-top:20px}
   [lang=ar] .hero .sub{font-size:16.5px;line-height:31px}
@@ -325,4 +367,15 @@ bdi,.ltr{direction:ltr;unicode-bidi:isolate}
   .cta .ctas .btn{width:100%}
   .foot .top{grid-template-columns:1fr 1fr;gap:32px}
   .foot .bot{flex-direction:column}
+  .pricing-top h1{font-size:40px;line-height:44px}
+  [lang=ar] .pricing-top h1{font-size:36px;line-height:56px}
+  .plan{padding:24px;border-radius:20px}
+  .plan .btn{width:100%}
+}
+@media (min-width:700px){
+  .plan-grid{grid-template-columns:1fr 1fr}
+  .pricing .split{grid-template-columns:1fr 1fr;gap:40px}
+}
+@media (min-width:1100px){
+  .plan-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 }

@@ -33,6 +33,12 @@ Umami is limited to `getsabbaq.com`. To exclude your own visits, run this in the
 localStorage.setItem('umami.disabled','1')
 ```
 
-`pnpm indexnow` reads `https://getsabbaq.com/sitemap.xml` and submits it to IndexNow. Run it on purpose. It is not part of the build.
+After a production deploy, submit the live sitemap to IndexNow yourself. The site package sits outside the workspace, so the command is:
+
+```bash
+pnpm --dir apps/site indexnow
+```
+
+That is `pnpm indexnow` inside `apps/site` (`@sabbaq/site`). It reads `https://getsabbaq.com/sitemap.xml` and posts it. Do not run it from CI, and do not add it to the image start command.
 
 Coolify: root directory `apps/site`, Dockerfile `Dockerfile`. The image build is `pnpm build`. The image start is `node server.js` from the Next standalone output.

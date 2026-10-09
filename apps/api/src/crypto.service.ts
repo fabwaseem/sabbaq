@@ -74,7 +74,7 @@ export class CryptoService implements OnModuleInit {
     if (payload.startsWith(V2_PREFIX)) {
       const v2 = this.encryptionKeyV2();
       if (!v2) throw new Error("Cannot decrypt v2 ciphertext because ENCRYPTION_KEY_V2 is not configured");
-      return open(v2, payload.slice(V2_PREFIX.length));
+      return open(v2, payload.slice(V2_PREFIX.length), 16);
     }
     return open(this.encryptionKey(), payload);
   }
@@ -111,17 +111,26 @@ function seal(key: Buffer, plaintext: string): string {
   return [iv, cipher.getAuthTag(), encrypted].map((part) => part.toString("base64")).join(".");
 }
 
-function open(key: Buffer, payload: string): string {
+function open(key: Buffer, payload: string, authTagLength?: number): string {
   const parts = payload.split(".");
   if (parts.length !== 3 || parts.some((part) => part.length === 0)) {
     throw new Error("Ciphertext could not be decrypted");
   }
   try {
     const [iv, tag, data] = parts.map((part) => Buffer.from(part, "base64"));
-    const decipher = createDecipheriv("aes-256-gcm", key, iv);
+    if (authTagLength !== undefined && tag.length !== authTagLength) {
+      throw new Error("Ciphertext could not be decrypted");
+    }
+    const decipher = createDecipheriv(
+      "aes-256-gcm",
+      key,
+      iv,
+      authTagLength === undefined ? undefined : { authTagLength },
+    );
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === "Ciphertext could not be decrypted") throw error;
     throw new Error("Ciphertext could not be decrypted");
   }
 }

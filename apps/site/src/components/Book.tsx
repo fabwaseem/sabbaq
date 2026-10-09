@@ -3,24 +3,15 @@ import { Calendar, WhatsApp } from "./Icons";
 import { DemoRequestForm } from "./DemoRequestForm";
 import { Rich } from "./Rich";
 import { TrackedLink } from "./TrackedLink";
-import { keywordIsArabic, legalHref, site, type Locale } from "@/lib/config";
+import { legalHref, site, type Locale } from "@/lib/config";
 import { waLink } from "@/lib/wa";
 import { text, type Dict } from "@/lib/types";
 
-function pilotHtml(locale: Locale, form: Dict): string {
-  if (locale === "en" || !keywordIsArabic(site.replyKeywordAr)) {
-    const latin = text(locale === "en" ? form.pilot_line : form.pilot_line_latin);
-    return locale === "en" ? latin : latin.replaceAll("PILOT", site.replyKeywordAr);
-  }
-  return text(form.pilot_line);
-}
-
 export function Book({ locale, copy, form }: { locale: Locale; copy: Dict; form: Dict }) {
   const next = form.next as [string, string][];
-  const wa = waLink(site.whatsappNumber);
+  const wa = waLink(site.whatsappNumber, site.replyKeywordAr);
   const booking = site.bookingUrl;
-  const keyword = locale === "en" ? "PILOT" : site.replyKeywordAr;
-  const waText = waLink(site.whatsappNumber, keyword);
+  const waText = wa;
   const onlyBooking = Boolean(booking) && !wa;
   const altLabel = onlyBooking ? text((copy.s5 as Dict).alt_h_booking_only) : text(form.alt_h);
   return (
@@ -78,7 +69,7 @@ export function Book({ locale, copy, form }: { locale: Locale; copy: Dict; form:
             {waText ? (
               <p className="alt">
                 <TrackedLink href={waText} event="cta_whatsapp" eventParams={{ section: "book", locale }}>
-                  <Rich html={pilotHtml(locale, form)} />
+                  <Rich html={text(form.pilot_line)} />
                 </TrackedLink>
               </p>
             ) : null}

@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 const pages = [
   ".next/server/app/en.html",
   ".next/server/app/ar.html",
+  ".next/server/app/en/pricing.html",
+  ".next/server/app/ar/pricing.html",
   ".next/server/app/en/privacy.html",
   ".next/server/app/ar/privacy.html",
   ".next/server/app/en/terms.html",

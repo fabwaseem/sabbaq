@@ -2,7 +2,7 @@
  "en": {
   "kick": "Book a demo",
   "h": "Your next enquiry is already typing.",
-  "lede": "Tell us about your brokerage and we’ll message you on WhatsApp to set up a 15-minute demo: your numbers, the live desk, and the pilot.",
+  "lede": "Tell us about your brokerage and we’ll message you on WhatsApp to set up a 15-minute demo: your numbers, the live desk, and the free 14-day trial.",
   "next": [
    [
     "You send the form",
@@ -14,13 +14,13 @@
    ],
    [
     "15 minutes, live",
-    "Your lead flow, the desk answering on WhatsApp, and the AED 990 pilot."
+    "Your lead flow, the desk answering on WhatsApp, and how the free 14-day trial works."
    ]
   ],
   "alt_h": "Prefer WhatsApp?",
   "wa": "Message us on WhatsApp",
   "cal": "Pick a time in our calendar",
-  "pilot_line": "Or reply <b>PILOT</b> on WhatsApp to start.",
+  "pilot_line": "Or reply <b>TRIAL</b> on WhatsApp to start.",
   "card_h": "Request a 15-min demo",
   "card_sub": "We’ll reply on WhatsApp to agree a time.",
   "l_name": "Your name",
@@ -104,14 +104,14 @@
    ],
    [
     "<bdi dir=\"ltr\">15</bdi> دقيقة، مباشرة",
-    "تدفق العملاء لديكم، والمنصة وهي ترد عبر واتساب، وتفاصيل التجربة بـ <bdi dir=\"ltr\">990</bdi> درهماً."
+    "تدفق العملاء لديكم، والمنصة وهي ترد عبر واتساب، وتفاصيل التجربة المجانية لمدة <bdi dir=\"ltr\">14</bdi> يوماً."
    ]
   ],
   "alt_h": "تفضّلون واتساب؟",
   "wa": "راسلونا عبر واتساب",
   "cal": "اختاروا موعداً من التقويم",
   "pilot_line": "أو أرسلوا كلمة <b>«تجربة»</b> عبر واتساب للبدء.",
-  "pilot_line_latin": "أو أرسلوا كلمة <b><bdi dir=\"ltr\">PILOT</bdi></b> عبر واتساب للبدء.",
+  "pilot_line_latin": "أو أرسلوا كلمة <b><bdi dir=\"ltr\">TRIAL</bdi></b> عبر واتساب للبدء.",
   "card_h": "اطلبوا عرضاً توضيحياً مدته <bdi dir=\"ltr\">15</bdi> دقيقة",
   "card_sub": "سنرد عليكم عبر واتساب لنتفق على موعد.",
   "l_name": "الاسم",

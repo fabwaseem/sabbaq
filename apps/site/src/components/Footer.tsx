@@ -23,10 +23,10 @@ export function Footer({
   const foot = copy.foot as Dict;
   const l1 = foot.l1 as string[];
   const l2 = foot.l2 as string[];
-  const product = ["#how", "#demo", "#pilot", "#request"];
+  const product = ["#how", "#demo", `/${locale}/pricing`, "#request"];
   const other = locale === "en" ? "ar" : "en";
-  const section = (hash: string) => (suffix ? `/${locale}${hash}` : hash);
-  const wa = waLink(site.whatsappNumber);
+  const section = (hash: string) => (hash.startsWith("/") ? hash : suffix ? `/${locale}${hash}` : hash);
+  const wa = waLink(site.whatsappNumber, site.replyKeywordAr);
   const ga = publicAnalytics().gaId;
   const privacy = legalHref(locale, site.privacyUrl);
   const terms = legalHref(locale, site.termsUrl);
@@ -90,7 +90,7 @@ export function Footer({
             </li>
             {isViewable(hubCopy("faq", locale).status) ? (
               <li>
-                <a href={`/${locale}/faq`}>{locale === "ar" ? "الأسئلة" : "FAQ"}</a>
+                <a href={`/${locale}/faq`}>{locale === "ar" ? "الأسئلة الشائعة" : "FAQ"}</a>
               </li>
             ) : null}
           </ul>

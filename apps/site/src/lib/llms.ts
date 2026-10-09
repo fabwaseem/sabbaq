@@ -7,6 +7,8 @@ function pageLines(siteUrl: string, full: boolean): string[] {
   const locales: Locale[] = ["en", "ar"];
   lines.push(`- [Home (English)](${siteUrl}/en): ${brand.description}`);
   lines.push(`- [Home (Arabic)](${siteUrl}/ar): ${brand.descriptionAr}`);
+  lines.push(`- [Pricing (English)](${siteUrl}/en/pricing): Starter, Growth, Scale and Enterprise plans. Setup is free.`);
+  lines.push(`- [Pricing (Arabic)](${siteUrl}/ar/pricing): باقات الأساسية والنمو والتوسّع والمؤسسات. الإعداد مجاني.`);
   for (const kind of ["faq", "compare"] as const) {
     for (const locale of locales) {
       const hub = hubCopy(kind, locale);

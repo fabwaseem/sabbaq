@@ -9,24 +9,24 @@
     "cost-of-unanswered-property-leads-dubai"
   ],
   "compare": "sabbaq-vs-custom-whatsapp-ai-build",
-  "lastChecked": "2026-10-08",
+  "lastChecked": "2026-10-09",
   "verify": [
-    "Waseem confirms public prices before this page is published. The live site already shows AED 990 for 30 days, then plans from AED 2,990 a month plus AED 3,500 setup.",
-    "Do not publish a seat count for the monthly plan until it is confirmed. The pilot on the site is up to 10 agents.",
+    "Public prices are Starter AED 790, Growth AED 1,490, Scale AED 2,990, Enterprise from AED 4,990. Setup is free. A 14-day shadow-mode trial.",
+    "Starter is up to 5 agents, Growth up to 20, Scale is unlimited agents.",
     "Do not name other local tools or quote AED 299–3,999 a month until each vendor page has been checked."
   ],
   "en": {
     "status": "draft",
     "title": "How much does an AI WhatsApp lead desk cost for a Dubai agency?",
-    "description": "Expect a monthly fee, sometimes a setup fee, plus Meta's per-message charges, paid to Meta. Sabbaq's pilot is AED 990 for 30 days. Later plans on the site start at AED 2,990 a month.",
+    "description": "Expect a monthly fee. Sabbaq's setup is free. Meta's per-message charges are paid to Meta. Plans start at AED 790 a month. Growth is AED 1,490.",
     "h1": "How much does an AI WhatsApp lead desk cost for a Dubai agency?",
-    "answer": "Expect a monthly fee, sometimes a setup fee, plus Meta's per-message charges, which you pay Meta directly. Sabbaq starts with a 30-day pilot at AED 990 for one WhatsApp number and up to 10 agents. Plans after that start at AED 2,990 a month, plus AED 3,500 setup. One published Dubai custom build cost AED 22,000 up front plus AED 3,400 a month.",
+    "answer": "Expect a monthly fee, plus Meta's per-message charges, which you pay Meta directly. Sabbaq's setup is free. Starter is AED 790 a month for one WhatsApp number and up to 5 agents. Growth is AED 1,490 and Scale is AED 2,990. There is a 14-day free shadow-mode trial. One published Dubai custom build cost AED 22,000 up front plus AED 3,400 a month.",
     "sections": [
       {
-        "h2": "What the Sabbaq pilot includes",
+        "h2": "What the Sabbaq plans include",
         "paragraphs": [
-          "AED 990 for 30 days, setup included, prices excluding VAT. One WhatsApp number, up to 10 agents, 300 lead conversations, Arabic and English, qualification, routing, an SLA alarm, viewing slots the agent confirms, listing answers from your CSV, leads in Google Sheets, and a Lead Leak Report. Days 1 to 7 are shadow mode. Days 8 to 30 are live.",
-          "The five-minute guarantee: if the median first reply on leads Sabbaq handles in the live phase is not under five minutes, the AED 990 is returned. It does not promise sales. Meta's message fees are extra, billed by Meta with no markup."
+          "Prices exclude VAT, and setup is free. Starter is one WhatsApp number, up to 5 agents and 300 lead conversations, with Arabic and English, qualification, an SLA alarm and leads in Google Sheets. Growth adds routing, a dashboard, viewing slots, CSV listing answers and a weekly Lead Leak report, for up to 20 agents and 1,000 conversations. The 14-day trial is shadow mode.",
+          "The five-minute guarantee: if the median first reply on leads Sabbaq handles in the first paid month is not under five minutes, that month is refunded. It does not promise sales. Meta's message fees are extra, billed by Meta with no markup."
         ]
       },
       {
@@ -56,15 +56,15 @@
   "ar": {
     "status": "draft",
     "title": "كم تكلفة مكتب استقبال استفسارات واتساب بالذكاء الاصطناعي لوكالة في دبي؟",
-    "description": "توقعوا رسماً شهرياً، وأحياناً رسوم إعداد، إضافة إلى رسوم Meta لكل رسالة وتدفعونها لـ Meta. تجربة سبّاق 990 درهماً لثلاثين يوماً. والباقات بعدها على الموقع تبدأ من 2990 درهماً شهرياً.",
+    "description": "توقعوا رسماً شهرياً. إعداد سبّاق مجاني. رسوم Meta لكل رسالة تدفعونها لـ Meta. الباقات تبدأ من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً. والنمو <bdi dir=\"ltr\">1,490</bdi>.",
     "h1": "كم تكلفة مكتب استقبال استفسارات واتساب بالذكاء الاصطناعي لوكالة في دبي؟",
-    "answer": "توقعوا رسماً شهرياً، وأحياناً رسوم إعداد، إضافة إلى رسوم <bdi dir=\"ltr\">Meta</bdi> لكل رسالة، وتدفعونها لـ <bdi dir=\"ltr\">Meta</bdi> مباشرة. يبدأ سبّاق بتجربة <bdi dir=\"ltr\">30</bdi> يوماً مقابل <bdi dir=\"ltr\">990</bdi> درهماً لرقم واتساب واحد وحتى <bdi dir=\"ltr\">10</bdi> وكلاء. الباقات بعد ذلك تبدأ من <bdi dir=\"ltr\">2990</bdi> درهماً في الشهر، إضافة إلى <bdi dir=\"ltr\">3500</bdi> درهم للإعداد. بلغت تكلفة بناء خاص منشور في دبي <bdi dir=\"ltr\">22000</bdi> درهم مقدماً و<bdi dir=\"ltr\">3400</bdi> درهم في الشهر.",
+    "answer": "توقعوا رسماً شهرياً، إضافة إلى رسوم <bdi dir=\"ltr\">Meta</bdi> لكل رسالة، وتدفعونها لـ <bdi dir=\"ltr\">Meta</bdi> مباشرة. إعداد سبّاق مجاني. الأساسية <bdi dir=\"ltr\">790</bdi> درهماً شهرياً لرقم واتساب واحد وحتى <bdi dir=\"ltr\">5</bdi> وكلاء. النمو <bdi dir=\"ltr\">1,490</bdi> والتوسّع <bdi dir=\"ltr\">2,990</bdi>. وهناك تجربة ظل مجانية لمدة <bdi dir=\"ltr\">14</bdi> يوماً. بلغت تكلفة بناء خاص منشور في دبي <bdi dir=\"ltr\">22000</bdi> درهم مقدماً و<bdi dir=\"ltr\">3400</bdi> درهم في الشهر.",
     "sections": [
       {
-        "h2": "ماذا تشمل تجربة سبّاق",
+        "h2": "ماذا تشمل باقات سبّاق",
         "paragraphs": [
-          "<bdi dir=\"ltr\">990</bdi> درهماً لثلاثين يوماً، والإعداد مشمول، والأسعار من دون ضريبة القيمة المضافة. رقم واتساب واحد، وحتى <bdi dir=\"ltr\">10</bdi> وكلاء، و<bdi dir=\"ltr\">300</bdi> محادثة، والعربية والإنجليزية، والتأهيل والتوجيه وتنبيه المهلة ومواعيد معاينة يؤكدها الوكيل، وإجابات من ملف <bdi dir=\"ltr\">CSV</bdi>، وتسجيل في <bdi dir=\"ltr\">Google</bdi> <bdi dir=\"ltr\">Sheets</bdi>، وتقرير تسرب العملاء. الأيام من <bdi dir=\"ltr\">1</bdi> إلى <bdi dir=\"ltr\">7</bdi> وضع الظل. والأيام من <bdi dir=\"ltr\">8</bdi> إلى <bdi dir=\"ltr\">30</bdi> تشغيل فعلي.",
-          "ضمان الدقائق الخمس: إذا لم يكن متوسط أول رد على العملاء الذين يتولاهم سبّاق في مرحلة التشغيل أقل من خمس دقائق، تُعاد <bdi dir=\"ltr\">990</bdi> درهماً. لا يعد الضمان بمبيعات. رسوم رسائل <bdi dir=\"ltr\">Meta</bdi> إضافية، وتفوترها <bdi dir=\"ltr\">Meta</bdi> من دون هامش."
+          "الأسعار من دون ضريبة القيمة المضافة، والإعداد مجاني. الأساسية رقم واتساب واحد، وحتى <bdi dir=\"ltr\">5</bdi> وكلاء، و<bdi dir=\"ltr\">300</bdi> محادثة، والعربية والإنجليزية، والتأهيل وتنبيه المهلة، والتسجيل في <bdi dir=\"ltr\">Google</bdi> <bdi dir=\"ltr\">Sheets</bdi>. النمو يضيف التوجيه واللوحة ومواعيد المعاينة وإجابات <bdi dir=\"ltr\">CSV</bdi> وتقرير تسرب أسبوعي، حتى <bdi dir=\"ltr\">20</bdi> وكيلاً و<bdi dir=\"ltr\">1,000</bdi> محادثة. تجربة الـ <bdi dir=\"ltr\">14</bdi> يوماً وضع ظل.",
+          "ضمان الدقائق الخمس: إذا لم يكن وسيط أول رد على العملاء الذين يتولاهم سبّاق في أول شهر مدفوع أقل من خمس دقائق، تُسترد رسوم ذلك الشهر. لا يعد الضمان بمبيعات. رسوم رسائل <bdi dir=\"ltr\">Meta</bdi> إضافية، وتفوترها <bdi dir=\"ltr\">Meta</bdi> من دون هامش."
         ]
       },
       {

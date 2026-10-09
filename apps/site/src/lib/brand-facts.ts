@@ -26,10 +26,3 @@ export const brand = {
     "https://www.facebook.com/getsabbaq",
   ],
 } as const;
-
-export const pilotOffer = {
-  name: "30-day pilot",
-  price: "990",
-  priceCurrency: "AED",
-  description: "30 days on one WhatsApp number, up to 10 agents. Excludes VAT and Meta message fees.",
-} as const;
