@@ -191,6 +191,7 @@ export interface BillingState {
   foundingSpotsLeft?: number;
   portal?: boolean;
   pastDueSince?: string | null;
+  guaranteeEmail?: string;
 }
 
 export type PaidPlan = "starter" | "growth" | "scale";

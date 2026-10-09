@@ -10,6 +10,7 @@ import {
   Optional,
   Param,
   Post,
+  Query,
   Req,
   ServiceUnavailableException,
   UseGuards,
@@ -18,7 +19,15 @@ import type { Request } from "express";
 import { productMode } from "@sabbaq/core";
 import { AdminApiKeyGuard, assertAdminCaller } from "./admin-demo.controller";
 import { headerValue, parseActor } from "./admin-demo";
-import { isWebhookEventId, operatorIp, parseCreateWorkspace, parseImpersonate, parseInvite } from "./admin-console";
+import {
+  isWebhookEventId,
+  operatorIp,
+  parseCreateWorkspace,
+  parseGuaranteeQuery,
+  parseImpersonate,
+  parseInvite,
+  parseRefund,
+} from "./admin-console";
 import { appOrigin } from "./mailer";
 import { AuditLog } from "./audit";
 import { AuthService } from "./auth.service";
@@ -158,6 +167,34 @@ export class AdminConsoleController {
     await this.audit.record({ actorEmail: actor, action: "webhook.retry", targetId: eventId, ip: operatorIp(req) });
     await this.jobs.enqueue([eventId]);
     return { ok: true as const, id: eventId, status: "pending" as const };
+  }
+
+  /** First-month guarantee inputs for one workspace and month. Read-only. */
+  @Get("guarantee")
+  @Header("Cache-Control", "no-store")
+  async guarantee(@Req() req: Request, @Query("workspaceId") workspaceId?: string, @Query("month") month?: string) {
+    this.actor(req);
+    const parsed = parseGuaranteeQuery({ workspaceId, month });
+    if (!parsed.ok) throw new BadRequestException({ ok: false, errors: parsed.errors });
+    return { ok: true as const, report: await this.desk.guarantee.guaranteeReport(parsed.value.workspaceId, parsed.value.month) };
+  }
+
+  @Get("refunds")
+  @Header("Cache-Control", "no-store")
+  async refunds(@Req() req: Request) {
+    this.actor(req);
+    return { ok: true as const, refunds: await this.desk.guarantee.guaranteeRefunds() };
+  }
+
+  /** The refund itself is made by hand in Paddle. This only records the adjustment id. */
+  @Post("refunds")
+  @Header("Cache-Control", "no-store")
+  async recordRefund(@Req() req: Request, @Body() body: unknown) {
+    const actor = this.actor(req);
+    const parsed = parseRefund(body);
+    if (!parsed.ok) throw new BadRequestException({ ok: false, errors: parsed.errors });
+    const refund = await this.desk.guarantee.recordGuaranteeRefund(parsed.value, actor, operatorIp(req), this.audit);
+    return { ok: true as const, refund };
   }
 
   private async inviteOwner(actor: string, workspaceId: string, email: string, req: Request) {

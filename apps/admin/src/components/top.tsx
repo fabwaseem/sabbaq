@@ -4,6 +4,7 @@ const SECTIONS = [
   { href: "/", key: "demo", label: "Demo requests" },
   { href: "/workspaces", key: "workspaces", label: "Workspaces" },
   { href: "/webhooks", key: "webhooks", label: "Webhook inbox" },
+  { href: "/refunds", key: "refunds", label: "Guarantee refunds" },
 ] as const;
 
 export type Section = (typeof SECTIONS)[number]["key"];

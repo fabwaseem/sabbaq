@@ -11,18 +11,23 @@ import {
   foundingSpotsLeft,
   isBillingInterval,
   isPaidPlan,
+  median,
   monthBounds,
   overageBlocks,
   planLimits,
   planPrice,
   previousMonthLabel,
+  selectOutcomeLeads,
   trialDaysLeft,
   trialEndFrom,
   usageThresholdsReached,
   type BillingInterval,
+  type OutcomeLead,
+  type OutcomeQuery,
   type PaidPlan,
   type PlanLimits,
 } from "@sabbaq/core";
+import type { AuditInput, AuditStore } from "./audit";
 import { paddleConfig, planForPrice } from "./config";
 import { appOrigin, deliverAuthMail, mailConfigured, usageNoticeMail } from "./mailer";
 import { PaddleClient, PaddleError } from "./paddle";
@@ -57,6 +62,8 @@ export interface BillingSummary {
   portal: boolean;
   /** past_due: when it started, so the page can say how long the grace lasts. */
   pastDueSince: string | null;
+  /** First-month guarantee claims go to this address. */
+  guaranteeEmail: string;
 }
 
 export interface UsageMeter {
@@ -109,6 +116,18 @@ const OVERAGE_STATUSES = ["active", "past_due"];
 const METERED_STATUSES = ["trialing", "active", "past_due"];
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** pg_advisory_xact_lock key space for guarantee refund records (founding spots use 727001). */
+const REFUND_LOCK_KEY = 727002;
+
+export interface GuaranteeRefund {
+  id: string;
+  createdAt: string;
+  actorEmail: string;
+  workspaceId: string | null;
+  adjustmentId: string | null;
+  month: string | null;
+  medianMs: number | null;
+}
 
 const PADDLE_SELECT = {
   id: true,
@@ -161,6 +180,117 @@ export class BillingService {
       ...(await this.usage(workspaceId, row.plan, row.timezone, now)),
       foundingSpotsLeft: foundingSpotsLeft(await this.foundingTaken(), now),
     };
+  }
+
+  /** Admin console: the month's live median and what has already been refunded. Reads only. */
+  async guaranteeReport(workspaceId: string, month: string) {
+    return await withSystemScope(async () => {
+      const ws = await this.prisma.workspace.findUnique({
+        where: { id: workspaceId },
+        select: { id: true, slug: true, brandName: true, plan: true, billingStatus: true, liveSince: true, timezone: true },
+      });
+      if (!ws) throw new NotFoundException({ ok: false, message: "Workspace not found" });
+      const timeZone = ws.timezone || DEFAULT_TIMEZONE;
+      const query = guaranteeQuery(month, timeZone, ws.liveSince ?? null);
+      const rows = await this.prisma.conversation.findMany({
+        where: { workspaceId, channel: "whatsapp", isTest: false, systemThread: false, firstInboundAt: { gte: query.from!, lte: query.to! } },
+        select: { status: true, channel: true, createdAt: true, firstInboundAt: true, firstReplyAt: true },
+      });
+      const leads: OutcomeLead[] = rows.map((row) => ({
+        status: row.status,
+        channel: row.channel,
+        isTest: false,
+        systemThread: false,
+        createdAt: row.createdAt,
+        firstInboundAt: row.firstInboundAt,
+        firstReplyAt: row.firstReplyAt,
+        handedOffAt: null,
+        agentAckAt: null,
+        slaAlerted: false,
+        viewingRequested: false,
+        viewingConfirmed: false,
+        handoffReason: null,
+        agentId: null,
+        agentName: null,
+      }));
+      return {
+        workspace: { id: ws.id, slug: ws.slug, brandName: ws.brandName, plan: ws.plan, billingStatus: ws.billingStatus, timezone: timeZone },
+        ...guaranteeFacts(leads, month, timeZone, ws.liveSince ?? null),
+        refunds: await this.guaranteeRefunds(workspaceId),
+      };
+    });
+  }
+
+  async guaranteeRefunds(workspaceId?: string): Promise<GuaranteeRefund[]> {
+    const rows = await withSystemScope(
+      async () =>
+        await this.prisma.auditEvent.findMany({
+          where: { action: "billing.refund", ...(workspaceId ? { workspaceId } : {}) },
+          orderBy: { createdAt: "desc" },
+          take: 200,
+          select: { id: true, createdAt: true, actorEmail: true, workspaceId: true, targetId: true, meta: true },
+        }),
+    );
+    return rows.map((row) => {
+      const meta = row.meta && typeof row.meta === "object" && !Array.isArray(row.meta) ? (row.meta as Record<string, unknown>) : {};
+      return {
+        id: row.id,
+        createdAt: row.createdAt.toISOString(),
+        actorEmail: row.actorEmail,
+        workspaceId: row.workspaceId,
+        adjustmentId: row.targetId,
+        month: typeof meta.month === "string" ? meta.month : null,
+        medianMs: typeof meta.medianMs === "number" ? meta.medianMs : null,
+      };
+    });
+  }
+
+  /**
+   * Records a refund already made by hand in Paddle. One per workspace (the guarantee covers the first
+   * paid month only) and one per adjustment id. Serialised so two clicks cannot both pass the check.
+   */
+  async recordGuaranteeRefund(
+    input: { workspaceId: string; month: string; medianMs: number | null; adjustmentId: string },
+    actorEmail: string,
+    ip: string | null,
+    audit: { record(input: AuditInput, store?: AuditStore): Promise<void> },
+  ): Promise<GuaranteeRefund> {
+    return await withSystemScope(async () => {
+      const ws = await this.prisma.workspace.findUnique({ where: { id: input.workspaceId }, select: { id: true, slug: true } });
+      if (!ws) throw new NotFoundException({ ok: false, message: "Workspace not found" });
+      const run = async (db: Prisma.TransactionClient | PrismaService) => {
+        if (typeof (db as { $queryRawUnsafe?: unknown }).$queryRawUnsafe === "function") {
+          await db.$queryRawUnsafe(`SELECT pg_advisory_xact_lock(${REFUND_LOCK_KEY}, 0)::text AS locked`);
+        }
+        const existing = await db.auditEvent.findMany({
+          where: { action: "billing.refund", OR: [{ workspaceId: ws.id }, { targetId: input.adjustmentId }] },
+          select: { workspaceId: true, targetId: true },
+        });
+        if (existing.some((row) => row.targetId === input.adjustmentId)) {
+          throw new ConflictException({ ok: false, message: "That adjustment id is already recorded" });
+        }
+        if (existing.some((row) => row.workspaceId === ws.id)) {
+          throw new ConflictException({ ok: false, message: "This workspace already has a guarantee refund. It covers the first paid month only." });
+        }
+        await audit.record(
+          {
+            actorEmail,
+            action: "billing.refund",
+            workspaceId: ws.id,
+            targetId: input.adjustmentId,
+            ip,
+            meta: { adjustmentId: input.adjustmentId, month: input.month, medianMs: input.medianMs, slug: ws.slug },
+          },
+          db,
+        );
+      };
+      const transaction = (this.prisma as unknown as { $transaction?: unknown }).$transaction;
+      if (typeof transaction === "function") await this.prisma.$transaction(async (tx) => await run(tx));
+      else await run(this.prisma);
+      const [row] = (await this.guaranteeRefunds(ws.id)).filter((refund) => refund.adjustmentId === input.adjustmentId);
+      if (!row) throw new ServiceUnavailableException({ ok: false, message: "The refund was not stored" });
+      return row;
+    });
   }
 
   private async foundingTaken(): Promise<number> {
@@ -754,5 +884,59 @@ function present(row: BillingRow, now: Date): Omit<BillingSummary, keyof UsageMe
     checkout: checkoutEnabled ? { clientToken: config.clientToken, environment: config.environment } : null,
     portal: Boolean(config.apiKey && row.paddleCustomerId && row.plan !== "enterprise"),
     pastDueSince: row.billingStatus === "past_due" ? iso(row.pastDueSince ?? null) : null,
+    guaranteeEmail: guaranteeEmail(),
+  };
+}
+
+/** Where owners write to claim the first-month guarantee. There is no self-serve refund button. */
+export function guaranteeEmail(): string {
+  return normalizedEmail(process.env.BILLING_CONTACT_EMAIL) ?? "billing@getsabbaq.com";
+}
+
+export const GUARANTEE_MEDIAN_MS = 5 * 60 * 1000;
+
+/** Live WhatsApp leads whose first message landed inside the month, in the workspace timezone. */
+export function guaranteeQuery(month: string, timeZone: string, liveSince: Date | null): OutcomeQuery {
+  const bounds = monthBounds(month, timeZone);
+  return { from: bounds.start, to: new Date(bounds.end.getTime() - 1), phase: "live", channel: "whatsapp", liveSince, timeZone };
+}
+
+export interface GuaranteeFacts {
+  month: string;
+  from: string;
+  to: string;
+  liveSince: string | null;
+  leads: number;
+  answered: number;
+  unanswered: number;
+  /** Strict median: an unanswered lead counts as the slowest. Null when there are no leads or the median lead was never answered. */
+  medianFirstReplyMs: number | null;
+  medianUnanswered: boolean;
+  /** `refund`: median not under 5 minutes. `keep`: under. `no_live_leads`: shadow-only months do not qualify. */
+  verdict: "refund" | "keep" | "no_live_leads";
+}
+
+/** The inputs you check by hand before refunding. Read-only: it never touches Paddle or the workspace. */
+export function guaranteeFacts(leads: OutcomeLead[], month: string, timeZone: string, liveSince: Date | null): GuaranteeFacts {
+  const query = guaranteeQuery(month, timeZone, liveSince);
+  const selected = selectOutcomeLeads(leads, query).filter((lead) => lead.firstInboundAt);
+  const replies = selected.map((lead) =>
+    lead.firstReplyAt && lead.firstInboundAt ? Math.max(0, lead.firstReplyAt.getTime() - lead.firstInboundAt.getTime()) : Number.POSITIVE_INFINITY,
+  );
+  const answered = replies.filter(Number.isFinite).length;
+  const middle = median(replies);
+  const medianUnanswered = middle === Number.POSITIVE_INFINITY;
+  const medianFirstReplyMs = middle === null || medianUnanswered ? null : Math.round(middle);
+  return {
+    month,
+    from: query.from!.toISOString(),
+    to: query.to!.toISOString(),
+    liveSince: liveSince ? liveSince.toISOString() : null,
+    leads: selected.length,
+    answered,
+    unanswered: selected.length - answered,
+    medianFirstReplyMs,
+    medianUnanswered,
+    verdict: selected.length === 0 ? "no_live_leads" : medianUnanswered || (middle ?? 0) >= GUARANTEE_MEDIAN_MS ? "refund" : "keep",
   };
 }

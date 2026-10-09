@@ -64,6 +64,18 @@ export default function BillingPage() {
             {state.portal ? <BillingPortalButton t={t} allowed={canPerform(session.data ?? {}, "billing")} /> : null}
             <BillingUsage t={t} state={state} />
             <BillingPlans t={t} state={state} allowed={canPerform(session.data ?? {}, "billing")} />
+            {state.guaranteeEmail && state.plan !== "enterprise" ? (
+              <section className="rounded-lg border border-border bg-surface p-5 text-sm">
+                <h2 className="text-[15px] font-semibold">{b.guaranteeTitle}</h2>
+                <p className="mt-2 max-w-2xl text-text-muted">
+                  {b.guaranteeBody.split("{email}")[0]}
+                  <a href={`mailto:${state.guaranteeEmail}`} className="font-medium text-text underline underline-offset-2">
+                    <bdi dir="ltr">{state.guaranteeEmail}</bdi>
+                  </a>
+                  {b.guaranteeBody.split("{email}")[1] ?? ""}
+                </p>
+              </section>
+            ) : null}
           </>
         ) : billing.error ? (
           <p role="alert" className="text-sm text-danger">

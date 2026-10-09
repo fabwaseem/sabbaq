@@ -748,6 +748,9 @@ const en = {
       pastDueGrace: "Payment didn't go through. Update the card by {date} to keep replies going.",
       pastDueForced: "Payment didn't go through. Replies are drafts until billing is active.",
       bannerAction: "Fix billing",
+      guaranteeTitle: "First-month guarantee",
+      guaranteeBody:
+        "If the median first reply on live WhatsApp leads in your first paid month is not under 5 minutes, write to {email} and we refund that month. It covers reply time, not sales, overage or Meta fees.",
       usageTitle: "Lead conversations this month",
       usageOf: "{used} of {cap}",
       usageUncapped: "{used}",
@@ -1637,6 +1640,9 @@ const ar: typeof en = {
       pastDueGrace: "لم يتم الدفع. حدّث البطاقة قبل {date} لتستمر الردود.",
       pastDueForced: "لم يتم الدفع. تبقى الردود مسودات حتى تُفعّل الفوترة.",
       bannerAction: "إصلاح الفوترة",
+      guaranteeTitle: "ضمان الشهر الأول",
+      guaranteeBody:
+        "إذا لم يكن الوسيط لأول رد على عملاء واتساب الفعليين في أول شهر مدفوع أقل من 5 دقائق، راسلنا على {email} ونردّ لك قيمة ذلك الشهر. يغطي الضمان سرعة الرد، لا المبيعات ولا الاستخدام الإضافي ولا رسوم Meta.",
       usageTitle: "محادثات العملاء هذا الشهر",
       usageOf: "{used} من {cap}",
       usageUncapped: "{used}",

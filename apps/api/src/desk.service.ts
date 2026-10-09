@@ -223,6 +223,11 @@ export class DeskService implements OnModuleInit {
     return this.billing.portal(this.requiredWorkspace(workspaceId));
   }
 
+  /** Admin console only. The caller has already checked the admin key. */
+  get guarantee(): Pick<BillingService, "guaranteeReport" | "guaranteeRefunds" | "recordGuaranteeRefund"> {
+    return this.billing;
+  }
+
   async runBillingJobs(now = new Date()): Promise<{ trialsExpired: number; usageNotices: number; overageCharged: number }> {
     const outcome = { trialsExpired: 0, usageNotices: 0, overageCharged: 0 };
     if (!productMode()) return outcome;

@@ -323,6 +323,19 @@ tbody tr.static { cursor: default; }
   margin: 16px 0 12px;
 }
 .notice p { margin: 0 0 8px; }
+.panel {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px 18px;
+  margin-bottom: 18px;
+  max-width: 860px;
+}
+.panel h2 { margin: 0 0 12px; font-size: 15px; }
+.panel form { max-width: 480px; }
+.panel .inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; max-width: none; }
+.panel .inline-form .field { margin-bottom: 0; min-width: 200px; }
+.panel .inline-form button { margin-bottom: 1px; }
 .link-box {
   display: block;
   font-family: var(--mono);

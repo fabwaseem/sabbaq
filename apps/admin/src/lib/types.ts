@@ -64,6 +64,31 @@ export interface WebhookRow {
   nextAttemptAt: string;
 }
 
+export interface RefundRow {
+  id: string;
+  createdAt: string;
+  actorEmail: string;
+  workspaceId: string | null;
+  adjustmentId: string | null;
+  month: string | null;
+  medianMs: number | null;
+}
+
+export interface GuaranteeReport {
+  workspace: { id: string; slug: string; brandName: string; plan: string | null; billingStatus: string | null; timezone: string };
+  month: string;
+  from: string;
+  to: string;
+  liveSince: string | null;
+  leads: number;
+  answered: number;
+  unanswered: number;
+  medianFirstReplyMs: number | null;
+  medianUnanswered: boolean;
+  verdict: "refund" | "keep" | "no_live_leads";
+  refunds: RefundRow[];
+}
+
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string; fields?: Record<string, string> };
 
 export const DEMO_STATUSES = ["new", "contacted", "booked", "won", "lost"] as const;

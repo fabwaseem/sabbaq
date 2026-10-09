@@ -1,5 +1,5 @@
 import { env } from "./env";
-import type { CreatedWorkspace, DemoItem, DemoList, InviteResult, WebhookRow, WorkspaceRow } from "./types";
+import type { CreatedWorkspace, DemoItem, DemoList, GuaranteeReport, InviteResult, RefundRow, WebhookRow, WorkspaceRow } from "./types";
 
 export function apiOrigin(): string {
   const raw = env("API_URL")?.trim();
@@ -57,6 +57,9 @@ const FIELD_MESSAGES: Record<string, Record<string, string>> = {
   email: { required: "Enter an email", invalid: "Enter a valid email" },
   workspaceId: { required: "Pick a workspace", invalid: "That workspace id is not valid" },
   id: { invalid: "That event id is not valid" },
+  month: { required: "Pick a month", invalid: "Use YYYY-MM" },
+  adjustmentId: { required: "Enter the Paddle adjustment id", invalid: "Paddle adjustment ids start with adj_" },
+  medianMs: { invalid: "Enter the median in minutes, or leave it empty if unanswered" },
   actor: { required: "Sign-in required", invalid: "Sign-in required" },
 };
 
@@ -148,6 +151,28 @@ export async function retryWebhookEvent(id: string, operator: Operator): Promise
   return consoleCall<{ id: string; status: string }>(`webhook-events/${encodeURIComponent(id)}/retry`, operator, {
     method: "POST",
   });
+}
+
+export async function guaranteeReport(input: { workspaceId: string; month: string }, operator: Operator): Promise<GuaranteeReport> {
+  const query = new URLSearchParams({ workspaceId: input.workspaceId, month: input.month });
+  const body = await consoleCall<{ report?: GuaranteeReport }>(`guarantee?${query.toString()}`, operator);
+  if (!body.report || typeof body.report.verdict !== "string") throw new ConsoleError("Could not load the guarantee report", 500);
+  return body.report;
+}
+
+export async function listRefunds(operator: Operator): Promise<RefundRow[]> {
+  const body = await consoleCall<{ refunds?: unknown }>("refunds", operator);
+  if (!Array.isArray(body.refunds)) throw new ConsoleError("Could not load refunds", 500);
+  return body.refunds.filter((row): row is RefundRow => Boolean(row) && typeof (row as RefundRow).id === "string");
+}
+
+export async function recordRefund(
+  input: { workspaceId: string; month: string; medianMs: number | null; adjustmentId: string },
+  operator: Operator,
+): Promise<RefundRow> {
+  const body = await consoleCall<{ refund?: RefundRow }>("refunds", operator, { method: "POST", body: input });
+  if (!body.refund) throw new ConsoleError("Could not record the refund", 500);
+  return body.refund;
 }
 
 function deskUrl(id?: string): URL {

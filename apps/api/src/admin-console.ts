@@ -96,6 +96,55 @@ export function parseImpersonate(body: unknown): Parsed<string> {
   return { ok: true, value: workspaceId };
 }
 
+export interface GuaranteeQueryBody {
+  workspaceId: string;
+  month: string;
+}
+
+export interface RefundBody extends GuaranteeQueryBody {
+  /** Strict median in ms. Null when the median lead was never answered. */
+  medianMs: number | null;
+  adjustmentId: string;
+}
+
+const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
+const MEDIAN_MAX_MS = 31 * 24 * 60 * 60 * 1000;
+
+/** Paddle adjustment ids: `adj_` and a lowercase ULID-like tail. */
+export function isAdjustmentId(value: string): boolean {
+  return /^adj_[a-z0-9]{10,64}$/.test(value);
+}
+
+export function parseGuaranteeQuery(body: unknown): Parsed<GuaranteeQueryBody> {
+  if (!isPlainObject(body)) return { ok: false, errors: { body: "invalid" } };
+  const errors: DemoDeskErrors = {};
+  const workspaceId = cleanLine(body.workspaceId);
+  if (!workspaceId) errors.workspaceId = "required";
+  else if (!isWorkspaceId(workspaceId)) errors.workspaceId = "invalid";
+  const month = cleanLine(body.month);
+  if (!month) errors.month = "required";
+  else if (!MONTH_RE.test(month)) errors.month = "invalid";
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { workspaceId, month } };
+}
+
+export function parseRefund(body: unknown): Parsed<RefundBody> {
+  const base = parseGuaranteeQuery(body);
+  const errors: DemoDeskErrors = base.ok ? {} : { ...base.errors };
+  if (!isPlainObject(body)) return { ok: false, errors: { body: "invalid" } };
+  const adjustmentId = cleanLine(body.adjustmentId).toLowerCase();
+  if (!adjustmentId) errors.adjustmentId = "required";
+  else if (!isAdjustmentId(adjustmentId)) errors.adjustmentId = "invalid";
+  let medianMs: number | null = null;
+  if (body.medianMs !== null && body.medianMs !== undefined && body.medianMs !== "") {
+    const value = typeof body.medianMs === "string" ? Number(body.medianMs) : body.medianMs;
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > MEDIAN_MAX_MS) errors.medianMs = "invalid";
+    else medianMs = value;
+  }
+  if (!base.ok || Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { ...base.value, medianMs, adjustmentId } };
+}
+
 /** The admin server forwards the operator's CF-Connecting-IP. Falls back to the socket address. */
 export function operatorIp(req: {
   ip?: string;

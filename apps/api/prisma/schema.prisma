@@ -591,7 +591,7 @@ model WebhookEvent {
 model AuditEvent {
   id          String   @id @default(cuid())
   actorEmail  String
-  /// workspace.create | invite.owner | webhook.retry | impersonate.start | impersonate.exit
+  /// workspace.create | invite.owner | webhook.retry | impersonate.start | impersonate.exit | legal.accept | billing.refund
   action      String
   workspaceId String?
   targetId    String?
