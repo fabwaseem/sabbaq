@@ -108,6 +108,34 @@ export function trialExpired(input: { billingStatus?: unknown; trialEndsAt?: Dat
   return !Number.isNaN(end) && end <= now.getTime();
 }
 
+/** Extra lead conversations are sold in blocks of 100: AED 50, charged as USD 13.61 (doc 05). */
+export const OVERAGE_BLOCK_SIZE = 100;
+export const OVERAGE_BLOCK_PRICE = { aed: 50, usd: 13.61 } as const;
+/** Percent of the monthly conversation cap at which the owner gets one email per month. */
+export const USAGE_NOTICE_THRESHOLDS = [80, 100] as const;
+export type UsageThreshold = (typeof USAGE_NOTICE_THRESHOLDS)[number];
+
+/** `ceil(max(0, usage - cap) / 100)`. No cap means no overage. */
+export function overageBlocks(usage: number, cap: number | null): number {
+  if (cap === null || !Number.isFinite(usage) || usage <= cap) return 0;
+  return Math.ceil((usage - cap) / OVERAGE_BLOCK_SIZE);
+}
+
+/** The thresholds this usage has reached, lowest first. */
+export function usageThresholdsReached(usage: number, cap: number | null): UsageThreshold[] {
+  if (cap === null || cap <= 0) return [];
+  return USAGE_NOTICE_THRESHOLDS.filter((threshold) => usage * 100 >= cap * threshold);
+}
+
+/** `YYYY-MM` of the month before. */
+export function previousMonthLabel(label: string): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(label);
+  if (!match) throw new Error("month must be YYYY-MM");
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, "0")}`;
+}
+
 /** What the owner sees and the server allows: the owner's own choice, or shadow forced by billing. */
 export function effectiveShadow(input: { shadowMode: boolean; shadowForced?: boolean | null }): boolean {
   return input.shadowMode || input.shadowForced === true;

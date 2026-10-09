@@ -4,12 +4,38 @@ import {
   billingActive,
   billingStarted,
   effectiveShadow,
+  overageBlocks,
   planLimits,
   planOf,
+  previousMonthLabel,
   trialDaysLeft,
   trialEndFrom,
   trialExpired,
+  usageThresholdsReached,
 } from "../src";
+
+describe("usage and overage", () => {
+  it("rounds extra conversations up to whole blocks of 100", () => {
+    expect(overageBlocks(150, 300)).toBe(0);
+    expect(overageBlocks(300, 300)).toBe(0);
+    expect(overageBlocks(301, 300)).toBe(1);
+    expect(overageBlocks(350, 300)).toBe(1);
+    expect(overageBlocks(401, 300)).toBe(2);
+    expect(overageBlocks(10_000, null)).toBe(0);
+  });
+
+  it("reports the 80% and 100% thresholds", () => {
+    expect(usageThresholdsReached(239, 300)).toEqual([]);
+    expect(usageThresholdsReached(240, 300)).toEqual([80]);
+    expect(usageThresholdsReached(300, 300)).toEqual([80, 100]);
+    expect(usageThresholdsReached(5, null)).toEqual([]);
+  });
+
+  it("steps back a month across the year", () => {
+    expect(previousMonthLabel("2027-01")).toBe("2026-12");
+    expect(previousMonthLabel("2026-11")).toBe("2026-10");
+  });
+});
 
 describe("plan limits", () => {
   it("matches the approved plan table", () => {

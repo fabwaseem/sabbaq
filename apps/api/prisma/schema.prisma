@@ -128,9 +128,53 @@ model Workspace {
   knowledgeSources     KnowledgeSource[]
   knowledgeDocuments   KnowledgeDocument[]
   knowledgeChunks      KnowledgeChunk[]
+  billingCharges       BillingCharge[]
+  usageNotices         UsageNotice[]
 
   @@index([billingStatus, trialEndsAt])
   @@index([paddleCustomerId])
+}
+
+/// A Paddle charge we asked for. One overage row per workspace and month; the unique key stops a second job charging twice.
+model BillingCharge {
+  id                  String    @id @default(cuid())
+  workspaceId         String
+  workspace           Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// "overage" (one-time, blocks of 100) or "subscription".
+  kind                String
+  /// YYYY-MM in the workspace timezone.
+  month               String
+  periodStart         DateTime
+  periodEnd           DateTime
+  usage               Int
+  cap                 Int
+  blocks              Int
+  amountUsd           Float
+  /// pending (claimed, Paddle not answered), charged, failed (Paddle refused; retried by the daily job).
+  status              String    @default("pending")
+  attempts            Int       @default(0)
+  error               String?
+  /// Filled from transaction.completed. Null until Paddle bills it.
+  paddleTransactionId String?   @unique
+  chargedAt           DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@unique([workspaceId, kind, month])
+  @@index([status, updatedAt])
+}
+
+/// One owner email per threshold (80 or 100 percent of the conversation cap) per month.
+model UsageNotice {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  month       String
+  threshold   Int
+  usage       Int
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, month, threshold])
 }
 
 /// Which wizard step the workspace is on. Draft values live on Workspace, Agent, and Listing.

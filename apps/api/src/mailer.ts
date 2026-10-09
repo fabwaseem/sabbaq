@@ -82,6 +82,30 @@ export function tokenExpiryMail(input: { brand: string; number: string; daysLeft
   };
 }
 
+export function usageNoticeMail(input: {
+  brand: string;
+  threshold: number;
+  usage: number;
+  cap: number;
+  trial: boolean;
+  link: string;
+}): { subject: string; text: string } {
+  const brand = input.brand.trim() || "your brokerage";
+  const reached = input.threshold >= 100;
+  const next = input.trial
+    ? "The trial covers this many lead conversations. New leads past it still reach you, but choose a plan to keep the assistant on them."
+    : "Leads past the allowance are still answered. Extra conversations are billed at AED 50 (USD 13.61) per 100 at the end of the month, or you can move to the next plan.";
+  return {
+    subject: reached
+      ? `${brand}: you have used this month's ${input.cap} lead conversations`
+      : `${brand}: ${input.threshold}% of this month's lead conversations used`,
+    text:
+      `${brand} has had ${input.usage} lead conversations this month, out of ${input.cap} included.\n\n` +
+      `${reached ? next : "Nothing changes yet. This is a heads-up so the month end is not a surprise."}\n\n` +
+      `See usage and plans: ${input.link}`,
+  };
+}
+
 /** Links go out only by email in production. Elsewhere the API may hand the link back for local testing. */
 export function mayRevealLink(env: { NODE_ENV?: string } = process.env): boolean {
   return env.NODE_ENV !== "production";

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { canPerform } from "@sabbaq/core";
 import { BillingPlans } from "@/components/billing-plans";
+import { BillingUsage } from "@/components/billing-usage";
 import { BillingStatus } from "@/components/onboarding-billing";
 import { usePrefs } from "@/components/preferences";
 import { useProductMode } from "@/components/product-mode";
@@ -60,6 +61,7 @@ export default function BillingPage() {
         {state ? (
           <>
             <BillingStatus t={t} state={state} />
+            <BillingUsage t={t} state={state} />
             <BillingPlans t={t} state={state} allowed={canPerform(session.data ?? {}, "billing")} />
           </>
         ) : billing.error ? (

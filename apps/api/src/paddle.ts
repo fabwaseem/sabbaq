@@ -47,6 +47,15 @@ export class PaddleClient {
     return { id: data.id };
   }
 
+  /** One-time charge on an existing subscription, billed now against the saved payment method. */
+  async chargeSubscription(subscriptionId: string, item: { priceId: string; quantity: number }): Promise<void> {
+    if (!/^sub_[A-Za-z0-9]+$/.test(subscriptionId)) throw new PaddleError(400, "invalid_subscription", "Not a Paddle subscription id");
+    await this.call("POST", `/subscriptions/${subscriptionId}/charge`, {
+      effective_from: "immediately",
+      items: [{ price_id: item.priceId, quantity: item.quantity }],
+    });
+  }
+
   private async call<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<T> {
     const response = await (this.fetchImpl ?? fetch)(`${this.config.apiBase}${path}`, {
       method,

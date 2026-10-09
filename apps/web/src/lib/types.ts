@@ -184,6 +184,10 @@ export interface BillingState {
   founding?: boolean;
   checkoutEnabled: boolean;
   checkout?: { clientToken: string; environment: "sandbox" | "production" } | null;
+  month?: string;
+  usage?: number;
+  cap?: number | null;
+  overageBlocks?: number;
 }
 
 export type PaidPlan = "starter" | "growth" | "scale";

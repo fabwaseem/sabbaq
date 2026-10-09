@@ -1,21 +1,29 @@
 import { BadRequestException, ConflictException, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import {
+  OVERAGE_BLOCK_PRICE,
+  PAID_PLANS,
   PLAN_LIMITS,
+  dayKey,
   isBillingInterval,
   isPaidPlan,
+  monthBounds,
+  overageBlocks,
   planLimits,
   planPrice,
+  previousMonthLabel,
   trialDaysLeft,
   trialEndFrom,
+  usageThresholdsReached,
   type BillingInterval,
   type PaidPlan,
   type PlanLimits,
 } from "@sabbaq/core";
 import { paddleConfig, planForPrice } from "./config";
-import { appOrigin } from "./mailer";
+import { appOrigin, deliverAuthMail, mailConfigured, usageNoticeMail } from "./mailer";
 import { PaddleClient, PaddleError } from "./paddle";
 import { paddleFacts, type PaddleEvent, type PaddleFacts } from "./paddle-webhook";
+import { isUniqueViolation } from "./prisma-errors";
 import type { PrismaService } from "./prisma.service";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
 
@@ -32,6 +40,20 @@ export interface BillingSummary {
   checkoutEnabled: boolean;
   /** What Paddle.js needs to open the overlay. Null while checkout is off. */
   checkout: { clientToken: string; environment: "sandbox" | "production" } | null;
+  /** YYYY-MM in the workspace timezone that `usage` counts. */
+  month: string;
+  /** Distinct leads who wrote in on WhatsApp this month. Test and system threads excluded. */
+  usage: number;
+  /** Included lead conversations a month. Null for custom (enterprise). */
+  cap: number | null;
+  overageBlocks: number;
+}
+
+export interface UsageMeter {
+  month: string;
+  usage: number;
+  cap: number | null;
+  overageBlocks: number;
 }
 
 export interface CheckoutSession {
@@ -51,6 +73,7 @@ const BILLING_SELECT = {
   trialEndsAt: true,
   shadowForced: true,
   founding: true,
+  timezone: true,
 } as const;
 
 type BillingRow = {
@@ -60,7 +83,16 @@ type BillingRow = {
   trialEndsAt: Date | null;
   shadowForced: boolean;
   founding: boolean;
+  timezone: string;
 };
+
+const DEFAULT_TIMEZONE = "Asia/Dubai";
+/** A Paddle refusal is retried by the daily pass this many times before it waits for a person. */
+const OVERAGE_MAX_ATTEMPTS = 5;
+/** Statuses that pay for the month just closed, so its overage is billed. */
+const OVERAGE_STATUSES = ["active", "past_due"];
+/** Statuses whose usage is metered for notices. */
+const METERED_STATUSES = ["trialing", "active", "past_due"];
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -83,7 +115,7 @@ type PaddleWorkspace = {
 type PaddleTarget = "active" | "trialing" | "past_due" | "paused" | "canceled";
 
 export type PaddleOutcome =
-  | { applied: true; workspaceId: string; status: PaddleTarget }
+  | { applied: true; workspaceId: string; status: PaddleTarget | "overage_linked" }
   | { applied: false; reason: "ignored_type" | "no_subscription" | "ignored_status" | "no_workspace" | "other_subscription" | "stale"; workspaceId?: string };
 
 function paddleTarget(status: string | null): PaddleTarget | null {
@@ -100,7 +132,205 @@ export class BillingService {
   ) {}
 
   async summary(workspaceId: string, now = new Date()): Promise<BillingSummary> {
-    return present(await this.row(workspaceId), now);
+    return await this.withMeter(workspaceId, await this.row(workspaceId), now);
+  }
+
+  private async withMeter(workspaceId: string, row: BillingRow, now: Date): Promise<BillingSummary> {
+    return { ...present(row, now), ...(await this.usage(workspaceId, row.plan, row.timezone, now)) };
+  }
+
+  /**
+   * The commercial meter (doc 05), not CostEvent: distinct WhatsApp leads with at least one inbound
+   * message in the calendar month, in the workspace timezone. A lead who writes twice counts once.
+   */
+  async usage(workspaceId: string, plan: string | null, timeZone: string, now = new Date(), month?: string): Promise<UsageMeter> {
+    const zone = timeZone?.trim() || DEFAULT_TIMEZONE;
+    const label = month ?? dayKey(now, zone).slice(0, 7);
+    const cap = planLimits(plan).conversations;
+    const conversations = (this.prisma as unknown as { conversation?: { count?: unknown } }).conversation;
+    if (typeof conversations?.count !== "function") return { month: label, usage: 0, cap, overageBlocks: 0 };
+    const { start, end } = monthBounds(label, zone);
+    const used = await withWorkspace(
+      workspaceId,
+      async () =>
+        await this.prisma.conversation.count({
+          where: {
+            workspaceId,
+            channel: "whatsapp",
+            isTest: false,
+            systemThread: false,
+            messages: { some: { audience: "lead", direction: "in", createdAt: { gte: start, lt: end } } },
+          },
+        }),
+    );
+    return { month: label, usage: used, cap, overageBlocks: overageBlocks(used, cap) };
+  }
+
+  /**
+   * One email per threshold (80%, 100%) per month to the owners. The UsageNotice row is the claim;
+   * it is removed again when mail is configured but nothing went out, so the next pass retries.
+   */
+  async runUsageNotices(now = new Date()): Promise<number> {
+    if (!hasModels(this.prisma, ["workspace", "usageNotice", "conversation"])) return 0;
+    const workspaces = await withSystemScope(
+      async () =>
+        await this.prisma.workspace.findMany({
+          where: { billingStatus: { in: METERED_STATUSES } },
+          select: { id: true, plan: true, timezone: true, brandName: true, billingStatus: true },
+        }),
+    );
+    let sent = 0;
+    for (const workspace of workspaces) {
+      try {
+        const meter = await this.usage(workspace.id, workspace.plan, workspace.timezone, now);
+        for (const threshold of usageThresholdsReached(meter.usage, meter.cap)) {
+          const claimed = await withWorkspace(workspace.id, async () => {
+            try {
+              return await this.prisma.usageNotice.create({
+                data: { workspaceId: workspace.id, month: meter.month, threshold, usage: meter.usage },
+                select: { id: true },
+              });
+            } catch (error) {
+              if (isUniqueViolation(error, "threshold") || isUniqueViolation(error, "month")) return null;
+              throw error;
+            }
+          });
+          if (!claimed) continue;
+          const recipients = await this.ownerEmails(workspace.id);
+          const mail = usageNoticeMail({
+            brand: workspace.brandName,
+            threshold,
+            usage: meter.usage,
+            cap: meter.cap ?? 0,
+            trial: workspace.billingStatus === "trialing",
+            link: `${appOrigin()}/billing`,
+          });
+          let delivered = 0;
+          for (const to of recipients) {
+            if ((await deliverAuthMail({ to, ...mail }, process.env, (line) => this.log.warn(line))).emailed) delivered++;
+          }
+          if (delivered > 0) sent++;
+          else if (mailConfigured() && recipients.length > 0) {
+            await withWorkspace(workspace.id, async () => await this.prisma.usageNotice.deleteMany({ where: { id: claimed.id } }));
+          }
+        }
+      } catch (error) {
+        this.log.warn(`Usage notice failed for workspace ${workspace.id}: ${errorText(error)}`);
+      }
+    }
+    return sent;
+  }
+
+  /**
+   * Bill the month that just closed. The BillingCharge insert is the claim, unique per workspace,
+   * kind, and month, so two passes cannot both charge. A Paddle 4xx marks the row failed and the
+   * next pass retries; a timeout or 5xx leaves it pending, because Paddle may have charged.
+   */
+  async runOverageCharges(now = new Date()): Promise<{ charged: number; failed: number }> {
+    const outcome = { charged: 0, failed: 0 };
+    const config = paddleConfig();
+    if (!config.apiKey || !config.overagePrice) return outcome;
+    if (!hasModels(this.prisma, ["workspace", "billingCharge", "conversation"])) return outcome;
+    const workspaces = await withSystemScope(
+      async () =>
+        await this.prisma.workspace.findMany({
+          where: { billingStatus: { in: OVERAGE_STATUSES }, paddleSubscriptionId: { not: null }, plan: { in: [...PAID_PLANS] } },
+          select: { id: true, plan: true, timezone: true, paddleSubscriptionId: true },
+        }),
+    );
+    const paddle = this.paddle ?? new PaddleClient(config);
+    for (const workspace of workspaces) {
+      const subscriptionId = workspace.paddleSubscriptionId;
+      if (!subscriptionId) continue;
+      try {
+        const zone = workspace.timezone?.trim() || DEFAULT_TIMEZONE;
+        const month = previousMonthLabel(dayKey(now, zone).slice(0, 7));
+        const charge = await this.claimOverage(workspace.id, workspace.plan, zone, month, now);
+        if (!charge) continue;
+        try {
+          await paddle.chargeSubscription(subscriptionId, { priceId: config.overagePrice, quantity: charge.blocks });
+          await withWorkspace(workspace.id, async () =>
+            await this.prisma.billingCharge.updateMany({
+              where: { id: charge.id, status: "pending" },
+              data: { status: "charged", chargedAt: now, error: null },
+            }),
+          );
+          outcome.charged++;
+          this.log.log(`Overage for ${workspace.id} ${month}: ${charge.blocks} block(s) charged`);
+        } catch (error) {
+          const refused = error instanceof PaddleError && error.status >= 400 && error.status < 500;
+          await withWorkspace(workspace.id, async () =>
+            await this.prisma.billingCharge.updateMany({
+              where: { id: charge.id, status: "pending" },
+              data: { ...(refused ? { status: "failed" } : {}), error: errorText(error).slice(0, 300) },
+            }),
+          );
+          outcome.failed++;
+          this.log.warn(`Overage charge for ${workspace.id} ${month} ${refused ? "refused" : "left pending (unknown outcome)"}: ${errorText(error)}`);
+        }
+      } catch (error) {
+        this.log.warn(`Overage pass failed for workspace ${workspace.id}: ${errorText(error)}`);
+      }
+    }
+    return outcome;
+  }
+
+  /** A pending charge row this pass owns, or null when there is nothing to bill or another pass has it. */
+  private async claimOverage(
+    workspaceId: string,
+    plan: string | null,
+    zone: string,
+    month: string,
+    now: Date,
+  ): Promise<{ id: string; blocks: number } | null> {
+    const meter = await this.usage(workspaceId, plan, zone, now, month);
+    if (meter.overageBlocks <= 0 || meter.cap === null) return null;
+    const { start, end } = monthBounds(month, zone);
+    return await withWorkspace(workspaceId, async () => {
+      try {
+        const created = await this.prisma.billingCharge.create({
+          data: {
+            workspaceId,
+            kind: "overage",
+            month,
+            periodStart: start,
+            periodEnd: end,
+            usage: meter.usage,
+            cap: meter.cap!,
+            blocks: meter.overageBlocks,
+            amountUsd: Math.round(meter.overageBlocks * OVERAGE_BLOCK_PRICE.usd * 100) / 100,
+            attempts: 1,
+          },
+          select: { id: true, blocks: true },
+        });
+        return created;
+      } catch (error) {
+        if (!isUniqueViolation(error, "month") && !isUniqueViolation(error, "kind")) throw error;
+      }
+      const existing = await this.prisma.billingCharge.findFirst({
+        where: { workspaceId, kind: "overage", month },
+        select: { id: true, blocks: true, status: true, attempts: true },
+      });
+      if (!existing || existing.status !== "failed" || existing.attempts >= OVERAGE_MAX_ATTEMPTS) return null;
+      const retried = await this.prisma.billingCharge.updateMany({
+        where: { id: existing.id, status: "failed", attempts: existing.attempts },
+        data: { status: "pending", attempts: { increment: 1 } },
+      });
+      return retried.count === 1 ? { id: existing.id, blocks: existing.blocks } : null;
+    });
+  }
+
+  private async ownerEmails(workspaceId: string): Promise<string[]> {
+    const memberships = (this.prisma as unknown as { membership?: { findMany?: unknown } }).membership;
+    if (typeof memberships?.findMany !== "function") return [];
+    const rows = (await withSystemScope(
+      async () =>
+        await this.prisma.membership.findMany({
+          where: { workspaceId, role: "owner" },
+          select: { user: { select: { email: true } } },
+        }),
+    )) as Array<{ user: { email: string } | null }>;
+    return [...new Set(rows.map((row) => normalizedEmail(row.user?.email)).filter((email): email is string => Boolean(email)))];
   }
 
   /**
@@ -109,7 +339,7 @@ export class BillingService {
    */
   async startTrial(workspaceId: string, now = new Date()): Promise<BillingSummary> {
     const current = await this.row(workspaceId);
-    if (current.billingStatus === "trialing" || current.billingStatus === "active") return present(current, now);
+    if (current.billingStatus === "trialing" || current.billingStatus === "active") return await this.withMeter(workspaceId, current, now);
     if (current.billingStatus) {
       throw new ConflictException({ code: "trial_used", field: "billing", message: "The trial has already been used. Choose a plan to continue." });
     }
@@ -129,7 +359,7 @@ export class BillingService {
     if (claimed.count === 0 && after.billingStatus !== "trialing" && after.billingStatus !== "active") {
       throw new ConflictException({ code: "trial_used", field: "billing", message: "The trial has already been used. Choose a plan to continue." });
     }
-    return present(after, now);
+    return await this.withMeter(workspaceId, after, now);
   }
 
   /**
@@ -190,6 +420,7 @@ export class BillingService {
    * write is absolute (period end, not "+1 month"), so a replay changes nothing.
    */
   async applyPaddleEvent(event: PaddleEvent): Promise<PaddleOutcome> {
+    if (event.eventType === "transaction.completed") return await this.linkOverageTransaction(event);
     if (!event.eventType.startsWith("subscription.")) return { applied: false, reason: "ignored_type" };
     const facts = paddleFacts(event);
     if (!facts.subscriptionId) return { applied: false, reason: "no_subscription" };
@@ -242,6 +473,37 @@ export class BillingService {
     if (result.count === 0) return { applied: false, reason: "stale", workspaceId: workspace.id };
     this.log.log(`Paddle ${event.eventType} moved workspace ${workspace.id} to ${String(data.billingStatus)}`);
     return { applied: true, workspaceId: workspace.id, status: target };
+  }
+
+  /** An overage transaction carries no plan change. Its id goes on the charge row we already claimed. */
+  private async linkOverageTransaction(event: PaddleEvent): Promise<PaddleOutcome> {
+    const facts = paddleFacts(event);
+    const overagePrice = paddleConfig().overagePrice;
+    if (!facts.transactionId || !facts.subscriptionId || !overagePrice || !facts.priceIds.includes(overagePrice)) {
+      return { applied: false, reason: "ignored_type" };
+    }
+    if (!hasModels(this.prisma, ["workspace", "billingCharge"])) return { applied: false, reason: "ignored_type" };
+    const workspace = await withSystemScope(
+      async () => await this.prisma.workspace.findFirst({ where: { paddleSubscriptionId: facts.subscriptionId }, select: { id: true } }),
+    );
+    if (!workspace) return { applied: false, reason: "no_workspace" };
+    const linked = await withWorkspace(workspace.id, async () => {
+      const already = await this.prisma.billingCharge.findFirst({ where: { paddleTransactionId: facts.transactionId }, select: { id: true } });
+      if (already) return 0;
+      const open = await this.prisma.billingCharge.findFirst({
+        where: { workspaceId: workspace.id, kind: "overage", paddleTransactionId: null, status: { in: ["charged", "pending"] } },
+        orderBy: { createdAt: "desc" },
+        select: { id: true },
+      });
+      if (!open) return 0;
+      const result = await this.prisma.billingCharge.updateMany({
+        where: { id: open.id, paddleTransactionId: null },
+        data: { paddleTransactionId: facts.transactionId, status: "charged", chargedAt: facts.occurredAt ?? new Date() },
+      });
+      return result.count;
+    });
+    if (!linked) return { applied: false, reason: "stale", workspaceId: workspace.id };
+    return { applied: true, workspaceId: workspace.id, status: "overage_linked" };
   }
 
   /**
@@ -328,12 +590,21 @@ export class BillingService {
   }
 }
 
+function hasModels(prisma: PrismaService, models: string[]): boolean {
+  const client = prisma as unknown as Record<string, Record<string, unknown> | undefined>;
+  return models.every((model) => typeof client[model]?.findMany === "function" || typeof client[model]?.count === "function");
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error && error.message ? error.message.slice(0, 200) : "error";
+}
+
 function normalizedEmail(value: string | null | undefined): string | null {
   const email = typeof value === "string" ? value.trim().toLowerCase() : "";
   return EMAIL.test(email) ? email : null;
 }
 
-function present(row: BillingRow, now: Date): BillingSummary {
+function present(row: BillingRow, now: Date): Omit<BillingSummary, keyof UsageMeter> {
   const iso = (value: Date | null) => (value ? new Date(value).toISOString() : null);
   const config = paddleConfig();
   const checkoutEnabled = config.checkoutEnabled && Boolean(config.clientToken);

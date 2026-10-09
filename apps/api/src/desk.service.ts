@@ -150,6 +150,7 @@ export { normalizePhone };
 type Channel = "simulator" | "whatsapp";
 
 const OPTED_OUT_MESSAGE = "This lead opted out. No further messages will be sent until they reply START.";
+const USAGE_PASS_INTERVAL_MS = 60 * 60 * 1000;
 
 /** One scheduler tick across API instances. pg_try_advisory_xact_lock(int, int). */
 const SCHEDULER_LOCK_KEY_1 = 8142;
@@ -182,6 +183,8 @@ export class DeskService implements OnModuleInit {
   private readonly locks = new Map<string, Promise<unknown>>();
   private readonly progress: OnboardingStates;
   private readonly billing: BillingService;
+  /** Usage notices and overage run hourly; the scheduler ticks every 15s. */
+  private lastUsagePassAt = 0;
   private feedsRunning = false;
 
   constructor(
@@ -216,16 +219,28 @@ export class DeskService implements OnModuleInit {
     return this.billing.applyPaddleEvent(event);
   }
 
-  async runBillingJobs(): Promise<{ trialsExpired: number }> {
-    if (!productMode()) return { trialsExpired: 0 };
+  async runBillingJobs(now = new Date()): Promise<{ trialsExpired: number; usageNotices: number; overageCharged: number }> {
+    const outcome = { trialsExpired: 0, usageNotices: 0, overageCharged: 0 };
+    if (!productMode()) return outcome;
     try {
-      const trialsExpired = await this.billing.expireTrials();
-      if (trialsExpired) this.log.log(`Ended ${trialsExpired} shadow trial(s)`);
-      return { trialsExpired };
+      outcome.trialsExpired = await this.billing.expireTrials(now);
+      if (outcome.trialsExpired) this.log.log(`Ended ${outcome.trialsExpired} shadow trial(s)`);
     } catch (error) {
       this.log.warn(`Trial expiry pass failed: ${error instanceof Error ? error.message.slice(0, 200) : "error"}`);
-      return { trialsExpired: 0 };
     }
+    if (now.getTime() - this.lastUsagePassAt < USAGE_PASS_INTERVAL_MS) return outcome;
+    this.lastUsagePassAt = now.getTime();
+    try {
+      outcome.usageNotices = await this.billing.runUsageNotices(now);
+    } catch (error) {
+      this.log.warn(`Usage notice pass failed: ${error instanceof Error ? error.message.slice(0, 200) : "error"}`);
+    }
+    try {
+      outcome.overageCharged = (await this.billing.runOverageCharges(now)).charged;
+    } catch (error) {
+      this.log.warn(`Overage pass failed: ${error instanceof Error ? error.message.slice(0, 200) : "error"}`);
+    }
+    return outcome;
   }
 
   private knowledgeOrThrow(): KnowledgeIngest {
