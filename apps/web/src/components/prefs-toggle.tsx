@@ -1,6 +1,7 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
+import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { usePrefs } from "./preferences";
 import { btnGhost } from "./ui";
@@ -18,7 +19,7 @@ export function PrefsToggle() {
           ع
         </button>
       </div>
-      <button type="button" onClick={toggleTheme} className={cn(btnGhost, "h-9 w-9 px-0")} aria-label="theme">
+      <button type="button" onClick={toggleTheme} className={cn(btnGhost, "h-9 w-9 px-0")} aria-label={copy(locale).account.themeToggle}>
         {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
       </button>
     </div>

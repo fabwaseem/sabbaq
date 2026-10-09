@@ -3,7 +3,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Star, Trash2 } from "lucide-react";
 import type { Copy } from "@/lib/i18n";
-import { AGENT_TEMPLATE_CSV, SPECIALITY_TAGS, errorField, fill, nameHint, slaInput } from "@/lib/onboarding";
+import { AGENT_TEMPLATE_CSV, SPECIALITY_TAGS, csvErrorText, errorField, fill, nameHint, slaInput, type CsvRowError } from "@/lib/onboarding";
 import type { Agent, Settings } from "@/lib/types";
 import { usePoll } from "@/lib/use-poll";
 import { cn } from "@/lib/utils";
@@ -31,7 +31,7 @@ interface AgentDraft {
 
 interface ImportPlan {
   valid: boolean;
-  errors: Array<{ row: number; field: string; message: string }>;
+  errors: CsvRowError[];
   toCreate: string[];
   toUpdate: string[];
   limit?: number;
@@ -255,7 +255,13 @@ export const TeamStep = forwardRef<StepFormHandle, { t: Copy; external: FieldErr
                     </bdi>
                     <span>{agent.languages.map((lang) => (lang === "ar" ? t.arabic : t.english)).join(" · ")}</span>
                     <span>{agent.areas.length ? agent.areas.join(", ") : m.anyArea}</span>
-                    {agent.specialities?.length ? <span>{agent.specialities.join(", ")}</span> : null}
+                    {agent.specialities?.length ? (
+                      <span>
+                        {agent.specialities
+                          .map((tag) => (tag in m.specialityLabels ? m.specialityLabels[tag as keyof typeof m.specialityLabels] : tag))
+                          .join(m.listSeparator)}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -366,7 +372,6 @@ export const TeamStep = forwardRef<StepFormHandle, { t: Copy; external: FieldErr
                 <button
                   key={tag}
                   type="button"
-                  dir="ltr"
                   aria-pressed={draft.specialities.includes(tag)}
                   onClick={() => setDraft({ ...draft, specialities: toggle(draft.specialities, tag) })}
                   className={cn(
@@ -374,7 +379,7 @@ export const TeamStep = forwardRef<StepFormHandle, { t: Copy; external: FieldErr
                     draft.specialities.includes(tag) ? "border-text bg-surface-sunken font-medium" : "border-border text-text-muted hover:text-text",
                   )}
                 >
-                  {tag}
+                  {m.specialityLabels[tag]}
                 </button>
               ))}
             </div>
@@ -414,7 +419,7 @@ export const TeamStep = forwardRef<StepFormHandle, { t: Copy; external: FieldErr
             {csv.plan.errors.length ? (
               <ul className="mt-2 flex max-h-48 flex-col gap-1 overflow-auto text-[13px] text-danger">
                 {csv.plan.errors.map((row, index) => (
-                  <li key={`${row.row}-${row.field}-${index}`}>{fill(m.csvRow, { row: row.row, field: row.field, message: row.message })}</li>
+                  <li key={`${row.row}-${row.field}-${index}`}>{fill(m.csvRow, { row: row.row, field: row.field, message: csvErrorText(t.onboarding.csvErrors, row) })}</li>
                 ))}
               </ul>
             ) : null}

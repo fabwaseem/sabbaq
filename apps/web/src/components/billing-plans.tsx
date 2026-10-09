@@ -8,6 +8,7 @@ import { fill } from "@/lib/onboarding";
 import { openPaddleCheckout } from "@/lib/paddle";
 import type { BillingInterval, BillingState, CheckoutSession, PaidPlan } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { fillNodes, Ltr } from "@/lib/ltr";
 import type { FieldError } from "./onboarding-profile";
 import { deskJson } from "./onboarding-request";
 import { usePrefs } from "./preferences";
@@ -94,7 +95,7 @@ export function BillingPlans({ t, state, allowed }: { t: Copy; state: BillingSta
                 </bdi>
                 <span className="text-sm text-text-muted">{interval === "month" ? b.perMonth : b.perYear}</span>
               </p>
-              <p className="text-[12.5px] text-text-muted">{fill(b.aedAbout, { aed: number(price.aed) })}</p>
+              <p className="text-[12.5px] text-text-muted">{fillNodes(b.aedAbout, { aed: <Ltr>{number(price.aed)}</Ltr> })}</p>
               <ul className="mt-3 flex flex-1 flex-col gap-1.5 text-sm">
                 {points.map((point) => (
                   <li key={point} className="flex items-start gap-2">

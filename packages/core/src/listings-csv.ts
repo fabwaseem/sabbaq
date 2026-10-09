@@ -1,3 +1,4 @@
+import type { AgentCsvError } from "./agents-csv";
 import { communityInAreas, type WorkspaceArea } from "./areas";
 import { isCalendarDate } from "./slots";
 
@@ -20,11 +21,7 @@ export interface ListingCsvRow {
   permitExpiresOn?: string | null;
 }
 
-export interface ListingCsvError {
-  row: number;
-  field: string;
-  message: string;
-}
+export type ListingCsvError = AgentCsvError;
 
 export interface ExistingListingRef {
   ref: string;
@@ -140,12 +137,12 @@ export function planListingImport(
   const warnings: ListingCsvError[] = [];
   const empty = { warnings, missingPermits: 0, rows: [], toCreate: [], toUpdate: [], toDeactivate: [] };
   if (table.length === 0) {
-    return { valid: false, errors: [{ row: 1, field: "header", message: "The file has no header row" }], ...empty };
+    return { valid: false, errors: [{ row: 1, field: "header", code: "no_header", message: "The file has no header row" }], ...empty };
   }
   const header = table[0].map((cell) => HEADER_ALIAS[cell.trim().toLowerCase().replace(/[\s_-]+/g, "")] ?? "");
   const index = (name: string) => header.indexOf(name as (typeof header)[number]);
   for (const required of REQUIRED_FIELDS) {
-    if (index(required) < 0) errors.push({ row: 1, field: required, message: `Missing ${required} column` });
+    if (index(required) < 0) errors.push({ row: 1, field: required, code: "missing_column", value: required, message: `Missing ${required} column` });
   }
   const permitColumns = index("permitNumber") >= 0;
   const rows: ListingCsvRow[] = [];
@@ -160,7 +157,7 @@ export function planListingImport(
       const ref = get("ref");
       if (ref) {
         const key = ref.toLowerCase();
-        if (seen.has(key)) errors.push({ row: rowNumber, field: "ref", message: `ref ${ref} is repeated in this file` });
+        if (seen.has(key)) errors.push({ row: rowNumber, field: "ref", code: "repeated", value: ref, message: `ref ${ref} is repeated in this file` });
         else seen.add(key);
       }
       const parsed = parseDataRow(get, rowNumber, areas, errors, { permitColumns, expiryColumn: index("permitExpiresOn") >= 0 });
@@ -215,10 +212,22 @@ export function permitWarning(
   today: string = todayIso(),
 ): ListingCsvError | null {
   if (!row.permitNumber) {
-    return { row: rowNumber, field: "permitNumber", message: `${row.ref} has no permit number. The assistant will not describe it.` };
+    return {
+      row: rowNumber,
+      field: "permitNumber",
+      code: "permit_missing",
+      value: row.ref,
+      message: `${row.ref} has no permit number. The assistant will not describe it.`,
+    };
   }
   if (row.permitExpiresOn && row.permitExpiresOn < today) {
-    return { row: rowNumber, field: "permitExpiresOn", message: `${row.ref} permit expired on ${row.permitExpiresOn}. The assistant will not describe it.` };
+    return {
+      row: rowNumber,
+      field: "permitExpiresOn",
+      code: "permit_expired",
+      value: row.permitExpiresOn,
+      message: `${row.ref} permit expired on ${row.permitExpiresOn}. The assistant will not describe it.`,
+    };
   }
   return null;
 }
@@ -247,35 +256,43 @@ function parseDataRow(
 ): ListingCsvRow | null {
   const before = errors.length;
   const ref = get("ref");
-  if (!ref) errors.push({ row, field: "ref", message: "ref is required" });
+  if (!ref) errors.push({ row, field: "ref", code: "required", message: "ref is required" });
   const communityRaw = get("community");
   const area = communityInAreas(communityRaw, areas);
   if (!area) {
     errors.push({
       row,
       field: "community",
+      code: "unknown_area",
+      value: communityRaw,
       message: `unknown community ${communityRaw} — add it to areas or fix the row`,
     });
   }
   const purposeRaw = get("purpose").toLowerCase();
   const purpose = purposeRaw === "sale" || purposeRaw === "rent" ? purposeRaw : null;
-  if (!purpose) errors.push({ row, field: "purpose", message: "purpose must be sale or rent" });
+  if (!purpose) errors.push({ row, field: "purpose", code: "invalid_purpose", message: "purpose must be sale or rent" });
   const bedrooms = integerField(get("bedrooms"), row, "bedrooms", 0, errors);
   const bathrooms = integerField(get("bathrooms"), row, "bathrooms", 1, errors);
   const sizeSqft = integerField(get("sizeSqft"), row, "sizeSqft", 1, errors);
   const priceAed = integerField(get("priceAed"), row, "priceAed", 1, errors);
   const furnishing = normaliseFurnishing(get("furnishing"));
   if (!furnishing) {
-    errors.push({ row, field: "furnishing", message: "furnishing must be Furnished, Unfurnished, or Semi-furnished" });
+    errors.push({ row, field: "furnishing", code: "invalid_furnishing", message: "furnishing must be Furnished, Unfurnished, or Semi-furnished" });
   }
   const active = parseActive(get("active"), row, errors);
   const permitNumber = get("permitNumber");
   if (permitNumber.length > MAX_PERMIT_LENGTH || /[\u0000-\u001f]/.test(permitNumber)) {
-    errors.push({ row, field: "permitNumber", message: `permitNumber must be ${MAX_PERMIT_LENGTH} characters or fewer` });
+    errors.push({
+      row,
+      field: "permitNumber",
+      code: "permit_too_long",
+      value: String(MAX_PERMIT_LENGTH),
+      message: `permitNumber must be ${MAX_PERMIT_LENGTH} characters or fewer`,
+    });
   }
   const expiry = get("permitExpiresOn");
   if (expiry && !isCalendarDate(expiry)) {
-    errors.push({ row, field: "permitExpiresOn", message: "permitExpiresOn must be a date like 2027-12-31" });
+    errors.push({ row, field: "permitExpiresOn", code: "invalid_date", message: "permitExpiresOn must be a date like 2027-12-31" });
   }
   if (errors.length > before || !purpose || !furnishing || bedrooms == null || bathrooms == null || sizeSqft == null || priceAed == null || !area) {
     return null;
@@ -301,13 +318,13 @@ function parseDataRow(
 }
 
 function integerField(raw: string, row: number, field: string, min: number, errors: ListingCsvError[]): number | null {
-  if (!/^\d+$/.test(raw)) {
-    errors.push({ row, field, message: min === 0 ? `${field} must be a whole number, 0 or more` : `${field} must be a positive whole number` });
-    return null;
-  }
-  const value = Number(raw);
+  const value = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
   if (!Number.isSafeInteger(value) || value < min) {
-    errors.push({ row, field, message: min === 0 ? `${field} must be a whole number, 0 or more` : `${field} must be a positive whole number` });
+    errors.push(
+      min === 0
+        ? { row, field, code: "whole_number", message: `${field} must be a whole number, 0 or more` }
+        : { row, field, code: "positive_number", message: `${field} must be a positive whole number` },
+    );
     return null;
   }
   return value;
@@ -326,6 +343,6 @@ function parseActive(raw: string, row: number, errors: ListingCsvError[]): boole
   const key = raw.trim().toLowerCase();
   if (key === "true" || key === "1" || key === "yes") return true;
   if (key === "false" || key === "0" || key === "no") return false;
-  errors.push({ row, field: "active", message: "active must be true or false" });
+  errors.push({ row, field: "active", code: "invalid_active", message: "active must be true or false" });
   return true;
 }

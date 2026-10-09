@@ -46,7 +46,7 @@ export function LoginForm({
     if (!response.ok) {
       const payload = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
       const code = authErrorCode(response.status, payload);
-      setError(code === "email_unverified" || code === "rate_limited" ? t.authErrors[code] : payload.error || t.badPassword);
+      setError(code === "email_unverified" || code === "rate_limited" ? t.authErrors[code] : response.status === 401 || code === "generic" ? t.badPassword : t.authErrors[code]);
       return;
     }
     router.push(productMode ? "/" : "/simulator");
@@ -89,23 +89,40 @@ export function LoginForm({
           {productMode ? (
             <>
               <label className={cn(labelClass, google ? "mt-0" : "mt-6")} htmlFor="email">
-                Email
+                {t.account.email}
               </label>
-              <input id="email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} className={cn(inputClass, "mt-2")} />
+              <input
+                id="email"
+                type="email"
+                dir="ltr"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className={cn(inputClass, "mt-2")}
+              />
             </>
           ) : (
             <details className="mt-6 text-sm text-text-muted">
-              <summary className="cursor-pointer">Workspace account</summary>
+              <summary className="cursor-pointer">{t.account.workspaceAccount}</summary>
               <label className={cn(labelClass, "mt-3")} htmlFor="email">
-                Email
+                {t.account.email}
               </label>
-              <input id="email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} className={cn(inputClass, "mt-2")} />
+              <input
+                id="email"
+                type="email"
+                dir="ltr"
+                autoComplete="username"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className={cn(inputClass, "mt-2")}
+              />
             </details>
           )}
           <label className={cn(labelClass, "mt-4")} htmlFor="password">
             {t.password}
           </label>
-          <input id="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} className={cn(inputClass, "mt-2")} autoFocus />
+          <input id="password" type="password" dir="ltr" value={password} onChange={(event) => setPassword(event.target.value)} className={cn(inputClass, "mt-2")} autoFocus />
           {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
           <button type="submit" className={cn(btnPrimary, "mt-5 h-11 w-full whitespace-nowrap")} disabled={busy}>
             {busy ? t.sending : t.openDesk}
@@ -114,7 +131,7 @@ export function LoginForm({
             <>
               <p className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-center text-sm">
                 <a href="/forgot" className="text-text-muted hover:text-text">
-                  Forgot password?
+                  {t.account.forgotLink}
                 </a>
                 <Link href="/magic" className="text-text-muted hover:text-text">
                   {t.magicLink}

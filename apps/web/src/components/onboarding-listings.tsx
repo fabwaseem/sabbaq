@@ -3,7 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 import type { Copy } from "@/lib/i18n";
-import { LISTING_CSV_MAX_BYTES, LISTING_TEMPLATE_CSV, errorField, fill, isoDay, missingPermits, permitState, wholeNumber } from "@/lib/onboarding";
+import {
+  LISTING_CSV_MAX_BYTES,
+  LISTING_TEMPLATE_CSV,
+  csvErrorText,
+  errorField,
+  fill,
+  isoDay,
+  missingPermits,
+  permitState,
+  wholeNumber,
+  type CsvRowError,
+} from "@/lib/onboarding";
 import type { Listing, ListingFeed, Settings } from "@/lib/types";
 import { usePoll } from "@/lib/use-poll";
 import { cn } from "@/lib/utils";
@@ -32,7 +43,7 @@ interface ListingDraft {
 
 interface ImportPlan {
   valid: boolean;
-  errors: Array<{ row: number; field: string; message: string }>;
+  errors: CsvRowError[];
   warnings?: Array<{ row: number; field: string; message: string }>;
   missingPermits?: number;
   toCreate: string[];
@@ -592,7 +603,7 @@ function PlanView({ t, plan, busy, onApply }: { t: Copy; plan: ImportPlan; busy:
       {plan.errors.length ? (
         <ul className="mt-2 flex max-h-48 flex-col gap-1 overflow-auto text-[13px] text-danger">
           {plan.errors.map((row, index) => (
-            <li key={`${row.row}-${row.field}-${index}`}>{fill(m.csvRow, { row: row.row, field: row.field, message: row.message })}</li>
+            <li key={`${row.row}-${row.field}-${index}`}>{fill(m.csvRow, { row: row.row, field: row.field, message: csvErrorText(t.onboarding.csvErrors, row) })}</li>
           ))}
         </ul>
       ) : null}

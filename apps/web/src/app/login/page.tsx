@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { brokerageName, brokerageTitle } from "@/lib/brand";
 import { googleEnabled, loginErrorCode } from "@/lib/google";
+import { copy } from "@/lib/i18n";
+import { requestLocale } from "@/lib/request-locale";
 import { LoginForm } from "./login-form";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const title = await brokerageTitle("Sign in");
+  const title = await brokerageTitle(copy(await requestLocale()).account.signInTitle);
   return title === "Sabbaq" ? { title: { absolute: "Sabbaq" } } : { title };
 }
 

@@ -4,47 +4,76 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AuthPanel } from "@/components/auth-panel";
+import { usePrefs } from "@/components/preferences";
 import { btnPrimary, inputClass, labelClass } from "@/components/ui";
+import { authErrorCode } from "@/lib/account";
+import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export default function ResetPasswordPage() {
   const params = useParams<{ token: string }>();
   const router = useRouter();
+  const { locale } = usePrefs();
+  const t = copy(locale);
+  const a = t.account;
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<"weak_password" | "rate_limited" | "invalid_token" | "generic" | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
-    setError("");
-    const response = await fetch("/api/reset", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token: params.token, password }),
-    });
+    setError(null);
+    let response: Response;
+    try {
+      response = await fetch("/api/reset", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token: params.token, password }),
+      });
+    } catch {
+      setBusy(false);
+      setError("generic");
+      return;
+    }
     setBusy(false);
     if (!response.ok) {
-      setError("This link is invalid or expired.");
+      const code = authErrorCode(response.status, await response.json().catch(() => null));
+      setError(code === "weak_password" || code === "rate_limited" ? code : "invalid_token");
       return;
     }
     router.push("/login");
   }
 
   return (
-    <AuthPanel title="Choose a password" lede="This link works once and expires in an hour.">
+    <AuthPanel title={a.resetTitle} lede={a.resetLede}>
       <form onSubmit={(event) => void submit(event)}>
         <label className={labelClass} htmlFor="password">
-          New password
+          {a.newPassword}
         </label>
-        <input id="password" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} className={cn(inputClass, "mt-2")} />
-        {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
+        <input
+          id="password"
+          type="password"
+          dir="ltr"
+          autoComplete="new-password"
+          minLength={8}
+          required
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          className={cn(inputClass, "mt-2")}
+        />
+        {error ? (
+          <p role="alert" className="mt-2 text-sm text-danger">
+            {t.authErrors[error]}
+          </p>
+        ) : null}
         <button type="submit" className={cn(btnPrimary, "mt-5 h-11 w-full")} disabled={busy}>
-          {busy ? "Saving" : "Save password"}
+          {busy ? t.saving : a.resetSubmit}
         </button>
         <p className="mt-4 text-center text-sm">
           <Link href="/login" className="text-text-muted hover:text-text">
-            Back to sign in
+            {a.backToSignIn}
           </Link>
         </p>
       </form>

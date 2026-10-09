@@ -29,6 +29,7 @@ import { agentsLine, copy } from "@/lib/i18n";
 import { slaOf } from "@/lib/sla";
 import { cn } from "@/lib/utils";
 import { workspaceInitials } from "@/lib/assistant";
+import { fillNodes, Ltr } from "@/lib/ltr";
 import { useProductMode } from "./product-mode";
 import { usePrefs } from "./preferences";
 import { WorkspaceSwitcher } from "./workspace-switcher";
@@ -291,7 +292,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               )}
             >
               <span>
-                {fill(
+                {fillNodes(
                   attention.state === "broken"
                     ? attention.number
                       ? t.onboarding.whatsapp.bannerBrokenNamed
@@ -299,7 +300,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     : attention.number
                       ? t.onboarding.whatsapp.bannerExpiringNamed
                       : t.onboarding.whatsapp.bannerExpiring,
-                  { number: attention.number ?? "", days: Math.max(attention.daysLeft ?? 0, 1) },
+                  { number: <Ltr>{attention.number ?? ""}</Ltr>, days: Math.max(attention.daysLeft ?? 0, 1) },
                 )}
               </span>
               <Link href="/onboarding/whatsapp" className="ms-auto font-medium underline underline-offset-2">

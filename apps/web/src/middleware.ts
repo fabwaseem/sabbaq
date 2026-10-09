@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { productMode, resolveSessionSecret } from "@sabbaq/core";
+import { linkedLocale } from "./lib/account";
 import { isOpenAppPath, workspaceLessAllows } from "./lib/open-paths";
 import { dashboardSecurityHeaders } from "./lib/security-headers";
 
@@ -11,7 +12,12 @@ function withSecurityHeaders(response: NextResponse): NextResponse {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (isOpenAppPath(pathname)) {
-    return withSecurityHeaders(NextResponse.next());
+    const locale = linkedLocale(pathname, request.nextUrl.search, request.cookies.get("sb-locale")?.value);
+    if (!locale) return withSecurityHeaders(NextResponse.next());
+    request.cookies.set("sb-locale", locale);
+    const response = NextResponse.next({ request: { headers: request.headers } });
+    response.cookies.set("sb-locale", locale, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+    return withSecurityHeaders(response);
   }
   const expected = await token();
   const got = request.cookies.get("awwal_session")?.value;

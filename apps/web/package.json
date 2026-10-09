@@ -6,7 +6,7 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
-    "test": "node --experimental-strip-types --test isolate-runs.test.ts poll-pace.test.ts product-mode.test.ts security-headers.test.ts desk-workspace.test.ts enter.test.ts account.test.ts onboarding.test.ts"
+    "test": "node --experimental-strip-types --test isolate-runs.test.ts poll-pace.test.ts product-mode.test.ts security-headers.test.ts desk-workspace.test.ts enter.test.ts account.test.ts onboarding.test.ts i18n.test.ts"
   },
   "dependencies": {
     "@sabbaq/core": "workspace:*",

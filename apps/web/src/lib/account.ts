@@ -117,3 +117,16 @@ export function legalLinks(
 export function localeParam(value: string | null): "en" | "ar" | null {
   return value === "en" || value === "ar" ? value : null;
 }
+
+const LOCALE_LINK_PATHS = ["/signup", "/login", "/magic"];
+
+/**
+ * The marketing site links to `/signup?locale=ar`. Setting `sb-locale` before render gives the first
+ * paint the right `dir`; the client-side switch alone would flash LTR first. Null when nothing changes.
+ */
+export function linkedLocale(pathname: string, search: string, current: string | undefined): "en" | "ar" | null {
+  if (!LOCALE_LINK_PATHS.includes(pathname)) return null;
+  const requested = localeParam(new URLSearchParams(search).get("locale"));
+  if (!requested) return null;
+  return requested === current ? null : requested;
+}

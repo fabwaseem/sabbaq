@@ -328,6 +328,20 @@ export function withHoliday(dates: readonly string[], value: string): string[] {
 export const AGENT_TEMPLATE_CSV =
   "name,phone,languages,areas,gender,active,brn,specialities\nNoor Haddad,+971501234567,en|ar,Dubai Marina|JVC,female,true,,off-plan|luxury\n";
 
+export interface CsvRowError {
+  row: number;
+  field: string;
+  message: string;
+  code?: string;
+  value?: string;
+}
+
+/** A CSV row problem in the reader's language. Older API builds send only the English message. */
+export function csvErrorText(templates: Record<string, string>, error: CsvRowError): string {
+  const template = error.code ? templates[error.code] : undefined;
+  return template ? fill(template, { value: error.value ?? "" }) : error.message;
+}
+
 export const SPECIALITY_TAGS = ["off-plan", "ready", "rent", "luxury"] as const;
 
 export const LISTING_TEMPLATE_CSV = [

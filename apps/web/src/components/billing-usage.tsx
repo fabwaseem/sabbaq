@@ -5,6 +5,7 @@ import type { Copy } from "@/lib/i18n";
 import { fill } from "@/lib/onboarding";
 import type { BillingState } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { fillNodes, Ltr } from "@/lib/ltr";
 import { usePrefs } from "./preferences";
 
 /** This month's lead conversations against the plan's allowance, and any extra blocks so far. */
@@ -44,11 +45,11 @@ export function BillingUsage({ t, state }: { t: Copy; state: BillingState }) {
       <p className="mt-2 text-text-muted">{b.usageHint}</p>
       {blocks > 0 && !trial ? (
         <p className="mt-2 font-medium" role="status">
-          {fill(blocks === 1 ? b.overageOne : b.overageMany, {
+          {fillNodes(blocks === 1 ? b.overageOne : b.overageMany, {
             blocks: number(blocks),
             size: number(OVERAGE_BLOCK_SIZE),
-            aed: number(blocks * OVERAGE_BLOCK_PRICE.aed),
-            usd: (Math.round(blocks * OVERAGE_BLOCK_PRICE.usd * 100) / 100).toFixed(2),
+            aed: <Ltr>{number(blocks * OVERAGE_BLOCK_PRICE.aed)}</Ltr>,
+            usd: <Ltr>{(Math.round(blocks * OVERAGE_BLOCK_PRICE.usd * 100) / 100).toFixed(2)}</Ltr>,
           })}
         </p>
       ) : null}

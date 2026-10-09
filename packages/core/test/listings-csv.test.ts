@@ -54,6 +54,8 @@ describe("listing csv import", () => {
     expect(plan.errors).toContainEqual({
       row: 2,
       field: "community",
+      code: "unknown_area",
+      value: "Arabian Ranches",
       message: "unknown community Arabian Ranches — add it to areas or fix the row",
     });
     expect(JSON.stringify(plan)).not.toContain('"community":"JVC"');
