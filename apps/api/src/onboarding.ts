@@ -1,13 +1,15 @@
 import { BadRequestException, Injectable, Logger, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { randomInt } from "crypto";
 import { DEFAULT_TEMPLATES, productMode, tokenDaysLeft, tokenExpiresAt, tokenHealth, type TokenHealth } from "@sabbaq/core";
-import { CryptoService } from "./crypto.service";
+import { CryptoService, v2Configured } from "./crypto.service";
 import { loadConfig } from "./config";
 import { PrismaService } from "./prisma.service";
 import { WhatsAppService, WhatsappPermanentError, redactTokens, type WhatsappContext } from "./whatsapp";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
 
 const GRAPH_BASE = "https://graph.facebook.com";
+/** Ids are interpolated into Graph paths, so slashes, dots and query characters are refused. */
+const META_ID = /^[\w-]{1,64}$/;
 
 const ONBOARDING_ERROR = {
   PIN_MISMATCH: 133_005,
@@ -188,26 +190,32 @@ export class OnboardingService {
   async complete(input: EmbeddedSignupInput, workspaceId?: string): Promise<ConnectionStatus> {
     workspaceId = this.workspaceIdOrDemo(workspaceId);
     if (!this.config.metaAppId || !this.config.metaEsConfigId) {
-      throw new ServiceUnavailableException("Embedded Signup is not configured — set META_APP_ID and META_ES_CONFIG_ID");
+      throw new ServiceUnavailableException({ code: "signup_unavailable", message: "Embedded Signup is not configured — set META_APP_ID and META_ES_CONFIG_ID" });
     }
     if (!this.config.whatsappAppSecret) {
-      throw new ServiceUnavailableException("Set WHATSAPP_APP_SECRET before exchanging a signup code");
+      throw new ServiceUnavailableException({ code: "signup_unavailable", message: "Set WHATSAPP_APP_SECRET before exchanging a signup code" });
     }
-    const phoneNumberId = input.phoneNumberId.trim();
-    const wabaId = input.wabaId.trim();
-    if (!phoneNumberId || !wabaId || !input.code.trim()) {
-      throw new BadRequestException("Signup needs a code, a phone number id, and a WABA id");
+    if (productMode() && !v2Configured()) {
+      throw new ServiceUnavailableException({ code: "encryption_required", message: "Set ENCRYPTION_KEY_V2 and ENCRYPTION_SALT_V2 before connecting a number" });
+    }
+    const field = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+    const phoneNumberId = field(input?.phoneNumberId);
+    const wabaId = field(input?.wabaId);
+    const code = field(input?.code);
+    const businessId = field(input?.businessId);
+    if (!META_ID.test(phoneNumberId) || !META_ID.test(wabaId) || !code || code.length > 4096 || (businessId && !META_ID.test(businessId))) {
+      throw new BadRequestException({ code: "signup_invalid", message: "Signup needs a code, a phone number id, and a WABA id" });
     }
 
     await this.assertOwnedByWorkspace(phoneNumberId, wabaId, workspaceId);
 
-    const accessToken = await this.exchangeCode(input.code.trim());
+    const accessToken = await this.exchangeCode(code);
     let profile: { number: string; verifiedName: string | null };
     try {
       profile = await this.whatsapp.verifyNumber(phoneNumberId, accessToken);
     } catch (err) {
       if (err instanceof WhatsappPermanentError) {
-        throw new BadRequestException(`Meta rejected these credentials: ${err.message}`);
+        throw new BadRequestException({ code: "credentials_rejected", message: `Meta rejected these credentials: ${redactTokens(err.message) ?? "rejected"}` });
       }
       throw err;
     }
@@ -215,7 +223,10 @@ export class OnboardingService {
     try {
       await this.whatsapp.subscribeAppToWaba(wabaId, accessToken);
     } catch (err) {
-      throw new BadRequestException(`Meta would not send webhooks for this account: ${(err as Error).message}`);
+      throw new BadRequestException({
+        code: "subscribe_failed",
+        message: `Meta would not send webhooks for this account: ${redactTokens((err as Error).message) ?? "subscribe failed"}`,
+      });
     }
     try {
       await this.overrideWebhook(workspaceId, wabaId, accessToken);
@@ -231,7 +242,7 @@ export class OnboardingService {
     const data = {
       phoneNumberId,
       wabaId,
-      businessId: input.businessId?.trim() || null,
+      businessId: businessId || null,
       accessTokenEnc: this.crypto.encrypt(accessToken),
       pinEnc: this.crypto.encrypt(pin),
       displayNumber: profile.number,
@@ -472,11 +483,11 @@ export class OnboardingService {
   private async assertOwnedByWorkspace(phoneNumberId: string, wabaId: string, workspaceId: string) {
     const byPhone = await withSystemScope(async () => await this.prisma.whatsAppConnection.findUnique({ where: { phoneNumberId } }));
     if (byPhone && byPhone.workspaceId !== workspaceId) {
-      throw new BadRequestException("That WhatsApp number is already connected to another workspace");
+      throw new BadRequestException({ code: "number_taken", message: "That WhatsApp number is already connected to another workspace" });
     }
     const byWaba = await withSystemScope(async () => await this.prisma.whatsAppConnection.findUnique({ where: { wabaId } }));
     if (byWaba && byWaba.workspaceId !== workspaceId) {
-      throw new BadRequestException("That WhatsApp Business Account is already connected to another workspace");
+      throw new BadRequestException({ code: "waba_taken", message: "That WhatsApp Business Account is already connected to another workspace" });
     }
   }
 
@@ -488,9 +499,10 @@ export class OnboardingService {
     const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
     const body = (await res.json().catch(() => null)) as { access_token?: string; error?: { message?: string } } | null;
     if (!res.ok || !body?.access_token) {
-      throw new BadRequestException(
-        `Meta did not exchange the signup code: ${redactTokens(body?.error?.message) ?? `HTTP ${res.status}`}`,
-      );
+      throw new BadRequestException({
+        code: "code_exchange_failed",
+        message: `Meta did not exchange the signup code: ${redactTokens(body?.error?.message) ?? `HTTP ${res.status}`}`,
+      });
     }
     return body.access_token;
   }
@@ -511,11 +523,12 @@ export class OnboardingService {
     const detail = redactTokens(body?.error?.message) ?? `HTTP ${res.status}`;
     if (code === ONBOARDING_ERROR.ALREADY_REGISTERED) return;
     if (code === ONBOARDING_ERROR.PIN_MISMATCH || code === ONBOARDING_ERROR.PIN_LOCKED) {
-      throw new BadRequestException(
-        "This number already has a two-step verification PIN set outside this app. Turn two-step verification off in WhatsApp Manager, then connect again.",
-      );
+      throw new BadRequestException({
+        code: "pin_mismatch",
+        message: "This number already has a two-step verification PIN set outside this app. Turn two-step verification off in WhatsApp Manager, then connect again.",
+      });
     }
     this.log.error(`Could not register ${phoneNumberId}: ${detail}`);
-    throw new ServiceUnavailableException(`Meta could not register this number: ${detail}`);
+    throw new ServiceUnavailableException({ code: "register_failed", message: `Meta could not register this number: ${detail}` });
   }
 }

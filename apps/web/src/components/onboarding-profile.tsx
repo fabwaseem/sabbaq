@@ -45,6 +45,8 @@ export interface FieldError {
   field: string | null;
   limit?: number;
   missing?: GoLiveCheck[];
+  /** Meta's redacted reason, for signup failures only. */
+  detail?: string;
 }
 
 function formOf(settings: Settings): ProfileForm {

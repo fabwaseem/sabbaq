@@ -1,5 +1,6 @@
-import { BadRequestException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, HttpException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
+import type { AuthService } from "../src/auth.service";
 import { CryptoService } from "../src/crypto.service";
 import { DeskController } from "../src/desk.controller";
 import type { DeskService } from "../src/desk.service";
@@ -8,7 +9,18 @@ import type { PrismaService } from "../src/prisma.service";
 import { WhatsAppService } from "../src/whatsapp";
 
 const originalFetch = globalThis.fetch;
-const envKeys = ["META_APP_ID", "META_ES_CONFIG_ID", "WHATSAPP_APP_SECRET", "DATA_ENCRYPTION_KEY", "PUBLIC_WEBHOOK_BASE_URL", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_GRAPH_VERSION"] as const;
+const envKeys = [
+  "META_APP_ID",
+  "META_ES_CONFIG_ID",
+  "WHATSAPP_APP_SECRET",
+  "DATA_ENCRYPTION_KEY",
+  "PUBLIC_WEBHOOK_BASE_URL",
+  "WHATSAPP_VERIFY_TOKEN",
+  "WHATSAPP_GRAPH_VERSION",
+  "PRODUCT_MODE",
+  "ENCRYPTION_KEY_V2",
+  "ENCRYPTION_SALT_V2",
+] as const;
 const previous = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
 
 afterEach(() => {
@@ -155,6 +167,119 @@ describe("embedded signup", () => {
     expect(fallback.getTime()).toBeGreaterThan(Date.now() + 50 * 24 * 60 * 60 * 1000);
   });
 
+  it("refuses to connect in product mode without v2 encryption, before any Meta call", async () => {
+    signupEnv();
+    process.env.PRODUCT_MODE = "1";
+    delete process.env.ENCRYPTION_KEY_V2;
+    delete process.env.ENCRYPTION_SALT_V2;
+    const db = signupDb();
+    const calls = recordFetch();
+    const onboarding = new OnboardingService(db as unknown as PrismaService, new CryptoService(), new WhatsAppService());
+    const error = await failure(() => onboarding.complete({ code: "unit-code", phoneNumberId: "pn-1", wabaId: "waba-1" }, "ws-1"));
+    expect(error).toBeInstanceOf(ServiceUnavailableException);
+    expect(error.getStatus()).toBe(503);
+    expect(error.getResponse()).toMatchObject({ code: "encryption_required" });
+    expect(calls).toHaveLength(0);
+    expect(db.connections).toHaveLength(0);
+  });
+
+  it("returns 400 number_taken for another workspace's phone id in product mode", async () => {
+    signupEnv();
+    process.env.PRODUCT_MODE = "1";
+    v2Env();
+    const db = signupDb();
+    db.connections.push({ id: "conn-other", workspaceId: "other", settingsId: null, phoneNumberId: "pn-taken", wabaId: "waba-taken", accessTokenEnc: "enc", pinEnc: null });
+    const calls = recordFetch();
+    const onboarding = new OnboardingService(db as unknown as PrismaService, new CryptoService(), new WhatsAppService());
+    const phone = await failure(() => onboarding.complete({ code: "unit-code", phoneNumberId: "pn-taken", wabaId: "waba-new" }, "ws-1"));
+    expect(phone.getStatus()).toBe(400);
+    expect(phone.getResponse()).toMatchObject({ code: "number_taken" });
+    const waba = await failure(() => onboarding.complete({ code: "unit-code", phoneNumberId: "pn-new", wabaId: "waba-taken" }, "ws-1"));
+    expect(waba.getResponse()).toMatchObject({ code: "waba_taken" });
+    expect(calls).toHaveLength(0);
+    expect(db.connections).toHaveLength(1);
+  });
+
+  it("refuses malformed ids and empty codes before any Meta call", async () => {
+    signupEnv();
+    const db = signupDb();
+    const calls = recordFetch();
+    const onboarding = new OnboardingService(db as unknown as PrismaService, new CryptoService(), new WhatsAppService());
+    for (const input of [
+      { code: "unit-code", phoneNumberId: "../pn-1", wabaId: "waba-1" },
+      { code: "unit-code", phoneNumberId: "pn-1?fields=x", wabaId: "waba-1" },
+      { code: " ", phoneNumberId: "pn-1", wabaId: "waba-1" },
+      { code: "unit-code", phoneNumberId: "pn-1", wabaId: "" },
+      { code: "unit-code", phoneNumberId: "pn-1", wabaId: "waba-1", businessId: "biz/1" },
+      {} as never,
+    ]) {
+      const error = await failure(() => onboarding.complete(input, "demo"));
+      expect(error.getResponse()).toMatchObject({ code: "signup_invalid" });
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it("maps Meta failures to codes, redacts tokens, and saves nothing", async () => {
+    signupEnv();
+    const db = signupDb();
+    const onboarding = new OnboardingService(db as unknown as PrismaService, new CryptoService(), new WhatsAppService());
+
+    globalThis.fetch = async (input) =>
+      String(input).includes("oauth/access_token")
+        ? new Response(JSON.stringify({ error: { message: "Code expired, token EAAbadtoken123456 rejected" } }), { status: 400 })
+        : json({ success: true });
+    const exchange = await failure(() => onboarding.complete({ code: "unit-code", phoneNumberId: "pn-1", wabaId: "waba-1" }, "demo"));
+    expect(exchange.getResponse()).toMatchObject({ code: "code_exchange_failed" });
+    expect(exchange.message).toContain("[redacted]");
+    expect(exchange.message).not.toContain("EAAbadtoken123456");
+
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes("oauth/access_token")) return json({ access_token: "exchanged-not-real" });
+      if (url.includes("pn-1?")) return json({ display_phone_number: "+971 50 000 0000", verified_name: "Desk" });
+      if (url.includes("/register") && init?.method === "POST") {
+        return new Response(JSON.stringify({ error: { code: 133005, message: "PIN mismatch" } }), { status: 400 });
+      }
+      return json({ success: true });
+    };
+    const pin = await failure(() => onboarding.complete({ code: "unit-code", phoneNumberId: "pn-1", wabaId: "waba-1" }, "demo"));
+    expect(pin.getResponse()).toMatchObject({ code: "pin_mismatch" });
+
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("oauth/access_token")) return json({ access_token: "exchanged-not-real" });
+      if (url.includes("pn-1?")) return json({ display_phone_number: "+971 50 000 0000", verified_name: "Desk" });
+      if (url.includes("subscribed_apps")) return new Response(JSON.stringify({ error: { message: "No permission" } }), { status: 400 });
+      return json({ success: true });
+    };
+    const subscribe = await failure(() => onboarding.complete({ code: "unit-code", phoneNumberId: "pn-1", wabaId: "waba-1" }, "demo"));
+    expect(subscribe.getResponse()).toMatchObject({ code: "subscribe_failed" });
+    expect(db.connections).toHaveLength(0);
+  });
+
+  it("requires a verified email before the signup code is posted in product mode", async () => {
+    process.env.PRODUCT_MODE = "1";
+    let completed = 0;
+    const desk = { completeSignup: async () => ((completed += 1), { connected: true }) } as unknown as DeskService;
+    const accounts: Record<string, { emailVerified: boolean }> = {
+      "new@example.com": { emailVerified: false },
+      "owner@example.com": { emailVerified: true },
+    };
+    const auth = { accountFor: async (email: string) => accounts[email] ?? null } as unknown as AuthService;
+    const controller = new DeskController(desk, new WhatsAppService(), auth);
+    const body = { code: "unit-code", phoneNumberId: "pn-1", wabaId: "waba-1" };
+
+    const unverified = await failure(() => controller.completeSignup(body, "ws-1", "new@example.com", "0"));
+    expect(unverified).toBeInstanceOf(ForbiddenException);
+    expect(unverified.getResponse()).toMatchObject({ code: "email_unverified" });
+    await expect(controller.completeSignup(body, "ws-1", "", "0")).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(completed).toBe(0);
+
+    await controller.completeSignup(body, "ws-1", "owner@example.com", "0");
+    await controller.completeSignup(body, "ws-1", "admin@example.com", "1");
+    expect(completed).toBe(2);
+  });
+
   it("rejects a system-user token debug_token calls invalid", async () => {
     process.env.META_APP_ID = "app-id";
     process.env.META_ES_CONFIG_ID = "config-id";
@@ -179,6 +304,40 @@ describe("embedded signup", () => {
     expect(JSON.stringify(saved)).not.toContain("unit-token-value");
   });
 });
+
+function signupEnv() {
+  process.env.META_APP_ID = "app-id";
+  process.env.META_ES_CONFIG_ID = "config-id";
+  process.env.WHATSAPP_APP_SECRET = "unit-app-secret";
+  process.env.DATA_ENCRYPTION_KEY = "unit-test-key";
+  process.env.WHATSAPP_GRAPH_VERSION = "v21.0";
+  delete process.env.PRODUCT_MODE;
+  delete process.env.PUBLIC_WEBHOOK_BASE_URL;
+}
+
+function v2Env() {
+  process.env.ENCRYPTION_KEY_V2 = Buffer.alloc(32, 7).toString("base64");
+  process.env.ENCRYPTION_SALT_V2 = Buffer.alloc(16, 9).toString("base64");
+}
+
+function recordFetch(): string[] {
+  const calls: string[] = [];
+  globalThis.fetch = async (input) => {
+    calls.push(String(input));
+    return json({ success: true });
+  };
+  return calls;
+}
+
+async function failure(run: () => Promise<unknown>): Promise<HttpException> {
+  try {
+    await run();
+  } catch (error) {
+    if (error instanceof HttpException) return error;
+    throw error;
+  }
+  throw new Error("expected the call to fail");
+}
 
 function json(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });

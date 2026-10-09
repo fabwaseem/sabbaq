@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
-import type { OnboardingStep, OnboardingView } from "@sabbaq/core";
+import { canPerform, type OnboardingStep, type OnboardingView } from "@sabbaq/core";
 import {
   WIZARD_SKIPPABLE,
   fill,
@@ -24,6 +24,7 @@ import { GoLiveStep } from "./onboarding-golive";
 import { KnowledgeStep } from "./onboarding-knowledge";
 import { ListingsStep } from "./onboarding-listings";
 import { TeamStep } from "./onboarding-team";
+import { WhatsAppStep } from "./onboarding-whatsapp";
 import { usePrefs } from "./preferences";
 import { btnGhost, btnPrimary, btnSecondary } from "./ui";
 
@@ -157,6 +158,8 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
           <ListingsStep t={t} />
         ) : step === "knowledge" ? (
           <KnowledgeStep ref={form} t={t} external={error?.field ? error : null} />
+        ) : step === "whatsapp" ? (
+          <WhatsAppStep t={t} allowed={session.data ? canPerform(session.data, "whatsapp") : false} onConnected={() => setError(null)} />
         ) : editHref ? (
           <section className="rounded-lg border border-border bg-surface p-5">
             <p className="text-sm text-text-muted">{o.editHint}</p>

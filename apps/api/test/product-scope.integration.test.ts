@@ -21,6 +21,8 @@ describe.skipIf(!enabled)("product scope against postgres", () => {
     app: process.env.META_APP_ID,
     es: process.env.META_ES_CONFIG_ID,
     secret: process.env.WHATSAPP_APP_SECRET,
+    keyV2: process.env.ENCRYPTION_KEY_V2,
+    saltV2: process.env.ENCRYPTION_SALT_V2,
   };
   let prisma: PrismaService;
   let northId = "";
@@ -32,6 +34,8 @@ describe.skipIf(!enabled)("product scope against postgres", () => {
     process.env.META_APP_ID = "app";
     process.env.META_ES_CONFIG_ID = "es";
     process.env.WHATSAPP_APP_SECRET = "secret";
+    process.env.ENCRYPTION_KEY_V2 = Buffer.alloc(32, 7).toString("base64");
+    process.env.ENCRYPTION_SALT_V2 = Buffer.alloc(16, 9).toString("base64");
     prisma = new PrismaService();
     await prisma.$connect();
     const north = await withSystemScope(async () => await prisma.workspace.create({ data: workspaceData(`north-${stamp}`) }));
@@ -75,6 +79,8 @@ describe.skipIf(!enabled)("product scope against postgres", () => {
     restore("META_APP_ID", previous.app);
     restore("META_ES_CONFIG_ID", previous.es);
     restore("WHATSAPP_APP_SECRET", previous.secret);
+    restore("ENCRYPTION_KEY_V2", previous.keyV2);
+    restore("ENCRYPTION_SALT_V2", previous.saltV2);
   });
 
   it("finds an overdue conversation in another workspace", async () => {

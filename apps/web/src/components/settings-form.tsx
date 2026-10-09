@@ -6,7 +6,9 @@ import type { Agent, Listing, Settings } from "@/lib/types";
 import { DEFAULT_QUESTION_STEPS, canPerform, type FaqEntry, type QuestionStep, type ReportRecipient } from "@sabbaq/core";
 import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { useEmbeddedSignup, type EmbeddedSignupConfig } from "@/lib/use-embedded-signup";
+import { useEmbeddedSignup, type EmbeddedSignupConfig, type SignupMode } from "@/lib/use-embedded-signup";
+import { fill } from "@/lib/onboarding";
+import { deskJson } from "./onboarding-request";
 import { useProductMode } from "./product-mode";
 import { usePrefs } from "./preferences";
 import { btnDanger, btnPrimary, btnSecondary, inputClass, labelClass } from "./ui";
@@ -44,15 +46,25 @@ function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: s
   const warn = connection?.tokenStatus === "expiring" || connection?.tokenStatus === "expired" || connection?.tokenStatus === "invalid";
   const [systemToken, setSystemToken] = useState("");
 
-  async function connect(mode: "coexistence" | "new") {
+  async function connect(mode: SignupMode) {
+    let result;
     try {
-      const result = await launch(mode);
-      if (!result) return;
-      await deskSend("/api/desk/whatsapp/signup", "POST", result);
-      onNotice("WhatsApp connected. The token is stored encrypted.");
+      result = await launch(mode);
     } catch (error) {
       onNotice(error instanceof Error ? error.message : "WhatsApp signup failed");
+      return;
     }
+    if (!result) {
+      onNotice(t.onboarding.whatsapp.cancelled);
+      return;
+    }
+    const saved = await deskJson<ConnectionStatus>("/api/desk/whatsapp/signup", "POST", result);
+    if (!saved.ok) {
+      const detail = saved.error.detail ? ` ${fill(t.onboarding.whatsapp.metaSaid, { detail: saved.error.detail })}` : "";
+      onNotice(`${t.onboarding.errors[saved.error.code]}${detail}`);
+      return;
+    }
+    onNotice("WhatsApp connected. The token is stored encrypted.");
   }
 
   return (

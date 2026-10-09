@@ -238,11 +238,18 @@ export class DeskController {
   }
 
   @Post("whatsapp/signup")
-  completeSignup(
+  async completeSignup(
     @Body() body: { code: string; phoneNumberId: string; wabaId: string; businessId?: string },
     @Headers("x-workspace-id") workspaceId?: string,
+    @Headers("x-desk-email") email?: string,
+    @Headers("x-superadmin") superadmin?: string,
   ) {
-    return this.desk.completeSignup(body, workspaceId);
+    if (productMode() && superadmin !== "1") {
+      const account = email?.trim() ? await this.authService().accountFor(email) : null;
+      if (!account) throw new UnauthorizedException("Sign in required");
+      if (!account.emailVerified) throw new ForbiddenException({ message: "Confirm your email first", code: "email_unverified" });
+    }
+    return this.desk.completeSignup(body ?? ({} as never), workspaceId);
   }
 
   @Get("whatsapp/templates")

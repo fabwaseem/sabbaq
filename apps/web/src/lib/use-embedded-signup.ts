@@ -39,6 +39,9 @@ declare global {
   }
 }
 
+export type SignupMode = "coexistence" | "new";
+
+const SELECTION_WAIT_MS = 2_000;
 const SDK_ID = "facebook-jssdk";
 const SDK_SRC = "https://connect.facebook.net/en_US/sdk.js";
 
@@ -106,7 +109,7 @@ export function useEmbeddedSignup(config: EmbeddedSignupConfig | undefined) {
       }
       if (payload.event === "CANCEL") {
         selection.current = null;
-        pending.current?.reject(new Error("WhatsApp signup was cancelled"));
+        pending.current?.resolve(null);
         pending.current = null;
         return;
       }
@@ -121,10 +124,11 @@ export function useEmbeddedSignup(config: EmbeddedSignupConfig | undefined) {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  const launch = useCallback((mode: "coexistence" | "new" = "coexistence"): Promise<EmbeddedSignupResult | null> => {
+  const launch = useCallback((mode: SignupMode = "coexistence"): Promise<EmbeddedSignupResult | null> => {
     if (!window.FB || !config?.configId) {
       return Promise.reject(new Error("The Facebook SDK is not loaded yet"));
     }
+    if (pending.current) return Promise.reject(new Error("WhatsApp signup is already open"));
     selection.current = null;
     setLaunching(true);
     return new Promise<EmbeddedSignupResult | null>((resolve, reject) => {
@@ -137,13 +141,23 @@ export function useEmbeddedSignup(config: EmbeddedSignupConfig | undefined) {
             pending.current = null;
             return;
           }
-          if (!selection.current?.phoneNumberId || !selection.current?.wabaId) {
-            pending.current?.reject(new Error("Signup finished without a WhatsApp number — please try again"));
-            pending.current = null;
-            return;
-          }
-          pending.current?.resolve({ code, ...selection.current });
-          pending.current = null;
+          // The FINISH message can land just after the login callback.
+          const started = Date.now();
+          const settle = () => {
+            if (!pending.current) return;
+            if (selection.current?.phoneNumberId && selection.current?.wabaId) {
+              pending.current.resolve({ code, ...selection.current });
+              pending.current = null;
+              return;
+            }
+            if (Date.now() - started >= SELECTION_WAIT_MS) {
+              pending.current.reject(new Error("Signup finished without a WhatsApp number — please try again"));
+              pending.current = null;
+              return;
+            }
+            window.setTimeout(settle, 100);
+          };
+          settle();
         },
         {
           config_id: config.configId,

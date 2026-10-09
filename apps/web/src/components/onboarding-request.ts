@@ -1,4 +1,4 @@
-import { goLiveMissing, onboardingErrorCode } from "@/lib/onboarding";
+import { goLiveMissing, onboardingErrorCode, signupDetail } from "@/lib/onboarding";
 import type { FieldError } from "./onboarding-profile";
 
 export type DeskResult<T> = { ok: true; data: T } | { ok: false; error: FieldError };
@@ -6,14 +6,16 @@ export type DeskResult<T> = { ok: true; data: T } | { ok: false; error: FieldErr
 async function deskResult<T>(response: Response): Promise<DeskResult<T>> {
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    const record = payload && typeof payload === "object" ? (payload as { field?: unknown; limit?: unknown }) : {};
+    const record = payload && typeof payload === "object" ? (payload as { field?: unknown; limit?: unknown; message?: unknown }) : {};
+    const code = onboardingErrorCode(response.status, payload);
     return {
       ok: false,
       error: {
-        code: onboardingErrorCode(response.status, payload),
+        code,
         field: typeof record.field === "string" ? record.field : null,
         limit: typeof record.limit === "number" ? record.limit : undefined,
         missing: goLiveMissing(payload),
+        detail: signupDetail(code, record.message) ?? undefined,
       },
     };
   }

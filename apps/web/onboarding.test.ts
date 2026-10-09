@@ -31,7 +31,36 @@ import {
   knowledgeLimitField,
   sourceFailureKey,
   sourcesBusy,
+  signupDetail,
+  whatsappReady,
 } from "./src/lib/onboarding.ts";
+
+test("signup failures keep their code, and only Meta-side ones carry Meta's redacted reason", () => {
+  for (const code of ["encryption_required", "number_taken", "waba_taken", "pin_mismatch", "code_exchange_failed", "subscribe_failed", "signup_unavailable"]) {
+    assert.equal(onboardingErrorCode(code === "encryption_required" || code === "signup_unavailable" ? 503 : 400, { code }), code);
+  }
+  assert.equal(onboardingErrorCode(403, { code: "email_unverified" }), "email_unverified");
+  assert.equal(onboardingErrorCode(403, { code: "number_taken" }), "forbidden");
+
+  assert.equal(
+    signupDetail("code_exchange_failed", "Meta did not exchange the signup code: Code expired, EAAsecret123 and Bearer abc.def"),
+    "Code expired, [redacted] and Bearer [redacted]",
+  );
+  assert.equal(signupDetail("subscribe_failed", "Meta would not send webhooks: bad access_token=xyz&x=1"), "bad access_token=[redacted]&x=1");
+  assert.equal(signupDetail("code_exchange_failed", "Meta did not exchange the signup code: HTTP 400"), null);
+  assert.equal(signupDetail("number_taken", "That WhatsApp number is already connected to another workspace"), null);
+  assert.equal(signupDetail("register_failed", undefined), null);
+  assert.ok((signupDetail("register_failed", `x: ${"a".repeat(500)}`) ?? "").length <= 240);
+});
+
+test("the WhatsApp step is ready only on an ok or expiring token", () => {
+  assert.equal(whatsappReady({ connected: true, tokenStatus: "ok" }), true);
+  assert.equal(whatsappReady({ connected: true, tokenStatus: "expiring" }), true);
+  assert.equal(whatsappReady({ connected: true, tokenStatus: "expired" }), false);
+  assert.equal(whatsappReady({ connected: true, tokenStatus: "invalid" }), false);
+  assert.equal(whatsappReady({ connected: false, tokenStatus: "missing" }), false);
+  assert.equal(whatsappReady(null), false);
+});
 
 test("knowledge files are checked by name and size before the upload starts", () => {
   assert.equal(knowledgeFileProblem({ name: "Brochure.PDF", size: 1024 }), null);
@@ -80,7 +109,7 @@ test("previous and next stop at the ends", () => {
 
 test("steps without a form yet link to the settings section that holds their fields", () => {
   assert.equal(stepEditHref("team"), "/settings#agents");
-  assert.equal(stepEditHref("whatsapp"), "/settings#whatsapp");
+  assert.equal(stepEditHref("whatsapp"), null);
   assert.equal(stepEditHref("billing"), null);
 });
 

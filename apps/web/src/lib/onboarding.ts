@@ -61,6 +61,17 @@ export const ONBOARDING_ERROR_CODES = [
   "faq_source",
   "no_payment_plan",
   "url_portal",
+  "email_unverified",
+  "signup_unavailable",
+  "encryption_required",
+  "signup_invalid",
+  "number_taken",
+  "waba_taken",
+  "code_exchange_failed",
+  "credentials_rejected",
+  "subscribe_failed",
+  "pin_mismatch",
+  "register_failed",
   "forbidden",
   "generic",
 ] as const;
@@ -95,6 +106,36 @@ export function knowledgeLimitField(field: string | null | undefined): "sources"
 
 export type OnboardingErrorCode = (typeof ONBOARDING_ERROR_CODES)[number];
 
+/** Signup failures where Meta's own words help the owner fix it in Meta's screens. */
+const SIGNUP_DETAIL_CODES: ReadonlySet<OnboardingErrorCode> = new Set([
+  "code_exchange_failed",
+  "credentials_rejected",
+  "subscribe_failed",
+  "register_failed",
+]);
+
+/**
+ * Meta's reason from a signup error, or null. The API already redacts tokens;
+ * this redacts again because the text is shown on screen.
+ */
+export function signupDetail(code: OnboardingErrorCode, message: unknown): string | null {
+  if (!SIGNUP_DETAIL_CODES.has(code) || typeof message !== "string") return null;
+  const split = message.indexOf(": ");
+  const reason = (split >= 0 ? message.slice(split + 2) : message)
+    .replace(/\bEAA[A-Za-z0-9_-]+/g, "[redacted]")
+    .replace(/\bBearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
+    .replace(/\b(access_token|client_secret|code)=[^&\s]+/gi, "$1=[redacted]")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!reason || /^HTTP \d+$/.test(reason)) return null;
+  return reason.length > 240 ? `${reason.slice(0, 239)}…` : reason;
+}
+
+/** The wizard's WhatsApp step completes on a working token, the same rule as the API. */
+export function whatsappReady(status: { connected?: boolean; tokenStatus?: string } | null | undefined): boolean {
+  return Boolean(status?.connected) && (status?.tokenStatus === "ok" || status?.tokenStatus === "expiring");
+}
+
 export function wizardStep(value: unknown): OnboardingStep | null {
   return typeof value === "string" && (WIZARD_STEPS as readonly string[]).includes(value) ? (value as OnboardingStep) : null;
 }
@@ -109,14 +150,13 @@ export function stepEditHref(step: OnboardingStep): string | null {
   if (step === "team") return "/settings#agents";
   if (step === "listings") return "/settings#listings";
   if (step === "knowledge") return "/settings#faqs";
-  if (step === "whatsapp") return "/settings#whatsapp";
   return null;
 }
 
 export function onboardingErrorCode(status: number, payload: unknown): OnboardingErrorCode {
   const code = payload && typeof payload === "object" ? (payload as { code?: unknown }).code : undefined;
   // The trial gate is the one 403 that is about the workspace, not the caller's role.
-  if (status === 403) return code === "billing_required" ? "billing_required" : "forbidden";
+  if (status === 403) return code === "billing_required" || code === "email_unverified" ? code : "forbidden";
   if (typeof code === "string" && (ONBOARDING_ERROR_CODES as readonly string[]).includes(code)) return code as OnboardingErrorCode;
   return "generic";
 }
