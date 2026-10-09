@@ -20,6 +20,7 @@ import {
   Users,
 } from "lucide-react";
 import { canPerform } from "@sabbaq/core";
+import { holdDeskPage, missingProductWorkspace } from "@/lib/desk-workspace";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, ConversationSummary, Settings as DeskSettings } from "@/lib/types";
 import { agentsLine, copy } from "@/lib/i18n";
@@ -48,8 +49,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { locale, theme, setLocale, toggleTheme } = usePrefs();
   const product = useProductMode();
   const t = copy(locale);
-  const { data: session } = usePoll<DeskSession>("/api/desk/session", 30000);
-  const parked = product && (!session || (session.superadmin && !session.workspaceId));
+  const { data: session, error: sessionError } = usePoll<DeskSession>("/api/desk/session", 30000);
+  const noWorkspace = missingProductWorkspace(session);
+  const sessionPending = product && !session && !sessionError;
+  const parked = product && (!session || noWorkspace);
+  const holdPage = holdDeskPage({ product, pathname: path, session, sessionPending });
   const { data: settings } = usePoll<DeskSettings>(parked ? null : "/api/desk/settings", 4000);
   const { data: leads } = usePoll<ConversationSummary[]>(parked ? null : "/api/desk/conversations", 2500);
   const { data: agents } = usePoll<Agent[]>(parked ? null : "/api/desk/agents", 8000);
@@ -76,10 +80,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, [name, section]);
 
   useEffect(() => {
-    if (product && session?.superadmin && !session.workspaceId && !path.startsWith("/admin")) {
+    if (product && noWorkspace && !path.startsWith("/admin")) {
       router.replace("/admin");
     }
-  }, [product, session, path, router]);
+  }, [product, noWorkspace, path, router]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -146,10 +150,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <b lang={/[A-Za-z]/.test(name) ? "en" : undefined} className="block truncate text-[13px] font-semibold leading-4">
                   {name}
                 </b>
+              ) : noWorkspace ? (
+                <b className="block truncate text-[13px] font-semibold leading-4">Workspaces</b>
               ) : (
                 <span className="block h-3.5 w-28 animate-pulse rounded bg-surface-sunken" />
               )}
-              <small className="text-[11px] text-text-muted">{agentsLine(agents?.length ?? 0, locale)}</small>
+              <small className="text-[11px] text-text-muted">
+                {noWorkspace ? null : parked ? (
+                  <span className="inline-block h-3 w-14 animate-pulse rounded bg-surface-sunken align-middle" />
+                ) : (
+                  agentsLine(agents?.length ?? 0, locale)
+                )}
+              </small>
             </div>
           </div>
           <nav className="flex flex-col gap-0.5">
@@ -205,6 +217,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <span lang={/[A-Za-z]/.test(name) ? "en" : undefined}>{name}</span>{" "}
                   <span className="font-medium text-text-muted">· {section}</span>
                 </>
+              ) : noWorkspace ? (
+                section
               ) : (
                 <span className="inline-block h-5 w-56 animate-pulse rounded bg-surface-sunken align-middle" />
               )}
@@ -248,7 +262,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </Link>
             ) : null}
           </header>
-          <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
+          <div className="min-h-0 flex-1 overflow-hidden">{holdPage ? null : children}</div>
         </div>
       </div>
     </QueryContext.Provider>

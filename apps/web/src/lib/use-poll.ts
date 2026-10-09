@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { deskFailureAction } from "./desk-workspace";
 import { REPLY_BURST_FOR_MS, pollInterval } from "./poll-pace";
 
 export function usePoll<T>(path: string | null, intervalMs = 1500) {
@@ -26,7 +27,15 @@ export function usePoll<T>(path: string | null, intervalMs = 1500) {
     const load = async () => {
       try {
         const response = await fetch(path, { cache: "no-store" });
-        if (!response.ok) throw new Error(await response.text());
+        if (!response.ok) {
+          const text = await response.text();
+          const failure = deskFailureAction(text, window.location.pathname);
+          if (failure.redirect) {
+            window.location.assign("/admin");
+            return;
+          }
+          throw new Error(failure.message ?? text);
+        }
         const json = (await response.json()) as T;
         if (!stop) {
           setData(json);
@@ -56,6 +65,10 @@ export async function deskSend(path: string, method: string, body?: unknown) {
   });
   const text = await response.text();
   const json = text ? JSON.parse(text) : null;
-  if (!response.ok) throw new Error(json?.message || json?.error || text || "Request failed");
+  if (!response.ok) {
+    const failure = deskFailureAction(text, window.location.pathname);
+    if (failure.redirect) window.location.assign("/admin");
+    throw new Error(failure.message || json?.message || json?.error || text || "Request failed");
+  }
   return json;
 }

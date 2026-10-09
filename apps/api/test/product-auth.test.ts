@@ -140,6 +140,63 @@ describe("header spoofing", () => {
     );
   });
 
+  it("keeps a superadmin on the claim workspace even when they also have a home workspace", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const home = { ...root, workspaceId: "ws-home" };
+    const req = request("GET", "/v1/agents", {
+      "x-workspace-id": "victim",
+      "x-desk-session": tokenFor(home, { workspaceId: "ws-north" }),
+    });
+    await authorizeProductRequest(req, { secret, loadUser: users([home]), now: 1 });
+    expect(req.headers["x-workspace-id"]).toBe("ws-north");
+    expect(req.headers["x-superadmin"]).toBe("1");
+  });
+
+  it("lets a superadmin use their own workspace when the signed claim is blank", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const home = { ...root, workspaceId: "ws-home" };
+    const req = request("GET", "/v1/settings", {
+      "x-workspace-id": "victim",
+      "x-desk-session": tokenFor(home, { workspaceId: "  " }),
+    });
+    await authorizeProductRequest(req, { secret, loadUser: users([home]), now: 1 });
+    expect(req.headers["x-workspace-id"]).toBe("ws-home");
+    expect(req.headers["x-superadmin"]).toBe("1");
+  });
+
+  it("still requires a workspace when a superadmin has neither a claim nor a user workspace", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const blank = { ...root, workspaceId: "   " };
+    for (const path of ["/v1/conversations", "/v1/metrics", "/v1/settings", "/v1/agents"]) {
+      const req = request("GET", path, { "x-desk-session": tokenFor(blank, { workspaceId: "" }) });
+      await expect(authorizeProductRequest(req, { secret, loadUser: users([blank]), now: 1 })).rejects.toThrow(
+        "Workspace required",
+      );
+    }
+    for (const [method, path] of [
+      ["GET", "/v1/session"],
+      ["GET", "/v1/admin/workspaces"],
+      ["POST", "/v1/admin/workspaces"],
+    ] as const) {
+      const req = request(method, path, { "x-desk-session": tokenFor(root, { workspaceId: "" }) });
+      await authorizeProductRequest(req, { secret, loadUser: users([root]), now: 1 });
+      expect(req.headers["x-superadmin"]).toBe("1");
+      expect(req.headers["x-workspace-id"]).toBe("");
+    }
+  });
+
+  it("does not let a non-superadmin pick a workspace through the signed claim", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const req = request("GET", "/v1/conversations", {
+      "x-workspace-id": "victim",
+      "x-desk-session": tokenFor(manager, { workspaceId: "victim" }),
+    });
+    await authorizeProductRequest(req, { secret, loadUser: users([manager]), now: 1 });
+    expect(req.headers["x-workspace-id"]).toBe("ws-own");
+    expect(req.headers["x-superadmin"]).toBe("0");
+    expect(req.headers["x-desk-role"]).toBe("manager");
+  });
+
   it("rejects a session after sessionVersion changes", async () => {
     process.env.PRODUCT_MODE = "1";
     const req = request("GET", "/v1/session", { "x-desk-session": tokenFor(owner, { sessionVersion: 0 }) });
