@@ -222,6 +222,49 @@ describe("public POST limits", () => {
     expect(good.state.status).toBe(200);
     expect(ingest.called).toBe(false);
 
+    const routeArgs: unknown[][] = [];
+    const ingested: string[] = [];
+    const routedDesk = {
+      workspaceForWebhook: async (...args: unknown[]) => {
+        routeArgs.push(args);
+        return "ws-north";
+      },
+      ingest: async (input: { waMessageId?: string; workspaceId?: string }) => {
+        ingested.push(`${input.workspaceId}:${input.waMessageId}`);
+      },
+    } as unknown as DeskService;
+    const routed = new DeskController(routedDesk, { signatureOk } as unknown as WhatsAppService);
+    const routedRes = mockRes();
+    await routed.inboundWebhookForWorkspace(
+      {
+        rawBody: Buffer.from("{}"),
+        body: {
+          entry: [
+            {
+              id: "waba-north",
+              changes: [
+                {
+                  field: "messages",
+                  value: {
+                    metadata: { phone_number_id: "pn-north" },
+                    messages: [{ from: "971500000000", id: "wamid.routed", text: { body: "Hi" } }],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        ip: "203.0.113.9",
+        header: () => undefined,
+      } as never,
+      "sha256=good",
+      "north",
+      routedRes.res as never,
+    );
+    expect(routedRes.state.status).toBe(200);
+    expect(routeArgs).toEqual([["pn-north", "north", "waba-north"]]);
+    expect(ingested).toEqual(["ws-north:wamid.routed"]);
+
     const flooded = mockRes();
     const floodedStore: RateWindowStore = {
       async count() {
