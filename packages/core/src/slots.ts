@@ -96,6 +96,65 @@ const EN_WEEKDAY: Record<WeekdayKey, string> = {
   sat: "Saturday",
 };
 
+const DUBAI = "Asia/Dubai";
+
+/**
+ * Appointment time for a viewing reminder. Null unless the slot is confirmed
+ * and its id can be placed on the Dubai clock.
+ */
+export function formatConfirmedViewingTime(
+  viewing: { slotId?: string | null; status?: string | null } | null | undefined,
+  language: "en" | "ar",
+  now: Date = new Date(),
+): string | null {
+  if (!viewing || viewing.status !== "confirmed" || !viewing.slotId) return null;
+  const instant = viewingInstant(viewing.slotId, now);
+  if (!instant) return null;
+  return new Intl.DateTimeFormat(language === "ar" ? "ar-AE-u-nu-latn" : "en-GB", {
+    timeZone: DUBAI,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(instant);
+}
+
+function viewingInstant(slotId: string, now: Date): Date | null {
+  const absolute = /^slot:(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})$/.exec(slotId);
+  if (absolute) {
+    const hour = Number(absolute[4]);
+    const minute = Number(absolute[5]);
+    if (hour > 23 || minute > 59) return null;
+    return zonedTimeToUtc(Number(absolute[1]), Number(absolute[2]), Number(absolute[3]), hour, minute, DUBAI);
+  }
+  const relative = /^slot:(tomorrow|sat)_(\d{2})$/.exec(slotId);
+  if (!relative) return null;
+  const hour = Number(relative[2]);
+  if (hour > 23) return null;
+  const parts = localParts(now, DUBAI);
+  let year = Number(parts.year);
+  let month = Number(parts.month);
+  let day = Number(parts.day);
+  if (relative[1] === "tomorrow") {
+    const rolled = new Date(Date.UTC(year, month - 1, day));
+    rolled.setUTCDate(rolled.getUTCDate() + 1);
+    year = rolled.getUTCFullYear();
+    month = rolled.getUTCMonth() + 1;
+    day = rolled.getUTCDate();
+  } else {
+    const index = WEEKDAY_KEYS.indexOf(WEEKDAY_FROM_SHORT[parts.weekday] ?? "sun");
+    const delta = (WEEKDAY_KEYS.indexOf("sat") - index + 7) % 7;
+    const rolled = new Date(Date.UTC(year, month - 1, day));
+    rolled.setUTCDate(rolled.getUTCDate() + delta);
+    year = rolled.getUTCFullYear();
+    month = rolled.getUTCMonth() + 1;
+    day = rolled.getUTCDate();
+  }
+  return zonedTimeToUtc(year, month, day, hour, 0, DUBAI);
+}
+
 export function slotById(id: string, slots: ViewingSlot[] = VIEWING_SLOTS): ViewingSlot | null {
   return slots.find((slot) => slot.id === id) ?? VIEWING_SLOTS.find((slot) => slot.id === id) ?? parseSlotId(id);
 }

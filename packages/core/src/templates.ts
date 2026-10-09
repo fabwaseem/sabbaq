@@ -132,7 +132,7 @@ const SAMPLE_LINK = "https://app.getsabbaq.com/leads/example";
 
 export const DEFAULT_TEMPLATES: UtilityTemplate[] = [
   { name: "lead_assigned_v1", language: "en", category: "UTILITY", body: "A new lead is waiting in the desk." },
-  { name: "lead_assigned_v1", language: "ar", category: "UTILITY", body: "هناك عميل جديد بانتظارك في المكتب." },
+  { name: "lead_assigned_v1", language: "ar", category: "UTILITY", body: "هناك عميل جديد بانتظارك في لوحة المتابعة." },
   { name: "sla_alert_v1", language: "en", category: "UTILITY", body: "A lead is waiting past the response time." },
   { name: "sla_alert_v1", language: "ar", category: "UTILITY", body: "هناك عميل تجاوز وقت الرد." },
   { name: "viewing_confirmed_v1", language: "en", category: "UTILITY", body: "Your viewing is confirmed. The chat has the time." },
@@ -148,7 +148,7 @@ export const DEFAULT_TEMPLATES: UtilityTemplate[] = [
     name: "lead_assigned_v2",
     language: "ar",
     category: "UTILITY",
-    body: "عميل جديد، {{1}}، بانتظاركم في المكتب. المنطقة هي {{2}} والميزانية هي {{3}}. الرابط هو {{4}}. افتحوه في المكتب.",
+    body: "عميل جديد، {{1}}، بانتظاركم في لوحة المتابعة. المنطقة هي {{2}} والميزانية هي {{3}}. الرابط هو {{4}}. افتحوه في لوحة المتابعة.",
     example: ["Amina Al Farsi", "JVC", "AED 1500000", SAMPLE_LINK],
   },
   {
@@ -162,7 +162,7 @@ export const DEFAULT_TEMPLATES: UtilityTemplate[] = [
     name: "sla_alert_v2",
     language: "ar",
     category: "UTILITY",
-    body: "العميل {{1}} ما زال بانتظار الرد. المنطقة هي {{2}} والميزانية هي {{3}}. الرابط هو {{4}}. افتحوه في المكتب.",
+    body: "العميل {{1}} ما زال بانتظار الرد. المنطقة هي {{2}} والميزانية هي {{3}}. الرابط هو {{4}}. افتحوه في لوحة المتابعة.",
     example: ["Amina Al Farsi", "JVC", "AED 1500000", SAMPLE_LINK],
   },
   {

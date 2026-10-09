@@ -59,6 +59,7 @@ import {
   disclosureLine,
   fillTemplate,
   formatBudgetRange,
+  formatConfirmedViewingTime,
   reassignAgent,
   roleForClosedWindow,
   takeoverMessage,
@@ -1449,6 +1450,9 @@ export class DeskService implements OnModuleInit {
     assertWorkspaceMatch(workspace, (conversation as { workspaceId?: string }).workspaceId);
     if (asState(conversation.state).optedOut) throw new BadRequestException(OPTED_OUT_MESSAGE);
     const language = conversation.language === "ar" ? "ar" : "en";
+    if (role === "viewing_reminder" && !formatConfirmedViewingTime(asState(conversation.state).viewing, language)) {
+      return { sent: false, status: "skipped", body: "" };
+    }
     const templateRole: TemplateRole = role === "viewing_reminder" ? "viewing_reminder" : "follow_up";
     const text =
       role === "viewing_reminder"
@@ -2168,6 +2172,9 @@ export class DeskService implements OnModuleInit {
         const detected = input.templateRole ?? roleForClosedWindow(input.audience, outbound.text);
         const role = !input.templateRole && !productMode() && detected === "follow_up" ? null : detected;
         const language = await this.conversationLanguage(input.conversationId);
+        if (role === "viewing_reminder" && !(await this.confirmedViewingTime(input.conversationId, language))) {
+          return { sent: false, status: "skipped", body: "" };
+        }
         const prepared = role
           ? await this.prepareClosedTemplate({
               workspaceId: input.workspaceId,
@@ -2333,7 +2340,6 @@ export class DeskService implements OnModuleInit {
       /\u00a0/g,
       " ",
     );
-    const viewing = state.viewing && state.viewing.status !== "declined" ? state.viewing : null;
     return {
       leadName: row?.leadName?.trim() || row?.leadPhone || missing,
       area: state.qualification.area || missing,
@@ -2341,9 +2347,14 @@ export class DeskService implements OnModuleInit {
       listing,
       agentName: row?.assignedAgent?.name || state.agentName || (language === "ar" ? "الوكيل" : "your agent"),
       leadLink: `${appOrigin()}/leads/${conversationId}`,
-      when: viewing ? (language === "ar" ? viewing.labelAr : viewing.labelEn) : "",
+      when: formatConfirmedViewingTime(state.viewing, language) ?? "",
       language,
     };
+  }
+
+  private async confirmedViewingTime(conversationId: string, language: "en" | "ar"): Promise<string | null> {
+    const row = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    return formatConfirmedViewingTime(asState(row?.state).viewing, language);
   }
 
   /**

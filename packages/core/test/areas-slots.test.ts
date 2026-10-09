@@ -6,6 +6,7 @@ import {
   VIEWING_SLOTS,
   applySelection,
   areaPickerRows,
+  formatConfirmedViewingTime,
   generateViewingSlots,
   matchArea,
   nextQuestion,
@@ -117,5 +118,21 @@ describe("viewing slots", () => {
       "tomorrow at 16:00 GST",
       "Saturday at 11:00 GST",
     ]);
+  });
+
+  it("formats a confirmed viewing in Dubai time and skips any other slot", () => {
+    const now = new Date("2026-10-09T06:00:00Z");
+    const slot = { slotId: "slot:20261010T1100", labelEn: "ignored", labelAr: "ignored" };
+    expect(formatConfirmedViewingTime(null, "en", now)).toBeNull();
+    expect(formatConfirmedViewingTime({ ...slot, status: "pending" }, "en", now)).toBeNull();
+    expect(formatConfirmedViewingTime({ ...slot, status: "declined" }, "en", now)).toBeNull();
+    expect(formatConfirmedViewingTime({ ...slot, status: "confirmed" }, "en", now)).toBe("Saturday 10 October at 11:00");
+    expect(formatConfirmedViewingTime({ ...slot, status: "confirmed" }, "ar", now)).toBe("السبت، 10 أكتوبر في 11:00");
+    expect(formatConfirmedViewingTime({ slotId: "slot:tomorrow_10", status: "confirmed" }, "en", now)).toBe(
+      "Saturday 10 October at 10:00",
+    );
+    expect(formatConfirmedViewingTime({ slotId: "slot:sat_11", status: "confirmed" }, "ar", now)).toBe(
+      "السبت، 10 أكتوبر في 11:00",
+    );
   });
 });
