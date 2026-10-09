@@ -6,6 +6,15 @@ import type { ChatMessage } from "@/lib/types";
 export type BubbleRole = "in" | "ai" | "agent";
 export type Tick = "none" | "sent" | "delivered" | "read";
 
+const QUIET_SEND_REASONS = new Set(["opted_out", "no_whatsapp_connection", "window_closed_no_template"]);
+
+/** A real WhatsApp send failure, not a quiet skip such as opt-out or a missing connection. */
+export function isHardSendFailure(status: string, reason?: string | null): boolean {
+  if (status === "failed") return true;
+  if (status !== "not_sent") return false;
+  return typeof reason === "string" && reason.length > 0 && !QUIET_SEND_REASONS.has(reason);
+}
+
 export function ChatBubble({
   message,
   role,
@@ -13,6 +22,8 @@ export function ChatBubble({
   tick = "none",
   draft = false,
   notSent = "not sent",
+  sendFailed = "Send failed",
+  originalDraft = "Original draft",
   earlier = "Earlier chat",
   outside = "Outside the 24-hour window",
   voiceLabel = "Voice note",
@@ -23,11 +34,16 @@ export function ChatBubble({
   tick?: Tick;
   draft?: boolean;
   notSent?: string;
+  sendFailed?: string;
+  originalDraft?: string;
   earlier?: string;
   outside?: string;
   voiceLabel?: string;
 }) {
   const voice = message.kind === "voice" || Boolean(message.meta?.voice);
+  const hardFailure = !draft && message.status !== "draft" && isHardSendFailure(message.status, message.meta?.reason);
+  const failureLabel = hardFailure ? sendFailed : notSent;
+  const keptDraft = message.meta?.draft && message.meta.draft !== message.body ? message.meta.draft : "";
   const dir = paragraphDirection(message.body || voiceLabel);
   const time = new Date(message.createdAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   return (
@@ -51,15 +67,20 @@ export function ChatBubble({
         </div>
       ) : null}
       {message.status === "window_closed" ? <div className="mt-1 text-[11px] text-accent-text">{outside}</div> : null}
+      {keptDraft ? (
+        <div className="mt-1 text-[11px] text-text-muted">
+          {originalDraft}: {keptDraft}
+        </div>
+      ) : null}
       {message.status === "not_sent" || message.status === "failed" ? (
         <div className="mt-1 text-[11px] text-danger">
-          {message.status === "failed" ? "Failed" : notSent}
+          {failureLabel}
           {message.meta?.reason ? ` · ${message.meta.reason}` : ""}
         </div>
       ) : null}
       <div className="sb-bubble__meta">
         {draft || message.status === "draft" || message.status === "not_sent" || message.status === "failed" ? (
-          <span>{message.status === "failed" ? "Failed" : notSent}</span>
+          <span>{draft || message.status === "draft" ? notSent : failureLabel}</span>
         ) : (
           <>
             <time className="sb-ltr" dateTime={message.createdAt}>

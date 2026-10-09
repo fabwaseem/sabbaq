@@ -87,6 +87,10 @@ export class OpenAIService {
     return this.config.openaiExtractTimeoutMs;
   }
 
+  get circuitOpen(): boolean {
+    return this.circuit.isOpen();
+  }
+
   /** Tests inject a fake client. The API key is never written to logs. */
   setClient(client: ChatClient) {
     this.injected = client;

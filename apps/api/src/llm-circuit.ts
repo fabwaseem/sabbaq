@@ -12,6 +12,11 @@ export class LlmCircuit {
     private readonly label: string,
   ) {}
 
+  /** True while the breaker is open. Does not move it to half-open. */
+  isOpen(): boolean {
+    return this.circuit === "open" && this.now() < this.openUntil;
+  }
+
   blocking(): boolean {
     if (this.circuit !== "open") return false;
     if (this.now() >= this.openUntil) {

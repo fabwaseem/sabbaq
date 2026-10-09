@@ -76,6 +76,15 @@ export function ConversationDesk({
   }, []);
 
   const leadMessages = useMemo(() => (data?.messages ?? []).filter((message) => message.audience === "lead"), [data]);
+  const managerAlerts = useMemo(
+    () =>
+      (data?.messages ?? []).filter(
+        (message) =>
+          message.audience === "manager" &&
+          (message.meta?.reason === "send_failed" || message.meta?.reason === "llm_fallback"),
+      ),
+    [data],
+  );
 
   useEffect(() => {
     const node = scroller.current;
@@ -227,6 +236,16 @@ export function ConversationDesk({
                 </button>
               </div>
             </header>
+            {managerAlerts.length > 0 ? (
+              <div className="border-b border-danger/30 bg-danger-tint px-4 py-2 text-[13px] text-danger">
+                <b className="font-medium">{t.managerAlert}</b>
+                {managerAlerts.map((message) => (
+                  <p key={message.id} className="mt-1 whitespace-pre-wrap">
+                    {message.body}
+                  </p>
+                ))}
+              </div>
+            ) : null}
             <div ref={scroller} className="sb-thread sb-thread--desk min-h-0 flex-1 overflow-auto">
               {threadItems(data, leadMessages, assistant, agentName, arabic, formatClock((settings?.slaMinutes ?? 10) * 60_000, false, locale)).map((item) =>
                 item.kind === "system" ? (
@@ -242,6 +261,8 @@ export function ConversationDesk({
                       tick={item.tick}
                       draft={item.draft}
                       notSent={t.notSent}
+                      sendFailed={t.sendFailed}
+                      originalDraft={t.originalDraft}
                       earlier={t.earlier}
                       outside={t.outsideWindow}
                       voiceLabel={t.voiceNote}
@@ -450,7 +471,9 @@ function threadItems(data: Detail, messages: ChatMessage[], assistant: string, a
       message.status !== "failed" &&
       message.status !== "not_sent" &&
       message.status !== "window_closed" &&
-      message.status !== "sending"
+      message.status !== "sending" &&
+      message.status !== "internal" &&
+      !message.meta?.internal
     ) {
       tick = laterInbound ? "read" : "sent";
     }

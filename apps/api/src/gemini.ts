@@ -62,6 +62,10 @@ export class GeminiService {
     return this.config.geminiExtractTimeoutMs;
   }
 
+  get circuitOpen(): boolean {
+    return this.circuit.isOpen();
+  }
+
   /** Tests advance the breaker without waiting out the cooldown. */
   setClock(now: () => number) {
     this.circuit.now = now;

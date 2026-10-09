@@ -15,6 +15,7 @@ import { previewText } from "@/lib/digits";
 import { useProductMode } from "./product-mode";
 import { usePrefs } from "./preferences";
 import { useDeskQuery } from "./shell";
+import { isHardSendFailure } from "./chat/chat-bubble";
 import { LangChip, LeadAvatar, ReplyBadge, SlaBadge, SourceChip, StatusBadge } from "./badges";
 import { Seal } from "./logo";
 import { btnSecondary, btnSm } from "./ui";
@@ -238,7 +239,7 @@ export function Inbox() {
                               className="inline-flex h-[22px] items-center rounded-full bg-danger-tint px-2 text-[12px] font-medium text-danger"
                               title={lead.deliveryWarning.reason || undefined}
                             >
-                              {lead.deliveryWarning.status === "failed" ? "Failed" : t.notSent}
+                              {isHardSendFailure(lead.deliveryWarning.status, lead.deliveryWarning.reason) ? t.sendFailed : t.notSent}
                             </span>
                           ) : null}
                         </div>

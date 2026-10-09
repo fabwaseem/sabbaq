@@ -47,6 +47,10 @@ export class LlmService {
     return this.active?.extractTimeoutMs ?? 0;
   }
 
+  get circuitOpen(): boolean {
+    return this.active?.circuitOpen ?? false;
+  }
+
   classifyFaq(
     text: string,
     labels: string[],
