@@ -23,15 +23,15 @@ jobs:
           sudo apt-get install -y postgresql-common ca-certificates
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y postgresql-18 postgresql-18-pgvector
+          # GitHub runners block the package's automatic cluster via policy-rc.d.
+          if [ ! -f /etc/postgresql/18/main/pg_hba.conf ]; then
+            sudo pg_createcluster 18 main -- --auth-local=trust --auth-host=trust
+          fi
           sudo sed -i -E 's/^(local[[:space:]]+all[[:space:]]+all[[:space:]]+)peer/\1trust/' /etc/postgresql/18/main/pg_hba.conf
           sudo sed -i -E 's/^(local[[:space:]]+all[[:space:]]+postgres[[:space:]]+)peer/\1trust/' /etc/postgresql/18/main/pg_hba.conf
           sudo sed -i -E 's/^(host[[:space:]]+all[[:space:]]+all[[:space:]]+127\.0\.0\.1\/32[[:space:]]+)\S+/\1trust/' /etc/postgresql/18/main/pg_hba.conf
           sudo sed -i -E 's/^(host[[:space:]]+all[[:space:]]+all[[:space:]]+::1\/128[[:space:]]+)\S+/\1trust/' /etc/postgresql/18/main/pg_hba.conf
-          if sudo pg_ctlcluster 18 main status >/dev/null 2>&1; then
-            sudo pg_ctlcluster 18 main restart
-          else
-            sudo pg_ctlcluster 18 main start
-          fi
+          sudo pg_ctlcluster 18 main start || sudo pg_ctlcluster 18 main restart
           for _ in 1 2 3 4 5 6 7 8 9 10; do
             pg_isready -h 127.0.0.1 -U postgres && break
             sleep 1
