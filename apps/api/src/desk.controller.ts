@@ -21,7 +21,7 @@ import {
 } from "@nestjs/common";
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { parseCloudWebhook, productMode, resolveSessionSecret } from "@sabbaq/core";
+import { parseCloudWebhook, productMode, resolveSessionSecret, weeklyReportCsv } from "@sabbaq/core";
 import { AuthService } from "./auth.service";
 import { DeskService } from "./desk.service";
 import { clientIp, LoginRateLimiter } from "./login-limit";
@@ -429,6 +429,25 @@ export class DeskController {
   @Get("costs")
   costs(@Headers("x-workspace-id") workspaceId: string | undefined, @Query("month") month?: string) {
     return this.desk.costs(workspaceId, month);
+  }
+
+  @Get("reports/weekly")
+  async weeklyReport(
+    @Headers("x-workspace-id") workspaceId: string | undefined,
+    @Query("week") week: string | undefined,
+    @Query("format") format: string | undefined,
+    @Headers("accept") accept: string | undefined,
+    @Res() res: Response,
+  ) {
+    const report = await this.desk.weeklyReport(workspaceId, week);
+    const csv = format === "csv" || (accept ?? "").includes("text/csv");
+    if (csv) {
+      res.setHeader("content-type", "text/csv; charset=utf-8");
+      res.setHeader("content-disposition", `attachment; filename="weekly-${report.week}.csv"`);
+      res.send(weeklyReportCsv(report));
+      return;
+    }
+    res.json(report);
   }
 
   @Get("metrics")

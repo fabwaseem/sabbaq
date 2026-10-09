@@ -256,6 +256,17 @@ const en = {
   dealValueHelp: "AED at risk uses this figure. Leave it blank and the report says not provided.",
   medianUnanswered: "No reply",
   saveCost: "Save cost",
+  weeklyReport: "Weekly report",
+  weeklyReportHelp: "Leads, speed, and outcomes for one week.",
+  week: "Week",
+  afterHoursLeads: "After-hours leads",
+  qualifiedLeads: "Qualified",
+  handoffs: "Hand-offs",
+  conversationsThisMonth: "Conversations this month",
+  conversationsThisMonthHelp: "Distinct leads with an inbound message, this calendar month in Dubai time.",
+  timeToApprovedReply: "time to approved reply",
+  medianFirstReply: "Median first reply",
+  downloadWeeklyCsv: "Download CSV",
 };
 
 const ar: typeof en = {
@@ -512,6 +523,17 @@ const ar: typeof en = {
   dealValueHelp: "يُحسب المبلغ المعرّض من هذا الرقم. اتركوه فارغاً ويظهر «لم يُقدَّم».",
   medianUnanswered: "بلا رد",
   saveCost: "حفظ التكلفة",
+  weeklyReport: "التقرير الأسبوعي",
+  weeklyReportHelp: "العملاء وسرعة الرد والنتائج لأسبوع واحد.",
+  week: "الأسبوع",
+  afterHoursLeads: "عملاء خارج الدوام",
+  qualifiedLeads: "مؤهلون",
+  handoffs: "الإحالات",
+  conversationsThisMonth: "محادثات هذا الشهر",
+  conversationsThisMonthHelp: "عملاء مختلفون وصلت منهم رسالة، في الشهر التقويمي بتوقيت دبي.",
+  timeToApprovedReply: "الوقت حتى الرد المعتمد",
+  medianFirstReply: "الوسيط لأول رد",
+  downloadWeeklyCsv: "تنزيل CSV",
 };
 
 export type Copy = typeof en;

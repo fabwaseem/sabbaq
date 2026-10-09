@@ -98,9 +98,9 @@ const EN_WEEKDAY: Record<WeekdayKey, string> = {
 
 const DUBAI = "Asia/Dubai";
 
-/** Dubai wall-clock instant for a slot, resolved at confirmation. Null if the id is unknown. */
-export function viewingStartsAt(slotId: string, confirmedAt: Date): string | null {
-  const instant = viewingInstant(slotId, confirmedAt);
+/** Dubai wall-clock instant for a slot, resolved against `at`. Null if the id is unknown. */
+export function viewingStartsAt(slotId: string, at: Date): string | null {
+  const instant = viewingInstant(slotId, at);
   if (!instant) return null;
   const parts = localParts(instant, DUBAI);
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour.padStart(2, "0")}:${parts.minute.padStart(2, "0")}:00+04:00`;
@@ -244,8 +244,70 @@ function alignToSlot(startMs: number, slotMinutes: number, timeZone: string): nu
   return instant.getTime();
 }
 
+export interface RamadanHours {
+  /** Inclusive YYYY-MM-DD in the workspace timezone. */
+  from: string;
+  to: string;
+  open: string;
+  close: string;
+}
+
+/** Holidays are closed all day. Ramadan hours replace the weekday schedule inside the range. */
+export interface ClosedDates {
+  dates?: string[];
+  ramadan?: RamadanHours | null;
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function parseClosedDates(value: unknown): ClosedDates | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value as { dates?: unknown; ramadan?: unknown };
+  const dates = Array.isArray(raw.dates)
+    ? raw.dates.filter((item): item is string => typeof item === "string" && ISO_DATE.test(item))
+    : [];
+  const ramadan = parseRamadan(raw.ramadan);
+  if (dates.length === 0 && !ramadan) return null;
+  return { ...(dates.length ? { dates } : {}), ...(ramadan ? { ramadan } : {}) };
+}
+
+/**
+ * True when the instant is outside office hours.
+ * A listed holiday is closed all day. Inside a Ramadan range, those hours replace the weekday schedule.
+ * A null calendar uses office hours only.
+ */
+export function isAfterHours(
+  now: Date,
+  hours: BusinessHours,
+  timeZone: string,
+  closedDates?: ClosedDates | null,
+): boolean {
+  const parts = localParts(now, timeZone);
+  const date = `${parts.year}-${parts.month}-${parts.day}`;
+  if (closedDates?.dates?.includes(date)) return true;
+  const ramadan = closedDates?.ramadan;
+  if (ramadan && date >= ramadan.from && date <= ramadan.to) {
+    const clock = Number(parts.hour) * 60 + Number(parts.minute);
+    const open = clockMinutes(ramadan.open);
+    const close = clockMinutes(ramadan.close);
+    if (open == null || close == null || close <= open) return true;
+    return clock < open || clock >= close;
+  }
+  return !insideHours(now.getTime(), hours, timeZone);
+}
+
 export function isWithinBusinessHours(now: Date, hours: BusinessHours, timeZone: string): boolean {
   return insideHours(now.getTime(), hours, timeZone);
+}
+
+function parseRamadan(value: unknown): RamadanHours | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value as Partial<RamadanHours>;
+  if (typeof raw.from !== "string" || !ISO_DATE.test(raw.from)) return null;
+  if (typeof raw.to !== "string" || !ISO_DATE.test(raw.to)) return null;
+  if (typeof raw.open !== "string" || typeof raw.close !== "string") return null;
+  if (raw.to < raw.from) return null;
+  return { from: raw.from, to: raw.to, open: raw.open, close: raw.close };
 }
 
 function insideHours(ms: number, hours: BusinessHours, timeZone: string): boolean {

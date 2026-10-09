@@ -356,7 +356,7 @@ export function handleAgentAction(args: {
   action: "ack" | "confirm" | "decline";
   agentName: string;
   agentGender?: AgentGender | null;
-  /** When the agent confirmed. Relative slots are resolved against this instant. */
+  /** Kept for callers. Confirmation does not resolve the appointment time. */
   now?: Date;
 }): { state: DeskState; lead: Outbound[]; error?: string } {
   const state: DeskState = clone(args.state);
@@ -371,10 +371,7 @@ export function handleAgentAction(args: {
     if (state.viewing.status === "declined") {
       return { state, lead: [], error: "This slot was declined." };
     }
-    const startsAt =
-      state.viewing.status === "confirmed" && state.viewing.startsAt
-        ? state.viewing.startsAt
-        : viewingStartsAt(state.viewing.slotId, args.now ?? new Date());
+    const startsAt = state.viewing.startsAt;
     state.viewing = { ...state.viewing, status: "confirmed", ...(startsAt ? { startsAt } : {}) };
     state.status = "viewing_booked";
     state.agentAcknowledged = true;
@@ -411,11 +408,13 @@ function takeSlot(
     );
     return { rrCursor: args.rrCursor };
   }
+  const startsAt = viewingStartsAt(slot.id, args.now ?? new Date());
   state.viewing = {
     slotId: slot.id,
     labelEn: slot.labelEn,
     labelAr: slot.labelAr,
     status: "pending",
+    ...(startsAt ? { startsAt } : {}),
   };
   const assigned = assignAgent(state, args, args.rrCursor);
   const agentName = state.agentName ?? "the agent";

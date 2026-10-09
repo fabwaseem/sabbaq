@@ -33,6 +33,8 @@ model Workspace {
   languages            String[]  @default(["en", "ar"])
   timezone             String    @default("Asia/Dubai")
   businessHours        Json
+  /// Holidays and Ramadan hours. Null means office hours only.
+  closedDates          Json?
   slotRules            Json
   slaMinutes           Float     @default(10)
   shadowMode           Boolean   @default(false)
@@ -253,8 +255,11 @@ model Conversation {
   firstInboundAt  DateTime?
   lastInboundAt   DateTime?
   firstReplyAt    DateTime?
-  handedOffAt     DateTime?
-  agentAckAt      DateTime?
+  handedOffAt        DateTime?
+  qualifiedAt        DateTime?
+  viewingRequestedAt DateTime?
+  viewingConfirmedAt DateTime?
+  agentAckAt         DateTime?
   slaAlertedAt    DateTime?
   isTest          Boolean     @default(false)
   systemThread    Boolean     @default(false)
