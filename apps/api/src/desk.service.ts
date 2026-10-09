@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit, UnauthorizedException } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma, type User } from "@prisma/client";
 import {
   SEED_AGENTS,
   SEED_LISTINGS,
@@ -88,6 +88,7 @@ import { normalizePhone, toWhatsappNumber } from "./phone";
 import { PrismaService } from "./prisma.service";
 import { isWaMessageUnique } from "./webhook-inbox";
 import { WhatsAppService, WhatsappPermanentError, WhatsappUnauthorizedError, redactTokens } from "./whatsapp";
+import { MEMBERSHIP_SELECT, defaultMembership, type MembershipRow } from "./membership";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
 
 export { normalizePhone };
@@ -2263,6 +2264,9 @@ export class DeskService implements OnModuleInit {
           role: "owner",
           superadmin: false,
           workspaceId: workspace.id,
+          emailVerifiedAt: new Date(),
+          lastWorkspaceId: workspace.id,
+          memberships: { create: { workspaceId: workspace.id, role: "owner" } },
         },
       }),
     );
@@ -2275,7 +2279,10 @@ export class DeskService implements OnModuleInit {
   }
 
   private async loginUserUnscoped(email: string, password: string) {
-    const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
+    const user = (await this.prisma.user.findUnique({
+      where: { email: email.trim().toLowerCase() },
+      include: { memberships: { select: MEMBERSHIP_SELECT, orderBy: { createdAt: "asc" } } },
+    })) as (User & { memberships?: MembershipRow[] }) | null;
     let ok = false;
     try {
       ok = await compare(password, user?.passwordHash || DUMMY_PASSWORD_HASH);
@@ -2283,12 +2290,24 @@ export class DeskService implements OnModuleInit {
       ok = false;
     }
     if (!user || !ok) return null;
+    const member = defaultMembership(user);
+    if (user.superadmin) {
+      return {
+        workspaceId: user.workspaceId ?? "",
+        role: user.role,
+        email: user.email,
+        superadmin: true,
+        sessionVersion: user.sessionVersion ?? 0,
+        membershipId: null,
+      };
+    }
     return {
-      workspaceId: user.workspaceId ?? "",
-      role: user.role,
+      workspaceId: member?.workspaceId ?? user.workspaceId ?? "",
+      role: member?.role ?? user.role,
       email: user.email,
-      superadmin: user.superadmin,
+      superadmin: false,
       sessionVersion: user.sessionVersion ?? 0,
+      membershipId: member?.id ?? null,
     };
   }
 

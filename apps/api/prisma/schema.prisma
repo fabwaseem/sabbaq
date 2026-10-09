@@ -76,6 +76,7 @@ model Workspace {
   costs                CostEvent[]
   whatsapp             WhatsAppConnection?
   users                User[]
+  memberships          Membership[]
   templates            WhatsAppTemplate[]
 }
 
@@ -102,10 +103,32 @@ model User {
   /// Bumped to revoke every signed session for this user.
   sessionVersion Int        @default(0)
   /// Null only for a superadmin who is not a member of one brokerage.
-  workspaceId    String?
-  workspace      Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  createdAt      DateTime   @default(now())
+  /// Legacy: kept in step with the first Membership until every reader uses Membership.
+  workspaceId     String?
+  workspace       Workspace?   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// Null until the person proves the address (invite accept, verify link, Google).
+  emailVerifiedAt DateTime?
+  googleSub       String?      @unique
+  /// The workspace the next session opens. Not a foreign key: a deleted workspace just falls back.
+  lastWorkspaceId String?
+  memberships     Membership[]
+  createdAt       DateTime     @default(now())
 
+  @@index([workspaceId])
+}
+
+/// One person, many brokerages. Not a tenant model: login reads it before a workspace is known.
+model Membership {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// "owner" | "manager" | "agent"
+  role        String
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, workspaceId])
   @@index([workspaceId])
 }
 

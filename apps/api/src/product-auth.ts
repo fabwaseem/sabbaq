@@ -3,10 +3,11 @@ import { canPerform, productMode, type DeskAction } from "@sabbaq/core";
 import { readDeskSession, type DeskSessionClaims } from "./signed-session";
 import { secretsEqual } from "./admin-demo";
 import { isAdminKeyPath, isHealthPath, isPublicDemoPath, requestPath } from "./desk.guard";
+import { membershipForSession, type MemberUser } from "./membership";
 
 export type DeskPermission = DeskAction | "session";
 
-export interface SessionUser {
+export interface SessionUser extends MemberUser {
   id: string;
   email: string;
   role: string;
@@ -21,6 +22,7 @@ export interface DeskActor {
   role: string;
   superadmin: boolean;
   workspaceId: string | null;
+  membershipId: string | null;
   sessionVersion: number;
   impersonating: boolean;
 }
@@ -105,19 +107,23 @@ export async function resolveProductActor(input: {
   const user = await input.loadUser(claims.email);
   if (!user) throw new UnauthorizedException("Sign in required");
   if (!versionsMatch(claims, user)) throw new UnauthorizedException("Sign in required");
-  const superadmin = user.superadmin === true;
-  const workspaceId = superadmin
-    ? claims.workspaceId?.trim() || user.workspaceId?.trim() || null
-    : user.workspaceId?.trim() || null;
-  return {
-    userId: user.id,
-    email: user.email,
-    role: user.role,
-    superadmin,
-    workspaceId,
-    sessionVersion: user.sessionVersion ?? 0,
-    impersonating: superadmin && claims.impersonating === true,
-  };
+  const base = { userId: user.id, email: user.email, sessionVersion: user.sessionVersion ?? 0 };
+  // Superadmin comes from User.superadmin only. An owner membership never grants it.
+  if (user.superadmin === true) {
+    const workspaceId = claims.workspaceId?.trim() || user.workspaceId?.trim() || null;
+    const member = workspaceId ? user.memberships?.find((row) => row.workspaceId === workspaceId) : undefined;
+    return {
+      ...base,
+      role: member?.role ?? user.role,
+      superadmin: true,
+      workspaceId,
+      membershipId: member?.id ?? null,
+      impersonating: claims.impersonating === true,
+    };
+  }
+  const access = membershipForSession(user, claims);
+  if (access === "revoked") throw new UnauthorizedException("Sign in required");
+  return { ...base, ...access, superadmin: false, impersonating: false };
 }
 
 /** Product mode ignores x-workspace-id and x-superadmin. Demo mode leaves the request alone. */
@@ -154,6 +160,7 @@ function writeActor(req: ProductRequest, actor: DeskActor): void {
   req.headers["x-superadmin"] = actor.superadmin ? "1" : "0";
   req.headers["x-desk-role"] = actor.role;
   req.headers["x-desk-email"] = actor.email;
+  req.headers["x-desk-membership"] = actor.membershipId ?? "";
   req.headers["x-desk-impersonating"] = actor.impersonating ? "1" : "0";
 }
 

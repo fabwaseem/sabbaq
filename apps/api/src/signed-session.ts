@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "crypto";
+import { cleanMembershipId } from "@sabbaq/core";
 
 export interface DeskSessionClaims {
   workspaceId: string;
@@ -6,6 +7,8 @@ export interface DeskSessionClaims {
   email: string;
   superadmin: boolean;
   sessionVersion: number;
+  /** The Membership this session acts through. Absent on superadmin and pre-membership cookies. */
+  membershipId?: string;
   /** Set only on the 15-minute session the admin app's "Open" issues. */
   impersonating?: boolean;
   exp: number;
@@ -17,17 +20,20 @@ export interface DeskSessionInput {
   email: string;
   superadmin: boolean;
   sessionVersion?: number;
+  membershipId?: string | null;
   impersonating?: boolean;
 }
 
 /** Same `v1.<body>.<hex>` cookie the dashboard signs. */
 export function signDeskSession(claims: DeskSessionInput, secret: string, exp: number): string {
+  const membershipId = cleanMembershipId(claims.membershipId);
   const payload: DeskSessionClaims = {
     workspaceId: claims.workspaceId,
     role: claims.role,
     email: claims.email,
     superadmin: claims.superadmin,
     sessionVersion: claims.sessionVersion ?? 0,
+    ...(membershipId ? { membershipId } : {}),
     ...(claims.impersonating ? { impersonating: true } : {}),
     exp,
   };
@@ -52,12 +58,14 @@ export function readDeskSession(token: string | undefined, secret: string, now =
     const superadmin = parsed.superadmin === true;
     const workspaceId = typeof parsed.workspaceId === "string" ? parsed.workspaceId : "";
     if (!superadmin && !workspaceId) return null;
+    const membershipId = cleanMembershipId(parsed.membershipId);
     return {
       workspaceId,
       role: typeof parsed.role === "string" ? parsed.role : "",
       email: parsed.email,
       superadmin,
       sessionVersion: typeof parsed.sessionVersion === "number" ? parsed.sessionVersion : 0,
+      ...(membershipId ? { membershipId } : {}),
       ...(parsed.impersonating === true && superadmin ? { impersonating: true } : {}),
       exp: parsed.exp,
     };

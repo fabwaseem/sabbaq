@@ -40,6 +40,12 @@ describe("invite and reset tokens", () => {
     expect(db.tokens[0]?.usedAt).toBeInstanceOf(Date);
     const user = db.users[0];
     expect(user).toMatchObject({ email: "owner@north.example", role: "owner", superadmin: false, workspaceId: "ws-1", sessionVersion: 0 });
+    expect(user?.emailVerifiedAt).toEqual(new Date(clock));
+    expect(user?.lastWorkspaceId).toBe("ws-1");
+    expect(db.memberships).toEqual([{ id: expect.any(String), userId: user?.id, workspaceId: "ws-1", role: "owner" }]);
+    const loaded = await service.loadUser("owner@north.example");
+    expect(loaded?.memberships).toEqual([{ id: db.memberships[0]?.id, workspaceId: "ws-1", role: "owner" }]);
+    expect(loaded?.lastWorkspaceId).toBe("ws-1");
     expect(user?.passwordHash).not.toBe("north-pass");
     expect(await compare("north-pass", user?.passwordHash ?? "")).toBe(true);
     await expect(service.acceptInvite({ token, password: "north-pass" })).rejects.toBeInstanceOf(BadRequestException);
@@ -347,21 +353,38 @@ function memory() {
   const users: Array<Record<string, unknown> & { id: string; email: string; workspaceId: string | null; sessionVersion?: number; passwordHash?: string }> = [];
   const tokens: Array<Record<string, unknown> & { id: string; tokenHash: string; usedAt: Date | null }> = [];
   const workspaces: Array<{ id: string; name: string; brandName: string; slug?: string }> = [];
+  const memberships: Array<{ id: string; userId: string; workspaceId: string; role: string }> = [];
   let seq = 0;
+  const withMemberships = (row: (typeof users)[number] | undefined, include?: { memberships?: unknown }) => {
+    if (!row) return null;
+    if (!include?.memberships) return row;
+    return {
+      ...row,
+      memberships: memberships
+        .filter((item) => item.userId === row.id)
+        .map(({ id, workspaceId, role }) => ({ id, workspaceId, role })),
+    };
+  };
   const api = {
     users,
     tokens,
     workspaces,
+    memberships,
     workspace: {
       findUnique: async ({ where }: { where: { id: string } }) => workspaces.find((row) => row.id === where.id) ?? null,
     },
     user: {
-      findUnique: async ({ where }: { where: { email?: string; id?: string } }) =>
-        users.find((row) => (where.email ? row.email === where.email : row.id === where.id)) ?? null,
+      findUnique: async ({ where, include }: { where: { email?: string; id?: string }; include?: { memberships?: unknown } }) =>
+        withMemberships(
+          users.find((row) => (where.email ? row.email === where.email : row.id === where.id)),
+          include,
+        ),
       findMany: async ({ where }: { where: { workspaceId: string } }) => users.filter((row) => row.workspaceId === where.workspaceId),
       create: async ({ data }: { data: Record<string, unknown> }) => {
-        const row = { id: `user-${++seq}`, sessionVersion: 0, superadmin: false, createdAt: new Date(), ...data } as (typeof users)[number];
+        const { memberships: nested, ...fields } = data as { memberships?: { create: { workspaceId: string; role: string } } };
+        const row = { id: `user-${++seq}`, sessionVersion: 0, superadmin: false, createdAt: new Date(), ...fields } as (typeof users)[number];
         users.push(row);
+        if (nested?.create) memberships.push({ id: `mb-${++seq}`, userId: row.id, ...nested.create });
         return row;
       },
       update: async ({ where, data }: { where: { id?: string; email?: string }; data: Record<string, unknown> }) => {
@@ -373,6 +396,7 @@ function memory() {
       delete: async ({ where }: { where: { id: string } }) => {
         const index = users.findIndex((item) => item.id === where.id);
         if (index < 0) throw new Error("missing user");
+        for (let i = memberships.length - 1; i >= 0; i--) if (memberships[i]?.userId === where.id) memberships.splice(i, 1);
         return users.splice(index, 1)[0];
       },
     },

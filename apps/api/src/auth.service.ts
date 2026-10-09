@@ -3,6 +3,8 @@ import { hash } from "bcryptjs";
 import { createHash, randomBytes } from "crypto";
 import { PrismaService } from "./prisma.service";
 import { appOrigin, deliverAuthMail, inviteMail, redactEmail, resetMail, type OutboundMail } from "./mailer";
+import { MEMBERSHIP_SELECT, type MembershipRow } from "./membership";
+import type { SessionUser } from "./product-auth";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
 
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -32,6 +34,7 @@ interface UserRow {
   superadmin: boolean;
   sessionVersion?: number;
   workspaceId: string | null;
+  lastWorkspaceId?: string | null;
   createdAt?: Date;
   passwordHash?: string;
 }
@@ -47,8 +50,15 @@ export class AuthService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async loadUser(email: string) {
-    const user = await withSystemScope(async () => await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } }));
+  /** System scope on purpose: Membership is read before any workspace is known. */
+  async loadUser(email: string): Promise<SessionUser | null> {
+    const user = (await withSystemScope(
+      async () =>
+        await this.prisma.user.findUnique({
+          where: { email: email.trim().toLowerCase() },
+          include: { memberships: { select: MEMBERSHIP_SELECT, orderBy: { createdAt: "asc" } } },
+        }),
+    )) as (UserRow & { memberships?: MembershipRow[] }) | null;
     if (!user) return null;
     return {
       id: user.id,
@@ -57,6 +67,8 @@ export class AuthService {
       superadmin: user.superadmin,
       sessionVersion: user.sessionVersion ?? 0,
       workspaceId: user.workspaceId ?? null,
+      lastWorkspaceId: user.lastWorkspaceId ?? null,
+      ...(Array.isArray(user.memberships) ? { memberships: user.memberships } : {}),
     };
   }
 
@@ -116,6 +128,7 @@ export class AuthService {
     if (existing) throw new BadRequestException("This link is invalid or expired");
     const marked = await this.markUsed(row.id);
     if (!marked) throw new BadRequestException("This link is invalid or expired");
+    // The emailed link proves the address. Legacy columns are written beside the membership.
     await this.prisma.user.create({
       data: {
         email: row.email,
@@ -124,6 +137,9 @@ export class AuthService {
         superadmin: false,
         sessionVersion: 0,
         workspaceId: row.workspaceId,
+        emailVerifiedAt: this.now(),
+        lastWorkspaceId: row.workspaceId,
+        memberships: { create: { workspaceId: row.workspaceId, role: row.role } },
       },
     });
     return { ok: true as const };

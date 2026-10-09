@@ -6,6 +6,7 @@ import type { AuthService } from "../src/auth.service";
 import { DeskGuard } from "../src/desk.guard";
 import { loadConfig } from "../src/config";
 import { ProductAuthGuard } from "../src/product-auth.guard";
+import { defaultMembership } from "../src/membership";
 import {
   authorizeProductRequest,
   permissionFor,
@@ -47,7 +48,10 @@ function users(rows: SessionUser[]) {
   return async (email: string) => rows.find((row) => row.email === email) ?? null;
 }
 
-function tokenFor(user: SessionUser, extra?: { workspaceId?: string; role?: string; superadmin?: boolean; sessionVersion?: number }) {
+function tokenFor(
+  user: SessionUser,
+  extra?: { workspaceId?: string; role?: string; superadmin?: boolean; sessionVersion?: number; membershipId?: string },
+) {
   return signDeskSession(
     {
       workspaceId: extra?.workspaceId ?? user.workspaceId ?? "",
@@ -55,6 +59,7 @@ function tokenFor(user: SessionUser, extra?: { workspaceId?: string; role?: stri
       email: user.email,
       superadmin: extra?.superadmin ?? user.superadmin,
       sessionVersion: extra?.sessionVersion ?? user.sessionVersion,
+      membershipId: extra?.membershipId,
     },
     secret,
     5_000_000,
@@ -230,7 +235,22 @@ describe("header spoofing", () => {
 });
 
 describe("role enforcement per endpoint", () => {
-  const rows: Array<[string, string, "manager" | "owner" | "superadmin", boolean]> = [
+  const rows: Array<[string, string, "agent" | "manager" | "owner" | "superadmin", boolean]> = [
+    ["GET", "/v1/conversations", "agent", true],
+    ["GET", "/v1/conversations/lead-1", "agent", true],
+    ["POST", "/v1/conversations/lead-1/reply", "agent", true],
+    ["POST", "/v1/conversations/lead-1/approve", "agent", true],
+    ["GET", "/v1/settings", "agent", false],
+    ["PUT", "/v1/settings", "agent", false],
+    ["GET", "/v1/agents", "agent", false],
+    ["GET", "/v1/listings", "agent", false],
+    ["GET", "/v1/metrics", "agent", false],
+    ["GET", "/v1/costs", "agent", false],
+    ["POST", "/v1/whatsapp/signup", "agent", false],
+    ["GET", "/v1/whatsapp/connection", "agent", false],
+    ["GET", "/v1/users", "agent", false],
+    ["POST", "/v1/users/invite", "agent", false],
+    ["GET", "/v1/session", "agent", true],
     ["GET", "/v1/conversations", "manager", true],
     ["GET", "/v1/conversations/lead-1", "manager", true],
     ["POST", "/v1/conversations/lead-1/reply", "manager", true],
@@ -301,7 +321,7 @@ describe("role enforcement per endpoint", () => {
       expect(allowed).toBe(false);
       return;
     }
-    const actor = who === "manager" ? manager : who === "owner" ? owner : root;
+    const actor = who === "agent" ? { ...manager, role: "agent" } : who === "manager" ? manager : who === "owner" ? owner : root;
     expect(roleAllows(actor, kind)).toBe(allowed);
   });
 
@@ -323,5 +343,112 @@ describe("role enforcement per endpoint", () => {
       await authorizeProductRequest(req, { secret, loadUser: async () => null, now: 1 });
       expect(req.headers["x-superadmin"]).toBe("1");
     }
+  });
+});
+
+describe("membership sessions", () => {
+  const member: SessionUser = {
+    id: "user-two",
+    email: "two@broker.example",
+    role: "owner",
+    superadmin: false,
+    sessionVersion: 0,
+    workspaceId: "ws-a",
+    lastWorkspaceId: "ws-a",
+    memberships: [
+      { id: "mb_a", workspaceId: "ws-a", role: "owner" },
+      { id: "mb_b", workspaceId: "ws-b", role: "agent" },
+    ],
+  };
+
+  async function actorFor(token: string, user: SessionUser, method = "GET", path = "/v1/conversations") {
+    process.env.PRODUCT_MODE = "1";
+    const req = request(method, path, { "x-workspace-id": "ws-a", "x-desk-role": "owner", "x-desk-membership": "mb_a", "x-desk-session": token });
+    await authorizeProductRequest(req, { secret, loadUser: users([user]), now: 1 });
+    return req.headers;
+  }
+
+  it("takes workspace and role from the signed membership, not from User.role", async () => {
+    const headers = await actorFor(tokenFor(member, { workspaceId: "ws-a", role: "owner", membershipId: "mb_b" }), member);
+    expect(headers["x-workspace-id"]).toBe("ws-b");
+    expect(headers["x-desk-role"]).toBe("agent");
+    expect(headers["x-desk-membership"]).toBe("mb_b");
+    expect(headers["x-superadmin"]).toBe("0");
+  });
+
+  it("switching memberships changes the workspace and nothing leaks across", async () => {
+    const a = await actorFor(tokenFor(member, { membershipId: "mb_a" }), member);
+    const b = await actorFor(tokenFor(member, { membershipId: "mb_b" }), member);
+    expect(a["x-workspace-id"]).toBe("ws-a");
+    expect(b["x-workspace-id"]).toBe("ws-b");
+    expect(b["x-desk-role"]).toBe("agent");
+  });
+
+  it("refuses an agent membership on PUT /settings and WhatsApp connect", async () => {
+    for (const [method, path] of [
+      ["PUT", "/v1/settings"],
+      ["POST", "/v1/whatsapp/signup"],
+      ["POST", "/v1/users/invite"],
+    ] as const) {
+      await expect(actorFor(tokenFor(member, { membershipId: "mb_b" }), member, method, path)).rejects.toBeInstanceOf(ForbiddenException);
+    }
+  });
+
+  it("signs out a session whose membership was removed", async () => {
+    const removed = { ...member, memberships: [member.memberships![0]!] };
+    await expect(actorFor(tokenFor(member, { membershipId: "mb_b" }), removed)).rejects.toBeInstanceOf(UnauthorizedException);
+    const none = { ...member, memberships: [] };
+    await expect(actorFor(tokenFor(member, { membershipId: "mb_a" }), none)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it("does not accept another person's membership id", async () => {
+    const other: SessionUser = { ...manager, memberships: [{ id: "mb_own", workspaceId: "ws-own", role: "manager" }] };
+    await expect(actorFor(tokenFor(other, { membershipId: "mb_b" }), other)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it("maps a pre-membership cookie to the matching membership, else the default one", async () => {
+    const claimed = await actorFor(tokenFor(member, { workspaceId: "ws-b" }), member);
+    expect(claimed["x-workspace-id"]).toBe("ws-b");
+    expect(claimed["x-desk-role"]).toBe("agent");
+    const foreign = await actorFor(tokenFor(member, { workspaceId: "ws-victim" }), member);
+    expect(foreign["x-workspace-id"]).toBe("ws-a");
+    expect(foreign["x-desk-role"]).toBe("owner");
+  });
+
+  it("keeps a user with no membership rows on the legacy columns", async () => {
+    const headers = await actorFor(tokenFor(manager, { workspaceId: "ws-victim" }), manager);
+    expect(headers["x-workspace-id"]).toBe("ws-own");
+    expect(headers["x-desk-role"]).toBe("manager");
+    expect(headers["x-desk-membership"]).toBe("");
+  });
+
+  it("never turns an owner membership into superadmin", async () => {
+    const headers = await actorFor(tokenFor(member, { superadmin: true, membershipId: "mb_a" }), member);
+    expect(headers["x-superadmin"]).toBe("0");
+  });
+
+  it("a superadmin keeps the flag and takes the membership role where one exists", async () => {
+    const rootMember: SessionUser = { ...root, memberships: [{ id: "mb_root", workspaceId: "ws-a", role: "manager" }] };
+    const inside = await actorFor(tokenFor(rootMember, { workspaceId: "ws-a" }), rootMember);
+    expect(inside["x-superadmin"]).toBe("1");
+    expect(inside["x-desk-membership"]).toBe("mb_root");
+    const elsewhere = await actorFor(tokenFor(rootMember, { workspaceId: "ws-z" }), rootMember);
+    expect(elsewhere["x-workspace-id"]).toBe("ws-z");
+    expect(elsewhere["x-desk-membership"]).toBe("");
+  });
+});
+
+describe("default membership", () => {
+  const rows = [
+    { id: "m1", workspaceId: "ws-1", role: "owner" },
+    { id: "m2", workspaceId: "ws-2", role: "manager" },
+  ];
+
+  it("prefers lastWorkspaceId, then the legacy home, then the oldest", () => {
+    expect(defaultMembership({ workspaceId: "ws-1", role: "owner", lastWorkspaceId: "ws-2", memberships: rows })?.id).toBe("m2");
+    expect(defaultMembership({ workspaceId: "ws-2", role: "owner", lastWorkspaceId: "gone", memberships: rows })?.id).toBe("m2");
+    expect(defaultMembership({ workspaceId: null, role: "owner", memberships: rows })?.id).toBe("m1");
+    expect(defaultMembership({ workspaceId: "ws-1", role: "owner", memberships: [] })).toBeNull();
+    expect(defaultMembership({ workspaceId: "ws-1", role: "owner" })).toBeNull();
   });
 });

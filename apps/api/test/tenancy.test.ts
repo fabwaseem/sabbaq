@@ -167,8 +167,22 @@ describe("workspace isolation", () => {
       superadmin: false,
     });
     expect(JSON.stringify(created)).not.toContain("north-pass-1");
+    const stored = db.users.find((row) => row.email === "owner@north.example") as Record<string, unknown> | undefined;
+    expect(stored?.emailVerifiedAt).toBeInstanceOf(Date);
+    expect(stored?.lastWorkspaceId).toBe(other.id);
+    const membership = (stored?.memberships as Array<{ id: string; workspaceId: string; role: string }>)[0];
+    expect(membership).toMatchObject({ workspaceId: other.id, role: "owner" });
     const session = await desk.loginUser("owner@north.example", "north-pass-1");
-    expect(session).toMatchObject({ workspaceId: other.id, role: "owner", superadmin: false });
+    expect(session).toMatchObject({ workspaceId: other.id, role: "owner", superadmin: false, membershipId: membership?.id });
+    (stored?.memberships as unknown[]).push({ id: "mb_second", workspaceId: "ws-second", role: "agent" });
+    stored!.lastWorkspaceId = "ws-second";
+    expect(await desk.loginUser("owner@north.example", "north-pass-1")).toMatchObject({
+      workspaceId: "ws-second",
+      role: "agent",
+      membershipId: "mb_second",
+    });
+    stored!.lastWorkspaceId = "ws-deleted";
+    expect(await desk.loginUser("owner@north.example", "north-pass-1")).toMatchObject({ workspaceId: other.id, role: "owner" });
     await expect(
       desk.createOwner({ email: "owner@north.example", password: "north-pass-1", workspaceId: other.id }),
     ).rejects.toBeInstanceOf(BadRequestException);
@@ -601,7 +615,7 @@ describe("workspace isolation", () => {
     const desk = deskOf(db);
     await desk.ensureSeed();
     const user = await desk.loginUser("Owner@Example.com", "unit-password");
-    expect(user).toMatchObject({ workspaceId: "demo", superadmin: true, role: "owner", email: "owner@example.com" });
+    expect(user).toMatchObject({ workspaceId: "demo", superadmin: true, role: "owner", email: "owner@example.com", membershipId: null });
     expect(await desk.loginUser("owner@example.com", "nope")).toBeNull();
     expect(JSON.stringify(db.users)).not.toContain("unit-password");
   });
@@ -1405,8 +1419,10 @@ function tenantDb() {
       findMany: async ({ where }: { where?: { workspaceId?: string } } = {}) =>
         users.filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId),
       create: async ({ data }: { data: Record<string, unknown> }) => {
-        const row = { id: next("user"), createdAt: new Date(), sessionVersion: 0, ...data };
-        users.push(row);
+        const { memberships: nested, ...fields } = data as { memberships?: { create: { workspaceId: string; role: string } } };
+        const row: Record<string, unknown> = { id: next("user"), createdAt: new Date(), sessionVersion: 0, ...fields };
+        if (nested?.create) row.memberships = [{ id: next("mb"), ...nested.create }];
+        users.push(row as (typeof users)[number]);
         return row;
       },
       update: async ({ where, data }: { where: { email?: string; id?: string }; data: Record<string, unknown> }) => {

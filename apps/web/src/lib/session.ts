@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "crypto";
-import { resolveSessionSecret, sharedDemoPasswordAccepted } from "@sabbaq/core";
+import { cleanMembershipId, resolveSessionSecret, sharedDemoPasswordAccepted } from "@sabbaq/core";
 
 export interface SessionClaims {
   workspaceId: string;
@@ -7,6 +7,8 @@ export interface SessionClaims {
   email: string;
   superadmin: boolean;
   sessionVersion: number;
+  /** The Membership this session acts through. Absent on superadmin and pre-membership cookies. */
+  membershipId?: string;
   /** Set only on the 15-minute session the admin app's "Open" issues. */
   impersonating?: boolean;
   exp: number;
@@ -27,16 +29,19 @@ export function signSession(
     email: string;
     superadmin: boolean;
     sessionVersion?: number;
+    membershipId?: string | null;
     impersonating?: boolean;
   },
   maxAgeSec = 60 * 60 * 24 * 14,
 ): string {
+  const membershipId = cleanMembershipId(claims.membershipId);
   const payload: SessionClaims = {
     workspaceId: claims.workspaceId,
     role: claims.role,
     email: claims.email,
     superadmin: claims.superadmin,
     sessionVersion: claims.sessionVersion ?? 0,
+    ...(membershipId ? { membershipId } : {}),
     ...(claims.impersonating ? { impersonating: true } : {}),
     exp: Date.now() + maxAgeSec * 1000,
   };
@@ -63,12 +68,14 @@ export function readSession(token: string | undefined): SessionClaims | null {
     const superadmin = parsed.superadmin === true;
     const workspaceId = typeof parsed.workspaceId === "string" ? parsed.workspaceId : "";
     if (!superadmin && !workspaceId) return null;
+    const membershipId = cleanMembershipId(parsed.membershipId);
     return {
       workspaceId,
       role: typeof parsed.role === "string" ? parsed.role : "",
       email: parsed.email,
       superadmin,
       sessionVersion: typeof parsed.sessionVersion === "number" ? parsed.sessionVersion : 0,
+      ...(membershipId ? { membershipId } : {}),
       ...(parsed.impersonating === true && superadmin ? { impersonating: true } : {}),
       exp: parsed.exp,
     };

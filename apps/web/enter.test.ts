@@ -47,6 +47,12 @@ test("the impersonation session carries the flag and expires in 15 minutes", () 
 
   const forged = readSession(signSession({ workspaceId: "ws-1", role: "owner", email: "o@x.co", superadmin: false, impersonating: true }));
   assert.equal(forged?.impersonating, undefined);
+  assert.equal(claims?.membershipId, undefined);
+
+  const member = readSession(signSession({ workspaceId: "ws-1", role: "agent", email: "a@x.co", superadmin: false, membershipId: "mb_1" }));
+  assert.equal(member?.membershipId, "mb_1");
+  const junk = readSession(signSession({ workspaceId: "ws-1", role: "agent", email: "a@x.co", superadmin: false, membershipId: "a b" }));
+  assert.equal(junk?.membershipId, undefined);
   if (previousSecret === undefined) delete process.env.SESSION_SECRET;
   else process.env.SESSION_SECRET = previousSecret;
 });

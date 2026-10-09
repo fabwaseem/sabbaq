@@ -50,6 +50,7 @@ export async function POST(request: Request) {
     email: string;
     superadmin: boolean;
     sessionVersion?: number;
+    membershipId?: string | null;
   };
   const response = NextResponse.json({ ok: true });
   response.cookies.set(
@@ -60,6 +61,7 @@ export async function POST(request: Request) {
       email: user.email,
       superadmin: user.superadmin,
       sessionVersion: user.sessionVersion ?? 0,
+      membershipId: user.superadmin ? null : user.membershipId,
     }),
     {
       httpOnly: true,
