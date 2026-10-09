@@ -1,8 +1,10 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { hash } from "bcryptjs";
 import { createHash, randomBytes } from "crypto";
+import { secretsEqual } from "./admin-demo";
 import { PrismaService } from "./prisma.service";
 import { appOrigin, deliverAuthMail, inviteMail, redactEmail, resetMail, type OutboundMail } from "./mailer";
+import { readDeskSession } from "./signed-session";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
 
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -185,6 +187,16 @@ export class AuthService {
     return withSystemScope(async () => await this.revokeUnscoped(email));
   }
 
+  /** Records this cookie's sid. A different sid for the same user keeps working. */
+  async logoutSession(token: string | undefined, secret: string) {
+    return withSystemScope(async () => await this.logoutSessionUnscoped(token, secret));
+  }
+
+  async sessionRevoked(sid: string): Promise<boolean> {
+    const row = await this.prisma.revokedSession.findUnique({ where: { sid }, select: { sid: true } });
+    return row != null;
+  }
+
   private async revokeUnscoped(email: string) {
     const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
     if (!user) throw new UnauthorizedException("Sign in required");
@@ -192,6 +204,28 @@ export class AuthService {
       where: { id: user.id },
       data: { sessionVersion: (user.sessionVersion ?? 0) + 1 },
     });
+    return { ok: true as const };
+  }
+
+  private async logoutSessionUnscoped(token: string | undefined, secret: string) {
+    const claims = readDeskSession(token, secret, this.now().getTime());
+    if (!claims) throw new UnauthorizedException("Sign in required");
+    const user = await this.prisma.user.findUnique({ where: { email: claims.email.trim().toLowerCase() } });
+    if (!user) throw new UnauthorizedException("Sign in required");
+    if (!secretsEqual(String(claims.sessionVersion ?? 0), String(user.sessionVersion ?? 0))) {
+      throw new UnauthorizedException("Sign in required");
+    }
+    if (!claims.sid) return { ok: true as const };
+    const existing = await this.prisma.revokedSession.findUnique({ where: { sid: claims.sid }, select: { sid: true } });
+    if (existing) return { ok: true as const };
+    try {
+      await this.prisma.revokedSession.create({
+        data: { sid: claims.sid, userId: user.id, expiresAt: new Date(claims.exp) },
+      });
+    } catch (error) {
+      if (isUniqueConflict(error)) return { ok: true as const };
+      throw error;
+    }
     return { ok: true as const };
   }
 
@@ -246,4 +280,8 @@ export class AuthService {
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
+}
+
+function isUniqueConflict(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && (error as { code?: unknown }).code === "P2002";
 }

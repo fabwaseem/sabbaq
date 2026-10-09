@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 
 export interface DeskSessionClaims {
   workspaceId: string;
@@ -6,6 +6,8 @@ export interface DeskSessionClaims {
   email: string;
   superadmin: boolean;
   sessionVersion: number;
+  /** Missing on cookies signed before per-session logout. */
+  sid?: string;
   exp: number;
 }
 
@@ -15,16 +17,24 @@ export interface DeskSessionInput {
   email: string;
   superadmin: boolean;
   sessionVersion?: number;
+  /** Pass null to sign a legacy cookie with no session id. */
+  sid?: string | null;
+}
+
+export function newSessionId(): string {
+  return randomBytes(16).toString("base64url");
 }
 
 /** Same `v1.<body>.<hex>` cookie the dashboard signs. */
 export function signDeskSession(claims: DeskSessionInput, secret: string, exp: number): string {
+  const sid = claims.sid === null ? "" : claims.sid?.trim() || newSessionId();
   const payload: DeskSessionClaims = {
     workspaceId: claims.workspaceId,
     role: claims.role,
     email: claims.email,
     superadmin: claims.superadmin,
     sessionVersion: claims.sessionVersion ?? 0,
+    ...(sid ? { sid } : {}),
     exp,
   };
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -48,12 +58,14 @@ export function readDeskSession(token: string | undefined, secret: string, now =
     const superadmin = parsed.superadmin === true;
     const workspaceId = typeof parsed.workspaceId === "string" ? parsed.workspaceId : "";
     if (!superadmin && !workspaceId) return null;
+    const sid = typeof parsed.sid === "string" ? parsed.sid.trim() : "";
     return {
       workspaceId,
       role: typeof parsed.role === "string" ? parsed.role : "",
       email: parsed.email,
       superadmin,
       sessionVersion: typeof parsed.sessionVersion === "number" ? parsed.sessionVersion : 0,
+      ...(sid ? { sid } : {}),
       exp: parsed.exp,
     };
   } catch {

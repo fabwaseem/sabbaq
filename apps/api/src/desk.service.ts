@@ -1262,6 +1262,7 @@ export class DeskService implements OnModuleInit {
     if (typeof this.prisma.$transaction !== "function") {
       await this.runSlaCheck();
       await this.runTokenHealth();
+      await this.purgeRevokedSessions();
       return;
     }
     await this.prisma.$transaction(
@@ -1269,9 +1270,18 @@ export class DeskService implements OnModuleInit {
         if (!(await this.trySchedulerLock(tx))) return;
         await this.runSlaCheck();
         await this.runTokenHealth();
+        await this.purgeRevokedSessions();
       },
       { maxWait: 2_000, timeout: SCHEDULER_TICK_TIMEOUT_MS },
     );
+  }
+
+  /** Drops logout rows once the copied cookie would have expired anyway. */
+  async purgeRevokedSessions(now = new Date()): Promise<{ deleted: number }> {
+    const store = this.prisma.revokedSession;
+    if (!store || typeof store.deleteMany !== "function") return { deleted: 0 };
+    const result = await store.deleteMany({ where: { expiresAt: { lt: now } } });
+    return { deleted: result.count ?? 0 };
   }
 
   private async trySchedulerLock(tx: { $queryRawUnsafe?: (query: string) => Promise<unknown> }): Promise<boolean> {

@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { compare } from "bcryptjs";
 import { signDeskSession } from "../src/signed-session";
 import { describe, expect, it } from "vitest";
@@ -163,6 +163,46 @@ describe("invite and reset tokens", () => {
     expect(db.users[0]?.sessionVersion).toBe(2);
   });
 
+  it("records only the session that logged out", async () => {
+    const db = memory();
+    db.users.push({
+      id: "user-1",
+      email: "owner@north.example",
+      passwordHash: "old",
+      role: "owner",
+      superadmin: false,
+      sessionVersion: 2,
+      workspaceId: "ws-1",
+      createdAt: new Date(),
+    });
+    const { service } = mailerService(db);
+    const now = Date.parse("2026-10-09T12:00:00Z");
+    service.now = () => new Date(now);
+    const exp = now + 86_400_000;
+    const claims = { workspaceId: "ws-1", role: "owner", email: "owner@north.example", superadmin: false, sessionVersion: 2 };
+    const phone = signDeskSession({ ...claims, sid: "sid-phone" }, secret, exp);
+    const laptop = signDeskSession({ ...claims, sid: "sid-laptop" }, secret, exp);
+    await expect(service.logoutSession(phone, secret)).resolves.toEqual({ ok: true });
+    expect(db.revoked).toEqual([{ sid: "sid-phone", userId: "user-1", expiresAt: new Date(exp) }]);
+    await expect(service.logoutSession(phone, secret)).resolves.toEqual({ ok: true });
+    expect(db.revoked).toHaveLength(1);
+    expect(await service.sessionRevoked("sid-phone")).toBe(true);
+    expect(await service.sessionRevoked("sid-laptop")).toBe(false);
+
+    const actor = { token: phone, secret, now: now + 1_000, loadUser: async () => load(db, "owner@north.example"), sessionRevoked: (sid: string) => service.sessionRevoked(sid) };
+    await expect(resolveProductActor(actor)).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(resolveProductActor({ ...actor, token: laptop })).resolves.toMatchObject({ email: "owner@north.example", userId: "user-1" });
+
+    const legacy = signDeskSession({ ...claims, sid: null }, secret, exp);
+    await expect(service.logoutSession(legacy, secret)).resolves.toEqual({ ok: true });
+    expect(db.revoked).toHaveLength(1);
+    await expect(resolveProductActor({ ...actor, token: legacy })).resolves.toMatchObject({ email: "owner@north.example" });
+
+    await service.revoke("owner@north.example");
+    await expect(resolveProductActor({ ...actor, token: laptop })).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(service.logoutSession("not-a-session", secret)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
   it("hides the reset link from the public forgot response when mail is configured", async () => {
     const db = memory();
     db.users.push({
@@ -236,11 +276,13 @@ function memory() {
   const users: Array<Record<string, unknown> & { id: string; email: string; workspaceId: string | null; sessionVersion?: number; passwordHash?: string }> = [];
   const tokens: Array<Record<string, unknown> & { id: string; tokenHash: string; usedAt: Date | null }> = [];
   const workspaces: Array<{ id: string; name: string; brandName: string }> = [];
+  const revoked: Array<{ sid: string; userId: string; expiresAt: Date }> = [];
   let seq = 0;
   const api = {
     users,
     tokens,
     workspaces,
+    revoked,
     workspace: {
       findUnique: async ({ where }: { where: { id: string } }) => workspaces.find((row) => row.id === where.id) ?? null,
     },
@@ -278,6 +320,18 @@ function memory() {
         if (!row) throw new Error("missing token");
         Object.assign(row, data);
         return row;
+      },
+    },
+    revokedSession: {
+      findUnique: async ({ where }: { where: { sid: string } }) => revoked.find((row) => row.sid === where.sid) ?? null,
+      create: async ({ data }: { data: { sid: string; userId: string; expiresAt: Date } }) => {
+        if (revoked.some((row) => row.sid === data.sid)) {
+          const error = new Error("unique") as Error & { code?: string };
+          error.code = "P2002";
+          throw error;
+        }
+        revoked.push({ sid: data.sid, userId: data.userId, expiresAt: data.expiresAt });
+        return data;
       },
     },
   };

@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { resolveSessionSecret, sharedDemoPasswordAccepted } from "@sabbaq/core";
 
 export interface SessionClaims {
@@ -7,6 +7,8 @@ export interface SessionClaims {
   email: string;
   superadmin: boolean;
   sessionVersion: number;
+  /** Missing on cookies signed before per-session logout. */
+  sid?: string;
   exp: number;
 }
 
@@ -25,15 +27,19 @@ export function signSession(
     email: string;
     superadmin: boolean;
     sessionVersion?: number;
+    /** Pass null to keep a legacy cookie with no session id. */
+    sid?: string | null;
   },
   maxAgeSec = 60 * 60 * 24 * 14,
 ): string {
+  const sid = claims.sid === null ? "" : claims.sid?.trim() || randomBytes(16).toString("base64url");
   const payload: SessionClaims = {
     workspaceId: claims.workspaceId,
     role: claims.role,
     email: claims.email,
     superadmin: claims.superadmin,
     sessionVersion: claims.sessionVersion ?? 0,
+    ...(sid ? { sid } : {}),
     exp: Date.now() + maxAgeSec * 1000,
   };
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -59,12 +65,14 @@ export function readSession(token: string | undefined): SessionClaims | null {
     const superadmin = parsed.superadmin === true;
     const workspaceId = typeof parsed.workspaceId === "string" ? parsed.workspaceId : "";
     if (!superadmin && !workspaceId) return null;
+    const sid = typeof parsed.sid === "string" ? parsed.sid.trim() : "";
     return {
       workspaceId,
       role: typeof parsed.role === "string" ? parsed.role : "",
       email: parsed.email,
       superadmin,
       sessionVersion: typeof parsed.sessionVersion === "number" ? parsed.sessionVersion : 0,
+      ...(sid ? { sid } : {}),
       exp: parsed.exp,
     };
   } catch {

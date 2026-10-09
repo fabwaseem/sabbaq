@@ -51,7 +51,7 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
     return "auth";
   }
   if (verb === "GET" && path === "/session") return "session";
-  if (verb === "POST" && path === "/auth/revoke") return "session";
+  if (verb === "POST" && (path === "/auth/revoke" || path === "/auth/logout")) return "session";
   if ((verb === "GET" || verb === "POST") && path === "/admin/workspaces") return "workspaces";
   if (verb === "GET" && path === "/admin/superadmin/webhook-events") return "workspaces";
   if (verb === "POST" && /^\/admin\/superadmin\/webhook-events\/[^/]+\/retry$/.test(path)) return "workspaces";
@@ -98,9 +98,14 @@ export async function resolveProductActor(input: {
   secret: string;
   now?: number;
   loadUser: (email: string) => Promise<SessionUser | null>;
+  /** Primary-key lookup. Cookies with no sid skip it and stay valid until they expire. */
+  sessionRevoked?: (sid: string) => Promise<boolean>;
 }): Promise<DeskActor> {
   const claims = readDeskSession(input.token, input.secret, input.now ?? Date.now());
   if (!claims) throw new UnauthorizedException("Sign in required");
+  if (claims.sid && input.sessionRevoked && (await input.sessionRevoked(claims.sid))) {
+    throw new UnauthorizedException("Sign in required");
+  }
   const user = await input.loadUser(claims.email);
   if (!user) throw new UnauthorizedException("Sign in required");
   if (!versionsMatch(claims, user)) throw new UnauthorizedException("Sign in required");
@@ -125,6 +130,7 @@ export async function authorizeProductRequest(
     secret: string;
     now?: number;
     loadUser: (email: string) => Promise<SessionUser | null>;
+    sessionRevoked?: (sid: string) => Promise<boolean>;
   },
 ): Promise<void> {
   if (!productMode()) return;
@@ -136,6 +142,7 @@ export async function authorizeProductRequest(
     secret: deps.secret,
     now: deps.now,
     loadUser: deps.loadUser,
+    sessionRevoked: deps.sessionRevoked,
   });
   writeActor(req, actor);
   if (kind === "deny" || !roleAllows(actor, kind)) throw new ForbiddenException("Not allowed");

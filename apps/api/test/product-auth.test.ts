@@ -47,7 +47,10 @@ function users(rows: SessionUser[]) {
   return async (email: string) => rows.find((row) => row.email === email) ?? null;
 }
 
-function tokenFor(user: SessionUser, extra?: { workspaceId?: string; role?: string; superadmin?: boolean; sessionVersion?: number }) {
+function tokenFor(
+  user: SessionUser,
+  extra?: { workspaceId?: string; role?: string; superadmin?: boolean; sessionVersion?: number; sid?: string | null },
+) {
   return signDeskSession(
     {
       workspaceId: extra?.workspaceId ?? user.workspaceId ?? "",
@@ -55,6 +58,7 @@ function tokenFor(user: SessionUser, extra?: { workspaceId?: string; role?: stri
       email: user.email,
       superadmin: extra?.superadmin ?? user.superadmin,
       sessionVersion: extra?.sessionVersion ?? user.sessionVersion,
+      ...(extra && "sid" in extra ? { sid: extra.sid } : {}),
     },
     secret,
     5_000_000,
@@ -216,6 +220,88 @@ describe("header spoofing", () => {
     const ctx = { switchToHttp: () => ({ getRequest: () => req }) } as unknown as ExecutionContext;
     await expect(guard.canActivate(ctx)).resolves.toBe(true);
   });
+
+  it("rejects the logged-out session and leaves the other session for that user", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const revoked = new Set<string>();
+    const phone = tokenFor(owner, { sid: "sid-phone" });
+    const laptop = tokenFor(owner, { sid: "sid-laptop" });
+    const sessionRevoked = async (sid: string) => revoked.has(sid);
+    const before = request("GET", "/v1/leads/export", { "x-desk-session": phone });
+    await authorizeProductRequest(before, { secret, loadUser: users([owner]), now: 1, sessionRevoked });
+    expect(before.headers["x-desk-email"]).toBe(owner.email);
+
+    revoked.add("sid-phone");
+    await expect(
+      authorizeProductRequest(request("GET", "/v1/leads/export", { "x-desk-session": phone }), {
+        secret,
+        loadUser: users([owner]),
+        now: 1,
+        sessionRevoked,
+      }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+
+    const other = request("GET", "/v1/leads/export", { "x-desk-session": laptop });
+    await authorizeProductRequest(other, { secret, loadUser: users([owner]), now: 1, sessionRevoked });
+    expect(other.headers["x-desk-email"]).toBe(owner.email);
+  });
+
+  it("still rejects every old session after sign out everywhere", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const bumped = { ...owner, sessionVersion: owner.sessionVersion + 1 };
+    const sessionRevoked = async () => false;
+    for (const sid of ["sid-phone", "sid-laptop"]) {
+      await expect(
+        authorizeProductRequest(request("GET", "/v1/session", { "x-desk-session": tokenFor(owner, { sid }) }), {
+          secret,
+          loadUser: users([bumped]),
+          now: 1,
+          sessionRevoked,
+        }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+    }
+    const fresh = request("GET", "/v1/session", { "x-desk-session": tokenFor(bumped, { sid: "sid-fresh" }) });
+    await authorizeProductRequest(fresh, { secret, loadUser: users([bumped]), now: 1, sessionRevoked });
+    expect(fresh.headers["x-desk-email"]).toBe(bumped.email);
+  });
+
+  it("does not look up a revoked sid while PRODUCT_MODE is unset", async () => {
+    delete process.env.PRODUCT_MODE;
+    let looked = 0;
+    const req = request("GET", "/v1/leads/export", {
+      "x-workspace-id": "demo",
+      "x-desk-session": tokenFor(owner, { sid: "sid-phone" }),
+    });
+    await authorizeProductRequest(req, {
+      secret,
+      loadUser: users([owner]),
+      now: 1,
+      sessionRevoked: async () => {
+        looked += 1;
+        return true;
+      },
+    });
+    expect(looked).toBe(0);
+    expect(req.headers["x-workspace-id"]).toBe("demo");
+    expect(req.headers["x-desk-email"]).toBeUndefined();
+  });
+
+  it("keeps a cookie with no session id valid until it expires", async () => {
+    process.env.PRODUCT_MODE = "1";
+    let looked = 0;
+    const req = request("GET", "/v1/leads/export", { "x-desk-session": tokenFor(owner, { sid: null }) });
+    await authorizeProductRequest(req, {
+      secret,
+      loadUser: users([owner]),
+      now: 1,
+      sessionRevoked: async () => {
+        looked += 1;
+        return true;
+      },
+    });
+    expect(looked).toBe(0);
+    expect(req.headers["x-desk-email"]).toBe(owner.email);
+  });
 });
 
 describe("role enforcement per endpoint", () => {
@@ -272,6 +358,7 @@ describe("role enforcement per endpoint", () => {
     ["POST", "/v1/admin/sla-check", "owner", false],
     ["GET", "/v1/session", "manager", true],
     ["POST", "/v1/auth/revoke", "manager", true],
+    ["POST", "/v1/auth/logout", "manager", true],
     ["GET", "/v1/health", "manager", true],
     ["POST", "/v1/webhooks/whatsapp", "manager", true],
     ["POST", "/v1/public/demo-request", "manager", true],
