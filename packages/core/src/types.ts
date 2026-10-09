@@ -160,6 +160,11 @@ export interface TurnResult {
   lead: Outbound[];
   agent: Outbound[];
   events: string[];
+  /**
+   * Exact disclosure to prepend after polish. Unset when this turn should not disclose.
+   * disclosedAt is set by the desk only after a sent message or a shadow draft contains it.
+   */
+  disclosure?: string;
 }
 
 export function emptyQualification(): Qualification {

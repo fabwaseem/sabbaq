@@ -24,6 +24,24 @@ export function disclosureLine(language: Language, brand: string, copy?: Disclos
   return template.split("{brand}").join(name);
 }
 
+/** Prepend the exact line. A later polish pass must not be the thing that adds it. */
+export function attachDisclosure(text: string, line: string | null | undefined): string {
+  const exact = line?.trim() ?? "";
+  if (!exact || text.includes(exact)) return text;
+  return text.trim() ? `${exact}\n\n${text}` : exact;
+}
+
+/**
+ * Product mode can store a custom line, but it still has to say this is an AI.
+ * The Arabic default uses "المساعد الذكي", which is accepted along with the shorter phrases.
+ */
+export function disclosureIdentifiesAssistant(language: Language, text: string): boolean {
+  if (language === "ar") {
+    return text.includes("الذكاء الاصطناعي") || text.includes("مساعد ذكي") || text.includes("المساعد الذكي");
+  }
+  return text.includes("AI");
+}
+
 /**
  * The first outbound of a conversation, and the first outbound after 30 days
  * without a message. A recent last activity does not disclose again.

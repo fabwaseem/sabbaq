@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { handleTurn } from "../src/engine";
 import { identityLine } from "../src/copy";
-import { DEFAULT_DISCLOSURE_AR, DEFAULT_DISCLOSURE_EN, DISCLOSURE_SILENCE_MS } from "../src/disclosure";
+import {
+  attachDisclosure,
+  DEFAULT_DISCLOSURE_AR,
+  DEFAULT_DISCLOSURE_EN,
+  DISCLOSURE_SILENCE_MS,
+  disclosureIdentifiesAssistant,
+} from "../src/disclosure";
 import { isMarketingConsent, isOptOut } from "../src/opt-out";
 import { emptyState } from "../src/types";
 import { SEED_AGENTS, SEED_LISTINGS } from "../src/seed";
@@ -40,6 +46,13 @@ describe("greeting override and opt-out", () => {
     expect(isOptOut("الغاء الاشتراك")).toBe(true);
     expect(isOptOut("إلغاء الاشتراك")).toBe(true);
     expect(isOptOut("STOP please")).toBe(false);
+    expect(isOptOut("please don't stop sending listings")).toBe(false);
+    expect(isOptOut("stop by the office")).toBe(false);
+    expect(isOptOut("أبحث عن شقة ولا توقف البحث")).toBe(false);
+    expect(turn("please don't stop sending listings").result.state.optedOut).toBe(false);
+    expect(turn("stop by the office").result.state.optedOut).toBe(false);
+    expect(turn("STOP please").result.state.optedOut).toBe(false);
+    expect(turn("أبحث عن شقة ولا توقف البحث", emptyState("ar")).result.state.optedOut).toBe(false);
     const first = turn("STOP", emptyState(), { optOutEn: "{brand} will stop." });
     expect(first.result.state.optedOut).toBe(true);
     expect(first.result.lead).toEqual([{ text: "Palm Crest Properties will stop.", verbatim: true }]);
@@ -99,38 +112,54 @@ describe("greeting override and opt-out", () => {
     expect(explicit.result.state.optedOut).toBe(false);
   });
 
-  it("adds the disclosure on the first reply and after 30 days of silence, and not otherwise", () => {
+  it("marks a disclosure due without baking it into the reply the model can rewrite", () => {
     const now = new Date("2026-10-09T12:00:00Z");
+    const line = DEFAULT_DISCLOSURE_EN.replace("{brand}", "Palm Crest Properties");
     const first = turn("Hi", emptyState(), { disclosureRequired: true, now });
-    expect(first.result.lead[0]?.text.startsWith(DEFAULT_DISCLOSURE_EN.replace("{brand}", "Palm Crest Properties"))).toBe(true);
+    expect(first.result.disclosure).toBe(line);
+    expect(first.result.lead[0]?.text.includes(line)).toBe(false);
     expect(first.result.events).toContain("disclosure");
-    expect(first.result.state.disclosedAt).toBe(now.toISOString());
+    expect(first.result.state.disclosedAt).toBeFalsy();
+    expect(attachDisclosure("Rewritten pitch.", line).startsWith(line)).toBe(true);
 
-    const soon = turn("A 2 bed", first.result.state, { disclosureRequired: true, now, lastActivityAt: now });
-    expect(soon.result.lead[0]?.text ?? "").not.toContain("AI assistant");
+    const sent = { ...first.result.state, disclosedAt: now.toISOString() };
+    const soon = turn("A 2 bed", sent, { disclosureRequired: true, now, lastActivityAt: now });
+    expect(soon.result.disclosure).toBeUndefined();
     expect(soon.result.events).not.toContain("disclosure");
 
     const later = new Date(now.getTime() + DISCLOSURE_SILENCE_MS);
-    const again = turn("Still looking", first.result.state, {
+    const again = turn("Still looking", sent, {
       disclosureRequired: true,
       now: later,
       lastActivityAt: now,
     });
-    expect(again.result.lead[0]?.text).toContain("AI assistant");
-    expect(again.result.state.disclosedAt).toBe(later.toISOString());
+    expect(again.result.disclosure).toBe(line);
+    expect(again.result.lead[0]?.text.includes(line)).toBe(false);
+    expect(again.result.state.disclosedAt).toBe(now.toISOString());
 
     const arabic = turn("مرحبا", emptyState("ar"), { disclosureRequired: true, now });
-    expect(arabic.result.lead[0]?.text).toContain(DEFAULT_DISCLOSURE_AR.split("{brand}")[0] ?? "");
+    expect(arabic.result.disclosure).toContain(DEFAULT_DISCLOSURE_AR.split("{brand}")[0] ?? "");
+    expect(arabic.result.lead[0]?.text.includes("المساعد الذكي")).toBe(false);
 
     const demo = turn("Hi");
+    expect(demo.result.disclosure).toBeUndefined();
     expect(demo.result.lead[0]?.text ?? "").not.toContain("AI assistant");
     expect(demo.result.events).not.toContain("disclosure");
 
     const saved = turn("Hi", emptyState(), { disclosureEn: "Assistant for {brand}." });
-    expect(saved.result.lead[0]?.text.startsWith("Assistant for Palm Crest Properties.")).toBe(true);
+    expect(saved.result.disclosure).toBe("Assistant for Palm Crest Properties.");
+    expect(saved.result.lead[0]?.text.startsWith("Assistant for Palm Crest Properties.")).toBe(false);
 
     const stopped = turn("STOP", emptyState(), { disclosureRequired: true, now });
     expect(stopped.result.lead[0]?.text).toBe("You are opted out. We will not send further automated messages.");
+    expect(stopped.result.disclosure).toBeUndefined();
     expect(stopped.result.events).not.toContain("disclosure");
+
+    expect(disclosureIdentifiesAssistant("en", "You're chatting with an AI assistant.")).toBe(true);
+    expect(disclosureIdentifiesAssistant("en", "Hello from the office.")).toBe(false);
+    expect(disclosureIdentifiesAssistant("ar", "هذا مساعد ذكي.")).toBe(true);
+    expect(disclosureIdentifiesAssistant("ar", "هذا المساعد الذكي.")).toBe(true);
+    expect(disclosureIdentifiesAssistant("ar", "هذا الذكاء الاصطناعي.")).toBe(true);
+    expect(disclosureIdentifiesAssistant("ar", "مرحبا بك.")).toBe(false);
   });
 });

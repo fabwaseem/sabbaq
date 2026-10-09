@@ -11,7 +11,9 @@ import {
   defaultMetricsChannel,
   hasDealValue,
   inclusiveRangeDays,
+  attachDisclosure,
   consentCsv,
+  disclosureIdentifiesAssistant,
   isMarketingConsent,
   leadExportWhere,
   LEAD_EXPORT_CAP,
@@ -403,6 +405,7 @@ export class DeskService implements OnModuleInit {
     const optOutAr = optionalText(patch.optOutAr);
     const disclosureEn = optionalText(patch.disclosureEn);
     const disclosureAr = optionalText(patch.disclosureAr);
+    if (productMode()) assertDisclosureIdentifiesAssistant(disclosureEn, disclosureAr);
     const agentHint = typeof patch.agentHint === "boolean" ? patch.agentHint : undefined;
     const reportRecipients = Array.isArray(patch.reportRecipients) ? normalizeReportRecipients(patch.reportRecipients) : undefined;
     const complaintKeywords = Array.isArray(patch.complaintKeywords)
@@ -1720,15 +1723,19 @@ export class DeskService implements OnModuleInit {
     }
 
     const compliance = turned.result.events.includes("opt_out") || turned.result.events.includes("opt_in");
+    const disclosure = turned.result.disclosure ?? null;
+    let disclosureDelivered = false;
     let fallbackOutcome: "sent" | "draft" | "not_sent" = "sent";
     for (let i = 0; i < turned.result.lead.length; i += 1) {
       const outbound = turned.result.lead[i];
       if (await this.dropped(conversation.id)) return null;
+      const polishedText = allowLlm ? (polished[i]?.text ?? outbound.text) : outbound.text;
+      const text = i === 0 ? attachDisclosure(polishedText, disclosure) : polishedText;
       const delivery = await this.deliver({
         conversationId: conversation.id,
         audience: "lead",
         phone: input.phone,
-        outbound: { ...outbound, text: allowLlm ? (polished[i]?.text ?? outbound.text) : outbound.text },
+        outbound: { ...outbound, text },
         channel: input.channel,
         shadow: compliance ? false : settings.shadowMode,
         compliance,
@@ -1747,7 +1754,11 @@ export class DeskService implements OnModuleInit {
       } else if (delivery.status === "draft" && fallbackOutcome === "sent") {
         fallbackOutcome = "draft";
       }
+      if (i === 0 && disclosure && (delivery.status === "sent" || delivery.status === "draft")) {
+        disclosureDelivered = true;
+      }
     }
+    if (disclosureDelivered) turned.result.state.disclosedAt = new Date().toISOString();
     if (llmDown && turned.result.lead.length > 0) {
       await this.recordManagerAlert({
         conversationId: conversation.id,
@@ -2082,6 +2093,7 @@ export class DeskService implements OnModuleInit {
     source: string;
     language: string | null;
   }) {
+    if (!productMode()) return;
     if (typeof this.prisma.consentEvent?.create !== "function") return;
     await this.prisma.consentEvent.create({
       data: {
@@ -3054,6 +3066,15 @@ function leadExportRecord(row: {
     bedrooms: state.qualification.bedrooms,
     isTest: row.isTest === true,
   };
+}
+
+function assertDisclosureIdentifiesAssistant(en: string | null | undefined, ar: string | null | undefined) {
+  const problems: string[] = [];
+  if (en && !disclosureIdentifiesAssistant("en", en)) problems.push('English disclosure must include "AI".');
+  if (ar && !disclosureIdentifiesAssistant("ar", ar)) {
+    problems.push('Arabic disclosure must include "الذكاء الاصطناعي", "مساعد ذكي", or "المساعد الذكي".');
+  }
+  if (problems.length) throw new BadRequestException(problems.join(" "));
 }
 
 function optionalText(value: unknown): string | null | undefined {

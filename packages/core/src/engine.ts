@@ -562,9 +562,9 @@ function stampDisclosure(
   if (!disclosureDue(state, now, args.lastActivityAt ?? null)) return turned;
   const line = disclosureLine(state.language, args.brokerageName, disclosureCopy(args));
   if (!line) return turned;
-  const first = lead[0];
-  if (first && !first.text.includes(line)) lead[0] = { ...first, text: `${line}\n\n${first.text}` };
-  state.disclosedAt = now.toISOString();
+  // The desk prepends this after polish. Doing it here lets the model drop the line
+  // and still mark the lead as disclosed.
+  turned.result.disclosure = line;
   events.push("disclosure");
   return turned;
 }
