@@ -2,14 +2,20 @@ import { BadRequestException, NotFoundException } from "@nestjs/common";
 import {
   ONBOARDING_STEPS,
   SKIPPABLE_STEPS,
+  failingChecks,
+  goLiveReport,
   isOnboardingStep,
   onboardingSteps,
   onboardingView,
+  productMode,
   tokenHealth,
+  type GoLiveFacts,
+  type GoLiveReport,
   type OnboardingStep,
   type OnboardingView,
 } from "@sabbaq/core";
 import type { PrismaService } from "./prisma.service";
+import { withSystemScope } from "./workspace-scope";
 
 interface StateRow {
   workspaceId: string;
@@ -47,28 +53,105 @@ export class OnboardingStates {
   constructor(private readonly prisma: PrismaService) {}
 
   async view(workspaceId: string): Promise<OnboardingView> {
-    return onboardingView(await this.row(workspaceId));
+    return this.present(workspaceId, await this.row(workspaceId));
   }
 
   async setCurrent(workspaceId: string, step: unknown): Promise<OnboardingView> {
     const target = knownStep(step, "currentStep");
     await this.row(workspaceId);
     const row = await this.prisma.onboardingState.update({ where: { workspaceId }, data: { currentStep: target } });
-    return onboardingView(row);
+    return this.present(workspaceId, row);
   }
 
   async complete(workspaceId: string, step: unknown): Promise<OnboardingView> {
     const target = knownStep(step, "step");
     const row = await this.row(workspaceId);
-    const failure = stepFailure(target, await this.facts(workspaceId));
-    if (failure) throw new BadRequestException(failure);
+    if (target === "golive") await this.startShadow(workspaceId);
+    else {
+      const failure = stepFailure(target, await this.facts(workspaceId));
+      if (failure) throw new BadRequestException(failure);
+    }
     const completed = onboardingSteps([...row.completed, target]);
     const skipped = onboardingSteps(row.skipped).filter((item) => item !== target);
     const next = await this.prisma.onboardingState.update({
       where: { workspaceId },
       data: { completed, skipped, currentStep: nextStep(target, completed, skipped) },
     });
-    return onboardingView(next);
+    return this.present(workspaceId, next);
+  }
+
+  /** Both checklists and the warnings, for the go-live page and the shadow toggle. */
+  async goLive(workspaceId: string): Promise<GoLiveReport & { completedAt: string | null; shadowMode: boolean; liveSince: string | null }> {
+    const [facts, workspace] = await Promise.all([
+      this.goLiveFacts(workspaceId),
+      this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { onboardingCompletedAt: true, shadowMode: true, liveSince: true } }),
+    ]);
+    return {
+      ...goLiveReport(facts),
+      completedAt: workspace?.onboardingCompletedAt ? new Date(workspace.onboardingCompletedAt).toISOString() : null,
+      shadowMode: workspace?.shadowMode !== false,
+      liveSince: workspace?.liveSince ? new Date(workspace.liveSince).toISOString() : null,
+    };
+  }
+
+  /** The go-live step: the shadow checklist must pass, then the first start time is kept. */
+  private async startShadow(workspaceId: string) {
+    const report = goLiveReport(await this.goLiveFacts(workspaceId));
+    const missing = failingChecks(report, "shadow");
+    if (missing.length) {
+      throw new BadRequestException({ code: "golive_blocked", field: null, message: "Finish the checklist before starting shadow mode", missing });
+    }
+    const workspace = await this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { onboardingCompletedAt: true } });
+    if (!workspace?.onboardingCompletedAt) {
+      await this.prisma.workspace.update({ where: { id: workspaceId }, data: { onboardingCompletedAt: new Date() } });
+    }
+  }
+
+  private async present(workspaceId: string, row: StateRow): Promise<OnboardingView> {
+    const workspace = await this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { onboardingCompletedAt: true } });
+    return onboardingView({ ...row, completedAt: workspace?.onboardingCompletedAt ?? null });
+  }
+
+  private async goLiveFacts(workspaceId: string, today = new Date().toISOString().slice(0, 10)): Promise<GoLiveFacts> {
+    const [facts, workspace, owners, listings] = await Promise.all([
+      this.facts(workspaceId),
+      this.prisma.workspace.findUnique({
+        where: { id: workspaceId },
+        select: { termsAcceptedAt: true, dpaAcceptedAt: true, logoKey: true, licenceNumber: true, licenceDeferred: true },
+      }),
+      withSystemScope(
+        async () =>
+          await this.prisma.membership.findMany({
+            where: { workspaceId, role: "owner" },
+            include: { user: { select: { emailVerifiedAt: true } } },
+          }),
+      ),
+      this.prisma.listing.findMany({ where: { workspaceId, active: true }, select: { permitNumber: true, permitExpiresOn: true } }),
+    ]);
+    if (!workspace) throw new NotFoundException("Workspace not found");
+    const missingPermits = listings.filter((listing) => {
+      if (!listing.permitNumber?.trim()) return true;
+      const expiry = listing.permitExpiresOn ? new Date(listing.permitExpiresOn).toISOString().slice(0, 10) : "";
+      return Boolean(expiry) && expiry < today;
+    }).length;
+    return {
+      emailVerified: owners.some((row) => row.user?.emailVerifiedAt != null),
+      termsAccepted: workspace.termsAcceptedAt != null && workspace.dpaAcceptedAt != null,
+      areas: facts.areas,
+      licenceNumber: Boolean(workspace.licenceNumber?.trim()),
+      licenceDeferred: workspace.licenceDeferred === true,
+      activeAgents: facts.activeAgents,
+      fallbackAgents: facts.fallbackAgents,
+      managerPhone: facts.managerPhone,
+      approverPhone: facts.approverPhone,
+      whatsappReady: facts.whatsappReady,
+      // There is no subscription record until billing ships, so every product workspace is on the trial.
+      billingActive: !productMode(),
+      listings: listings.length,
+      missingPermits,
+      faqs: facts.faqs,
+      logo: Boolean(workspace.logoKey),
+    };
   }
 
   async skip(workspaceId: string, step: unknown, options: { confirm?: boolean } = {}): Promise<OnboardingView> {
@@ -78,7 +161,7 @@ export class OnboardingStates {
     }
     const row = await this.row(workspaceId);
     const completed = onboardingSteps(row.completed);
-    if (completed.includes(target)) return onboardingView(row);
+    if (completed.includes(target)) return this.present(workspaceId, row);
     if (target === "knowledge" && options.confirm !== true) {
       const facts = await this.facts(workspaceId);
       if (facts.listings === 0) {
@@ -94,7 +177,7 @@ export class OnboardingStates {
       where: { workspaceId },
       data: { skipped, currentStep: nextStep(target, completed, skipped) },
     });
-    return onboardingView(next);
+    return this.present(workspaceId, next);
   }
 
   /** A workspace from before the wizard gets a review row with every step that already has data marked done. */

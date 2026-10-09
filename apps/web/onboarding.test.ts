@@ -8,6 +8,9 @@ import {
   errorRow,
   FAQ_EXAMPLES,
   fill,
+  GO_LIVE_CHECK_IDS,
+  goLiveFixHref,
+  goLiveMissing,
   isoDay,
   LISTING_TEMPLATE_CSV,
   licenceInput,
@@ -51,7 +54,21 @@ test("API failures become known codes", () => {
   assert.equal(onboardingErrorCode(400, { code: "fallback_required", field: "fallback" }), "fallback_required");
   assert.equal(onboardingErrorCode(400, { code: "something_new" }), "generic");
   assert.equal(onboardingErrorCode(403, { code: "area_required" }), "forbidden");
+  assert.equal(onboardingErrorCode(403, { code: "billing_required" }), "billing_required");
+  assert.equal(onboardingErrorCode(403, null), "forbidden");
+  assert.equal(onboardingErrorCode(400, { code: "golive_blocked", missing: ["approver_phone"] }), "golive_blocked");
   assert.equal(onboardingErrorCode(500, null), "generic");
+});
+
+test("go-live failures keep only known check ids, and each failing row links to where it is fixed", () => {
+  assert.deepEqual(goLiveMissing({ code: "golive_blocked", missing: ["approver_phone", "nope", 4, "billing"] }), ["approver_phone", "billing"]);
+  assert.deepEqual(goLiveMissing({ code: "golive_blocked" }), []);
+  assert.deepEqual(goLiveMissing(null), []);
+  assert.equal(GO_LIVE_CHECK_IDS.length, 10);
+  assert.equal(goLiveFixHref({ check: "approver_phone", step: "team" }), "/onboarding/team");
+  assert.equal(goLiveFixHref({ check: "billing", step: "billing" }), "/onboarding/billing");
+  assert.equal(goLiveFixHref({ check: "email_verified", step: "account" }), "/signup/check-email");
+  assert.equal(goLiveFixHref({ check: "terms_accepted", step: "account" }), null);
 });
 
 test("profile helpers mirror the API rules", () => {

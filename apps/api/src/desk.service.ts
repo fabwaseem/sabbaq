@@ -13,6 +13,7 @@ import {
   outcomeReport,
   planAgentImport,
   planListingImport,
+  failingChecks,
   classifyListingFeed,
   validateListingInput,
   type ListingCsvRow,
@@ -169,6 +170,26 @@ export class DeskService implements OnModuleInit {
 
   skipOnboardingStep(workspaceId: string | null | undefined, step: unknown, options: { confirm?: boolean } = {}) {
     return this.progress.skip(this.requiredWorkspace(workspaceId), step, options);
+  }
+
+  goLiveState(workspaceId?: string | null) {
+    return this.progress.goLive(this.requiredWorkspace(workspaceId));
+  }
+
+  /**
+   * Product workspaces leave shadow only when the live checklist passes. Billing is checked
+   * last so a 403 `billing_required` means every other row is already fixed.
+   */
+  private async assertCanGoLive(workspaceId: string) {
+    const report = await this.progress.goLive(workspaceId);
+    const missing = failingChecks(report, "live");
+    const others = missing.filter((check) => check !== "billing");
+    if (others.length) {
+      throw new BadRequestException({ code: "golive_blocked", field: "shadowMode", message: "Finish the checklist before replying without approval", missing: others });
+    }
+    if (missing.includes("billing")) {
+      throw new ForbiddenException({ code: "billing_required", field: "shadowMode", message: "Choose a plan before replying without approval", missing });
+    }
   }
 
   async onModuleInit() {
@@ -450,6 +471,7 @@ export class DeskService implements OnModuleInit {
     if (nextAreas.length === 0 && (leavingShadow || clearingWhileLive || markingLive)) {
       throw new BadRequestException("Add at least one area before going live");
     }
+    if (productMode() && !workspace.legacy && (leavingShadow || markingLive)) await this.assertCanGoLive(workspace.id);
     if (!workspace.legacy) {
       const areas = Array.isArray(patch.areas) ? parseAreas(patch.areas) : undefined;
       await this.prisma.workspace.update({

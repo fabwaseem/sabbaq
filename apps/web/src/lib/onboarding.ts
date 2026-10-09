@@ -1,4 +1,4 @@
-import type { OnboardingStep, OnboardingView } from "@sabbaq/core";
+import type { GoLiveCheck, OnboardingStep, OnboardingView } from "@sabbaq/core";
 
 export const WIZARD_STEPS: readonly OnboardingStep[] = ["profile", "team", "listings", "knowledge", "whatsapp", "billing", "golive"];
 
@@ -43,6 +43,8 @@ export const ONBOARDING_ERROR_CODES = [
   "knowledge_required",
   "whatsapp_required",
   "step_unavailable",
+  "golive_blocked",
+  "billing_required",
   "forbidden",
   "generic",
 ] as const;
@@ -68,10 +70,39 @@ export function stepEditHref(step: OnboardingStep): string | null {
 }
 
 export function onboardingErrorCode(status: number, payload: unknown): OnboardingErrorCode {
-  if (status === 403) return "forbidden";
   const code = payload && typeof payload === "object" ? (payload as { code?: unknown }).code : undefined;
+  // The trial gate is the one 403 that is about the workspace, not the caller's role.
+  if (status === 403) return code === "billing_required" ? "billing_required" : "forbidden";
   if (typeof code === "string" && (ONBOARDING_ERROR_CODES as readonly string[]).includes(code)) return code as OnboardingErrorCode;
   return "generic";
+}
+
+/** The check ids in a `golive_blocked` or `billing_required` body. Unknown ids are dropped. */
+export function goLiveMissing(payload: unknown): GoLiveCheck[] {
+  const missing = payload && typeof payload === "object" ? (payload as { missing?: unknown }).missing : undefined;
+  if (!Array.isArray(missing)) return [];
+  return missing.filter((item): item is GoLiveCheck => typeof item === "string" && (GO_LIVE_CHECK_IDS as readonly string[]).includes(item));
+}
+
+const GO_LIVE_CHECK_SET: Record<GoLiveCheck, true> = {
+  email_verified: true,
+  terms_accepted: true,
+  area: true,
+  licence: true,
+  agent: true,
+  fallback: true,
+  manager_phone: true,
+  approver_phone: true,
+  whatsapp: true,
+  billing: true,
+};
+
+export const GO_LIVE_CHECK_IDS = Object.keys(GO_LIVE_CHECK_SET) as GoLiveCheck[];
+
+/** Where the owner fixes a failing go-live row. Terms are accepted at sign-up, so that row has no link. */
+export function goLiveFixHref(row: { check: GoLiveCheck; step: OnboardingStep | "account" }): string | null {
+  if (row.step !== "account") return stepHref(row.step);
+  return row.check === "email_verified" ? "/signup/check-email" : null;
 }
 
 /**

@@ -21,7 +21,8 @@ import {
 } from "lucide-react";
 import { canPerform } from "@sabbaq/core";
 import { holdDeskPage, missingProductWorkspace } from "@/lib/desk-workspace";
-import { deskSend, usePoll } from "@/lib/use-poll";
+import type { OnboardingErrorCode } from "@/lib/onboarding";
+import { usePoll } from "@/lib/use-poll";
 import type { Agent, ConversationSummary, Settings as DeskSettings } from "@/lib/types";
 import { agentsLine, copy } from "@/lib/i18n";
 import { slaOf } from "@/lib/sla";
@@ -30,6 +31,7 @@ import { workspaceInitials } from "@/lib/assistant";
 import { useProductMode } from "./product-mode";
 import { usePrefs } from "./preferences";
 import { WorkspaceSwitcher } from "./workspace-switcher";
+import { deskJson } from "./onboarding-request";
 import { Lockup } from "./logo";
 import { btnGhost, btnPrimary } from "./ui";
 
@@ -61,7 +63,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { data: leads } = usePoll<ConversationSummary[]>(parked ? null : "/api/desk/conversations", 2500);
   const { data: agents } = usePoll<Agent[]>(parked ? null : "/api/desk/agents", 8000);
   const [q, setQ] = useState("");
+  const [shadowBusy, setShadowBusy] = useState(false);
+  const [shadowError, setShadowError] = useState<OnboardingErrorCode | null>(null);
   const tab = search.get("tab");
+
+  useEffect(() => setShadowError(null), [path]);
 
   const counts = useMemo(() => {
     const rows = leads ?? [];
@@ -98,8 +104,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, []);
 
   async function toggleShadow() {
-    if (!settings) return;
-    await deskSend("/api/desk/settings", "PUT", { shadowMode: !settings.shadowMode });
+    if (!settings || shadowBusy) return;
+    setShadowBusy(true);
+    setShadowError(null);
+    const result = await deskJson<DeskSettings>("/api/desk/settings", "PUT", { shadowMode: !settings.shadowMode });
+    if (!result.ok) setShadowError(result.error.code);
+    setShadowBusy(false);
   }
 
   async function logout() {
@@ -297,7 +307,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => void toggleShadow()}
-              disabled={!showSettings}
+              disabled={!showSettings || shadowBusy}
+              aria-busy={shadowBusy}
               aria-pressed={Boolean(settings?.shadowMode)}
               className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-text-muted disabled:cursor-default disabled:opacity-70"
             >
@@ -313,6 +324,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </Link>
             ) : null}
           </header>
+          {shadowError ? (
+            <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-danger-tint px-5 py-2 text-[13px] text-danger">
+              <span>{t.onboarding.errors[shadowError]}</span>
+              {product && (shadowError === "golive_blocked" || shadowError === "billing_required") ? (
+                <Link href="/onboarding/golive" className="font-medium underline underline-offset-2">
+                  {t.onboarding.steps.golive}
+                </Link>
+              ) : null}
+              <button type="button" className="ms-auto font-medium" onClick={() => setShadowError(null)} aria-label={t.onboarding.golive.dismiss}>
+                ×
+              </button>
+            </div>
+          ) : null}
           <div className="min-h-0 flex-1 overflow-hidden">
             {holdPage ? (
               noWorkspace ? (

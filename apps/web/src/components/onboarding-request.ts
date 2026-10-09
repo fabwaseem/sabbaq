@@ -1,4 +1,4 @@
-import { onboardingErrorCode } from "@/lib/onboarding";
+import { goLiveMissing, onboardingErrorCode } from "@/lib/onboarding";
 import type { FieldError } from "./onboarding-profile";
 
 export type DeskResult<T> = { ok: true; data: T } | { ok: false; error: FieldError };
@@ -21,6 +21,7 @@ export async function deskJson<T>(path: string, method: string, body?: unknown):
           code: onboardingErrorCode(response.status, payload),
           field: typeof record.field === "string" ? record.field : null,
           limit: typeof record.limit === "number" ? record.limit : undefined,
+          missing: goLiveMissing(payload),
         },
       };
     }

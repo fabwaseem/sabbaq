@@ -2,7 +2,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
 import { X } from "lucide-react";
-import { DEMO_AREAS } from "@sabbaq/core";
+import { DEMO_AREAS, type GoLiveCheck } from "@sabbaq/core";
 import type { Copy } from "@/lib/i18n";
 import {
   errorDay,
@@ -44,6 +44,7 @@ export interface FieldError {
   code: OnboardingErrorCode;
   field: string | null;
   limit?: number;
+  missing?: GoLiveCheck[];
 }
 
 function formOf(settings: Settings): ProfileForm {

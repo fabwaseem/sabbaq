@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { OnboardingProgress } from "./onboarding-progress";
 import { ProfileStep, type FieldError, type StepFormHandle } from "./onboarding-profile";
 import { deskJson } from "./onboarding-request";
+import { GoLiveStep } from "./onboarding-golive";
 import { KnowledgeStep } from "./onboarding-knowledge";
 import { ListingsStep } from "./onboarding-listings";
 import { TeamStep } from "./onboarding-team";
@@ -157,31 +158,7 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
             </Link>
           </section>
         ) : step === "golive" ? (
-          <section className="rounded-lg border border-border bg-surface p-5">
-            <ul className="flex flex-col divide-y divide-border">
-              {view.checklist
-                .filter((item) => item.step !== "golive")
-                .map((item) => (
-                  <li key={item.step} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                    <Link href={stepHref(item.step)} className="font-medium hover:underline">
-                      {o.steps[item.step]}
-                    </Link>
-                    <span className={cn(item.status === "done" ? "text-success" : "text-text-muted")}>
-                      {item.status === "done"
-                        ? o.done
-                        : item.status === "skipped"
-                          ? item.step === "listings"
-                            ? o.listings.skippedNote
-                            : o.skipped
-                          : item.required
-                            ? o.todo
-                            : o.optional}
-                    </span>
-                  </li>
-                ))}
-            </ul>
-            <p className="mt-3 text-sm text-text-muted">{o.unavailable}</p>
-          </section>
+          <GoLiveStep t={t} onStarted={setLocal} />
         ) : (
           <section className="rounded-lg border border-border bg-surface p-5 text-sm text-text-muted">{o.unavailable}</section>
         )}
@@ -225,7 +202,7 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
               {o.next}
               <ArrowRight className="h-4 w-4 rtl:rotate-180" strokeWidth={1.75} />
             </Link>
-          ) : status !== "done" ? (
+          ) : status !== "done" && step !== "golive" ? (
             <button type="button" className={btnPrimary} disabled={busy !== null} aria-busy={busy === "complete"} onClick={() => void act("complete")}>
               {busy === "complete" ? o.completing : o.complete}
             </button>

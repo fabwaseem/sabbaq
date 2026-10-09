@@ -85,6 +85,8 @@ model Workspace {
   tone                 String?
   /// Phrases the assistant must not use. Up to 20, 80 characters each.
   doNotSay             String[]  @default([])
+  /// Set when the owner starts shadow mode from the go-live step.
+  onboardingCompletedAt DateTime?
   /// https URL fetched every 6 hours by the scheduler.
   listingFeedUrl       String?
   /// pending, ok, or error.

@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
+import { failingChecks } from "@sabbaq/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { DeskController } from "../src/desk.controller";
 import type { DeskService } from "../src/desk.service";
@@ -30,6 +31,18 @@ interface WorkspaceRow {
   approverPhone: string | null;
   licenceNumber: string | null;
   licenceDeferred: boolean;
+  termsAcceptedAt: Date | null;
+  dpaAcceptedAt: Date | null;
+  logoKey: string | null;
+  onboardingCompletedAt: Date | null;
+  shadowMode: boolean;
+}
+
+interface ListingRow {
+  workspaceId: string;
+  active?: boolean;
+  permitNumber?: string | null;
+  permitExpiresOn?: Date | null;
 }
 
 interface AgentRow {
@@ -42,7 +55,8 @@ function memory() {
   const states = new Map<string, StateRow>();
   const workspaces = new Map<string, WorkspaceRow>();
   const agents: AgentRow[] = [];
-  const listings: Array<{ workspaceId: string }> = [];
+  const listings: ListingRow[] = [];
+  const owners: Array<{ workspaceId: string; emailVerifiedAt: Date | null }> = [];
   const connections = new Map<string, { tokenExpiresAt: Date | null; tokenIsValid: boolean | null; tokenInvalid: boolean; tokenCheckedAt: Date | null }>();
   const prisma = {
     onboardingState: {
@@ -63,7 +77,22 @@ function memory() {
       },
     },
     workspace: {
-      findUnique: async ({ where }: { where: { id: string } }) => workspaces.get(where.id) ?? null,
+      findUnique: async ({ where }: { where: { id: string } }) => {
+        const row = workspaces.get(where.id);
+        return row ? { ...row } : null;
+      },
+      update: async ({ where, data }: { where: { id: string }; data: Partial<WorkspaceRow> }) => {
+        const row = workspaces.get(where.id);
+        if (!row) throw new Error("missing workspace");
+        Object.assign(row, data);
+        return { ...row };
+      },
+    },
+    membership: {
+      findMany: async ({ where }: { where: { workspaceId: string; role: string } }) =>
+        owners
+          .filter((row) => row.workspaceId === where.workspaceId && where.role === "owner")
+          .map((row) => ({ role: "owner", user: { emailVerifiedAt: row.emailVerifiedAt } })),
     },
     agent: {
       count: async ({ where }: { where: Partial<AgentRow> }) =>
@@ -74,6 +103,10 @@ function memory() {
     listing: {
       count: async ({ where }: { where: { workspaceId: string } }) =>
         listings.filter((row) => row.workspaceId === where.workspaceId).length,
+      findMany: async ({ where }: { where: { workspaceId: string; active: boolean } }) =>
+        listings
+          .filter((row) => row.workspaceId === where.workspaceId && (row.active ?? true) === where.active)
+          .map((row) => ({ permitNumber: row.permitNumber ?? null, permitExpiresOn: row.permitExpiresOn ?? null })),
     },
     whatsAppConnection: {
       findUnique: async ({ where }: { where: { workspaceId: string } }) => connections.get(where.workspaceId) ?? null,
@@ -89,10 +122,39 @@ function memory() {
       approverPhone: null,
       licenceNumber: null,
       licenceDeferred: false,
+      termsAcceptedAt: null,
+      dpaAcceptedAt: null,
+      logoKey: null,
+      onboardingCompletedAt: null,
+      shadowMode: true,
       ...fields,
     });
   }
-  return { prisma: prisma as unknown as PrismaService, states, workspaces, agents, listings, connections, workspace };
+  return { prisma: prisma as unknown as PrismaService, states, workspaces, agents, listings, owners, connections, workspace };
+}
+
+/** A workspace with every go-live row passing except billing, on the golive step. */
+function readyWorkspace(db: ReturnType<typeof memory>, id = "ws-ready") {
+  const now = new Date("2026-10-01T00:00:00Z");
+  db.workspace(id, {
+    areas: [{ name: "Marina", slug: "marina" }],
+    faqs: [{ q: "Service charge?", a: "AED 18 per sq ft" }],
+    managerPhone: "+971500000001",
+    approverPhone: "+971500000002",
+    licenceNumber: "12345",
+    termsAcceptedAt: now,
+    dpaAcceptedAt: now,
+  });
+  db.owners.push({ workspaceId: id, emailVerifiedAt: now });
+  db.agents.push({ workspaceId: id, active: true, isFallback: true });
+  db.connections.set(id, { tokenExpiresAt: null, tokenIsValid: true, tokenInvalid: false, tokenCheckedAt: now });
+  db.states.set(id, {
+    workspaceId: id,
+    currentStep: "golive",
+    completed: ["profile", "team", "knowledge", "whatsapp"],
+    skipped: ["listings"],
+    review: false,
+  });
 }
 
 async function failure(fn: () => Promise<unknown>) {
@@ -259,6 +321,73 @@ describe("onboarding state", () => {
   });
 });
 
+describe("go-live gates", () => {
+  it("shadow mode starts with listings skipped and one FAQ, and the first start time is kept", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const db = memory();
+    readyWorkspace(db);
+    const states = new OnboardingStates(db.prisma);
+    const view = await states.complete("ws-ready", "golive");
+    expect(view.completed).toContain("golive");
+    expect(view.finished).toBe(true);
+    const first = db.workspaces.get("ws-ready")!.onboardingCompletedAt;
+    expect(first).toBeInstanceOf(Date);
+    expect(view.completedAt).toBe(first!.toISOString());
+    await states.complete("ws-ready", "golive");
+    expect(db.workspaces.get("ws-ready")!.onboardingCompletedAt).toBe(first);
+    const report = await states.goLive("ws-ready");
+    expect(report.shadow.ready).toBe(true);
+    expect(report.warnings.map((row) => row.warning)).toEqual(["no_listings", "no_logo"]);
+  });
+
+  it("a missing approver phone blocks shadow start with the failing rows", async () => {
+    const db = memory();
+    readyWorkspace(db);
+    db.workspaces.get("ws-ready")!.approverPhone = null;
+    db.owners.length = 0;
+    const error = await failure(() => new OnboardingStates(db.prisma).complete("ws-ready", "golive"));
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect(body(error)).toMatchObject({ code: "golive_blocked", missing: ["email_verified", "approver_phone"] });
+    expect(db.workspaces.get("ws-ready")!.onboardingCompletedAt).toBeNull();
+    expect(db.states.get("ws-ready")!.completed).not.toContain("golive");
+  });
+
+  it("a trial workspace passes shadow but the live list still needs billing", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const db = memory();
+    readyWorkspace(db);
+    const report = await new OnboardingStates(db.prisma).goLive("ws-ready");
+    expect(report.shadow.ready).toBe(true);
+    expect(report.live.ready).toBe(false);
+    expect(failingChecks(report, "live")).toEqual(["billing"]);
+    expect(report.shadowMode).toBe(true);
+    expect(report.completedAt).toBeNull();
+  });
+
+  it("a deferred licence is fine for shadow but blocks live", async () => {
+    const db = memory();
+    readyWorkspace(db);
+    Object.assign(db.workspaces.get("ws-ready")!, { licenceNumber: null, licenceDeferred: true });
+    const report = await new OnboardingStates(db.prisma).goLive("ws-ready");
+    expect(failingChecks(report, "shadow")).toEqual([]);
+    expect(failingChecks(report, "live")).toEqual(["licence"]);
+  });
+
+  it("expired or missing permits on active listings show as a warning, not a blocker", async () => {
+    const db = memory();
+    readyWorkspace(db);
+    db.listings.push(
+      { workspaceId: "ws-ready", permitNumber: "7101234567", permitExpiresOn: new Date("2099-01-01") },
+      { workspaceId: "ws-ready", permitNumber: "7101234568", permitExpiresOn: new Date("2020-01-01") },
+      { workspaceId: "ws-ready", permitNumber: null },
+      { workspaceId: "ws-ready", permitNumber: null, active: false },
+    );
+    const report = await new OnboardingStates(db.prisma).goLive("ws-ready");
+    expect(report.shadow.ready).toBe(true);
+    expect(report.warnings).toContainEqual({ warning: "missing_permits", step: "listings", count: 2 });
+  });
+});
+
 describe("onboarding routes", () => {
   function controller() {
     const calls: Array<[string, ...unknown[]]> = [];
@@ -267,6 +396,7 @@ describe("onboarding routes", () => {
       setOnboardingStep: async (ws: string, step: unknown) => calls.push(["set", ws, step]),
       completeOnboardingStep: async (ws: string, step: unknown) => calls.push(["complete", ws, step]),
       skipOnboardingStep: async (ws: string, step: unknown, options: unknown) => calls.push(["skip", ws, step, options]),
+      goLiveState: async (ws: string) => calls.push(["golive", ws]),
     } as unknown as DeskService;
     return { calls, controller: new DeskController(desk, {} as WhatsAppService) };
   }
@@ -276,6 +406,14 @@ describe("onboarding routes", () => {
     const { controller: routes } = controller();
     expect(() => routes.onboarding("ws-1")).toThrow(NotFoundException);
     expect(() => routes.setOnboardingStep({ currentStep: "team" }, "ws-1")).toThrow(NotFoundException);
+    expect(() => routes.goLive("ws-1")).toThrow(NotFoundException);
+  });
+
+  it("serves the go-live report in product mode", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const { calls, controller: routes } = controller();
+    await routes.goLive("ws-1");
+    expect(calls).toEqual([["golive", "ws-1"]]);
   });
 
   it("forwards the step and only lets the owner skip", async () => {

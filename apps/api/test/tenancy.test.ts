@@ -240,6 +240,55 @@ describe("workspace isolation", () => {
     expect((await desk.getSettings(other.id)).areas.length).toBeGreaterThan(0);
   });
 
+  it("a product workspace leaves shadow only when the live checklist passes, and the trial stops at billing", async () => {
+    process.env.PRODUCT_MODE = "1";
+    try {
+      const db = tenantDb();
+      const desk = deskOf(db);
+      await desk.ensureSeed();
+      const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+      await desk.updateSettings({ areas: DEMO_AREAS }, other.id);
+      const reason = async (patch: Record<string, unknown>) => {
+        const error = await desk.updateSettings(patch, other.id).then(
+          () => null,
+          (caught: unknown) => caught,
+        );
+        if (!error) throw new Error("expected a rejection");
+        return error as BadRequestException;
+      };
+
+      const blocked = await reason({ shadowMode: false });
+      expect(blocked).toBeInstanceOf(BadRequestException);
+      expect(blocked.getResponse()).toMatchObject({ code: "golive_blocked", field: "shadowMode" });
+      expect((blocked.getResponse() as { missing: string[] }).missing).toEqual(
+        expect.arrayContaining(["email_verified", "terms_accepted", "licence", "agent", "approver_phone", "whatsapp"]),
+      );
+
+      const now = new Date();
+      Object.assign(db.workspaceRows().find((row) => row.id === other.id)!, {
+        licenceNumber: "12345",
+        termsAcceptedAt: now,
+        dpaAcceptedAt: now,
+        managerPhone: "+971500000301",
+        approverPhone: "+971500000302",
+      });
+      await desk.createAgent({ name: "Ada", phone: "+971500000303", languages: ["en"], areas: [], isFallback: true }, other.id);
+      db.connections.push({ id: "conn-north", workspaceId: other.id, phoneNumberId: "pn-north", wabaId: "w-north", tokenIsValid: true, tokenInvalid: false, tokenCheckedAt: now });
+      db.users.push({ id: "user-north", email: "owner@north.test", emailVerifiedAt: now, memberships: [{ id: "mb-north", workspaceId: other.id, role: "owner" }] });
+
+      const trial = await reason({ shadowMode: false });
+      expect(trial).toBeInstanceOf(ForbiddenException);
+      expect(trial.getResponse()).toMatchObject({ code: "billing_required", missing: ["billing"] });
+
+      db.workspaceRows().find((row) => row.id === other.id)!.approverPhone = null;
+      expect((await reason({ shadowMode: false })).getResponse()).toMatchObject({ code: "golive_blocked", missing: ["approver_phone"] });
+      expect(await reason({ areas: [], shadowMode: false })).toBeInstanceOf(BadRequestException);
+      expect((await desk.getSettings(other.id)).shadowMode).toBe(true);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
   it("saves the brokerage profile: licence digits, holidays, hours, languages", async () => {
     const db = tenantDb();
     const desk = deskOf(db);
@@ -1753,9 +1802,14 @@ function tenantDb() {
         memberRows().find(
           (row) => row.userId === where.userId_workspaceId.userId && row.workspaceId === where.userId_workspaceId.workspaceId,
         ) ?? null,
-      findMany: async ({ where, include }: { where: { userId?: string; workspaceId?: string }; include?: { user?: unknown } }) =>
+      findMany: async ({ where, include }: { where: { userId?: string; workspaceId?: string; role?: string }; include?: { user?: unknown } }) =>
         memberRows()
-          .filter((row) => (where.userId === undefined || row.userId === where.userId) && (where.workspaceId === undefined || row.workspaceId === where.workspaceId))
+          .filter(
+            (row) =>
+              (where.userId === undefined || row.userId === where.userId) &&
+              (where.workspaceId === undefined || row.workspaceId === where.workspaceId) &&
+              (where.role === undefined || row.role === where.role),
+          )
           .map((row) => (include?.user ? { ...row, user: users.find((item) => item.id === row.userId) ?? null } : row)),
       count: async ({ where }: { where: { workspaceId: string; role?: string } }) =>
         memberRows().filter((row) => row.workspaceId === where.workspaceId && (where.role === undefined || row.role === where.role)).length,

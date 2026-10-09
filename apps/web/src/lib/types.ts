@@ -161,3 +161,9 @@ export interface ListingFeed {
   error: string | null;
   checkedAt: string | null;
 }
+
+export type GoLiveState = import("@sabbaq/core").GoLiveReport & {
+  completedAt: string | null;
+  shadowMode: boolean;
+  liveSince: string | null;
+};

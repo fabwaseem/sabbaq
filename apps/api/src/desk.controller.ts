@@ -289,6 +289,12 @@ export class DeskController {
     return this.desk.onboardingState(workspaceId);
   }
 
+  @Get("onboarding/golive")
+  goLive(@Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.goLiveState(workspaceId);
+  }
+
   @Put("onboarding")
   setOnboardingStep(@Body() body: { currentStep?: unknown } | undefined, @Headers("x-workspace-id") workspaceId?: string) {
     this.assertProduct();
