@@ -25,6 +25,7 @@ import { AuthService } from "./auth.service";
 import { DeskService } from "./desk.service";
 import { clientIp, LoginRateLimiter } from "./login-limit";
 import { WhatsAppService } from "./whatsapp";
+import { withWorkspace } from "./workspace-scope";
 
 @Controller()
 export class DeskController {
@@ -103,34 +104,47 @@ export class DeskController {
     res.status(200).json({ ok: true });
     for (const event of parseCloudWebhook(req.body)) {
       try {
-        const workspaceId = await this.desk.workspaceForWebhook(event.phoneNumberId, slug);
+        const workspaceId = await this.desk.workspaceForWebhook(event.phoneNumberId, slug, event.wabaId);
         if (!workspaceId) continue;
-        if (event.kind === "message") {
-          await this.desk.ingest({
-            phone: event.from,
-            text: event.text,
-            selectionId: event.selectionId,
-            profileName: event.profileName,
-            waMessageId: event.waMessageId,
-            channel: "whatsapp",
-            mediaId: event.mediaId,
-            voice: event.voice,
-            workspaceId,
-          });
-        } else if (event.kind === "echo") {
-          await this.desk.ingestEcho(event, workspaceId);
-        } else if (event.kind === "history") {
-          await this.desk.ingestHistory(event, workspaceId);
-        } else if (event.kind === "state_sync") {
-          await this.desk.ingestStateSync(event, workspaceId);
-        } else if (event.kind === "status") {
-          await this.desk.applyStatus(event, workspaceId);
-        }
+        await withWorkspace(workspaceId, () => this.applyWebhookEvent(event, workspaceId));
       } catch (error) {
         const message = error instanceof Error ? error.message : "error";
         this.log.warn(`Webhook event failed: ${message}`);
       }
     }
+  }
+
+  private async applyWebhookEvent(
+    event: ReturnType<typeof parseCloudWebhook>[number],
+    workspaceId: string,
+  ) {
+    if (event.kind === "message") {
+      await this.desk.ingest({
+        phone: event.from,
+        text: event.text,
+        selectionId: event.selectionId,
+        profileName: event.profileName,
+        waMessageId: event.waMessageId,
+        channel: "whatsapp",
+        mediaId: event.mediaId,
+        voice: event.voice,
+        workspaceId,
+      });
+      return;
+    }
+    if (event.kind === "echo") {
+      await this.desk.ingestEcho(event, workspaceId);
+      return;
+    }
+    if (event.kind === "history") {
+      await this.desk.ingestHistory(event, workspaceId);
+      return;
+    }
+    if (event.kind === "state_sync") {
+      await this.desk.ingestStateSync(event, workspaceId);
+      return;
+    }
+    if (event.kind === "status") await this.desk.applyStatus(event, workspaceId);
   }
 
   @Get("whatsapp/signup")

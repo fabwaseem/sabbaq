@@ -17,6 +17,7 @@ import { LlmCircuit } from "./llm-circuit";
 import { EXTRACT_MAX_TOKENS, EXTRACTION_SCHEMA, REPLY_MAX_TOKENS, extractPrompt, replyPrompt, sanitizePatch } from "./llm-prompt";
 import { llmFailureLine, llmOutcome, type LlmFailureReason, type LlmUsage } from "./llm-types";
 import { PrismaService } from "./prisma.service";
+import { withSystemScope } from "./workspace-scope";
 
 type ChatClient = {
   chat: {
@@ -314,14 +315,17 @@ export class OpenAIService {
   }
 
   private async tokensFromDb(): Promise<number> {
-    if (!this.prisma) return 0;
+    const prisma = this.prisma;
+    if (!prisma) return 0;
     const start = new Date();
     start.setUTCHours(0, 0, 0, 0);
     try {
-      const rows = await this.prisma.costEvent.findMany({
-        where: { createdAt: { gte: start }, detail: { startsWith: "openai_" } },
-        select: { inputTokens: true, outputTokens: true },
-      });
+      const rows = await withSystemScope(() =>
+        prisma.costEvent.findMany({
+          where: { createdAt: { gte: start }, detail: { startsWith: "openai_" } },
+          select: { inputTokens: true, outputTokens: true },
+        }),
+      );
       return rows.reduce((sum, row) => sum + row.inputTokens + row.outputTokens, 0);
     } catch {
       return 0;

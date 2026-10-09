@@ -1,7 +1,8 @@
 import { readFileSync } from "fs";
-import { PrismaClient } from "@prisma/client";
 import { planListingImport, type WorkspaceArea } from "@awwal/core";
 import { LISTING_IMPORT_TX } from "./listing-tx";
+import { createScopedPrisma } from "./prisma.service";
+import { withSystemScope, withWorkspace } from "./workspace-scope";
 
 export interface ImportArgs {
   workspace: string;
@@ -34,12 +35,12 @@ export function parseImportArgs(argv: string[]): ImportArgs {
 async function main() {
   const args = parseImportArgs(process.argv.slice(2));
   const csv = readFileSync(args.file, "utf8");
-  const prisma = new PrismaClient();
+  const prisma = createScopedPrisma();
   try {
-    const workspace = await prisma.workspace.findUnique({ where: { slug: args.workspace } });
+    const workspace = await withSystemScope(() => prisma.workspace.findUnique({ where: { slug: args.workspace } }));
     if (!workspace) throw new Error(`No workspace with slug ${args.workspace}`);
     const areas = Array.isArray(workspace.areas) ? (workspace.areas as unknown as WorkspaceArea[]) : [];
-    const existing = await prisma.listing.findMany({ where: { workspaceId: workspace.id } });
+    const existing = await withWorkspace(workspace.id, () => prisma.listing.findMany({ where: { workspaceId: workspace.id } }));
     const plan = planListingImport(csv, areas, existing.map((row) => ({ ref: row.ref, active: row.active })), args.strategy);
     const summary = {
       valid: plan.valid,
@@ -58,17 +59,19 @@ async function main() {
       process.exitCode = 1;
       return;
     }
-    await prisma.$transaction(async (tx) => {
-      for (const ref of plan.toDeactivate) {
-        await tx.listing.updateMany({ where: { workspaceId: workspace.id, ref }, data: { active: false } });
-      }
-      for (const row of plan.rows) {
-        const current = await tx.listing.findFirst({ where: { workspaceId: workspace.id, ref: row.ref } });
-        const data = { ...row, workspaceId: workspace.id };
-        if (current) await tx.listing.update({ where: { id: current.id }, data });
-        else await tx.listing.create({ data });
-      }
-    }, LISTING_IMPORT_TX);
+    await withWorkspace(workspace.id, () =>
+      prisma.$transaction(async (tx) => {
+        for (const ref of plan.toDeactivate) {
+          await tx.listing.updateMany({ where: { workspaceId: workspace.id, ref }, data: { active: false } });
+        }
+        for (const row of plan.rows) {
+          const current = await tx.listing.findFirst({ where: { workspaceId: workspace.id, ref: row.ref } });
+          const data = { ...row, workspaceId: workspace.id };
+          if (current) await tx.listing.update({ where: { id: current.id }, data });
+          else await tx.listing.create({ data });
+        }
+      }, LISTING_IMPORT_TX),
+    );
     console.log(JSON.stringify({ ...summary, imported: plan.rows.length }, null, 2));
   } finally {
     await prisma.$disconnect();

@@ -5,6 +5,7 @@ import { CryptoService } from "./crypto.service";
 import { loadConfig } from "./config";
 import { PrismaService } from "./prisma.service";
 import { WhatsAppService, WhatsappPermanentError, redactTokens, type WhatsappContext } from "./whatsapp";
+import { withSystemScope, withWorkspace } from "./workspace-scope";
 
 const GRAPH_BASE = "https://graph.facebook.com";
 
@@ -122,25 +123,35 @@ export class OnboardingService {
    */
   async context(workspaceId: string): Promise<WhatsappContext | null> {
     if (!workspaceId) return null;
+    if (productMode()) {
+      const row = await this.prisma.whatsAppConnection.findUnique({ where: { workspaceId } });
+      return row ? this.contextFrom(workspaceId, row) : null;
+    }
     const scoped = await this.prisma.whatsAppConnection.findUnique({ where: { workspaceId } });
     const row =
       scoped ??
       (workspaceId === "demo"
         ? await this.prisma.whatsAppConnection.findUnique({ where: { settingsId: 1 } })
         : null);
-    if (row) {
-      return {
-        brokerageId: workspaceId,
-        phoneNumberId: row.phoneNumberId,
-        accessToken: this.crypto.decrypt(row.systemUserTokenEnc || row.accessTokenEnc),
-        label: row.displayNumber || row.phoneNumberId,
-      };
-    }
-    if (workspaceId === "demo" && !productMode()) return this.whatsapp.envContext();
+    if (row) return this.contextFrom(workspaceId, row);
+    if (workspaceId === "demo") return this.whatsapp.envContext();
     return null;
   }
 
+  private contextFrom(
+    workspaceId: string,
+    row: { phoneNumberId: string; systemUserTokenEnc?: string | null; accessTokenEnc: string; displayNumber?: string | null },
+  ): WhatsappContext {
+    return {
+      brokerageId: workspaceId,
+      phoneNumberId: row.phoneNumberId,
+      accessToken: this.crypto.decrypt(row.systemUserTokenEnc || row.accessTokenEnc),
+      label: row.displayNumber || row.phoneNumberId,
+    };
+  }
+
   async acceptsPhoneNumber(phoneNumberId: string): Promise<boolean> {
+    if (productMode()) return false;
     if (!phoneNumberId) return true;
     const row = await this.prisma.whatsAppConnection.findUnique({ where: { settingsId: 1 } });
     const expected = row?.phoneNumberId || this.config.whatsappPhoneNumberId;
@@ -148,22 +159,30 @@ export class OnboardingService {
     return expected === phoneNumberId;
   }
 
-  async noteHistory(note: string | null) {
-    const row = await this.prisma.whatsAppConnection.findUnique({ where: { settingsId: 1 } });
-    if (!row || !note) return;
+  async noteHistory(note: string | null, workspaceId?: string) {
+    if (!note) return;
+    const row = await this.connectionForNote(workspaceId);
+    if (!row) return;
     await this.prisma.whatsAppConnection.update({
       where: { id: row.id },
       data: { historyNote: note },
     });
   }
 
-  async noteAppState(snapshot: unknown) {
-    const row = await this.prisma.whatsAppConnection.findUnique({ where: { settingsId: 1 } });
+  async noteAppState(snapshot: unknown, workspaceId?: string) {
+    const row = await this.connectionForNote(workspaceId);
     if (!row) return;
     await this.prisma.whatsAppConnection.update({
       where: { id: row.id },
       data: { appState: snapshot as object },
     });
+  }
+
+  /** Demo mode still writes the single settings connection. Product mode never does. */
+  private async connectionForNote(workspaceId?: string) {
+    if (!productMode()) return this.prisma.whatsAppConnection.findUnique({ where: { settingsId: 1 } });
+    if (!workspaceId) return null;
+    return this.prisma.whatsAppConnection.findUnique({ where: { workspaceId } });
   }
 
   async complete(input: EmbeddedSignupInput, workspaceId?: string): Promise<ConnectionStatus> {
@@ -261,37 +280,41 @@ export class OnboardingService {
 
   async refreshAllTokens(options?: { oncePerDay?: boolean }): Promise<Array<{ workspaceId: string; health: TokenHealth; managerPhone: string; brandName: string }>> {
     if (!this.prisma.whatsAppConnection?.findMany) return [];
-    const rows = await this.prisma.whatsAppConnection.findMany();
+    const rows = await withSystemScope(() => this.prisma.whatsAppConnection.findMany());
     const alerts: Array<{ workspaceId: string; health: TokenHealth; managerPhone: string; brandName: string }> = [];
     for (const row of rows) {
-      const claimed = await this.claimTokenHealthDay(row.id, options?.oncePerDay === true);
+      if (!row.workspaceId) continue;
+      const claimed = await withWorkspace(row.workspaceId, () => this.claimTokenHealthDay(row.id, options?.oncePerDay === true));
       if (claimed === "taken") continue;
       try {
-        const token = this.crypto.decrypt(row.systemUserTokenEnc || row.accessTokenEnc);
-        await this.recordTokenHealth(row.workspaceId, token);
-        const fresh = await this.prisma.whatsAppConnection.findUnique({ where: { id: row.id } });
-        if (!fresh) continue;
-        const health = tokenHealth({
-          connected: true,
-          expiresAt: fresh.tokenExpiresAt,
-          isValid: fresh.tokenInvalid ? false : fresh.tokenIsValid,
-          checkedAt: fresh.tokenCheckedAt,
+        const alert = await withWorkspace(row.workspaceId, async () => {
+          const token = this.crypto.decrypt(row.systemUserTokenEnc || row.accessTokenEnc);
+          await this.recordTokenHealth(row.workspaceId, token);
+          const fresh = await this.prisma.whatsAppConnection.findUnique({ where: { id: row.id } });
+          if (!fresh) return null;
+          const health = tokenHealth({
+            connected: true,
+            expiresAt: fresh.tokenExpiresAt,
+            isValid: fresh.tokenInvalid ? false : fresh.tokenIsValid,
+            checkedAt: fresh.tokenCheckedAt,
+          });
+          if (health !== "expiring" && health !== "invalid") return null;
+          const alerted = fresh.tokenAlertedAt;
+          if (alerted && Date.now() - alerted.getTime() < 24 * 60 * 60 * 1000) return null;
+          await this.prisma.whatsAppConnection.update({ where: { id: fresh.id }, data: { tokenAlertedAt: new Date() } });
+          const workspace = this.prisma.workspace?.findUnique
+            ? await this.prisma.workspace.findUnique({ where: { id: row.workspaceId } })
+            : null;
+          return {
+            workspaceId: row.workspaceId,
+            health,
+            managerPhone: workspace?.managerPhone ?? "",
+            brandName: workspace?.brandName ?? "Workspace",
+          };
         });
-        if (health !== "expiring" && health !== "invalid") continue;
-        const alerted = fresh.tokenAlertedAt;
-        if (alerted && Date.now() - alerted.getTime() < 24 * 60 * 60 * 1000) continue;
-        await this.prisma.whatsAppConnection.update({ where: { id: fresh.id }, data: { tokenAlertedAt: new Date() } });
-        const workspace = this.prisma.workspace?.findUnique
-          ? await this.prisma.workspace.findUnique({ where: { id: row.workspaceId } })
-          : null;
-        alerts.push({
-          workspaceId: row.workspaceId,
-          health,
-          managerPhone: workspace?.managerPhone ?? "",
-          brandName: workspace?.brandName ?? "Workspace",
-        });
+        if (alert) alerts.push(alert);
       } catch (error) {
-        if (claimed === "claimed") await this.releaseTokenHealthDay(row.id);
+        if (claimed === "claimed") await withWorkspace(row.workspaceId, () => this.releaseTokenHealthDay(row.id));
         throw error;
       }
     }
@@ -301,10 +324,12 @@ export class OnboardingService {
   /** Clear today's claim so a failed check or alert can run again. */
   async releaseTokenHealthClaim(workspaceId: string) {
     if (!workspaceId || typeof this.prisma.whatsAppConnection?.updateMany !== "function") return;
-    await this.prisma.whatsAppConnection.updateMany({
-      where: { workspaceId },
-      data: { tokenHealthDay: null, tokenAlertedAt: null },
-    });
+    await withWorkspace(workspaceId, () =>
+      this.prisma.whatsAppConnection.updateMany({
+        where: { workspaceId },
+        data: { tokenHealthDay: null, tokenAlertedAt: null },
+      }),
+    );
   }
 
   private async claimTokenHealthDay(id: string, oncePerDay: boolean): Promise<"skipped" | "claimed" | "taken"> {
@@ -446,11 +471,11 @@ export class OnboardingService {
   }
 
   private async assertOwnedByWorkspace(phoneNumberId: string, wabaId: string, workspaceId: string) {
-    const byPhone = await this.prisma.whatsAppConnection.findUnique({ where: { phoneNumberId } });
+    const byPhone = await withSystemScope(() => this.prisma.whatsAppConnection.findUnique({ where: { phoneNumberId } }));
     if (byPhone && byPhone.workspaceId !== workspaceId) {
       throw new BadRequestException("That WhatsApp number is already connected to another workspace");
     }
-    const byWaba = await this.prisma.whatsAppConnection.findUnique({ where: { wabaId } });
+    const byWaba = await withSystemScope(() => this.prisma.whatsAppConnection.findUnique({ where: { wabaId } }));
     if (byWaba && byWaba.workspaceId !== workspaceId) {
       throw new BadRequestException("That WhatsApp Business Account is already connected to another workspace");
     }
