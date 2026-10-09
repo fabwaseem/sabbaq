@@ -36,6 +36,8 @@ describe("marketing site security headers", () => {
     expect(payload).not.toContain("<");
     expect(payload).toContain("\\u003c");
     expect(payload).toContain("linkedin.com/company/getsabbaq");
+    expect(payload).toContain("facebook.com/profile.php?id=61595081197455");
+    expect(csp).not.toContain("facebook.com");
   });
 
   it("reads only the origin from the API URL", () => {

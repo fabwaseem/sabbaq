@@ -99,6 +99,13 @@ describe("indexing files", () => {
     const org = homeGraph("https://example.test").find((node) => node["@type"] === "Organization");
     expect(org?.name).toBe(brand.name);
     expect(org?.alternateName).toBe(brand.nameAr);
+    expect(org?.sameAs).toEqual([
+      "https://www.linkedin.com/company/getsabbaq/",
+      "https://www.instagram.com/getsabbaq/",
+      "https://www.youtube.com/@getsabbaq",
+      "https://www.tiktok.com/@getsabbaq",
+      "https://www.facebook.com/profile.php?id=61595081197455",
+    ]);
     expect(org?.sameAs).toEqual([...brand.sameAs]);
   });
 
