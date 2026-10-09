@@ -426,6 +426,7 @@ describe("demo request handler", () => {
     );
     expect(blockedIp.status).toBe(429);
     expect(blockedIp.body).toEqual({ ok: false, error: "rate_limited" });
+    expect(blockedIp.headers["Retry-After"]).toMatch(/^[1-9]\d*$/);
 
     demoRateLimiter.reset();
     for (let i = 0; i < 5; i += 1) {
@@ -434,13 +435,28 @@ describe("demo request handler", () => {
     }
     const blockedPhone = await handleDemoRequest(db, http({ realIp: "203.0.113.40" }), { now: NOW + 200 });
     expect(blockedPhone.status).toBe(429);
+    expect(blockedPhone.headers["Retry-After"]).toMatch(/^[1-9]\d*$/);
     expect(db.demoRequest.create).toHaveBeenCalledTimes(10);
+  });
+
+  it("keeps the site origin readable on a rate-limited response", async () => {
+    const db = store();
+    const limiter = createRateLimiter();
+    const opts = { now: NOW, siteOrigins: "https://site.example", limiter };
+    let result = await handleDemoRequest(db, http({ origin: "https://site.example", realIp: "203.0.113.22" }), opts);
+    for (let i = 0; i < 5; i += 1) {
+      result = await handleDemoRequest(db, http({ origin: "https://site.example", realIp: "203.0.113.22" }), opts);
+    }
+    expect(result.status).toBe(429);
+    expect(result.headers["Access-Control-Allow-Origin"]).toBe("https://site.example");
+    expect(result.headers["Retry-After"]).toMatch(/^[1-9]\d*$/);
   });
 
   it("rate limits an IP that already stored ten rows in the last hour", async () => {
     const db = store({ count: vi.fn().mockResolvedValue(10) });
     const result = await handleDemoRequest(db, http({ realIp: "203.0.113.50" }), { now: NOW });
     expect(result.status).toBe(429);
+    expect(result.headers["Retry-After"]).toBe("3600");
     expect(db.demoRequest.create).not.toHaveBeenCalled();
   });
 

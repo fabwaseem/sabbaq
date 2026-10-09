@@ -17,6 +17,10 @@
     "node": ">=22"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild", "prisma", "@prisma/client", "@prisma/engines", "sharp"]
+    "onlyBuiltDependencies": ["esbuild", "prisma", "@prisma/client", "@prisma/engines", "sharp"],
+    "overrides": {
+      "postcss": "8.5.29",
+      "deepmerge-ts": "8.0.2"
+    }
   }
 }

@@ -12,8 +12,12 @@ export async function proxyAuth(request: Request, path: string) {
     cache: "no-store",
   });
   const text = await response.text();
+  const headers = new Headers();
+  headers.set("content-type", response.headers.get("content-type") ?? "application/json");
+  const retryAfter = response.headers.get("retry-after");
+  if (retryAfter) headers.set("Retry-After", retryAfter);
   return new NextResponse(text, {
     status: response.status,
-    headers: { "content-type": response.headers.get("content-type") ?? "application/json" },
+    headers,
   });
 }

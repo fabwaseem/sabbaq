@@ -1,21 +1,27 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { productMode, resolveSessionSecret } from "@awwal/core";
 import { isOpenAppPath } from "./lib/open-paths";
+import { dashboardSecurityHeaders } from "./lib/security-headers";
+
+function withSecurityHeaders(response: NextResponse): NextResponse {
+  for (const header of dashboardSecurityHeaders()) response.headers.set(header.key, header.value);
+  return response;
+}
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (isOpenAppPath(pathname)) {
-    return NextResponse.next();
+    return withSecurityHeaders(NextResponse.next());
   }
   const expected = await token();
   const got = request.cookies.get("awwal_session")?.value;
-  if ((!productMode() && got === expected) || (await signedSession(got))) return NextResponse.next();
+  if ((!productMode() && got === expected) || (await signedSession(got))) return withSecurityHeaders(NextResponse.next());
   if (pathname.startsWith("/api/")) {
-    return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+    return withSecurityHeaders(NextResponse.json({ error: "Sign in required" }, { status: 401 }));
   }
   const url = request.nextUrl.clone();
   url.pathname = "/login";
-  return NextResponse.redirect(url);
+  return withSecurityHeaders(NextResponse.redirect(url));
 }
 
 async function signedSession(tokenValue: string | undefined): Promise<boolean> {

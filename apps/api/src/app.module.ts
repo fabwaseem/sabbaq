@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
+import { RATE_LIMIT_STORE, PostgresRateWindowStore } from "./rate-limit";
 import { DeskController } from "./desk.controller";
 import { AdminDemoDeskController } from "./admin-demo.controller";
 import { DemoRequestAdminController, PublicDemoController } from "./public-demo.controller";
@@ -33,6 +34,15 @@ import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
     { provide: APP_GUARD, useClass: DeskGuard },
     { provide: APP_GUARD, useClass: ProductAuthGuard },
     { provide: APP_INTERCEPTOR, useClass: WorkspaceScopeInterceptor },
+    {
+      provide: RATE_LIMIT_STORE,
+      useFactory: (prisma: PrismaService) =>
+        new PostgresRateWindowStore({
+          $queryRaw: (query, ...values) => prisma.$queryRaw(query, ...values),
+          $executeRaw: (query, ...values) => prisma.$executeRaw(query, ...values),
+        }),
+      inject: [PrismaService],
+    },
   ],
 })
 export class AppModule {}

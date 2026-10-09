@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DeskController } from "../src/desk.controller";
 import type { DeskService } from "../src/desk.service";
 import { LoginRateLimiter, clientIp } from "../src/login-limit";
+import { MemoryFixedWindowStore } from "../src/rate-limit";
 import type { WhatsAppService } from "../src/whatsapp";
 
 describe("login rate limit", () => {
@@ -74,5 +75,34 @@ describe("login rate limit", () => {
   it("reads the client from the first forwarded hop", () => {
     expect(clientIp(" 203.0.113.5 , 10.0.0.4 ", "127.0.0.1")).toBe("203.0.113.5");
     expect(clientIp(undefined, "127.0.0.1")).toBe("127.0.0.1");
+  });
+
+  it("sends Retry-After and keeps the count when a new limiter shares the store", async () => {
+    const store = new MemoryFixedWindowStore();
+    let now = 10_000;
+    const options = { windowMs: 60_000, ipMax: 1, emailMax: 5 };
+    const headers: Record<string, string> = {};
+    const res = { setHeader: (name: string, value: string) => { headers[name] = value; } };
+    const first = new DeskController(
+      { loginUser: async () => null } as unknown as DeskService,
+      {} as WhatsAppService,
+      undefined,
+      new LoginRateLimiter(options, () => now, store),
+    );
+    await expect(first.login({ email: "a@b.co", password: "x" }, "203.0.113.9")).rejects.toBeInstanceOf(UnauthorizedException);
+
+    const second = new DeskController(
+      { loginUser: async () => null } as unknown as DeskService,
+      {} as WhatsAppService,
+      undefined,
+      new LoginRateLimiter(options, () => now, store),
+    );
+    await expect(second.login({ email: "a@b.co", password: "x" }, "203.0.113.9", undefined, res as never)).rejects.toMatchObject({
+      status: 429,
+    });
+    expect(Number(headers["Retry-After"])).toBeGreaterThan(0);
+
+    now += 60_000;
+    await expect(second.login({ email: "a@b.co", password: "x" }, "203.0.113.9")).rejects.toBeInstanceOf(UnauthorizedException);
   });
 });

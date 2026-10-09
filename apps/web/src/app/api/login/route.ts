@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
+import { productMode } from "@awwal/core";
 import { passwordOk, sessionToken, signSession } from "@/lib/session";
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { password?: string; email?: string };
   const email = body.email?.trim().toLowerCase() ?? "";
   if (!email) {
+    if (!productMode()) {
+      const blocked = await blockDemoPassword(request);
+      if (blocked) return blocked;
+    }
     if (!passwordOk(body.password ?? "")) {
       return NextResponse.json({ error: "Wrong password" }, { status: 401 });
     }
@@ -31,7 +36,13 @@ export async function POST(request: Request) {
   if (!upstream.ok) {
     const payload = (await upstream.json().catch(() => ({}))) as { message?: string };
     const status = upstream.status === 429 ? 429 : 401;
-    return NextResponse.json({ error: payload.message || "Wrong password" }, { status });
+    const headers = new Headers();
+    const retryAfter = upstream.headers.get("retry-after");
+    if (status === 429 && retryAfter) headers.set("Retry-After", retryAfter);
+    return NextResponse.json(
+      { error: payload.message || (status === 429 ? "Too many sign-in attempts. Try again shortly." : "Wrong password") },
+      { status, headers },
+    );
   }
   const user = (await upstream.json()) as {
     workspaceId: string;
@@ -58,4 +69,34 @@ export async function POST(request: Request) {
     },
   );
   return response;
+}
+
+/** Asks the API to count this IP. If the API is down, the demo password still works. */
+async function blockDemoPassword(request: Request): Promise<NextResponse | null> {
+  const forwarded = request.headers.get("x-forwarded-for");
+  const ip = forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  try {
+    const upstream = await fetch(`${process.env.API_URL || "http://127.0.0.1:3001"}/v1/auth/demo-attempt`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-desk-key": process.env.DESK_INTERNAL_KEY || "dev-internal",
+        "x-forwarded-for": ip,
+      },
+      body: "{}",
+      cache: "no-store",
+      signal: AbortSignal.timeout(2_000),
+    });
+    if (upstream.status !== 429) return null;
+    const payload = (await upstream.json().catch(() => ({}))) as { message?: string };
+    const headers = new Headers();
+    const retryAfter = upstream.headers.get("retry-after");
+    if (retryAfter) headers.set("Retry-After", retryAfter);
+    return NextResponse.json(
+      { error: payload.message || "Too many sign-in attempts. Try again shortly." },
+      { status: 429, headers },
+    );
+  } catch {
+    return null;
+  }
 }

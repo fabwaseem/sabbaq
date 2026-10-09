@@ -1,4 +1,4 @@
-import { HttpException } from "@nestjs/common";
+import { type RateWindowStore, SlidingWindowStore, TooManyRequestsException } from "./rate-limit";
 
 export interface LoginLimitOptions {
   windowMs: number;
@@ -12,45 +12,60 @@ const DEFAULTS: LoginLimitOptions = {
   emailMax: 8,
 };
 
-/** Failed sign-in attempts, counted per IP and per email in one process. */
+/** Failed sign-in attempts, per IP and per email. Successful sign-ins are not counted. */
 export class LoginRateLimiter {
-  private readonly hits = new Map<string, number[]>();
+  private readonly store: RateWindowStore;
 
   constructor(
     private readonly options: LoginLimitOptions = DEFAULTS,
     private readonly now: () => number = () => Date.now(),
-  ) {}
+    store?: RateWindowStore,
+  ) {
+    this.store = store ?? new SlidingWindowStore();
+  }
 
-  assertWithin(ip: string, email: string): void {
+  async assertWithin(ip: string, email: string): Promise<void> {
     const at = this.now();
-    if (this.count(`ip:${ip}`, at) >= this.options.ipMax || this.count(`email:${this.emailKey(email)}`, at) >= this.options.emailMax) {
-      throw new HttpException({ message: "Too many sign-in attempts. Try again shortly." }, 429);
+    const ipKey = `login:ip:${ip}`;
+    const emailKey = `login:email:${this.emailKey(email)}`;
+    let ipCount = 0;
+    let emailCount = 0;
+    try {
+      ipCount = await this.store.count(ipKey, at, this.options.windowMs);
+      emailCount = await this.store.count(emailKey, at, this.options.windowMs);
+    } catch {
+      return;
+    }
+    if (ipCount >= this.options.ipMax || emailCount >= this.options.emailMax) {
+      let retryAfterSeconds = Math.max(1, Math.ceil(this.options.windowMs / 1000));
+      try {
+        retryAfterSeconds = await this.store.retryAfter(at, this.options.windowMs, [
+          ...(ipCount >= this.options.ipMax ? [ipKey] : []),
+          ...(emailCount >= this.options.emailMax ? [emailKey] : []),
+        ]);
+      } catch {
+        // The window length is a safe Retry-After when the store cannot say more.
+      }
+      throw new TooManyRequestsException(
+        "Too many sign-in attempts. Try again shortly.",
+        Math.max(1, retryAfterSeconds),
+      );
     }
   }
 
-  record(ip: string, email: string): void {
+  async record(ip: string, email: string): Promise<void> {
     const at = this.now();
-    this.push(`ip:${ip}`, at);
-    const key = this.emailKey(email);
-    if (key) this.push(`email:${key}`, at);
+    try {
+      await this.store.add(`login:ip:${ip}`, at, this.options.windowMs);
+      const key = this.emailKey(email);
+      if (key) await this.store.add(`login:email:${key}`, at, this.options.windowMs);
+    } catch {
+      // A missed failure count is safer than failing the response.
+    }
   }
 
   private emailKey(email: string): string {
     return email.trim().toLowerCase();
-  }
-
-  private count(key: string, at: number): number {
-    const rows = this.hits.get(key);
-    if (!rows) return 0;
-    const fresh = rows.filter((stamp) => at - stamp < this.options.windowMs);
-    this.hits.set(key, fresh);
-    return fresh.length;
-  }
-
-  private push(key: string, at: number): void {
-    const rows = this.hits.get(key) ?? [];
-    rows.push(at);
-    this.hits.set(key, rows);
   }
 }
 

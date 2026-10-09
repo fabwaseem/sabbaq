@@ -5,7 +5,9 @@ import {
   Headers,
   HttpCode,
   HttpException,
+  Inject,
   Logger,
+  Optional,
   Post,
   Req,
   Res,
@@ -14,17 +16,25 @@ import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { handleDemoRequest, type DemoRequestHttp } from "./demo-request";
 import { PrismaService } from "./prisma.service";
+import { RATE_LIMIT_STORE, limiterForDemo, type RateWindowStore } from "./rate-limit";
 
 @Controller("public")
 export class PublicDemoController {
   private readonly log = new Logger(PublicDemoController.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() @Inject(RATE_LIMIT_STORE) private readonly rates?: RateWindowStore,
+  ) {}
 
   @Post("demo-request")
   @HttpCode(201)
   async demoRequest(@Req() req: RawBodyRequest<Request>, @Res({ passthrough: true }) res: Response) {
-    const result = await handleDemoRequest(this.prisma, readHttp(req));
+    const result = await handleDemoRequest(
+      this.prisma,
+      readHttp(req),
+      this.rates ? { limiter: limiterForDemo(this.rates) } : undefined,
+    );
     for (const [key, value] of Object.entries(result.headers)) res.setHeader(key, value);
     if (result.status === 500) this.log.error("demo-request failed");
     else if (result.logMessage) this.log.log(result.logMessage);

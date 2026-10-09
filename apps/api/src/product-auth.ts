@@ -40,7 +40,14 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   if (isHealthPath(requestPath(rawPath)) || path.includes("/webhooks/whatsapp")) return "public";
   if (isPublicDemoPath(requestPath(rawPath)) || isPublicDemoPath(path)) return "public";
   if (isAdminDemoDeskPath(requestPath(rawPath)) || isAdminDemoDeskPath(path)) return "public";
-  if (verb === "POST" && (path === "/auth/login" || path === "/auth/forgot" || path === "/auth/reset" || path === "/auth/accept")) {
+  if (
+    verb === "POST" &&
+    (path === "/auth/login" ||
+      path === "/auth/forgot" ||
+      path === "/auth/reset" ||
+      path === "/auth/accept" ||
+      path === "/auth/demo-attempt")
+  ) {
     return "auth";
   }
   if (verb === "GET" && path === "/session") return "session";
