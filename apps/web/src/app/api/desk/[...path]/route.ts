@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { productMode } from "@sabbaq/core";
+import { decideDeskProxy, isDocumentNavigation } from "@/lib/desk-workspace";
 import { readSession } from "@/lib/session";
 
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
@@ -27,6 +28,20 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     cache: "no-store",
   });
   const text = await response.text();
+  const decision = decideDeskProxy({
+    status: response.status,
+    body: text,
+    document: isDocumentNavigation(request.headers),
+  });
+  if (decision.kind === "redirect") {
+    return NextResponse.redirect(new URL(decision.location, request.url), decision.status);
+  }
+  if (decision.kind === "json") {
+    return new NextResponse(decision.body, {
+      status: decision.status,
+      headers: { "content-type": "application/json" },
+    });
+  }
   return new NextResponse(text, {
     status: response.status,
     headers: { "content-type": response.headers.get("content-type") ?? "application/json" },

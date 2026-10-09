@@ -102,7 +102,9 @@ export async function resolveProductActor(input: {
   if (!user) throw new UnauthorizedException("Sign in required");
   if (!versionsMatch(claims, user)) throw new UnauthorizedException("Sign in required");
   const superadmin = user.superadmin === true;
-  const workspaceId = superadmin ? claims.workspaceId.trim() || null : user.workspaceId?.trim() || null;
+  const workspaceId = superadmin
+    ? claims.workspaceId?.trim() || user.workspaceId?.trim() || null
+    : user.workspaceId?.trim() || null;
   return {
     userId: user.id,
     email: user.email,
