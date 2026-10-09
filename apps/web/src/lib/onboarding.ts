@@ -77,6 +77,10 @@ export const ONBOARDING_ERROR_CODES = [
   "invalid_label",
   "signup_conflict",
   "number_unknown",
+  "token_invalid",
+  "test_needs_window",
+  "test_failed",
+  "test_too_soon",
   "forbidden",
   "generic",
 ] as const;
@@ -117,6 +121,7 @@ const SIGNUP_DETAIL_CODES: ReadonlySet<OnboardingErrorCode> = new Set([
   "credentials_rejected",
   "subscribe_failed",
   "register_failed",
+  "test_failed",
 ]);
 
 /**
@@ -155,6 +160,40 @@ export function templateProgress(
 /** The wizard's WhatsApp step completes on a working token, the same rule as the API. */
 export function whatsappReady(status: { connected?: boolean; tokenStatus?: string } | null | undefined): boolean {
   return Boolean(status?.connected) && (status?.tokenStatus === "ok" || status?.tokenStatus === "expiring");
+}
+
+export interface WhatsappAttention {
+  state: "expiring" | "broken";
+  /** The number to name in the banner: its label, else its display number. Null with one number. */
+  number: string | null;
+  daysLeft: number | null;
+}
+
+/**
+ * The number the app-wide banner should be about, or null when all are healthy.
+ * A broken token (expired or rejected) outranks one that is only expiring; ties go to the soonest.
+ */
+export function whatsappAttention(
+  numbers:
+    | readonly { tokenStatus?: string; daysLeft?: number | null; label?: string | null; displayNumber?: string | null }[]
+    | null
+    | undefined,
+): WhatsappAttention | null {
+  const rows = numbers ?? [];
+  let pick: WhatsappAttention | null = null;
+  for (const row of rows) {
+    const state = row.tokenStatus === "invalid" || row.tokenStatus === "expired" ? "broken" : row.tokenStatus === "expiring" ? "expiring" : null;
+    if (!state) continue;
+    const daysLeft = typeof row.daysLeft === "number" ? row.daysLeft : null;
+    const candidate: WhatsappAttention = {
+      state,
+      number: rows.length > 1 ? row.label?.trim() || row.displayNumber?.trim() || null : null,
+      daysLeft,
+    };
+    if (!pick || (pick.state === "expiring" && state === "broken")) pick = candidate;
+    else if (pick.state === state && (daysLeft ?? Infinity) < (pick.daysLeft ?? Infinity)) pick = candidate;
+  }
+  return pick;
 }
 
 export function wizardStep(value: unknown): OnboardingStep | null {

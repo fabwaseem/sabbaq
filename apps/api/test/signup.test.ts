@@ -412,9 +412,9 @@ function signupDb() {
       findUnique: async ({ where }: { where: { id?: string; phoneNumberId?: string; wabaId?: string; workspaceId?: string; settingsId?: number } }) =>
         findConnection(where),
       create: async ({ data }: { data: Record<string, unknown> }) => {
-        if (connections.some((row) => row.phoneNumberId === data.phoneNumberId)) throw Object.assign(new Error("unique"), { code: "P2002" });
+        if (connections.some((row) => row.phoneNumberId === data.phoneNumberId)) throw Object.assign(new Error("unique"), { code: "P2002", meta: { target: ["phoneNumberId"] } });
         if (data.isPrimary && connections.some((row) => row.workspaceId === data.workspaceId && row.isPrimary)) {
-          throw Object.assign(new Error("unique"), { code: "P2002" });
+          throw Object.assign(new Error("unique"), { code: "P2002", meta: { target: "WhatsAppConnection_workspaceId_primary_key" } });
         }
         const row = {
           id: `conn-${connections.length + 1}`,

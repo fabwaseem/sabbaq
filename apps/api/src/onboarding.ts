@@ -9,10 +9,20 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { randomInt } from "crypto";
-import { DEFAULT_TEMPLATES, productMode, tokenDaysLeft, tokenExpiresAt, tokenHealth, type TokenHealth } from "@sabbaq/core";
+import {
+  DEFAULT_TEMPLATES,
+  productMode,
+  tokenDaysLeft,
+  tokenExpiresAt,
+  tokenHealth,
+  tokenReminderDue,
+  tokenReminderReset,
+  type TokenHealth,
+} from "@sabbaq/core";
 import { CryptoService, v2Configured } from "./crypto.service";
 import { loadConfig } from "./config";
 import { whatsappNumberCap } from "./plan-limits";
+import { isUniqueViolation } from "./prisma-errors";
 import { PrismaService } from "./prisma.service";
 import { WhatsAppService, WhatsappPermanentError, redactTokens, type WhatsappContext } from "./whatsapp";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
@@ -56,8 +66,13 @@ function orderedNumbers<T extends { isPrimary?: boolean | null; connectedAt?: Da
   return [...rows].sort((a, b) => (a === primary ? -1 : b === primary ? 1 : at(a) - at(b)));
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  return Boolean(error && typeof error === "object" && (error as { code?: unknown }).code === "P2002");
+export interface TokenReminder {
+  id: string;
+  workspaceId: string;
+  number: string;
+  daysLeft: number;
+  stage: number;
+  previousStage: number | null;
 }
 
 export interface TemplateFailure {
@@ -344,6 +359,8 @@ export class OnboardingService {
       verifiedName: profile.verifiedName,
       source: "embedded_signup",
       connectedAt: new Date(),
+      tokenInvalid: false,
+      tokenReminderStage: null,
       ...(label ? { label } : {}),
     };
     let rowId: string;
@@ -363,7 +380,7 @@ export class OnboardingService {
         rowId = created.id;
       }
     } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
+      if (!isUniqueViolation(error, "phoneNumberId") && !isUniqueViolation(error, "workspaceId")) throw error;
       throw new ConflictException({ code: "signup_conflict", message: "Another signup for this workspace finished at the same time. Refresh and try again." });
     }
     this.log.log(`WhatsApp ${existing ? "reconnected" : "connected"} ${phoneNumberId} for workspace ${workspaceId} via Embedded Signup`);
@@ -462,6 +479,55 @@ export class OnboardingService {
       }
     }
     return alerts;
+  }
+
+  /**
+   * Numbers whose token crossed a reminder threshold (14, 7, 3 days) since the last mail.
+   * Each returned row is already claimed by moving `tokenReminderStage`, so a second
+   * scheduler instance gets nothing. Release a claim if its mail did not go out.
+   */
+  async claimTokenReminders(now = new Date()): Promise<TokenReminder[]> {
+    const connections = this.prisma.whatsAppConnection;
+    if (typeof connections?.findMany !== "function" || typeof connections.updateMany !== "function") return [];
+    const rows = await withSystemScope(async () => await connections.findMany());
+    const due: TokenReminder[] = [];
+    for (const row of rows) {
+      if (!row.workspaceId || row.tokenInvalid) continue;
+      const daysLeft = tokenDaysLeft(row.tokenExpiresAt, now);
+      if (tokenReminderReset(daysLeft, row.tokenReminderStage)) {
+        await withWorkspace(row.workspaceId, async () =>
+          await connections.updateMany({ where: { id: row.id, tokenReminderStage: row.tokenReminderStage }, data: { tokenReminderStage: null } }),
+        );
+        continue;
+      }
+      const stage = tokenReminderDue(daysLeft, row.tokenReminderStage);
+      if (!stage || daysLeft === null) continue;
+      const claimed = await withWorkspace(row.workspaceId, async () =>
+        await connections.updateMany({
+          where: { id: row.id, OR: [{ tokenReminderStage: null }, { tokenReminderStage: { gt: stage } }] },
+          data: { tokenReminderStage: stage },
+        }),
+      );
+      if (claimed.count !== 1) continue;
+      due.push({
+        id: row.id,
+        workspaceId: row.workspaceId,
+        number: row.label || row.displayNumber || row.phoneNumberId,
+        daysLeft,
+        stage,
+        previousStage: row.tokenReminderStage ?? null,
+      });
+    }
+    return due;
+  }
+
+  async releaseTokenReminder(reminder: TokenReminder) {
+    await withWorkspace(reminder.workspaceId, async () =>
+      await this.prisma.whatsAppConnection.updateMany({
+        where: { id: reminder.id, tokenReminderStage: reminder.stage },
+        data: { tokenReminderStage: reminder.previousStage },
+      }),
+    );
   }
 
   /** Clear today's claim so a failed check or alert can run again. */

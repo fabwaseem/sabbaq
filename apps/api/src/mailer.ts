@@ -65,6 +65,23 @@ export function magicMail(input: { link: string; locale: "en" | "ar" }): { subje
   };
 }
 
+/** The owner's WhatsApp token runs out on a known day; Meta does not refresh it. */
+export function tokenExpiryMail(input: { brand: string; number: string; daysLeft: number; link: string }): { subject: string; text: string } {
+  const brand = input.brand.trim() || "your brokerage";
+  const number = input.number.trim() || "your WhatsApp number";
+  const when =
+    input.daysLeft <= 0 ? "has expired" : input.daysLeft === 1 ? "expires tomorrow" : `expires in ${input.daysLeft} days`;
+  return {
+    subject: input.daysLeft <= 0 ? `${brand}: WhatsApp has stopped sending` : `${brand}: reconnect WhatsApp within ${input.daysLeft} days`,
+    text:
+      `The WhatsApp connection for ${number} ${when}. Meta does not renew it automatically.\n\n` +
+      `Reconnect it here (about a minute, same number, nothing is lost): ${input.link}\n\n` +
+      (input.daysLeft <= 0
+        ? "Until you reconnect, the assistant can draft replies but cannot send them."
+        : "Until then everything keeps working. After it lapses, the assistant can draft replies but cannot send them."),
+  };
+}
+
 /** Links go out only by email in production. Elsewhere the API may hand the link back for local testing. */
 export function mayRevealLink(env: { NODE_ENV?: string } = process.env): boolean {
   return env.NODE_ENV !== "production";

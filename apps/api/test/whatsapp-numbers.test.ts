@@ -197,7 +197,7 @@ function numbersDb(plan: string) {
       findMany: async ({ where }: { where?: Record<string, unknown> } = {}) => rows.filter((item) => matches(item, where)),
       findUnique: async ({ where }: { where: Record<string, unknown> }) => rows.find((item) => matches(item, where)) ?? null,
       create: async ({ data }: { data: Record<string, unknown> }) => {
-        if (rows.some((item) => item.phoneNumberId === data.phoneNumberId)) throw Object.assign(new Error("unique"), { code: "P2002" });
+        if (rows.some((item) => item.phoneNumberId === data.phoneNumberId)) throw Object.assign(new Error("unique"), { code: "P2002", meta: { target: ["phoneNumberId"] } });
         const created = { id: `conn-${rows.length + 1}`, label: null, isPrimary: false, ...data } as Row;
         rows.push(created);
         return created;

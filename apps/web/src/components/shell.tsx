@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { canPerform } from "@sabbaq/core";
 import { holdDeskPage, missingProductWorkspace } from "@/lib/desk-workspace";
-import type { OnboardingErrorCode } from "@/lib/onboarding";
+import { fill, whatsappAttention, type OnboardingErrorCode } from "@/lib/onboarding";
 import { usePoll } from "@/lib/use-poll";
 import type { Agent, ConversationSummary, Settings as DeskSettings } from "@/lib/types";
 import { agentsLine, copy } from "@/lib/i18n";
@@ -62,6 +62,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { data: settings } = usePoll<DeskSettings>(parked ? null : "/api/desk/settings", 4000);
   const { data: leads } = usePoll<ConversationSummary[]>(parked ? null : "/api/desk/conversations", 2500);
   const { data: agents } = usePoll<Agent[]>(parked ? null : "/api/desk/agents", 8000);
+  const watchWhatsapp = product && !parked && canPerform(session ?? {}, "whatsapp");
+  const { data: whatsapp } = usePoll<{ numbers?: WhatsappNumberHealth[] }>(watchWhatsapp ? "/api/desk/whatsapp/connection" : null, 60000);
+  const attention = watchWhatsapp ? whatsappAttention(whatsapp?.numbers) : null;
   const [q, setQ] = useState("");
   const [shadowBusy, setShadowBusy] = useState(false);
   const [shadowError, setShadowError] = useState<OnboardingErrorCode | null>(null);
@@ -265,6 +268,31 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
           ) : null}
+          {attention && !path.startsWith("/onboarding/whatsapp") ? (
+            <div
+              role={attention.state === "broken" ? "alert" : "status"}
+              className={cn(
+                "flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-2 text-[13px] sm:px-5",
+                attention.state === "broken" ? "bg-danger-tint text-danger" : "bg-accent-tint text-text",
+              )}
+            >
+              <span>
+                {fill(
+                  attention.state === "broken"
+                    ? attention.number
+                      ? t.onboarding.whatsapp.bannerBrokenNamed
+                      : t.onboarding.whatsapp.bannerBroken
+                    : attention.number
+                      ? t.onboarding.whatsapp.bannerExpiringNamed
+                      : t.onboarding.whatsapp.bannerExpiring,
+                  { number: attention.number ?? "", days: Math.max(attention.daysLeft ?? 0, 1) },
+                )}
+              </span>
+              <Link href="/onboarding/whatsapp" className="ms-auto font-medium underline underline-offset-2">
+                {t.onboarding.whatsapp.bannerAction}
+              </Link>
+            </div>
+          ) : null}
           <header className="sb-app-header flex h-[60px] shrink-0 items-center gap-2 border-b border-border bg-bg px-4 sm:px-5">
             <h1 className="shrink-0 whitespace-nowrap text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">
               {name ? (
@@ -397,6 +425,13 @@ function NavLink({
       ) : null}
     </Link>
   );
+}
+
+interface WhatsappNumberHealth {
+  tokenStatus?: string;
+  daysLeft?: number | null;
+  label?: string | null;
+  displayNumber?: string | null;
 }
 
 interface DeskSession {

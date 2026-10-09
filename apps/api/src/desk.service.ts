@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
   Logger,
   NotFoundException,
@@ -129,6 +130,7 @@ import { LISTING_IMPORT_TX } from "./listing-tx";
 import { KnowledgeIngest } from "./knowledge-ingest";
 import { KnowledgeSearch, runKnowledgeTool } from "./knowledge-search";
 import { LlmService } from "./llm";
+import { appOrigin, deliverAuthMail, mailConfigured, tokenExpiryMail } from "./mailer";
 import { OnboardingService, primaryConnection } from "./onboarding";
 import { normalizePhone, toWhatsappNumber } from "./phone";
 import { PrismaService } from "./prisma.service";
@@ -174,6 +176,7 @@ interface Inbound {
 @Injectable()
 export class DeskService implements OnModuleInit {
   private readonly log = new Logger(DeskService.name);
+  private readonly testSendAt = new Map<string, number>();
   private readonly locks = new Map<string, Promise<unknown>>();
   private readonly progress: OnboardingStates;
   private feedsRunning = false;
@@ -463,6 +466,113 @@ export class DeskService implements OnModuleInit {
 
   disconnectWhatsapp(workspaceId?: string | null, phoneNumberId?: string) {
     return this.onboarding.disconnect(this.requestWorkspace(workspaceId), phoneNumberId);
+  }
+
+  /**
+   * Sends one message from a connected number to the manager's own mobile.
+   * Free-form text when the manager wrote in during the last 24 hours, otherwise the approved
+   * follow-up template. The thread is marked isTest so it never counts as a lead.
+   */
+  async sendWhatsappTest(workspaceId: string | null | undefined, body: { phoneNumberId?: unknown } = {}) {
+    const settings = await this.getSettings(this.requestWorkspace(workspaceId));
+    const phone = settings.managerPhone?.trim() ? normalizePhone(settings.managerPhone) : "";
+    if (!phone) {
+      throw new BadRequestException({ code: "manager_phone_required", field: "managerPhone", message: "Add your mobile number in Settings first" });
+    }
+    const requested = typeof body?.phoneNumberId === "string" ? body.phoneNumberId.trim() : "";
+    const { numbers } = await this.onboarding.status(settings.id);
+    const number = requested ? numbers.find((row) => row.phoneNumberId === requested) : numbers[0];
+    if (!number?.phoneNumberId) {
+      if (requested) throw new NotFoundException({ code: "number_unknown", message: "That number is not on this workspace" });
+      throw new BadRequestException({ code: "whatsapp_required", message: "Connect WhatsApp first" });
+    }
+    if (number.tokenStatus === "invalid" || number.tokenStatus === "expired") {
+      throw new ConflictException({ code: "token_invalid", message: "Reconnect WhatsApp before sending a test" });
+    }
+    const ctx = await this.onboarding.context(settings.id, number.phoneNumberId);
+    if (!ctx || ctx.phoneNumberId !== number.phoneNumberId) {
+      throw new BadRequestException({ code: "whatsapp_required", message: "Connect WhatsApp first" });
+    }
+
+    const conversation = await this.testThread(settings, phone, number.phoneNumberId);
+    const windowOpen = serviceWindowIsOpen(await this.lastLeadInbound(conversation.id));
+    const language = conversation.language === "ar" ? "ar" : "en";
+    const brand = settings.brokerageName || settings.name;
+    const text =
+      language === "ar"
+        ? `رسالة تجريبية من ${brand}. واتساب متصل ويعمل.`
+        : `Test message from ${brand}. WhatsApp is connected and sending.`;
+    let via: "text" | "template" = "text";
+    let waMessageId: string;
+    const lastTest = this.testSendAt.get(settings.id) ?? 0;
+    if (Date.now() - lastTest < TEST_SEND_GAP_MS) {
+      throw new HttpException({ code: "test_too_soon", message: "Wait a few seconds before sending another test" }, 429);
+    }
+    try {
+      if (windowOpen) {
+        this.testSendAt.set(settings.id, Date.now());
+        waMessageId = await this.whatsapp.sendOutbound(ctx, phone, { text });
+      } else {
+        if (!(await this.onboarding.approvedTemplate(settings.id, "lead_followup_v1", language))) {
+          throw new ConflictException({
+            code: "test_needs_window",
+            message: "Send any WhatsApp message to your business number first, then try again",
+          });
+        }
+        via = "template";
+        this.testSendAt.set(settings.id, Date.now());
+        const params = language === "ar" ? [settings.managerName || brand, "رسالة تجريبية"] : [settings.managerName || brand, "this test message"];
+        waMessageId = await this.whatsapp.sendTemplate(ctx, phone, "lead_followup_v1", language, params);
+      }
+    } catch (error) {
+      if (error instanceof ConflictException) throw error;
+      if (error instanceof WhatsappUnauthorizedError) {
+        await this.noteTokenInvalid(settings.id, number.phoneNumberId);
+        throw new ConflictException({ code: "token_invalid", message: "Reconnect WhatsApp before sending a test" });
+      }
+      const reason = sendFailureReason(error);
+      this.log.warn(`Test send failed for workspace ${settings.id}: ${reason}`);
+      throw new ServiceUnavailableException({ code: "test_failed", message: `Meta did not accept the test: ${reason}` });
+    }
+    await this.prisma.message.create({
+      data: {
+        conversationId: conversation.id,
+        audience: "lead",
+        phone,
+        direction: "out",
+        body: via === "text" ? text : "lead_followup_v1",
+        kind: via === "text" ? "text" : "template",
+        status: "sent",
+        waMessageId,
+        meta: { source: "test_send" } as Prisma.InputJsonValue,
+      },
+    });
+    return { sent: true, via, isTest: true, conversationId: conversation.id, phoneNumberId: number.phoneNumberId };
+  }
+
+  private async testThread(settings: ResolvedWorkspace, phone: string, phoneNumberId: string) {
+    const existing = await this.findByPhone(settings, phone);
+    if (existing) {
+      if (existing.isTest && existing.phoneNumberId === phoneNumberId) return existing;
+      return this.prisma.conversation.update({ where: { id: existing.id }, data: { isTest: true, phoneNumberId } });
+    }
+    try {
+      return await this.prisma.conversation.create({
+        data: {
+          workspaceId: settings.id,
+          leadPhone: phone,
+          channel: "whatsapp",
+          state: emptyState() as unknown as Prisma.InputJsonValue,
+          status: "new",
+          isTest: true,
+          phoneNumberId,
+        },
+      });
+    } catch (error) {
+      const raced = isUniqueViolation(error, "leadPhone") ? await this.findByPhone(settings, phone) : null;
+      if (!raced) throw error;
+      return this.prisma.conversation.update({ where: { id: raced.id }, data: { isTest: true, phoneNumberId } });
+    }
   }
 
   acceptsWebhookPhone(phoneNumberId: string) {
@@ -1593,7 +1703,49 @@ export class DeskService implements OnModuleInit {
         this.log.warn(`Token alert failed for workspace ${alert.workspaceId}`);
       }
     }
-    return { checked: true, alerts: alerts.length };
+    const reminders = await this.runTokenReminders();
+    return { checked: true, alerts: alerts.length, reminders };
+  }
+
+  /** Emails workspace owners at 14, 7 and 3 days before the WhatsApp token lapses. */
+  async runTokenReminders(): Promise<number> {
+    if (typeof this.onboarding.claimTokenReminders !== "function") return 0;
+    const reminders = await this.onboarding.claimTokenReminders();
+    let emailed = 0;
+    for (const reminder of reminders) {
+      try {
+        const recipients = await this.ownerEmails(reminder.workspaceId);
+        const brand = await withWorkspace(reminder.workspaceId, async () => (await this.getSettings(reminder.workspaceId)).brokerageName);
+        const mail = tokenExpiryMail({
+          brand,
+          number: reminder.number,
+          daysLeft: reminder.daysLeft,
+          link: `${appOrigin()}/onboarding/whatsapp`,
+        });
+        let sent = 0;
+        for (const to of recipients) {
+          if ((await deliverAuthMail({ to, ...mail }, process.env, (line) => this.log.warn(line))).emailed) sent++;
+        }
+        if (sent > 0) emailed++;
+        else if (mailConfigured() && recipients.length > 0) await this.onboarding.releaseTokenReminder(reminder);
+      } catch {
+        await this.onboarding.releaseTokenReminder(reminder).catch(() => undefined);
+        this.log.warn(`Token reminder failed for workspace ${reminder.workspaceId}`);
+      }
+    }
+    return emailed;
+  }
+
+  private async ownerEmails(workspaceId: string): Promise<string[]> {
+    const memberships = (this.prisma as unknown as { membership?: { findMany?: Function } }).membership;
+    if (typeof memberships?.findMany !== "function") return [];
+    const rows = (await withSystemScope(async () =>
+      await this.prisma.membership.findMany({
+        where: { workspaceId, role: "owner" },
+        select: { user: { select: { email: true } } },
+      }),
+    )) as Array<{ user: { email: string } | null }>;
+    return [...new Set(rows.map((row) => row.user?.email?.trim().toLowerCase() ?? "").filter(Boolean))];
   }
 
   private async releaseTokenHealthClaim(workspaceId: string) {
@@ -3737,6 +3889,7 @@ const LISTING_FEED_INTERVAL_MS = 6 * 60 * 60 * 1000;
 /** Query embedding budget when no LLM provider sets one. */
 const KNOWLEDGE_QUERY_TIMEOUT_MS = 2_500;
 const PLAYGROUND_MAX_TEXT = 1_000;
+const TEST_SEND_GAP_MS = 20_000;
 /** Placeholder lead number for playground turns. Never sent to, never stored. */
 const PLAYGROUND_PHONE = "+971500000000";
 

@@ -43,3 +43,26 @@ export function tokenDaysLeft(expiresAt: Date | null | undefined, now = new Date
   if (!expiresAt) return null;
   return Math.ceil((expiresAt.getTime() - now.getTime()) / (24 * 60 * 60 * 1000));
 }
+
+/** Days before expiry when the owner is emailed. Descending. */
+export const TOKEN_REMINDER_DAYS = [14, 7, 3] as const;
+export type TokenReminderStage = (typeof TOKEN_REMINDER_DAYS)[number];
+
+/**
+ * The threshold to email now, or null. One mail per threshold per expiry: a stage already
+ * sent (or a later, smaller one) is never sent again. A job that missed days sends only the
+ * nearest threshold, not each one it skipped. Expired tokens fall under the 3-day stage.
+ */
+export function tokenReminderDue(daysLeft: number | null, lastStage: number | null | undefined): TokenReminderStage | null {
+  if (daysLeft === null || !Number.isFinite(daysLeft)) return null;
+  let due: TokenReminderStage | null = null;
+  for (const stage of TOKEN_REMINDER_DAYS) if (daysLeft <= stage) due = stage;
+  if (due === null) return null;
+  if (lastStage != null && lastStage <= due) return null;
+  return due;
+}
+
+/** A stage is stale once the token is back outside the first window (a reconnect landed). */
+export function tokenReminderReset(daysLeft: number | null, lastStage: number | null | undefined): boolean {
+  return lastStage != null && (daysLeft === null || daysLeft > TOKEN_REMINDER_DAYS[0]);
+}

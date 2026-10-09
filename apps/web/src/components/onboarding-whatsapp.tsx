@@ -33,6 +33,38 @@ interface TemplateSubmit {
   failed: { name: string; language: string; message: string }[];
 }
 
+/** Sends one message from the business number to the manager's own mobile. */
+export function WhatsAppTestSend({ t, phoneNumberId, className }: { t: Copy; phoneNumberId?: string | null; className?: string }) {
+  const w = t.onboarding.whatsapp;
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: true } | { ok: false; error: FieldError } | null>(null);
+
+  async function send() {
+    if (busy) return;
+    setBusy(true);
+    setResult(null);
+    const sent = await deskJson<{ sent: boolean }>("/api/desk/whatsapp/test", "POST", phoneNumberId ? { phoneNumberId } : {});
+    setBusy(false);
+    setResult(sent.ok ? { ok: true } : { ok: false, error: sent.error });
+  }
+
+  return (
+    <div className={cn("flex flex-col items-start gap-1.5", className)}>
+      <button type="button" className={btnSecondary} disabled={busy} aria-busy={busy} onClick={() => void send()}>
+        {busy ? w.testSending : w.testSend}
+      </button>
+      {result?.ok ? (
+        <p role="status" className="text-[13px] text-text-muted">{w.testSent}</p>
+      ) : result ? (
+        <p role="alert" className="text-[13px] text-danger">
+          {t.onboarding.errors[result.error.code]}
+          {result.error.detail ? ` ${fill(w.metaSaid, { detail: result.error.detail })}` : ""}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /** Pre-checks, the one coexistence question, and Embedded Signup. The wizard's Complete button finishes the step. */
 export function WhatsAppStep({ t, allowed, onConnected }: { t: Copy; allowed: boolean; onConnected?: (status: WhatsAppConnection) => void }) {
   const w = t.onboarding.whatsapp;
@@ -130,6 +162,7 @@ export function WhatsAppStep({ t, allowed, onConnected }: { t: Copy; allowed: bo
             ) : !ready ? (
               <p className="mt-1">{w.broken}</p>
             ) : null}
+            {ready && allowed ? <WhatsAppTestSend t={t} className="mt-3" /> : null}
           </div>
         </section>
       ) : null}

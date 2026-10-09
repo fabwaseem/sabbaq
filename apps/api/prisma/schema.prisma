@@ -315,6 +315,8 @@ model WhatsAppConnection {
   tokenCheckedAt      DateTime?
   tokenInvalid        Boolean   @default(false)
   tokenAlertedAt      DateTime?
+  /// Last expiry email threshold sent (14, 7 or 3 days). Cleared when a fresh token lands.
+  tokenReminderStage  Int?
   /// UTC day (YYYY-MM-DD) a scheduler instance claimed the daily token check.
   tokenHealthDay      String?
   systemUserTokenEnc  String?

@@ -7,7 +7,8 @@ import { DEFAULT_QUESTION_STEPS, canPerform, type FaqEntry, type QuestionStep, t
 import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useEmbeddedSignup, type EmbeddedSignupConfig, type SignupMode } from "@/lib/use-embedded-signup";
-import { fill } from "@/lib/onboarding";
+import { fill, whatsappReady } from "@/lib/onboarding";
+import { WhatsAppTestSend } from "./onboarding-whatsapp";
 import { deskJson } from "./onboarding-request";
 import { useProductMode } from "./product-mode";
 import { usePrefs } from "./preferences";
@@ -237,6 +238,7 @@ function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: s
           </button>
         </div>
       ) : null}
+      {allowConnect && whatsappReady(connection) ? <WhatsAppTestSend t={t} phoneNumberId={connection?.phoneNumberId} /> : null}
     </div>
   );
 }

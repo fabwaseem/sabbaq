@@ -167,7 +167,7 @@ describe("scheduler claims", () => {
       } as unknown as OnboardingService,
     );
     const result = await desk.runTokenHealth();
-    expect(result).toEqual({ checked: true, alerts: 1 });
+    expect(result).toEqual({ checked: true, alerts: 1, reminders: 0 });
     expect(released).toEqual(["north"]);
   });
 });

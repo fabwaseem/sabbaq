@@ -33,6 +33,7 @@ import {
   sourcesBusy,
   signupDetail,
   templateProgress,
+  whatsappAttention,
   whatsappReady,
 } from "./src/lib/onboarding.ts";
 
@@ -86,6 +87,27 @@ test("the WhatsApp step is ready only on an ok or expiring token", () => {
   assert.equal(whatsappReady({ connected: true, tokenStatus: "invalid" }), false);
   assert.equal(whatsappReady({ connected: false, tokenStatus: "missing" }), false);
   assert.equal(whatsappReady(null), false);
+});
+
+test("the WhatsApp banner picks a broken number over an expiring one and names it only when there are several", () => {
+  assert.equal(whatsappAttention(null), null);
+  assert.equal(whatsappAttention([{ tokenStatus: "ok", daysLeft: 50 }]), null);
+  assert.deepEqual(whatsappAttention([{ tokenStatus: "expiring", daysLeft: 6, label: "Sales" }]), { state: "expiring", number: null, daysLeft: 6 });
+  assert.deepEqual(
+    whatsappAttention([
+      { tokenStatus: "expiring", daysLeft: 9, label: "Sales" },
+      { tokenStatus: "expiring", daysLeft: 4, label: "Leasing" },
+    ]),
+    { state: "expiring", number: "Leasing", daysLeft: 4 },
+  );
+  assert.deepEqual(
+    whatsappAttention([
+      { tokenStatus: "expiring", daysLeft: 2, label: "Sales" },
+      { tokenStatus: "invalid", daysLeft: null, label: null, displayNumber: "+971 50 111" },
+    ]),
+    { state: "broken", number: "+971 50 111", daysLeft: null },
+  );
+  assert.equal(whatsappAttention([{ tokenStatus: "expired", daysLeft: -2 }])?.state, "broken");
 });
 
 test("knowledge files are checked by name and size before the upload starts", () => {

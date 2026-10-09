@@ -72,7 +72,7 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   if (path === "/admin/superadmin" || path.startsWith("/admin/superadmin/")) return "deny";
   if (verb === "POST" && path === "/admin/sla-check") return "workspaces";
   if (verb === "GET" && path === "/costs") return "billing";
-  if (path === "/whatsapp/signup" || path === "/whatsapp/disconnect" || path === "/whatsapp/system-token") return "whatsapp";
+  if (path === "/whatsapp/signup" || path === "/whatsapp/disconnect" || path === "/whatsapp/system-token" || path === "/whatsapp/test") return "whatsapp";
   if (path === "/whatsapp/templates/sync" || path === "/whatsapp/templates/submit") return "whatsapp";
   if (verb === "GET" && (path === "/whatsapp/connection" || path === "/whatsapp/templates")) return "settings";
   if (verb === "GET" && path === "/users") return "users";

@@ -277,6 +277,11 @@ export class DeskController {
     return this.desk.setSystemUserToken(workspaceId, typeof body?.token === "string" ? body.token : "", phone);
   }
 
+  @Post("whatsapp/test")
+  testWhatsapp(@Body() body: { phoneNumberId?: unknown }, @Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.sendWhatsappTest(workspaceId, body ?? {});
+  }
+
   @Post("whatsapp/disconnect")
   disconnectWhatsapp(@Headers("x-workspace-id") workspaceId?: string, @Query("phoneNumberId") phoneNumberId?: string) {
     return this.desk.disconnectWhatsapp(workspaceId, typeof phoneNumberId === "string" ? phoneNumberId : undefined);
