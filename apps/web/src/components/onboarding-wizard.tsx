@@ -42,6 +42,7 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
   const [error, setError] = useState<FieldError | null>(null);
   const [confirm, setConfirm] = useState(false);
   const recorded = useRef<OnboardingStep | null>(null);
+  const viewed = useRef<OnboardingStep | null>(null);
   const form = useRef<StepFormHandle | null>(null);
   const hasForm = FORM_STEPS.has(step);
   const view = local ?? loaded.data;
@@ -54,6 +55,12 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
   useEffect(() => {
     setError(null);
     setConfirm(false);
+  }, [step]);
+
+  useEffect(() => {
+    if (viewed.current === step) return;
+    viewed.current = step;
+    void fetch(`/api/desk/onboarding/${step}/viewed`, { method: "POST", cache: "no-store" }).catch(() => undefined);
   }, [step]);
 
   // Remember where the owner is, so a refresh or a later visit to /onboarding resumes here.

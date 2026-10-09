@@ -307,6 +307,12 @@ export class DeskController {
     return this.desk.completeOnboardingStep(workspaceId, step);
   }
 
+  @Post("onboarding/:step/viewed")
+  viewedOnboardingStep(@Param("step") step: string, @Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.viewedOnboardingStep(workspaceId, step);
+  }
+
   /** Owner only: a skip changes what the assistant is allowed to answer. */
   @Post("onboarding/:step/skip")
   skipOnboardingStep(

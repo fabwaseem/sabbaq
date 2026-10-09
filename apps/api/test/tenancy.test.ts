@@ -284,6 +284,11 @@ describe("workspace isolation", () => {
       expect((await reason({ shadowMode: false })).getResponse()).toMatchObject({ code: "golive_blocked", missing: ["approver_phone"] });
       expect(await reason({ areas: [], shadowMode: false })).toBeInstanceOf(BadRequestException);
       expect((await desk.getSettings(other.id)).shadowMode).toBe(true);
+      expect(db.analyticsEvents.every((row) => row.name === "onboarding_golive_blocked" && row.workspaceId === other.id)).toBe(true);
+      const recorded = db.analyticsEvents.map((row) => (row.properties as { missing: string[] }).missing);
+      expect(recorded).toHaveLength(3);
+      expect(recorded[0]).toEqual(expect.arrayContaining(["approver_phone", "whatsapp", "billing"]));
+      expect(recorded.slice(1)).toEqual([["billing"], ["approver_phone", "billing"]]);
     } finally {
       delete process.env.PRODUCT_MODE;
     }
@@ -1675,6 +1680,7 @@ function tenantDb() {
   const connections: Array<Record<string, unknown>> = [];
   const templates: Array<Record<string, unknown>> = [];
   const authTokens: Array<Record<string, unknown>> = [];
+  const analyticsEvents: Array<Record<string, unknown>> = [];
 
   function memberRows(): Array<{ id: string; userId: string; workspaceId: string; role: string }> {
     return users.flatMap((user) =>
@@ -1728,6 +1734,7 @@ function tenantDb() {
   const api = {
     users,
     connections,
+    analyticsEvents,
     workspaceRows: () => workspaces,
     lastGroupBy: null as null | { by?: string[]; where?: { workspaceId?: string; systemThread?: boolean; status?: { in?: string[] } } },
     messageQueries: [] as Array<{ where?: { phone?: string; direction?: string; conversation?: { workspaceId?: string } } }>,
@@ -2055,6 +2062,12 @@ function tenantDb() {
       },
     },
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(api),
+    analyticsEvent: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        analyticsEvents.push(data);
+        return data;
+      },
+    },
     whatsAppConnection: {
       findUnique: async ({
         where,

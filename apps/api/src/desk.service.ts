@@ -164,6 +164,11 @@ export class DeskService implements OnModuleInit {
     return this.progress.setCurrent(this.requiredWorkspace(workspaceId), step);
   }
 
+  async viewedOnboardingStep(workspaceId: string | null | undefined, step: unknown) {
+    await this.progress.viewed(this.requiredWorkspace(workspaceId), step);
+    return { ok: true };
+  }
+
   completeOnboardingStep(workspaceId: string | null | undefined, step: unknown) {
     return this.progress.complete(this.requiredWorkspace(workspaceId), step);
   }
@@ -184,6 +189,7 @@ export class DeskService implements OnModuleInit {
     const report = await this.progress.goLive(workspaceId);
     const missing = failingChecks(report, "live");
     const others = missing.filter((check) => check !== "billing");
+    if (missing.length) await this.progress.trackLiveBlocked(workspaceId, missing);
     if (others.length) {
       throw new BadRequestException({ code: "golive_blocked", field: "shadowMode", message: "Finish the checklist before replying without approval", missing: others });
     }
@@ -512,6 +518,7 @@ export class DeskService implements OnModuleInit {
       if (workspace.slug === "demo" && !productMode()) {
         await this.prisma.settings.update({ where: { id: 1 }, data });
       }
+      if (productMode() && leavingShadow) await this.progress.trackLive(workspace.id);
       return this.getSettings(workspace.id);
     }
     await this.prisma.settings.update({ where: { id: 1 }, data });

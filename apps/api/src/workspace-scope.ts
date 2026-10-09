@@ -38,6 +38,7 @@ const TENANT_MODELS = new Set([
   "AuthToken",
   "Message",
   "OnboardingState",
+  "AnalyticsEvent",
 ]);
 
 const LIST_OPS = new Set([

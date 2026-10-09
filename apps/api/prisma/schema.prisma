@@ -104,6 +104,7 @@ model Workspace {
   memberships          Membership[]
   templates            WhatsAppTemplate[]
   onboarding           OnboardingState?
+  analyticsEvents      AnalyticsEvent[]
 }
 
 /// Which wizard step the workspace is on. Draft values live on Workspace, Agent, and Listing.
@@ -119,6 +120,20 @@ model OnboardingState {
   review      Boolean   @default(false)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+}
+
+/// Append-only product analytics. `properties` holds counts and codes only: no names, phones, emails, or message text.
+model AnalyticsEvent {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  step        String?
+  properties  Json      @default("{}")
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([name, createdAt])
 }
 
 model WhatsAppTemplate {

@@ -57,6 +57,8 @@ function memory() {
   const agents: AgentRow[] = [];
   const listings: ListingRow[] = [];
   const owners: Array<{ workspaceId: string; emailVerifiedAt: Date | null }> = [];
+  const events: Array<{ workspaceId: string; name: string; step: string | null; properties: Record<string, unknown> }> = [];
+  const analytics = { fail: false };
   const connections = new Map<string, { tokenExpiresAt: Date | null; tokenIsValid: boolean | null; tokenInvalid: boolean; tokenCheckedAt: Date | null }>();
   const prisma = {
     onboardingState: {
@@ -111,6 +113,13 @@ function memory() {
     whatsAppConnection: {
       findUnique: async ({ where }: { where: { workspaceId: string } }) => connections.get(where.workspaceId) ?? null,
     },
+    analyticsEvent: {
+      create: async ({ data }: { data: (typeof events)[number] }) => {
+        if (analytics.fail) throw new Error("insert failed");
+        events.push(data);
+        return data;
+      },
+    },
   };
   function workspace(id: string, fields: Partial<WorkspaceRow> = {}) {
     workspaces.set(id, {
@@ -130,7 +139,7 @@ function memory() {
       ...fields,
     });
   }
-  return { prisma: prisma as unknown as PrismaService, states, workspaces, agents, listings, owners, connections, workspace };
+  return { prisma: prisma as unknown as PrismaService, states, workspaces, agents, listings, owners, connections, events, analytics, workspace };
 }
 
 /** A workspace with every go-live row passing except billing, on the golive step. */
@@ -318,6 +327,65 @@ describe("onboarding state", () => {
     const db = memory();
     expect(await failure(() => new OnboardingStates(db.prisma).view("gone"))).toBeInstanceOf(NotFoundException);
     expect(db.states.size).toBe(0);
+  });
+});
+
+describe("onboarding analytics", () => {
+  it("completing a step writes one completed row, and completing it again writes none", async () => {
+    const db = memory();
+    db.workspace("ws-1", { areas: [{ name: "Marina" }], licenceNumber: "12345" });
+    db.states.set("ws-1", { workspaceId: "ws-1", currentStep: "profile", completed: [], skipped: [], review: false });
+    const states = new OnboardingStates(db.prisma);
+    await states.complete("ws-1", "profile");
+    await states.complete("ws-1", "profile");
+    expect(db.events).toEqual([{ workspaceId: "ws-1", name: "onboarding_step_completed", step: "profile", properties: {} }]);
+  });
+
+  it("a thrown insert does not fail the complete call", async () => {
+    const db = memory();
+    db.workspace("ws-1", { areas: [{ name: "Marina" }], licenceNumber: "12345" });
+    db.states.set("ws-1", { workspaceId: "ws-1", currentStep: "profile", completed: [], skipped: [], review: false });
+    db.analytics.fail = true;
+    const view = await new OnboardingStates(db.prisma).complete("ws-1", "profile");
+    expect(view.completed).toEqual(["profile"]);
+    expect(db.events).toEqual([]);
+  });
+
+  it("a failed check records the code only, and the request still fails with it", async () => {
+    const db = memory();
+    db.workspace("ws-1");
+    db.states.set("ws-1", { workspaceId: "ws-1", currentStep: "profile", completed: [], skipped: [], review: false });
+    expect(body(await failure(() => new OnboardingStates(db.prisma).complete("ws-1", "profile")))).toMatchObject({ code: "area_required" });
+    expect(db.events).toEqual([{ workspaceId: "ws-1", name: "onboarding_step_failed", step: "profile", properties: { code: "area_required" } }]);
+  });
+
+  it("listings record counts, skips record once, and the go-live blocks record the missing ids", async () => {
+    const db = memory();
+    readyWorkspace(db);
+    db.states.get("ws-ready")!.completed = ["profile", "team", "whatsapp"];
+    db.states.get("ws-ready")!.skipped = [];
+    db.listings.push({ workspaceId: "ws-ready", permitNumber: "7101234567" }, { workspaceId: "ws-ready", permitNumber: null });
+    const states = new OnboardingStates(db.prisma);
+    await states.complete("ws-ready", "listings");
+    await states.skip("ws-ready", "knowledge", { confirm: true });
+    await states.skip("ws-ready", "knowledge", { confirm: true });
+    db.workspaces.get("ws-ready")!.approverPhone = null;
+    await failure(() => states.complete("ws-ready", "golive"));
+    await states.viewed("ws-ready", "golive");
+    await states.viewed("ws-ready", "../settings");
+    expect(db.events.map(({ name, step, properties }) => ({ name, step, properties }))).toEqual([
+      { name: "onboarding_step_completed", step: "listings", properties: { rows: 2, missingPermits: 1 } },
+      { name: "onboarding_step_skipped", step: "knowledge", properties: {} },
+      { name: "onboarding_golive_blocked", step: "golive", properties: { mode: "shadow", missing: ["approver_phone"] } },
+      { name: "onboarding_step_viewed", step: "golive", properties: {} },
+    ]);
+  });
+
+  it("shadow start records the mode", async () => {
+    const db = memory();
+    readyWorkspace(db);
+    await new OnboardingStates(db.prisma).complete("ws-ready", "golive");
+    expect(db.events).toEqual([{ workspaceId: "ws-ready", name: "onboarding_step_completed", step: "golive", properties: { mode: "shadow" } }]);
   });
 });
 

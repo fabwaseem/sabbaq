@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, HttpException, NotFoundException } from "@nestjs/common";
 import {
   ONBOARDING_STEPS,
   SKIPPABLE_STEPS,
@@ -14,6 +14,7 @@ import {
   type OnboardingStep,
   type OnboardingView,
 } from "@sabbaq/core";
+import { Analytics } from "./analytics";
 import type { PrismaService } from "./prisma.service";
 import { withSystemScope } from "./workspace-scope";
 
@@ -50,10 +51,19 @@ export interface StepFailure {
  * whether a step can complete is always read from the brokerage's own rows.
  */
 export class OnboardingStates {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly analytics = new Analytics(prisma),
+  ) {}
 
   async view(workspaceId: string): Promise<OnboardingView> {
     return this.present(workspaceId, await this.row(workspaceId));
+  }
+
+  /** Once per page load, from the wizard. Unknown steps are ignored rather than stored. */
+  async viewed(workspaceId: string, step: unknown): Promise<void> {
+    if (!isOnboardingStep(step)) return;
+    await this.analytics.track(workspaceId, "onboarding_step_viewed", { step });
   }
 
   async setCurrent(workspaceId: string, step: unknown): Promise<OnboardingView> {
@@ -66,18 +76,66 @@ export class OnboardingStates {
   async complete(workspaceId: string, step: unknown): Promise<OnboardingView> {
     const target = knownStep(step, "step");
     const row = await this.row(workspaceId);
-    if (target === "golive") await this.startShadow(workspaceId);
-    else {
-      const failure = stepFailure(target, await this.facts(workspaceId));
-      if (failure) throw new BadRequestException(failure);
+    try {
+      if (target === "golive") await this.startShadow(workspaceId);
+      else {
+        const failure = stepFailure(target, await this.facts(workspaceId));
+        if (failure) throw new BadRequestException(failure);
+      }
+    } catch (error) {
+      await this.trackFailure(workspaceId, target, error);
+      throw error;
     }
+    const already = onboardingSteps(row.completed).includes(target);
     const completed = onboardingSteps([...row.completed, target]);
     const skipped = onboardingSteps(row.skipped).filter((item) => item !== target);
     const next = await this.prisma.onboardingState.update({
       where: { workspaceId },
       data: { completed, skipped, currentStep: nextStep(target, completed, skipped) },
     });
+    if (!already) {
+      await this.analytics.track(workspaceId, "onboarding_step_completed", {
+        step: target,
+        properties: await this.completedProperties(workspaceId, target),
+      });
+    }
     return this.present(workspaceId, next);
+  }
+
+  /** The owner pressed the live toggle and the checklist refused it. */
+  async trackLiveBlocked(workspaceId: string, missing: readonly string[]): Promise<void> {
+    await this.analytics.track(workspaceId, "onboarding_golive_blocked", { step: "golive", properties: { mode: "live", missing: [...missing] } });
+  }
+
+  async trackLive(workspaceId: string): Promise<void> {
+    await this.analytics.track(workspaceId, "onboarding_step_completed", { step: "golive", properties: { mode: "live" } });
+  }
+
+  private async trackFailure(workspaceId: string, step: OnboardingStep, error: unknown) {
+    const body = error instanceof HttpException ? error.getResponse() : null;
+    const record = body && typeof body === "object" ? (body as { code?: unknown; missing?: unknown }) : {};
+    if (typeof record.code !== "string") return;
+    if (record.code === "golive_blocked") {
+      const missing = Array.isArray(record.missing) ? record.missing.filter((item): item is string => typeof item === "string") : [];
+      await this.analytics.track(workspaceId, "onboarding_golive_blocked", { step, properties: { mode: "shadow", missing } });
+      return;
+    }
+    await this.analytics.track(workspaceId, "onboarding_step_failed", { step, properties: { code: record.code } });
+  }
+
+  private async completedProperties(workspaceId: string, step: OnboardingStep): Promise<Record<string, unknown>> {
+    if (step === "golive") return { mode: "shadow" };
+    if (step !== "listings") return {};
+    try {
+      const listings = await this.activeListings(workspaceId);
+      return { rows: listings.length, missingPermits: countMissingPermits(listings) };
+    } catch {
+      return {};
+    }
+  }
+
+  private activeListings(workspaceId: string) {
+    return this.prisma.listing.findMany({ where: { workspaceId, active: true }, select: { permitNumber: true, permitExpiresOn: true } });
   }
 
   /** Both checklists and the warnings, for the go-live page and the shadow toggle. */
@@ -126,14 +184,10 @@ export class OnboardingStates {
             include: { user: { select: { emailVerifiedAt: true } } },
           }),
       ),
-      this.prisma.listing.findMany({ where: { workspaceId, active: true }, select: { permitNumber: true, permitExpiresOn: true } }),
+      this.activeListings(workspaceId),
     ]);
     if (!workspace) throw new NotFoundException("Workspace not found");
-    const missingPermits = listings.filter((listing) => {
-      if (!listing.permitNumber?.trim()) return true;
-      const expiry = listing.permitExpiresOn ? new Date(listing.permitExpiresOn).toISOString().slice(0, 10) : "";
-      return Boolean(expiry) && expiry < today;
-    }).length;
+    const missingPermits = countMissingPermits(listings, today);
     return {
       emailVerified: owners.some((row) => row.user?.emailVerifiedAt != null),
       termsAccepted: workspace.termsAcceptedAt != null && workspace.dpaAcceptedAt != null,
@@ -172,11 +226,13 @@ export class OnboardingStates {
         });
       }
     }
+    const already = onboardingSteps(row.skipped).includes(target);
     const skipped = onboardingSteps([...row.skipped, target]);
     const next = await this.prisma.onboardingState.update({
       where: { workspaceId },
       data: { skipped, currentStep: nextStep(target, completed, skipped) },
     });
+    if (!already) await this.analytics.track(workspaceId, "onboarding_step_skipped", { step: target });
     return this.present(workspaceId, next);
   }
 
@@ -268,6 +324,18 @@ export function stepsWithData(facts: StepFacts): OnboardingStep[] {
     if (step === "golive") return facts.live;
     return false;
   });
+}
+
+/** Active listings with no permit number or a permit that expired before `today` (YYYY-MM-DD). */
+export function countMissingPermits(
+  listings: ReadonlyArray<{ permitNumber: string | null; permitExpiresOn: Date | string | null }>,
+  today = new Date().toISOString().slice(0, 10),
+): number {
+  return listings.filter((listing) => {
+    if (!listing.permitNumber?.trim()) return true;
+    const expiry = listing.permitExpiresOn ? new Date(listing.permitExpiresOn).toISOString().slice(0, 10) : "";
+    return Boolean(expiry) && expiry < today;
+  }).length;
 }
 
 export function stepFailure(step: OnboardingStep, facts: StepFacts): StepFailure | null {
