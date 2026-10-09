@@ -511,7 +511,8 @@ function isGuardrailHandoff(guard: GuardrailKind): boolean {
     guard === "legal" ||
     guard === "mortgage_advice" ||
     guard === "human" ||
-    guard === "viewing_confirm"
+    guard === "viewing_confirm" ||
+    guard === "id_document"
   );
 }
 

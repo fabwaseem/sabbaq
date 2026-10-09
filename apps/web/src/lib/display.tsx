@@ -19,6 +19,7 @@ const HANDOFF_AR: Record<string, string> = {
   mortgage_advice: "استشارة تمويل",
   human: "شخص حقيقي",
   viewing_confirm: "تأكيد المعاينة",
+  id_document: "وثيقة هوية",
   unanswered: "بلا رد",
   no_match: "لا تطابق",
 };

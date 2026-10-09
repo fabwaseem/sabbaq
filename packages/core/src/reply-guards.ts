@@ -1,3 +1,5 @@
+import { asksForIdDocument } from "./guardrails";
+
 /**
  * Checks a drafted reply for things no reviewer should have to judge.
  *
@@ -123,5 +125,6 @@ export function groundingIssues(draft: string, ctx: GroundingContext): string[] 
     if (name.length < 3 || !text.includes(name)) continue;
     if (!grounded.some((row) => row.includes(name))) issues.push(`name:${name}`);
   }
+  if (asksForIdDocument(draft)) issues.push("id_document");
   return issues;
 }

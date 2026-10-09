@@ -256,6 +256,10 @@ export function guardrailReply(
       return ar
         ? viewingConfirmArabic(name, agentGender)
         : `I can't confirm a viewing myself. ${name}, a RERA-registered agent, has to confirm the slot.`;
+    case "id_document":
+      return ar
+        ? `لا ترسل رقم الهوية أو بيانات البطاقة هنا. حوّلتك إلى ${name} ليشرح لك الخطوات الرسمية.`
+        : `Please don't send ID or card numbers in this chat. I've handed you to ${name}, who will explain the official steps.`;
   }
 }
 

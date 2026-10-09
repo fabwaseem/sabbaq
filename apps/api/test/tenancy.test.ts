@@ -1769,6 +1769,51 @@ describe("knowledge in the reply", () => {
     await legacy.desk.ingest({ phone: "+971501007007", text: "When can I come to see an apartment?", channel: "whatsapp", workspaceId: legacy.workspaceId });
     expect(legacy.searched).toEqual([]);
   });
+
+  it("a playground turn drafts with sources but writes no Conversation, no Message, and sends nothing", async () => {
+    try {
+      const { db, desk, workspaceId, searched } = await knowledgeDesk({
+        hits: [{ chunkId: "chunk-note", sourceId: "src-note", title: "Office", text: "Our office is in JLT Cluster D and opens Sunday to Thursday.", kind: "note", similarity: 0.77, keyword: true, score: 0.03 }],
+        answer: "Our office is in JLT Cluster D, open Sunday to Thursday.",
+      });
+      const before = db.conversations.length;
+      const turn = await desk.playgroundTurn(workspaceId, { text: "Where is your office and when is it open?" });
+      expect(searched).toEqual([{ workspaceId, query: "Where is your office and when is it open?" }]);
+      expect(turn.replies.some((reply) => reply.text === "Our office is in JLT Cluster D, open Sunday to Thursday.")).toBe(true);
+      expect(turn.replies[0]).toMatchObject({ grounding: "ok", sources: [{ chunkId: "chunk-note", sourceId: "src-note", title: "Office" }] });
+      expect(db.conversations).toHaveLength(before);
+      expect(db.costs.filter((row) => row.kind === "embedding")).toEqual([
+        expect.objectContaining({ workspaceId, conversationId: null, detail: "knowledge:query:playground" }),
+      ]);
+
+      const next = await desk.playgroundTurn(workspaceId, { text: "Can I talk to an agent please?", state: turn.state });
+      expect(next.handoff).toBe(true);
+      expect(db.conversations).toHaveLength(before);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("a playground turn blocks a PDF price and an ID request, and refuses empty or oversized text", async () => {
+    try {
+      const { desk, workspaceId } = await knowledgeDesk({
+        hits: [{ chunkId: "chunk-pdf", sourceId: "src-pdf", title: "Brochure", text: "Units from AED 1,100,000 with a 60/40 plan.", kind: "file", similarity: 0.82, keyword: false, score: 0.02 }],
+        answer: "The brochure says units start at AED 1,100,000.",
+      });
+      const priced = await desk.playgroundTurn(workspaceId, { text: "What does the brochure say about the payment plan?" });
+      expect(priced.replies[0]).toMatchObject({ text: "Let me check that with an agent and come back to you.", grounding: "blocked" });
+      expect(JSON.stringify(priced)).not.toContain("1,100,000");
+
+      const id = await desk.playgroundTurn(workspaceId, { text: "Should I send you my Emirates ID number?" });
+      expect(id.handoff).toBe(true);
+      expect(id.events).toContain("handoff:id_document");
+
+      await expect(desk.playgroundTurn(workspaceId, { text: "   " })).rejects.toMatchObject({ response: { code: "text_required" } });
+      await expect(desk.playgroundTurn(workspaceId, { text: "x".repeat(1001) })).rejects.toMatchObject({ response: { code: "text_too_long" } });
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
 });
 
 function deskOf(db: ReturnType<typeof tenantDb>) {

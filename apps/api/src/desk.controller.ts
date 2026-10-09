@@ -574,6 +574,12 @@ export class DeskController {
     return this.desk.metrics(workspaceId, { from, to, phase, channel });
   }
 
+  @Post("playground/turn")
+  playgroundTurn(@Body() body: { text?: unknown; state?: unknown } | undefined, @Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.playgroundTurn(workspaceId, body ?? {});
+  }
+
   @Post("simulator/inbound")
   simulatorInbound(
     @Headers("x-workspace-id") workspaceId: string | undefined,

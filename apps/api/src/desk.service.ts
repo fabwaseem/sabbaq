@@ -2062,6 +2062,132 @@ export class DeskService implements OnModuleInit {
   }
 
   /**
+   * The reply pipeline without a lead: no Conversation, no Message, nothing sent. The caller
+   * carries `state` between turns. LLM and embedding spend is still costed, against no conversation.
+   */
+  async playgroundTurn(workspaceId: string | null | undefined, body: { text?: unknown; state?: unknown }) {
+    const text = typeof body.text === "string" ? body.text.trim() : "";
+    if (!text) throw new BadRequestException({ code: "text_required", field: "text", message: "Type a message to try" });
+    if (text.length > PLAYGROUND_MAX_TEXT) {
+      throw new BadRequestException({ code: "text_too_long", field: "text", limit: PLAYGROUND_MAX_TEXT, message: `Keep it under ${PLAYGROUND_MAX_TEXT} characters` });
+    }
+    const settings = await this.getSettings(this.requiredWorkspace(workspaceId));
+    const stocked = (await this.listListings(settings.legacy ? undefined : settings.id)) as Listing[];
+    const listings = productMode() && !settings.legacy ? stocked.filter((listing) => permitValid(listing)) : stocked;
+    const agents = (await this.listAgents(settings.legacy ? undefined : settings.id)) as RouteAgent[];
+    const allowLlm = await this.llmAllowed(settings);
+    const state = body.state && typeof body.state === "object" ? asState(body.state as Prisma.JsonValue) : emptyState();
+    const usages: LlmUsage[] = [];
+    const noteUsage = (usage: LlmUsage | null | undefined) => {
+      if (usage) usages.push(usage);
+    };
+    const turnStarted = Date.now();
+    const clip = (capMs: number) => clipGeminiTimeout(turnStarted, capMs);
+
+    let faq = matchFaq(text, settings.faqs);
+    let knowledgeMeta: Record<string, unknown> | null = null;
+    let queryTokens = 0;
+    if (!faq) {
+      const found = await this.knowledgeTurn({ settings, text, listings, state, allowLlm, clip, conversationId: "playground", noteUsage });
+      if (found) {
+        faq = found.faq;
+        knowledgeMeta = found.meta;
+        queryTokens = found.queryTokens;
+      }
+    }
+    if (!faq && settings.faqs?.length && allowLlm && this.llm.configured) {
+      const classified = await this.llm.classifyFaq(text, settings.faqs.map((entry) => entry.label), clip(this.llm.extractTimeoutMs)).catch(() => null);
+      noteUsage(classified?.usage);
+      faq = settings.faqs.find((entry) => entry.label === classified?.label) ?? null;
+    }
+    const extracted =
+      allowLlm && this.llm.configured
+        ? await this.llm.extract(text, clip(this.llm.extractTimeoutMs)).catch(() => ({ patch: {} as Partial<Qualification>, usage: null as LlmUsage | null }))
+        : { patch: {} as Partial<Qualification>, usage: null as LlmUsage | null };
+    noteUsage(extracted.usage);
+    const listingCounts: Record<string, number> = {};
+    for (const listing of listings) listingCounts[listing.community] = (listingCounts[listing.community] ?? 0) + 1;
+    const openLeads = await this.openLeadCounts(settings);
+    const routeAgents = agents.map((agent) => routeAgent(agent, openLeads.get(agent.id) ?? 0));
+    const turned = handleTurn({
+      state: patchChangesReply(state.qualification, extracted.patch) ? { ...state, qualification: applyPatch(state.qualification, extracted.patch) } : state,
+      input: { text },
+      listings,
+      agents: routeAgents,
+      rrCursor: settings.rrCursor,
+      brokerageName: settings.brokerageName,
+      leadPhone: PLAYGROUND_PHONE,
+      areas: settings.areas,
+      slots: settings.slots,
+      areaLabels: settings.areaLabels,
+      listingCounts,
+      now: new Date(),
+      timeZone: settings.timezone,
+      questionSteps: settings.questionSteps,
+      faq,
+      greetingEn: settings.greetingEn,
+      greetingAr: settings.greetingAr,
+      optOutEn: settings.optOutEn,
+      optOutAr: settings.optOutAr,
+      agentHint: settings.agentHint,
+      modelBudget: modelBudget(extracted.patch),
+    });
+    const lead = turned.result.lead;
+    const polished = allowLlm
+      ? await this.polishLead(lead, turned.result.state, listings, routeAgents, clip, settings).catch(() => lead.map((row) => ({ text: row.text, usage: null })))
+      : lead.map((row) => ({ text: row.text, usage: null }));
+    for (const row of polished) noteUsage(row.usage);
+    const answeredFromKnowledge = Boolean(knowledgeMeta) && turned.result.events.includes("faq");
+    const replies = lead.map((outbound, index) => {
+      const body = polished[index]?.text ?? outbound.text;
+      const listingRefs = listings.filter((listing) => listing.ref && body.includes(listing.ref)).map((listing) => listing.ref);
+      return {
+        text: body,
+        ...(index === 0 && answeredFromKnowledge ? knowledgeMeta : {}),
+        ...(listingRefs.length ? { listingRefs } : {}),
+      };
+    });
+
+    for (const usage of usages) {
+      await this.playgroundCost(() =>
+        this.prisma.costEvent.create({
+          data: {
+            conversationId: null,
+            workspaceId: settings.id,
+            kind: "llm",
+            model: usage.model,
+            inputTokens: usage.inputTokens,
+            outputTokens: usage.outputTokens,
+            usd: usage.usd,
+            detail: `${usage.outcome}:${usage.lane}:playground`,
+          },
+        }),
+      );
+    }
+    if (queryTokens > 0) {
+      await this.playgroundCost(() =>
+        this.prisma.costEvent.create({
+          data: {
+            conversationId: null,
+            workspaceId: settings.id,
+            kind: "embedding",
+            model: EMBEDDING_MODEL,
+            inputTokens: queryTokens,
+            usd: embeddingCostUsd(queryTokens),
+            detail: "knowledge:query:playground",
+          },
+        }),
+      );
+    }
+    return {
+      replies,
+      handoff: turned.result.state.handoffSent === true && state.handoffSent !== true,
+      events: turned.result.events,
+      state: turned.result.state,
+    };
+  }
+
+  /**
    * Retrieval for a question the keyword FAQs did not catch. A retrieved FAQ chunk answers with
    * the brokerage's own FAQ text. Other chunks go through the model, and the draft is checked
    * against this turn's listings and chunks before it can be used. Guardrail handoffs and
@@ -2930,6 +3056,14 @@ export class DeskService implements OnModuleInit {
   }
 
   /** Cost rows are advisory. A foreign-key miss or any other write error must not fail the reply. */
+  private async playgroundCost(write: () => Promise<unknown>) {
+    try {
+      await write();
+    } catch (error) {
+      this.log.warn(`Playground cost was not recorded: ${errorText(error)}`);
+    }
+  }
+
   private async logCost(conversationId: string, write: () => Promise<unknown>) {
     try {
       const existing = await this.prisma.conversation.findUnique({
@@ -3572,6 +3706,9 @@ function asState(value: unknown): DeskState {
 const LISTING_FEED_INTERVAL_MS = 6 * 60 * 60 * 1000;
 /** Query embedding budget when no LLM provider sets one. */
 const KNOWLEDGE_QUERY_TIMEOUT_MS = 2_500;
+const PLAYGROUND_MAX_TEXT = 1_000;
+/** Placeholder lead number for playground turns. Never sent to, never stored. */
+const PLAYGROUND_PHONE = "+971500000000";
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message.slice(0, 160) : "unknown";

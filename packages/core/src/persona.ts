@@ -14,6 +14,7 @@ export const BUILT_IN_GUARDS: ReadonlyArray<Exclude<GuardrailKind, "ok">> = [
   "legal",
   "mortgage_advice",
   "viewing_confirm",
+  "id_document",
   "off_topic",
 ];
 

@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
-import { doNotSayHits, type AgentGender, type KnowledgeHit, type Outbound, type Qualification } from "@sabbaq/core";
+import { asksForIdDocument, doNotSayHits, type AgentGender, type KnowledgeHit, type Outbound, type Qualification } from "@sabbaq/core";
 import { GeminiService } from "./gemini";
 import type { PersonaPrompt } from "./llm-prompt";
 import { geminiBlockedWarning, geminiUsable, llmStartupFault, openaiKeyPresent } from "./llm-gate";
@@ -21,6 +21,12 @@ export function guardDoNotSay(
   const before = new Set(doNotSayHits(source, phrases));
   const added = doNotSayHits(result.text, phrases).filter((phrase) => !before.has(phrase));
   return added.length ? { text: source, usage: result.usage } : result;
+}
+
+/** A rewrite that asks the lead for an ID or card number falls back to the engine's own text. */
+export function guardIdRequest(source: string, result: { text: string; usage: LlmUsage | null }): { text: string; usage: LlmUsage | null } {
+  if (result.text === source || asksForIdDocument(source)) return result;
+  return asksForIdDocument(result.text) ? { text: source, usage: result.usage } : result;
 }
 
 /** Explicit LLM_PROVIDER wins when that key exists. Otherwise OpenAI, then Gemini. */
@@ -119,7 +125,8 @@ export class LlmService implements OnModuleInit {
     if (!client) return Promise.resolve({ text: outbound.text, usage: null });
     return client
       .polish(outbound, language, allowedAmounts, timeoutMs, agentGender, protectedNames, persona)
-      .then((result) => guardDoNotSay(outbound.text, result, persona?.doNotSay ?? []));
+      .then((result) => guardDoNotSay(outbound.text, result, persona?.doNotSay ?? []))
+      .then((result) => guardIdRequest(outbound.text, result));
   }
 
   transcribe(

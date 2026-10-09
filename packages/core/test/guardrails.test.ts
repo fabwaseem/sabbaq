@@ -1,6 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { classifyGuardrail } from "../src/guardrails";
+import { asksForIdDocument, classifyGuardrail } from "../src/guardrails";
+import { groundingIssues } from "../src/reply-guards";
 import { EVAL_CASES } from "./eval-set";
+
+describe("ID and card numbers", () => {
+  it("hand a lead who offers or is asked for one to a person, in English and Arabic", () => {
+    for (const text of [
+      "Do you need my Emirates ID?",
+      "here is my passport number",
+      "Can I give you my card number for the deposit?",
+      "What's the CVV for?",
+      "أرسل لك صورة الهوية؟",
+      "هذا رقم الجواز",
+      "رقم البطاقة عندي",
+    ]) {
+      expect(classifyGuardrail(text), text).toBe("id_document");
+    }
+    expect(classifyGuardrail("2 bed in JVC with a card payment option")).toBe("ok");
+  });
+
+  it("block a draft that requests one, and leave a draft that only names a document", () => {
+    expect(asksForIdDocument("Please send your Emirates ID number here.")).toBe(true);
+    expect(asksForIdDocument("ممكن ترسل رقم الهوية؟")).toBe(true);
+    expect(asksForIdDocument("Bring your passport to the viewing.")).toBe(false);
+    expect(asksForIdDocument("Viewings run every day.")).toBe(false);
+    expect(groundingIssues("Could you share your card number?", { listingAmounts: [], groundedTexts: [], names: [] })).toEqual(["id_document"]);
+  });
+});
 
 describe("guardrails", () => {
   it("matches every eval case", () => {

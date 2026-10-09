@@ -44,6 +44,6 @@ describe("persona", () => {
   });
 
   it("lists every built-in guard", () => {
-    expect(BUILT_IN_GUARDS).toEqual(["human", "negotiate", "legal", "mortgage_advice", "viewing_confirm", "off_topic"]);
+    expect(BUILT_IN_GUARDS).toEqual(["human", "negotiate", "legal", "mortgage_advice", "viewing_confirm", "id_document", "off_topic"]);
   });
 });

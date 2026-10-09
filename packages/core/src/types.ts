@@ -46,6 +46,7 @@ export type HandoffReason =
   | "mortgage_advice"
   | "human"
   | "viewing_confirm"
+  | "id_document"
   | "unanswered"
   | "no_match";
 
