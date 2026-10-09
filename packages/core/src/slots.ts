@@ -105,9 +105,31 @@ export function viewingSlotsFor(input: {
   timeZone: string;
   hours: BusinessHours;
   rules: SlotRules;
+  closedDates?: readonly string[];
 }): ViewingSlot[] {
   if (input.rules.fixedDemoSlots) return VIEWING_SLOTS;
   return generateViewingSlots(input);
+}
+
+export const MAX_CLOSED_DATES = 60;
+
+/** `YYYY-MM-DD` that is a real calendar day. */
+export function isCalendarDate(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+/** Holidays on the Asia/Dubai calendar. Unknown shapes are dropped, duplicates removed, sorted, capped. */
+export function parseClosedDates(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const dates = [...new Set(value.map((item) => (typeof item === "string" ? item.trim() : item)).filter(isCalendarDate))];
+  return dates.sort().slice(0, MAX_CLOSED_DATES);
 }
 
 export function generateViewingSlots(input: {
@@ -115,7 +137,9 @@ export function generateViewingSlots(input: {
   timeZone: string;
   hours: BusinessHours;
   rules: SlotRules;
+  closedDates?: readonly string[];
 }): ViewingSlot[] {
+  const closed = new Set(input.closedDates ?? []);
   const now = input.now ?? new Date();
   const slotMinutes = Math.max(15, Math.round(input.rules.slotMinutes || 60));
   const maxOffered = Math.min(3, Math.max(1, Math.round(input.rules.maxOffered || 3)));
@@ -131,6 +155,10 @@ export function generateViewingSlots(input: {
     if (insideHours(cursor, input.hours, input.timeZone)) {
       const parts = localParts(new Date(cursor), input.timeZone);
       const day = `${parts.year}-${parts.month}-${parts.day}`;
+      if (closed.has(day)) {
+        cursor = nextLocalMidnight(cursor, input.timeZone);
+        continue;
+      }
       if (day !== lastDay) {
         slots.push(slotAt(cursor, input.timeZone));
         lastDay = day;

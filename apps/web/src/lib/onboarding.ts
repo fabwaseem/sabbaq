@@ -9,6 +9,13 @@ export const ONBOARDING_ERROR_CODES = [
   "step_required",
   "handoff_confirm_required",
   "area_required",
+  "licence_required",
+  "invalid_licence",
+  "invalid_date",
+  "too_many_dates",
+  "invalid_hours",
+  "invalid_languages",
+  "invalid_name",
   "agent_required",
   "fallback_required",
   "manager_phone_required",
@@ -55,6 +62,44 @@ export function onboardingErrorCode(status: number, payload: unknown): Onboardin
 export function checklistVisible(view: Pick<OnboardingView, "finished"> | null | undefined, canEdit: boolean): boolean {
   if (!view || !canEdit) return false;
   return !view.finished;
+}
+
+/** The API's `field` (for example `businessHours.mon`) reduced to the form section that shows the message. */
+export function errorField(field: unknown): string | null {
+  if (typeof field !== "string" || !field) return null;
+  return field.split(".")[0] ?? null;
+}
+
+export function errorDay(field: unknown): string | null {
+  if (typeof field !== "string") return null;
+  const [head, day] = field.split(".");
+  return head === "businessHours" && day ? day : null;
+}
+
+/** Mirrors the API: whitespace removed, 4 to 20 digits. Empty clears. */
+export function licenceInput(value: string): { digits: string; valid: boolean } {
+  const digits = value.replace(/\s+/g, "");
+  return { digits, valid: digits === "" || /^\d{4,20}$/.test(digits) };
+}
+
+export interface AreaInput {
+  name: string;
+  nameAr?: string;
+  aliases?: string[];
+}
+
+/** Adds an area unless one with the same name (any case) exists. */
+export function withArea(areas: readonly AreaInput[], name: string, nameAr?: string): AreaInput[] {
+  const clean = name.trim().replace(/\s+/g, " ").slice(0, 80);
+  if (!clean) return [...areas];
+  if (areas.some((area) => area.name.trim().toLowerCase() === clean.toLowerCase())) return [...areas];
+  const arabic = nameAr?.trim().slice(0, 80);
+  return [...areas, arabic ? { name: clean, nameAr: arabic, aliases: [] } : { name: clean, aliases: [] }];
+}
+
+export function withHoliday(dates: readonly string[], value: string): string[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return [...dates];
+  return [...new Set([...dates, value])].sort();
 }
 
 export function stepIndex(step: OnboardingStep): number {

@@ -233,6 +233,54 @@ describe("workspace isolation", () => {
     expect((await desk.getSettings(other.id)).areas.length).toBeGreaterThan(0);
   });
 
+  it("saves the brokerage profile: licence digits, holidays, hours, languages", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    const saved = await desk.updateSettings(
+      {
+        licenceNumber: " 1234 5678 ",
+        licenceDeferred: false,
+        closedDates: ["2026-12-03", "2026-12-02", "2026-12-02"],
+        businessHours: { sun: { open: "08:00", close: "17:00" }, sat: null },
+        languages: ["ar"],
+        timezone: "Europe/London",
+      },
+      other.id,
+    );
+    expect(saved.licenceNumber).toBe("12345678");
+    expect(saved.closedDates).toEqual(["2026-12-02", "2026-12-03"]);
+    expect(saved.businessHours.sun).toEqual({ open: "08:00", close: "17:00" });
+    expect(saved.businessHours.mon).toBeNull();
+    expect(saved.languages).toEqual(["ar"]);
+    expect(saved.timezone).toBe("Asia/Dubai");
+    const cleared = await desk.updateSettings({ licenceNumber: "", licenceDeferred: true }, other.id);
+    expect(cleared.licenceNumber).toBeNull();
+    expect(cleared.licenceDeferred).toBe(true);
+  });
+
+  it("rejects a bad profile field with a code and field and writes nothing", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    const cases: Array<[Record<string, unknown>, string, string]> = [
+      [{ licenceNumber: "ORN-12" }, "invalid_licence", "licenceNumber"],
+      [{ closedDates: ["2026-02-30"] }, "invalid_date", "closedDates"],
+      [{ closedDates: "2026-12-02" }, "invalid_date", "closedDates"],
+      [{ businessHours: { mon: { open: "18:00", close: "09:00" } } }, "invalid_hours", "businessHours.mon"],
+      [{ languages: ["fr"] }, "invalid_languages", "languages"],
+      [{ brokerageName: "x".repeat(121) }, "invalid_name", "brokerageName"],
+    ];
+    for (const [patch, code, field] of cases) {
+      const error = await desk.updateSettings({ ...patch, managerName: "Should Not Save" }, other.id).catch((err: unknown) => err);
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect((error as BadRequestException).getResponse()).toMatchObject({ code, field });
+    }
+    expect((await desk.getSettings(other.id)).managerName).not.toBe("Should Not Save");
+  });
+
   it("counts only open leads and asks the database to group them", async () => {
     const db = tenantDb();
     const desk = deskOf(db);

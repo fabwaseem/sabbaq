@@ -34,6 +34,12 @@ import {
   matchFaq,
   normalizeQuestionSteps,
   normalizeReportRecipients,
+  MAX_CLOSED_DATES,
+  checkBusinessHours,
+  isCalendarDate,
+  normalizeLicence,
+  parseClosedDates,
+  parseLanguages,
   type FaqEntry,
   type QuestionStep,
   type LeadExportPayload,
@@ -423,6 +429,7 @@ export class DeskService implements OnModuleInit {
           ? new CryptoService().encrypt(patch.leadExportSecret.trim())
           : null
         : undefined;
+    const profile = profilePatch(patch);
     const nextAreas = Array.isArray(patch.areas) ? parseAreas(patch.areas) : workspace.areas;
     const nextShadow = typeof patch.shadowMode === "boolean" ? patch.shadowMode : workspace.shadowMode;
     const leavingShadow = workspace.shadowMode && nextShadow === false;
@@ -445,7 +452,7 @@ export class DeskService implements OnModuleInit {
           approverName: typeof patch.approverName === "string" ? patch.approverName.trim() : undefined,
           approverPhone: typeof patch.approverPhone === "string" ? normalizePhone(patch.approverPhone) : undefined,
           llmMonthlyCapUsd: typeof patch.llmMonthlyCapUsd === "number" ? patch.llmMonthlyCapUsd : undefined,
-          languages: Array.isArray(patch.languages) ? patch.languages.filter((lang) => typeof lang === "string") : undefined,
+          ...profile,
           areas: areas as Prisma.InputJsonValue | undefined,
           beforeMedianMinutes: typeof data.beforeMedianMinutes === "number" ? data.beforeMedianMinutes : undefined,
           beforeUnansweredPct: typeof data.beforeUnansweredPct === "number" ? data.beforeUnansweredPct : undefined,
@@ -2850,6 +2857,58 @@ interface LeadExportJob {
   createdAt: Date | null | undefined;
   before: { status: string; viewingConfirmed: boolean };
   after: DeskState;
+}
+
+function profileError(code: string, field: string, message: string): BadRequestException {
+  return new BadRequestException({ code, field, message });
+}
+
+/**
+ * Profile keys of the settings patch, validated before anything is written.
+ * Timezone is not accepted: v1 is Asia/Dubai only.
+ */
+function profilePatch(patch: Record<string, unknown>) {
+  for (const field of ["name", "brokerageName"] as const) {
+    const value = patch[field];
+    if (typeof value !== "string" || !value.trim()) continue;
+    const length = value.trim().length;
+    if (length < 2 || length > 120) throw profileError("invalid_name", field, "Use 2 to 120 characters");
+  }
+  const out: {
+    licenceNumber?: string | null;
+    licenceDeferred?: boolean;
+    closedDates?: string[];
+    businessHours?: Prisma.InputJsonValue;
+    languages?: string[];
+  } = {};
+  if (patch.licenceNumber !== undefined) {
+    const licence = patch.licenceNumber === null ? "" : normalizeLicence(patch.licenceNumber);
+    if (licence === null) throw profileError("invalid_licence", "licenceNumber", "Enter 4 to 20 digits");
+    out.licenceNumber = licence || null;
+  }
+  if (typeof patch.licenceDeferred === "boolean") out.licenceDeferred = patch.licenceDeferred;
+  if (patch.closedDates !== undefined) {
+    if (!Array.isArray(patch.closedDates)) throw profileError("invalid_date", "closedDates", "Use YYYY-MM-DD dates");
+    const bad = patch.closedDates.find((item) => !isCalendarDate(typeof item === "string" ? item.trim() : item));
+    if (bad !== undefined) throw profileError("invalid_date", "closedDates", "Use YYYY-MM-DD dates");
+    if (new Set(patch.closedDates).size > MAX_CLOSED_DATES) {
+      throw profileError("too_many_dates", "closedDates", `Up to ${MAX_CLOSED_DATES} holidays`);
+    }
+    out.closedDates = parseClosedDates(patch.closedDates);
+  }
+  if (patch.businessHours !== undefined) {
+    const hours = checkBusinessHours(patch.businessHours);
+    if (!hours.ok) {
+      throw profileError("invalid_hours", hours.day ? `businessHours.${hours.day}` : "businessHours", "Opening time must be before closing time");
+    }
+    out.businessHours = hours.hours as Prisma.InputJsonValue;
+  }
+  if (patch.languages !== undefined) {
+    const languages = parseLanguages(patch.languages);
+    if (!languages) throw profileError("invalid_languages", "languages", "Choose English, Arabic, or both");
+    out.languages = languages;
+  }
+  return out;
 }
 
 function optionalText(value: unknown): string | null | undefined {

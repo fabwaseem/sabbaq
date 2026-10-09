@@ -3,7 +3,12 @@ import test from "node:test";
 import {
   WIZARD_STEPS,
   checklistVisible,
+  errorDay,
+  errorField,
+  licenceInput,
   neighbourSteps,
+  withArea,
+  withHoliday,
   onboardingErrorCode,
   stepEditHref,
   stepHref,
@@ -36,6 +41,26 @@ test("API failures become known codes", () => {
   assert.equal(onboardingErrorCode(400, { code: "something_new" }), "generic");
   assert.equal(onboardingErrorCode(403, { code: "area_required" }), "forbidden");
   assert.equal(onboardingErrorCode(500, null), "generic");
+});
+
+test("profile helpers mirror the API rules", () => {
+  assert.deepEqual(licenceInput(" 12 34 "), { digits: "1234", valid: true });
+  assert.deepEqual(licenceInput(""), { digits: "", valid: true });
+  assert.equal(licenceInput("123").valid, false);
+  assert.equal(errorField("businessHours.mon"), "businessHours");
+  assert.equal(errorDay("businessHours.mon"), "mon");
+  assert.equal(errorDay("licenceNumber"), null);
+  assert.equal(errorField(null), null);
+});
+
+test("areas and holidays do not duplicate", () => {
+  const one = withArea([], "  Dubai   Marina ", "دبي مارينا");
+  assert.deepEqual(one, [{ name: "Dubai Marina", nameAr: "دبي مارينا", aliases: [] }]);
+  assert.equal(withArea(one, "dubai marina").length, 1);
+  assert.equal(withArea(one, "   ").length, 1);
+  assert.deepEqual(withHoliday(["2026-12-03"], "2026-12-02"), ["2026-12-02", "2026-12-03"]);
+  assert.deepEqual(withHoliday(["2026-12-02"], "2026-12-02"), ["2026-12-02"]);
+  assert.deepEqual(withHoliday([], "tomorrow"), []);
 });
 
 test("the inbox checklist hides for agents and once setup is finished", () => {

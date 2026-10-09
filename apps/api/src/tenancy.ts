@@ -6,6 +6,7 @@ import {
   SEED_MANAGER,
   areaLabels,
   normalizeReportRecipients,
+  parseClosedDates,
   productMode,
   viewingSlotsFor,
   type BusinessHours,
@@ -64,6 +65,10 @@ export interface ResolvedWorkspace {
   reportRecipients: ReportRecipient[];
   businessHours: BusinessHours;
   slotRules: SlotRules;
+  licenceNumber: string | null;
+  licenceDeferred: boolean;
+  closedDates: string[];
+  logoKey: string | null;
 }
 
 type WorkspaceRow = {
@@ -108,6 +113,10 @@ type WorkspaceRow = {
   optOutAr?: string | null;
   agentHint?: boolean;
   reportRecipients?: unknown;
+  licenceNumber?: string | null;
+  licenceDeferred?: boolean;
+  closedDates?: unknown;
+  logoKey?: string | null;
 };
 
 type SettingsRow = {
@@ -178,6 +187,10 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     reportRecipients: [],
     businessHours: DEMO_BUSINESS_HOURS,
     slotRules: DEMO_SLOT_RULES,
+    licenceNumber: null,
+    licenceDeferred: false,
+    closedDates: [],
+    logoKey: null,
   };
 }
 
@@ -185,6 +198,7 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
   const areas = parseAreas(row.areas);
   const hours = parseHours(row.businessHours);
   const rules = parseRules(row.slotRules, row.fixedDemoSlots);
+  const closedDates = parseClosedDates(row.closedDates);
   if (productMode()) rules.fixedDemoSlots = false;
   return {
     id: row.id,
@@ -208,7 +222,7 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     timezone: row.timezone || "Asia/Dubai",
     areas,
     areaLabels: areaLabels(areas),
-    slots: viewingSlotsFor({ timeZone: row.timezone || "Asia/Dubai", hours, rules }),
+    slots: viewingSlotsFor({ timeZone: row.timezone || "Asia/Dubai", hours, rules, closedDates }),
     fixedDemoSlots: Boolean(rules.fixedDemoSlots),
     simulatorEnabled: productMode() ? false : row.simulatorEnabled,
     webhookOverride: row.webhookOverride,
@@ -231,6 +245,10 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     reportRecipients: normalizeReportRecipients(row.reportRecipients),
     businessHours: hours,
     slotRules: rules,
+    licenceNumber: row.licenceNumber?.trim() || null,
+    licenceDeferred: row.licenceDeferred === true,
+    closedDates,
+    logoKey: row.logoKey ?? null,
   };
 }
 

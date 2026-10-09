@@ -21,6 +21,8 @@ interface StateRow {
 
 interface StepFacts {
   areas: number;
+  /** A licence number is stored, or the owner deferred it to before go-live. */
+  licence: boolean;
   faqs: number;
   live: boolean;
   activeAgents: number;
@@ -117,7 +119,15 @@ export class OnboardingStates {
     const [workspace, activeAgents, fallbackAgents, listings, connection] = await Promise.all([
       this.prisma.workspace.findUnique({
         where: { id: workspaceId },
-        select: { areas: true, faqs: true, liveSince: true, managerPhone: true, approverPhone: true },
+        select: {
+          areas: true,
+          faqs: true,
+          liveSince: true,
+          managerPhone: true,
+          approverPhone: true,
+          licenceNumber: true,
+          licenceDeferred: true,
+        },
       }),
       this.prisma.agent.count({ where: { workspaceId, active: true } }),
       this.prisma.agent.count({ where: { workspaceId, active: true, isFallback: true } }),
@@ -136,6 +146,7 @@ export class OnboardingStates {
     });
     return {
       areas: Array.isArray(workspace.areas) ? workspace.areas.length : 0,
+      licence: Boolean(workspace.licenceNumber?.trim()) || workspace.licenceDeferred === true,
       faqs: Array.isArray(workspace.faqs) ? workspace.faqs.length : 0,
       live: workspace.liveSince != null,
       activeAgents,
@@ -163,6 +174,7 @@ function nextStep(from: OnboardingStep, completed: OnboardingStep[], skipped: On
   return later ?? ONBOARDING_STEPS.find((step) => !closed.has(step)) ?? "golive";
 }
 
+/** Legacy review rows: an old pilot has no licence column yet, so areas alone tick the profile. */
 export function stepsWithData(facts: StepFacts): OnboardingStep[] {
   return ONBOARDING_STEPS.filter((step) => {
     if (step === "profile") return facts.areas > 0;
@@ -178,7 +190,11 @@ export function stepsWithData(facts: StepFacts): OnboardingStep[] {
 export function stepFailure(step: OnboardingStep, facts: StepFacts): StepFailure | null {
   switch (step) {
     case "profile":
-      return facts.areas > 0 ? null : { code: "area_required", field: "areas", message: "Add at least one area" };
+      if (facts.areas === 0) return { code: "area_required", field: "areas", message: "Add at least one area" };
+      if (!facts.licence) {
+        return { code: "licence_required", field: "licenceNumber", message: "Add the RERA / ORN licence, or confirm you will add it before go-live" };
+      }
+      return null;
     case "team":
       if (facts.activeAgents === 0) return { code: "agent_required", field: "agents", message: "Add at least one active agent" };
       if (facts.fallbackAgents === 0) return { code: "fallback_required", field: "fallback", message: "Choose a fallback agent" };

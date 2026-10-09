@@ -28,6 +28,8 @@ interface WorkspaceRow {
   liveSince: Date | null;
   managerPhone: string;
   approverPhone: string | null;
+  licenceNumber: string | null;
+  licenceDeferred: boolean;
 }
 
 interface AgentRow {
@@ -78,7 +80,17 @@ function memory() {
     },
   };
   function workspace(id: string, fields: Partial<WorkspaceRow> = {}) {
-    workspaces.set(id, { id, areas: [], faqs: null, liveSince: null, managerPhone: "", approverPhone: null, ...fields });
+    workspaces.set(id, {
+      id,
+      areas: [],
+      faqs: null,
+      liveSince: null,
+      managerPhone: "",
+      approverPhone: null,
+      licenceNumber: null,
+      licenceDeferred: false,
+      ...fields,
+    });
   }
   return { prisma: prisma as unknown as PrismaService, states, workspaces, agents, listings, connections, workspace };
 }
@@ -142,6 +154,7 @@ describe("onboarding state", () => {
   it("a broken WhatsApp token does not count as a connected step", () => {
     const facts = {
       areas: 0,
+      licence: false,
       faqs: 0,
       live: false,
       activeAgents: 0,
@@ -164,9 +177,21 @@ describe("onboarding state", () => {
     expect(error).toBeInstanceOf(BadRequestException);
     expect(body(error)).toMatchObject({ code: "area_required", field: "areas" });
     db.workspaces.get("ws-1")!.areas = [{ name: "Marina", slug: "marina" }];
+    expect(body(await failure(() => states.complete("ws-1", "profile")))).toMatchObject({
+      code: "licence_required",
+      field: "licenceNumber",
+    });
+    db.workspaces.get("ws-1")!.licenceNumber = "12345";
     const view = await states.complete("ws-1", "profile");
     expect(view.completed).toEqual(["profile"]);
     expect(view.currentStep).toBe("team");
+  });
+
+  it("a deferred licence completes the profile step", async () => {
+    const db = memory();
+    db.workspace("ws-1", { areas: [{ name: "Marina" }], licenceDeferred: true });
+    db.states.set("ws-1", { workspaceId: "ws-1", currentStep: "profile", completed: [], skipped: [], review: false });
+    expect((await new OnboardingStates(db.prisma).complete("ws-1", "profile")).completed).toEqual(["profile"]);
   });
 
   it("completing a later step does not mark earlier required steps done", async () => {
@@ -183,6 +208,7 @@ describe("onboarding state", () => {
   it("team needs an active agent, a fallback, and both phones", () => {
     const base = {
       areas: 1,
+      licence: true,
       faqs: 0,
       live: false,
       activeAgents: 1,

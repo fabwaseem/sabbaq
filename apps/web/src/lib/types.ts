@@ -96,7 +96,17 @@ export interface Settings {
   optOutAr?: string | null;
   agentHint?: boolean;
   reportRecipients?: Array<{ name: string; contact: string; weekday: number; time: string }>;
+  name?: string;
+  languages?: string[];
+  timezone?: string;
+  businessHours?: Partial<Record<Weekday, { open: string; close: string } | null>>;
+  licenceNumber?: string | null;
+  licenceDeferred?: boolean;
+  closedDates?: string[];
+  logoKey?: string | null;
 }
+
+export type Weekday = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat";
 
 export interface ConversationSummary {
   id: string;

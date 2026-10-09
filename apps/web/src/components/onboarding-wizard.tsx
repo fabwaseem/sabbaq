@@ -13,16 +13,18 @@ import {
   stepHref,
   stepIndex,
   wizardStep,
-  type OnboardingErrorCode,
 } from "@/lib/onboarding";
 import { copy } from "@/lib/i18n";
 import { usePoll } from "@/lib/use-poll";
 import { cn } from "@/lib/utils";
 import { OnboardingProgress } from "./onboarding-progress";
+import { ProfileStep, type FieldError, type StepFormHandle } from "./onboarding-profile";
 import { usePrefs } from "./preferences";
 import { btnGhost, btnPrimary, btnSecondary } from "./ui";
 
-type Result = { ok: true; view: OnboardingView } | { ok: false; code: OnboardingErrorCode };
+type Result = { ok: true; view: OnboardingView } | { ok: false; error: FieldError };
+
+const FORM_STEPS: ReadonlySet<OnboardingStep> = new Set(["profile"]);
 
 async function send(path: string, method: string, body?: unknown): Promise<Result> {
   try {
@@ -32,10 +34,13 @@ async function send(path: string, method: string, body?: unknown): Promise<Resul
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const payload = await response.json().catch(() => null);
-    if (!response.ok) return { ok: false, code: onboardingErrorCode(response.status, payload) };
+    if (!response.ok) {
+      const field = (payload as { field?: unknown } | null)?.field;
+      return { ok: false, error: { code: onboardingErrorCode(response.status, payload), field: typeof field === "string" ? field : null } };
+    }
     return { ok: true, view: payload as OnboardingView };
   } catch {
-    return { ok: false, code: "generic" };
+    return { ok: false, error: { code: "generic", field: null } };
   }
 }
 
@@ -49,9 +54,11 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
   const session = usePoll<{ superadmin: boolean; role?: string }>("/api/desk/session", 30000);
   const [local, setLocal] = useState<OnboardingView | null>(null);
   const [busy, setBusy] = useState<"complete" | "skip" | null>(null);
-  const [error, setError] = useState<OnboardingErrorCode | null>(null);
+  const [error, setError] = useState<FieldError | null>(null);
   const [confirm, setConfirm] = useState(false);
   const recorded = useRef<OnboardingStep | null>(null);
+  const form = useRef<StepFormHandle | null>(null);
+  const hasForm = FORM_STEPS.has(step);
   const view = local ?? loaded.data;
   const status = view?.checklist.find((item) => item.step === step)?.status ?? "open";
   const owner = session.data?.superadmin === true || session.data?.role === "owner";
@@ -78,12 +85,19 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
     if (busy) return;
     setBusy(kind);
     setError(null);
+    if (kind === "complete" && hasForm) {
+      const saved = (await form.current?.save()) ?? false;
+      if (!saved) {
+        setBusy(null);
+        return;
+      }
+    }
     const result =
       kind === "complete"
         ? await send(`/api/desk/onboarding/${step}/complete`, "POST")
         : await send(`/api/desk/onboarding/${step}/skip`, "POST", step === "knowledge" ? { confirm } : {});
     if (!result.ok) {
-      setError(result.code);
+      setError(result.error);
       setBusy(null);
       return;
     }
@@ -142,7 +156,9 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
           <p className="mt-2 max-w-2xl text-[15px] text-text-muted">{o.ledes[step]}</p>
         </header>
 
-        {editHref ? (
+        {step === "profile" ? (
+          <ProfileStep ref={form} t={t} external={error?.field ? error : null} />
+        ) : editHref ? (
           <section className="rounded-lg border border-border bg-surface p-5">
             <p className="text-sm text-text-muted">{o.editHint}</p>
             <Link href={editHref} className={cn(btnSecondary, "mt-3 inline-flex")}>
@@ -178,9 +194,9 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
           </label>
         ) : null}
 
-        {error ? (
+        {error && !(hasForm && error.field) ? (
           <p role="alert" className="text-sm text-danger">
-            {o.errors[error]}
+            {o.errors[error.code]}
           </p>
         ) : null}
 
@@ -201,7 +217,11 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
               <span className="text-[12.5px] text-text-muted">{o.skipOwner}</span>
             )
           ) : null}
-          {status === "done" && next ? (
+          {hasForm ? (
+            <button type="button" className={btnPrimary} disabled={busy !== null} aria-busy={busy === "complete"} onClick={() => void act("complete")}>
+              {busy === "complete" ? t.saving : o.saveContinue}
+            </button>
+          ) : status === "done" && next ? (
             <Link href={stepHref(next)} className={cn(btnPrimary, "gap-1.5")}>
               {o.next}
               <ArrowRight className="h-4 w-4 rtl:rotate-180" strokeWidth={1.75} />

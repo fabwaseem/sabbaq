@@ -1,5 +1,6 @@
 export * from "./access";
 export * from "./onboarding";
+export * from "./profile";
 export * from "./product-mode";
 export * from "./session-secret";
 export * from "./lead-export";

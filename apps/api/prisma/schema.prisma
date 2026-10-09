@@ -73,6 +73,14 @@ model Workspace {
   optOutEn             String?
   optOutAr             String?
   reportRecipients     Json?
+  /// RERA / ORN digits only. Not verified with RERA in v1.
+  licenceNumber        String?
+  /// "I will add the licence before go-live". Completes the profile step; still blocks live.
+  licenceDeferred      Boolean   @default(false)
+  /// YYYY-MM-DD on the Asia/Dubai calendar. No viewing slots are offered on these days.
+  closedDates          String[]  @default([])
+  /// Object key in the knowledge bucket, never the bytes.
+  logoKey              String?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
   agents               Agent[]
