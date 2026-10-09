@@ -132,6 +132,7 @@ import { KnowledgeSearch, runKnowledgeTool } from "./knowledge-search";
 import { LlmService } from "./llm";
 import { appOrigin, deliverAuthMail, mailConfigured, tokenExpiryMail } from "./mailer";
 import { BillingService } from "./billing";
+import type { PaddleEvent } from "./paddle-webhook";
 import { OnboardingService, primaryConnection } from "./onboarding";
 import { normalizePhone, toWhatsappNumber } from "./phone";
 import { PrismaService } from "./prisma.service";
@@ -209,6 +210,10 @@ export class DeskService implements OnModuleInit {
 
   billingCheckout(workspaceId: string | null | undefined, body: { plan?: unknown; interval?: unknown }, callerEmail?: string | null) {
     return this.billing.checkout(this.requiredWorkspace(workspaceId), body ?? {}, callerEmail);
+  }
+
+  applyPaddleEvent(event: PaddleEvent) {
+    return this.billing.applyPaddleEvent(event);
   }
 
   async runBillingJobs(): Promise<{ trialsExpired: number }> {

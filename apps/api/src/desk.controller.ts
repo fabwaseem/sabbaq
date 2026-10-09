@@ -47,6 +47,8 @@ import {
   type LimitCheck,
   type RateWindowStore,
 } from "./rate-limit";
+import { paddleConfig } from "./config";
+import { parsePaddleEvent, paddleWorkspaceHint, verifyPaddleSignature } from "./paddle-webhook";
 import { WhatsAppService } from "./whatsapp";
 import { WebhookInbox } from "./webhook-inbox";
 import { WebhookJobs } from "./webhook-jobs";
@@ -191,6 +193,62 @@ export class DeskController {
     } catch (error) {
       const message = error instanceof Error ? error.message : "error";
       this.log.warn(`Webhook enqueue failed: ${message.slice(0, 200)}`);
+    }
+  }
+
+  /** Paddle Billing notifications. Signature first: a bad one is a 401 and nothing is written. */
+  @Post("webhooks/paddle")
+  async paddleWebhook(
+    @Req() req: RawBodyRequest<Request>,
+    @Headers("paddle-signature") signature: string | undefined,
+    @Res() res: Response,
+  ) {
+    const forwarded = typeof req.header === "function" ? req.header("x-forwarded-for") : undefined;
+    const decision = await take(
+      this.rates,
+      `webhook:ip:${clientIp(forwarded, req.ip)}`,
+      PUBLIC_LIMITS.webhookIp,
+      PUBLIC_LIMITS.webhookWindowMs,
+    );
+    if (!decision.allowed) {
+      if (typeof res.setHeader === "function") res.setHeader("Retry-After", String(decision.retryAfterSeconds));
+      res.status(429).json({ message: "Too many requests. Try again shortly." });
+      return;
+    }
+    if (!verifyPaddleSignature(req.rawBody, signature, paddleConfig().webhookSecret)) {
+      res.status(401).send("Invalid signature");
+      return;
+    }
+    const event = parsePaddleEvent(req.body);
+    if (!event) {
+      this.log.warn("Paddle webhook with a valid signature did not parse as an event");
+      res.status(400).json({ ok: false });
+      return;
+    }
+    if (!this.inbox) {
+      try {
+        await this.desk.applyPaddleEvent(event);
+        res.status(200).json({ ok: true });
+      } catch (error) {
+        this.log.warn(`Paddle ${event.eventType} ${event.eventId} failed: ${(error instanceof Error ? error.message : "error").slice(0, 200)}`);
+        res.status(500).json({ ok: false });
+      }
+      return;
+    }
+    let ids: string[] = [];
+    try {
+      ids = await this.inbox.stagePaddle(event, paddleWorkspaceHint(req.body));
+    } catch (error) {
+      this.log.warn(`Paddle inbox insert failed: ${(error instanceof Error ? error.message : "error").slice(0, 200)}`);
+      res.status(500).json({ ok: false });
+      return;
+    }
+    res.status(200).json({ ok: true });
+    if (!this.jobs) return;
+    try {
+      await this.jobs.enqueue(ids);
+    } catch (error) {
+      this.log.warn(`Paddle enqueue failed: ${(error instanceof Error ? error.message : "error").slice(0, 200)}`);
     }
   }
 

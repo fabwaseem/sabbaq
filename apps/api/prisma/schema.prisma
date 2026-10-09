@@ -54,6 +54,8 @@ model Workspace {
   founding             Boolean   @default(false)
   /// Founding monthly: start + 12 months. Founding annual: start + 24 months.
   priceLockedUntil     DateTime?
+  /// occurred_at of the last applied Paddle subscription event. Paddle does not guarantee delivery order.
+  paddleEventAt        DateTime?
   managerName          String
   managerPhone         String
   approverName         String?

@@ -11,6 +11,7 @@ import {
   leadLane,
   retryDelayMs,
   webhookRows,
+  type NewPaddleRow,
   type NewWebhookRow,
   type TransitionPatch,
   type WebhookDesk,
@@ -632,6 +633,25 @@ class MemoryWebhookStore implements WebhookEventStore {
     }
   }
 
+  async insertPaddle(row: NewPaddleRow): Promise<void> {
+    if (this.rows.some((stored) => stored.dedupeKey === row.dedupeKey)) return;
+    const now = new Date(Date.now() + this.next);
+    this.rows.push({
+      id: `evt-${this.next++}`,
+      provider: "paddle",
+      dedupeKey: row.dedupeKey,
+      workspaceId: row.workspaceId,
+      payload: row.payload,
+      status: "pending",
+      attempts: 0,
+      lastError: null,
+      receivedAt: now,
+      processedAt: null,
+      nextAttemptAt: now,
+      lane: row.lane,
+    });
+  }
+
   async listByDedupeKeys(keys: string[]) {
     return this.rows.filter((row) => keys.includes(row.dedupeKey)).map((row) => ({ id: row.id, dedupeKey: row.dedupeKey, status: row.status }));
   }
@@ -698,6 +718,7 @@ class MemoryWebhookStore implements WebhookEventStore {
       .filter((row) => row.status === "failed" || row.status === "dead")
       .map((row) => ({
         id: row.id,
+        provider: row.provider,
         workspaceId: row.workspaceId,
         status: row.status,
         attempts: row.attempts,

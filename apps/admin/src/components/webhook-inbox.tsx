@@ -32,7 +32,7 @@ export function WebhookInbox({ rows }: { rows: WebhookRow[] }) {
     <>
       <div className="toolbar">
         <p className="updated">
-          Failed and dead Meta deliveries. Retry puts the row back to pending and queues it on pg-boss.
+          Failed and dead Meta and Paddle deliveries. Retry puts the row back to pending and queues it on pg-boss.
         </p>
         <p className="tally">
           <strong>{rows.length}</strong> unresolved
@@ -53,6 +53,7 @@ export function WebhookInbox({ rows }: { rows: WebhookRow[] }) {
           <table>
             <thead>
               <tr>
+                <th>Source</th>
                 <th>Status</th>
                 <th>Attempts</th>
                 <th>Last error</th>
@@ -68,6 +69,7 @@ export function WebhookInbox({ rows }: { rows: WebhookRow[] }) {
                 const done = retried.has(row.id);
                 return (
                   <tr key={row.id} className="static">
+                    <td>{row.provider === "paddle" ? "Paddle" : "WhatsApp"}</td>
                     <td>
                       <span className={row.status === "dead" ? "pill pill-lost" : "pill pill-new"}>{done ? "pending" : row.status}</span>
                     </td>

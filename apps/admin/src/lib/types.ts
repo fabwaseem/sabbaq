@@ -47,6 +47,8 @@ export interface CreatedWorkspace {
 
 export interface WebhookRow {
   id: string;
+  /** "whatsapp" or "paddle". Older API builds omit it. */
+  provider?: string;
   workspaceId: string | null;
   status: string;
   attempts: number;

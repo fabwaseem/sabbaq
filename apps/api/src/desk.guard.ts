@@ -15,6 +15,7 @@ export class DeskGuard implements CanActivate {
     }>();
     const path = requestPath(req.path || req.url || "");
     if (isHealthPath(path) || path.includes("/webhooks/whatsapp")) return true;
+    if (req.method === "POST" && isPaddleWebhookPath(path)) return true;
     if (req.method === "POST" && isPublicDemoPath(path)) return true;
     // The admin app routes use ADMIN_API_KEY on their own controllers. They do not accept the desk key.
     if (isAdminKeyPath(path)) return true;
@@ -35,6 +36,11 @@ export function requestPath(raw: string): string {
 
 export function isHealthPath(path: string): boolean {
   return path === "/health" || path === "/v1/health";
+}
+
+/** Paddle signs its body; the route checks that instead of a desk key or session. */
+export function isPaddleWebhookPath(path: string): boolean {
+  return path === "/v1/webhooks/paddle" || path === "/webhooks/paddle";
 }
 
 /** Exact demo-request paths only. The global prefix is sometimes present and sometimes not. */

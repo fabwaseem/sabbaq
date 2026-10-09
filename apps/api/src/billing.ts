@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
 import {
   PLAN_LIMITS,
   isBillingInterval,
@@ -11,9 +12,10 @@ import {
   type PaidPlan,
   type PlanLimits,
 } from "@sabbaq/core";
-import { paddleConfig } from "./config";
+import { paddleConfig, planForPrice } from "./config";
 import { appOrigin } from "./mailer";
 import { PaddleClient, PaddleError } from "./paddle";
+import { paddleFacts, type PaddleEvent, type PaddleFacts } from "./paddle-webhook";
 import type { PrismaService } from "./prisma.service";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
 
@@ -61,6 +63,32 @@ type BillingRow = {
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const PADDLE_SELECT = {
+  id: true,
+  billingStatus: true,
+  paidUntil: true,
+  paddleCustomerId: true,
+  paddleSubscriptionId: true,
+} as const;
+
+type PaddleWorkspace = {
+  id: string;
+  billingStatus: string | null;
+  paidUntil: Date | null;
+  paddleCustomerId: string | null;
+  paddleSubscriptionId: string | null;
+};
+
+type PaddleTarget = "active" | "trialing" | "past_due" | "paused" | "canceled";
+
+export type PaddleOutcome =
+  | { applied: true; workspaceId: string; status: PaddleTarget }
+  | { applied: false; reason: "ignored_type" | "no_subscription" | "ignored_status" | "no_workspace" | "other_subscription" | "stale"; workspaceId?: string };
+
+function paddleTarget(status: string | null): PaddleTarget | null {
+  return status === "active" || status === "trialing" || status === "past_due" || status === "paused" || status === "canceled" ? status : null;
+}
 
 /** Plan, trial, and checkout. Webhooks (not the return URL) are what mark a workspace paid. */
 export class BillingService {
@@ -153,6 +181,87 @@ export class BillingService {
       this.log.warn(`Paddle checkout failed for workspace ${workspaceId}: ${error.code} ${error.message}`);
       throw new ServiceUnavailableException({ code: "checkout_failed", message: "Paddle did not open a checkout. Try again in a minute." });
     }
+  }
+
+  /**
+   * The doc 05 state machine, driven by a signature-checked Paddle event. The subscription's own
+   * `status` decides the write, so created/activated/updated/resumed all converge. An event older
+   * than the last one applied is skipped, because Paddle does not promise delivery order. Every
+   * write is absolute (period end, not "+1 month"), so a replay changes nothing.
+   */
+  async applyPaddleEvent(event: PaddleEvent): Promise<PaddleOutcome> {
+    if (!event.eventType.startsWith("subscription.")) return { applied: false, reason: "ignored_type" };
+    const facts = paddleFacts(event);
+    if (!facts.subscriptionId) return { applied: false, reason: "no_subscription" };
+    const target = paddleTarget(facts.status);
+    if (!target) return { applied: false, reason: "ignored_status" };
+    const workspace = await this.workspaceForPaddle(facts);
+    if (!workspace) {
+      this.log.warn(`Paddle ${event.eventType} ${event.eventId} matched no workspace (subscription ${facts.subscriptionId})`);
+      return { applied: false, reason: "no_workspace" };
+    }
+    if (
+      workspace.paddleSubscriptionId &&
+      workspace.paddleSubscriptionId !== facts.subscriptionId &&
+      (workspace.billingStatus === "active" || workspace.billingStatus === "past_due" || workspace.billingStatus === "paused")
+    ) {
+      this.log.warn(`Paddle ${facts.subscriptionId} ignored: workspace ${workspace.id} already runs ${workspace.paddleSubscriptionId}`);
+      return { applied: false, reason: "other_subscription", workspaceId: workspace.id };
+    }
+
+    const data: Prisma.WorkspaceUpdateManyMutationInput = {
+      paddleSubscriptionId: facts.subscriptionId,
+      ...(facts.occurredAt ? { paddleEventAt: facts.occurredAt } : {}),
+      ...(!workspace.paddleCustomerId && facts.customerId ? { paddleCustomerId: facts.customerId } : {}),
+    };
+    if (target === "active") {
+      const config = paddleConfig();
+      const priced = facts.priceIds.map((id) => ({ id, plan: planForPrice(id, config)?.plan })).find((item) => item.plan);
+      if (!priced?.plan) throw new Error(`Paddle price ${facts.priceIds.join(",") || "(none)"} is not a configured plan`);
+      Object.assign(data, {
+        billingStatus: "active",
+        plan: priced.plan,
+        paddlePriceId: priced.id,
+        paidUntil: facts.periodEnd ?? workspace.paidUntil,
+        shadowForced: false,
+        llmMonthlyCapUsd: planLimits(priced.plan).llmMonthlyCapUsd,
+      });
+    } else if (target === "trialing") {
+      data.billingStatus = "trialing";
+    } else if (target === "past_due") {
+      data.billingStatus = "past_due";
+    } else {
+      data.billingStatus = target;
+      data.shadowForced = true;
+    }
+
+    const where: Prisma.WorkspaceWhereInput = facts.occurredAt
+      ? { id: workspace.id, OR: [{ paddleEventAt: null }, { paddleEventAt: { lte: facts.occurredAt } }] }
+      : { id: workspace.id };
+    const result = await withWorkspace(workspace.id, async () => await this.prisma.workspace.updateMany({ where, data }));
+    if (result.count === 0) return { applied: false, reason: "stale", workspaceId: workspace.id };
+    this.log.log(`Paddle ${event.eventType} moved workspace ${workspace.id} to ${String(data.billingStatus)}`);
+    return { applied: true, workspaceId: workspace.id, status: target };
+  }
+
+  /**
+   * The subscription id once linked. Before that, `custom_data.workspaceId` from checkout, trusted
+   * only when that workspace has no Paddle customer yet or the same one as the event.
+   */
+  private async workspaceForPaddle(facts: PaddleFacts): Promise<PaddleWorkspace | null> {
+    return await withSystemScope(async () => {
+      const linked = await this.prisma.workspace.findFirst({ where: { paddleSubscriptionId: facts.subscriptionId }, select: PADDLE_SELECT });
+      if (linked) return linked;
+      if (facts.workspaceId) {
+        const hinted = await this.prisma.workspace.findUnique({ where: { id: facts.workspaceId }, select: PADDLE_SELECT });
+        if (hinted && (!hinted.paddleCustomerId || hinted.paddleCustomerId === facts.customerId)) return hinted;
+        if (hinted) this.log.warn(`Paddle customData.workspaceId ${facts.workspaceId} refused: customer ${facts.customerId ?? "(none)"} does not match`);
+        return null;
+      }
+      if (!facts.customerId) return null;
+      const byCustomer = await this.prisma.workspace.findMany({ where: { paddleCustomerId: facts.customerId }, select: PADDLE_SELECT, take: 2 });
+      return byCustomer.length === 1 ? byCustomer[0] : null;
+    });
   }
 
   /**

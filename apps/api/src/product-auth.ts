@@ -2,7 +2,7 @@ import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { canPerform, productMode, type DeskAction } from "@sabbaq/core";
 import { readDeskSession, type DeskSessionClaims } from "./signed-session";
 import { secretsEqual } from "./admin-demo";
-import { isAdminKeyPath, isHealthPath, isPublicDemoPath, requestPath } from "./desk.guard";
+import { isAdminKeyPath, isHealthPath, isPaddleWebhookPath, isPublicDemoPath, requestPath } from "./desk.guard";
 import { membershipForSession, type MemberUser } from "./membership";
 
 export type DeskPermission = DeskAction | "session";
@@ -41,6 +41,7 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   const path = stripPrefix(requestPath(rawPath));
   const verb = method.toUpperCase();
   if (isHealthPath(requestPath(rawPath)) || path.includes("/webhooks/whatsapp")) return "public";
+  if (verb === "POST" && isPaddleWebhookPath(path)) return "public";
   if (isPublicDemoPath(requestPath(rawPath)) || isPublicDemoPath(path)) return "public";
   if (isAdminKeyPath(requestPath(rawPath)) || isAdminKeyPath(path)) return "public";
   if (
