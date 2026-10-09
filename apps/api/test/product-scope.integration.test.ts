@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { BadRequestException } from "@nestjs/common";
+import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { emptyState } from "@sabbaq/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CryptoService } from "../src/crypto.service";
@@ -8,7 +8,7 @@ import { GeminiService } from "../src/gemini";
 import { OnboardingService } from "../src/onboarding";
 import { PrismaService } from "../src/prisma.service";
 import type { WhatsAppService } from "../src/whatsapp";
-import { withSystemScope } from "../src/workspace-scope";
+import { withSystemScope, withWorkspace } from "../src/workspace-scope";
 
 const enabled = Boolean(process.env.DATABASE_URL && process.env.SABBAQ_SCOPE_INTEGRATION === "1");
 
@@ -111,6 +111,50 @@ describe.skipIf(!enabled)("product scope against postgres", () => {
     const alerts = await onboarding.refreshAllTokens({ oncePerDay: false });
     expect(alerts).toEqual([]);
     expect(checked.sort()).toEqual(["north-token", "south-token"]);
+  });
+
+  it("has pgvector, round-trips a 1024-dimension chunk, and refuses a chunk under another workspace's document", async () => {
+    const extension = await prisma.$queryRaw<Array<{ extname: string }>>`SELECT extname FROM pg_extension WHERE extname = 'vector'`;
+    expect(extension).toHaveLength(1);
+    const document = await withWorkspace(northId, async () => {
+      const source = await prisma.knowledgeSource.create({ data: { workspaceId: northId, kind: "note", title: "Fees" } });
+      return await prisma.knowledgeDocument.create({
+        data: {
+          sourceId: source.id,
+          workspaceId: northId,
+          title: "Fees",
+          language: "en",
+          text: "Service charge is AED 18 per sq ft",
+          contentHash: "doc-hash",
+          embeddingModel: "text-embedding-3-large",
+          embeddingDims: 1024,
+        },
+      });
+    });
+    const chunkData = {
+      documentId: document.id,
+      ordinal: 0,
+      text: "Service charge is AED 18 per sq ft",
+      textNorm: "service charge is aed 18 per sq ft",
+      contentHash: "chunk-hash",
+      tokenCount: 9,
+    };
+    const chunk = await withWorkspace(northId, async () => await prisma.knowledgeChunk.create({ data: { ...chunkData, workspaceId: northId } }));
+    const vector = Array.from({ length: 1024 }, (_, index) => (index % 7) / 10);
+    await prisma.$executeRaw`UPDATE "KnowledgeChunk" SET embedding = ${`[${vector.join(",")}]`}::vector WHERE id = ${chunk.id} AND "workspaceId" = ${northId}`;
+    const [row] = await prisma.$queryRaw<Array<{ embedding: string; dims: number; en: string; ar: string }>>`
+      SELECT embedding::text AS embedding, vector_dims(embedding) AS dims, "searchEn"::text AS en, "searchAr"::text AS ar
+      FROM "KnowledgeChunk" WHERE id = ${chunk.id}`;
+    expect(row?.dims).toBe(1024);
+    expect((JSON.parse(row?.embedding ?? "[]") as number[]).map((value) => Math.round(value * 10) / 10)).toEqual(vector);
+    expect(row?.en).toContain("'charge'");
+    expect(row?.ar).not.toBe("");
+
+    await expect(
+      withWorkspace(southId, async () => await prisma.knowledgeChunk.create({ data: { ...chunkData, workspaceId: northId } })),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(withWorkspace(southId, async () => await prisma.knowledgeChunk.create({ data: chunkData }))).rejects.toBeInstanceOf(NotFoundException);
+    expect(await withSystemScope(async () => await prisma.knowledgeChunk.count({ where: { workspaceId: southId } }))).toBe(0);
   });
 
   it("blocks a number that already belongs to another workspace", async () => {

@@ -105,6 +105,9 @@ model Workspace {
   templates            WhatsAppTemplate[]
   onboarding           OnboardingState?
   analyticsEvents      AnalyticsEvent[]
+  knowledgeSources     KnowledgeSource[]
+  knowledgeDocuments   KnowledgeDocument[]
+  knowledgeChunks      KnowledgeChunk[]
 }
 
 /// Which wizard step the workspace is on. Draft values live on Workspace, Agent, and Listing.
@@ -134,6 +137,77 @@ model AnalyticsEvent {
 
   @@index([workspaceId, createdAt])
   @@index([name, createdAt])
+}
+
+model KnowledgeSource {
+  id          String              @id @default(cuid())
+  workspaceId String
+  workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// "faq" | "note" | "url" | "file"
+  kind        String
+  /// "queued" | "syncing" | "ready" | "error" | "stale"
+  status      String              @default("queued")
+  title       String
+  /// URL, object key, page cap. Never file bytes.
+  config      Json                @default("{}")
+  error       String?
+  /// Hash of the last input that synced successfully.
+  contentHash String?
+  syncedAt    DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  documents   KnowledgeDocument[]
+
+  @@index([workspaceId, status])
+}
+
+/// One extracted version of a source. Only the latest version is active.
+model KnowledgeDocument {
+  id             String           @id @default(cuid())
+  sourceId       String
+  source         KnowledgeSource  @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  /// Denormalised so the tenant filter needs no join.
+  workspaceId    String
+  workspace      Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  version        Int              @default(1)
+  title          String
+  /// "en" | "ar" | "mixed"
+  language       String
+  text           String
+  contentHash    String
+  embeddingModel String
+  embeddingDims  Int
+  active         Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  chunks         KnowledgeChunk[]
+
+  @@unique([sourceId, version])
+  @@index([workspaceId, active])
+}
+
+/// Read by vector and keyword search only through `knowledge-search.ts`; raw SQL there must bind `workspace_id` itself.
+model KnowledgeChunk {
+  id          String                    @id @default(cuid())
+  documentId  String
+  document    KnowledgeDocument         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  ordinal     Int
+  text        String
+  /// `normalize()` with tatweel stripped. Both tsvectors are generated from it in SQL.
+  textNorm    String
+  /// Hash of `text`, so an unchanged chunk reuses its vector instead of calling the embeddings API.
+  contentHash String
+  embedding   Unsupported("vector(1024)")?
+  searchEn    Unsupported("tsvector")?
+  searchAr    Unsupported("tsvector")?
+  tokenCount  Int
+  /// sourceId, title, language, optional area, optional unconfirmed.
+  meta        Json                      @default("{}")
+  createdAt   DateTime                  @default(now())
+
+  @@index([workspaceId, documentId])
+  @@index([workspaceId, contentHash])
 }
 
 model WhatsAppTemplate {

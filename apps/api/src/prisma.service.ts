@@ -16,6 +16,11 @@ const DELEGATES = [
   "costEvent",
   "demoRequest",
   "webhookEvent",
+  "onboardingState",
+  "analyticsEvent",
+  "knowledgeSource",
+  "knowledgeDocument",
+  "knowledgeChunk",
 ] as const;
 
 const DELEGATE_BY_MODEL: Record<string, (typeof DELEGATES)[number]> = {
@@ -32,6 +37,11 @@ const DELEGATE_BY_MODEL: Record<string, (typeof DELEGATES)[number]> = {
   CostEvent: "costEvent",
   DemoRequest: "demoRequest",
   WebhookEvent: "webhookEvent",
+  OnboardingState: "onboardingState",
+  AnalyticsEvent: "analyticsEvent",
+  KnowledgeSource: "knowledgeSource",
+  KnowledgeDocument: "knowledgeDocument",
+  KnowledgeChunk: "knowledgeChunk",
 };
 
 type ModelDelegate = {
