@@ -85,7 +85,7 @@ export function Pricing({ locale }: { locale: Locale }) {
                       eventParams={{ section: "plan", locale, plan: plan.id }}
                       {...(plan.cta === "demo" && demoExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                     >
-                      {plan.cta === "demo" ? page.demoCta : page.trialCta}
+                      <Rich html={plan.cta === "demo" ? page.demoCta : page.trialCta} />
                     </TrackedLink>
                   </article>
                 );
@@ -200,7 +200,7 @@ export function Pricing({ locale }: { locale: Locale }) {
             </p>
             <div className="ctas">
               <TrackedLink className="btn btn-primary" href={trialHref} event="cta_pricing_trial" eventParams={{ section: "band", locale }}>
-                {page.trialCta}
+                <Rich html={page.trialCta} />
               </TrackedLink>
               <TrackedLink
                 className="btn btn-ghost-dark"
@@ -209,7 +209,7 @@ export function Pricing({ locale }: { locale: Locale }) {
                 eventParams={{ section: "band", locale }}
                 {...(demoExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
               >
-                {page.demoCta}
+                <Rich html={page.demoCta} />
               </TrackedLink>
             </div>
           </div>
@@ -223,7 +223,9 @@ function Section({ id, title, lede, items }: { id: string; title: string; lede: 
   return (
     <section className="sec pricing-block" aria-labelledby={id}>
       <div className="wrap narrow">
-        <h2 id={id}>{title}</h2>
+        <h2 id={id}>
+          <Rich html={title} />
+        </h2>
         <p className="lede">
           <Rich html={lede} />
         </p>

@@ -1,4 +1,5 @@
 import { LogoArabic, LogoPrimary } from "./brand/Logo";
+import { Rich } from "./Rich";
 import { TrackedLink } from "./TrackedLink";
 import type { Locale } from "@/lib/config";
 import { text, type Dict } from "@/lib/types";
@@ -36,7 +37,7 @@ export function Nav({
           <span lang={other}>{text(copy.other_label)}</span>
         </a>
         <TrackedLink className="btn btn-ghost-dark btn-sm" href={section("#request")} event="cta_book_demo" eventParams={{ section: "nav", locale }}>
-          {text(copy.nav_cta)}
+          <Rich html={text(copy.nav_cta)} />
         </TrackedLink>
       </div>
     </header>

@@ -18,7 +18,9 @@ export function Pilot({ locale, copy }: { locale: Locale; copy: Dict }) {
           <h2 className="h2">
             <Rich html={text(s4.h)} />
           </h2>
-          <p className="lede">{text(s4.lede)}</p>
+          <p className="lede">
+            <Rich html={text(s4.lede)} />
+          </p>
         </Reveal>
         <div className="offer-grid">
           <Reveal className="price">

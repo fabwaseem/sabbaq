@@ -19,7 +19,7 @@ export function Hero({ locale, copy }: { locale: Locale; copy: Dict }) {
           <p className="sub">{text(copy.sub)}</p>
           <div className="ctas">
             <TrackedLink className="btn btn-primary" href="#request" event="cta_book_demo" eventParams={{ section: "hero", locale }}>
-              {text(copy.cta1)}
+              <Rich html={text(copy.cta1)} />
               <Arrow />
             </TrackedLink>
             <TrackedLink className="btn btn-ghost-dark" href="#demo" event="cta_watch_video" eventParams={{ section: "hero", locale }}>
