@@ -140,7 +140,7 @@ M3 can start at SS-17 as soon as you are willing to change the Postgres image. I
 
 ### SS-11. Profile step
 
-- **Already shipped (#42).** `Workspace.closedDates` and `isAfterHours` exist. `generateViewingSlots` skips those dates, including Ramadan hours. This step is the profile UI and validation for `licenceNumber`, `licenceDeferred`, and `logoKey`.
+- **Already shipped (#42).** `Workspace.closedDates` and `isAfterHours` exist. `generateViewingSlots` skipping those dates, including Ramadan hours, lands in this viewing-flow change, not #42. This step is the profile UI and validation for `licenceNumber`, `licenceDeferred`, and `logoKey`.
 - **Scope.** Licence, holidays, logo key (logo upload can be a disabled control until SS-20). Hours and areas through `PUT /v1/settings`.
 - **Files.** `schema.prisma` (`licenceNumber`, `licenceDeferred`, `logoKey`), `desk.service.ts` (`updateSettings`), onboarding profile page, `settings-form.tsx` if it shares the form.
 - **Migration.** Additive: `licenceNumber`, `licenceDeferred`, `logoKey`. `closedDates` is already applied.

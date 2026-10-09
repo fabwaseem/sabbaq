@@ -64,6 +64,7 @@ import {
   fillTemplate,
   formatBudgetRange,
   calendarDate,
+  dubaiQuietHours,
   formatConfirmedViewingTime,
   viewingReminderAt,
   reassignAgent,
@@ -1541,7 +1542,7 @@ export class DeskService implements OnModuleInit {
     return this.getConversation(conversationId, workspace.id);
   }
 
-  /** A follow-up, nudge, or viewing reminder. Outside the window this is a template with real details. */
+  /** A follow-up, nudge, or viewing reminder. The reminder names the listing, Dubai time, and agent; a closed window sends that text as the template. */
   async sendFollowUp(
     conversationId: string,
     role: "follow_up" | "nudge" | "viewing_reminder",
@@ -1559,9 +1560,7 @@ export class DeskService implements OnModuleInit {
     const templateRole: TemplateRole = role === "viewing_reminder" ? "viewing_reminder" : "follow_up";
     const text =
       role === "viewing_reminder"
-        ? language === "ar"
-          ? "تذكير بالمعاينة"
-          : "viewing reminder"
+        ? await this.viewingReminderText(conversation.id, language)
         : language === "ar"
           ? "متابعة"
           : "follow-up";
@@ -1579,19 +1578,34 @@ export class DeskService implements OnModuleInit {
   }
 
   /**
-   * The queued day-before reminder. One claim per stored start time.
-   * A cancelled viewing or an opted-out lead is skipped. Handoff stays paused:
-   * this is the reminder template, not a new qualification.
+   * The queued viewing reminder. One claim per stored start time.
+   * A cancelled viewing, an opted-out lead, a quiet hour, or a viewing that already started is skipped.
+   * An agent holding the chat still gets this reminder. It is informational and already agreed, and it does not resume qualification.
    */
-  async sendScheduledViewingReminder(conversationId: string, startsAt: string) {
+  async sendScheduledViewingReminder(conversationId: string, startsAt: string, now = new Date()) {
+    if (dubaiQuietHours(now)) return { sent: false, status: "skipped", body: "" };
+    return withSystemScope(async () => {
+      const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+      if (!conversation) return { sent: false, status: "skipped", body: "" };
+      const state = asState(conversation.state);
+      const viewing = state.viewing;
+      if (state.optedOut || !viewing || viewing.status !== "confirmed" || viewing.startsAt !== startsAt) {
+        return { sent: false, status: "skipped", body: "" };
+      }
+      const start = new Date(startsAt);
+      if (Number.isNaN(start.getTime()) || start.getTime() <= now.getTime()) {
+        return { sent: false, status: "skipped", body: "" };
+      }
+      const workspaceId = String((conversation as { workspaceId?: string | null }).workspaceId ?? "").trim();
+      if (productMode() && !workspaceId) return { sent: false, status: "skipped", body: "" };
+      const scopeId = workspaceId || DEMO_WORKSPACE_ID;
+      return withWorkspace(scopeId, async () => await this.claimAndSendViewingReminder(conversationId, startsAt, scopeId));
+    });
+  }
+
+  private async claimAndSendViewingReminder(conversationId: string, startsAt: string, workspaceId: string) {
     const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
-    if (!conversation) return { sent: false, status: "skipped", body: "" };
-    const state = asState(conversation.state);
-    const viewing = state.viewing;
-    if (state.optedOut || !viewing || viewing.status !== "confirmed" || viewing.startsAt !== startsAt) {
-      return { sent: false, status: "skipped", body: "" };
-    }
-    if (conversation.viewingReminderFor === startsAt) return { sent: false, status: "skipped", body: "" };
+    if (!conversation || conversation.viewingReminderFor === startsAt) return { sent: false, status: "skipped", body: "" };
     const claimed = await this.prisma.conversation.updateMany({
       where: {
         id: conversationId,
@@ -1601,7 +1615,7 @@ export class DeskService implements OnModuleInit {
     });
     if (!claimed || claimed.count === 0) return { sent: false, status: "skipped", body: "" };
     try {
-      const result = await this.sendFollowUp(conversationId, "viewing_reminder", conversation.workspaceId);
+      const result = await this.sendFollowUp(conversationId, "viewing_reminder", workspaceId);
       if (result.status !== "sent" && result.status !== "draft") await this.releaseViewingReminder(conversationId, startsAt);
       return result;
     } catch (error) {
@@ -1612,12 +1626,18 @@ export class DeskService implements OnModuleInit {
   }
 
   private async scheduleConfirmedReminder(action: "ack" | "confirm" | "decline", result: unknown): Promise<void> {
+    if (!productMode()) return;
     if (action !== "confirm" || !result || typeof result !== "object") return;
     if ("error" in result && (result as { error?: string }).error) return;
-    const row = result as { id?: string; state?: { viewing?: { status?: string; startsAt?: string | null } } };
+    const row = result as {
+      id?: string;
+      viewingConfirmedAt?: Date | string | null;
+      state?: { viewing?: { status?: string; startsAt?: string | null } };
+    };
     const startsAt = row.state?.viewing?.status === "confirmed" ? row.state.viewing.startsAt : null;
     if (!row.id || !startsAt) return;
-    const at = viewingReminderAt(startsAt, new Date());
+    const confirmedAt = reminderConfirmedAt(row.viewingConfirmedAt);
+    const at = viewingReminderAt(startsAt, confirmedAt);
     if (!at) return;
     if (!this.viewingReminderScheduler) {
       this.log.warn(`Viewing reminder for ${row.id} stays with the scheduler tick because pg-boss is down`);
@@ -1639,37 +1659,51 @@ export class DeskService implements OnModuleInit {
     });
   }
 
-  /** Sends reminders whose 09:00 Dubai slot (or the one-minute late booking) has arrived. */
+  /**
+   * Backup for a missed pg-boss job. Product mode only.
+   * Each tick sends a confirmed viewing whose reminder time has passed, that has not been claimed,
+   * and whose viewing has not started. Quiet hours wait until morning. The claim stays idempotent.
+   */
   private async sendDueViewingReminders(now = new Date()): Promise<void> {
+    if (!productMode() || dubaiQuietHours(now)) return;
     const store = this.prisma.conversation;
     if (!store || typeof store.findMany !== "function") return;
-    let rows: Array<{ id: string; state?: unknown; viewingReminderFor?: string | null }> = [];
+    let rows: Array<{
+      id: string;
+      state?: unknown;
+      viewingReminderFor?: string | null;
+      viewingConfirmedAt?: Date | string | null;
+    }> = [];
     try {
-      rows = await store.findMany({ where: { viewingConfirmedAt: { not: null } } });
+      rows = await withSystemScope(
+        async () => await store.findMany({ where: { viewingConfirmedAt: { not: null } } }),
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : "error";
       this.log.warn(`Viewing reminder scan skipped: ${message}`);
       return;
     }
     for (const row of rows) {
-      if (!row?.id) continue;
+      if (!row?.id || !row.viewingConfirmedAt) continue;
       const state = asState(row.state);
       const startsAt = state.viewing?.startsAt ?? null;
       if (state.optedOut || state.viewing?.status !== "confirmed" || !startsAt) continue;
       if (row.viewingReminderFor === startsAt) continue;
-      const at = viewingReminderAt(startsAt, now);
-      if (!at || at.getTime() > now.getTime() + 5_000) continue;
-      await this.sendScheduledViewingReminder(row.id, startsAt);
+      const start = new Date(startsAt);
+      if (Number.isNaN(start.getTime()) || start.getTime() <= now.getTime()) continue;
+      const at = viewingReminderAt(startsAt, reminderConfirmedAt(row.viewingConfirmedAt));
+      if (!at || at.getTime() > now.getTime()) continue;
+      await this.sendScheduledViewingReminder(row.id, startsAt, now);
     }
   }
 
   /** SLA and token health for this tick. A second instance skips the tick when the lock is held. */
-  async runSchedulerTick(): Promise<void> {
+  async runSchedulerTick(now = new Date()): Promise<void> {
     if (typeof this.prisma.$transaction !== "function") {
       await this.runSlaCheck();
       await this.runTokenHealth();
       await this.purgeRevokedSessions();
-      await this.sendDueViewingReminders();
+      await this.sendDueViewingReminders(now);
       return;
     }
     let ran = false;
@@ -1683,7 +1717,7 @@ export class DeskService implements OnModuleInit {
       },
       { maxWait: 2_000, timeout: SCHEDULER_TICK_TIMEOUT_MS },
     );
-    if (ran) await this.sendDueViewingReminders();
+    if (ran) await this.sendDueViewingReminders(now);
   }
 
   /** Drops logout rows once the copied cookie would have expired anyway. */
@@ -2510,6 +2544,14 @@ export class DeskService implements OnModuleInit {
     const body = templateBody(chosen, input.language);
     const text = body ? (params.length > 0 ? fillTemplate(body, params) : body) : input.fallbackText;
     return { name: chosen, params, text };
+  }
+
+  /** Open-window copy of viewing_reminder_v2, filled with the listing, Dubai time, and agent. */
+  private async viewingReminderText(conversationId: string, language: "en" | "ar"): Promise<string> {
+    const body = templateBody("viewing_reminder_v2", language);
+    const params = templateParams("viewing_reminder_v2", await this.templateDetails(conversationId, language));
+    if (!body) return language === "ar" ? "تذكير بالمعاينة" : "viewing reminder";
+    return fillTemplate(body, params);
   }
 
   private async templateDetails(conversationId: string, language: "en" | "ar"): Promise<TemplateDetails> {
@@ -3861,6 +3903,15 @@ function sendFailureReason(error: unknown): string {
   const raw = error instanceof Error ? error.message : "send_failed";
   const redacted = redactTokens(raw) ?? "send_failed";
   return redacted.replace(/\+?\d{8,}/g, "[redacted]").slice(0, 180);
+}
+
+function reminderConfirmedAt(value: Date | string | null | undefined): Date {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value;
+  if (typeof value === "string") {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  return new Date();
 }
 
 function asState(value: unknown): DeskState {

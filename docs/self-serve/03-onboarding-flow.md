@@ -84,7 +84,7 @@ EN/AR: `copy()` in `apps/web/src/lib/i18n.ts`. `dir` follows `sb-locale`. Phone 
 | Areas served | At least one before go-live | `Workspace.areas` JSON | Same shape as `packages/core/src/areas.ts` (`WorkspaceArea`: name, Arabic name, slug). Reuse `parseAreas` on the settings patch. `updateSettings` already throws “Add at least one area before going live”. |
 | Languages | At least one | `Workspace.languages` | Subset of `en` and `ar`. Default `["en", "ar"]`. |
 | Office hours | Yes | `Workspace.businessHours` | `BusinessHours` in `packages/core/src/slots.ts`. Default from `createWorkspace`: Sun–Thu 09:00–18:00, Fri closed, Sat 10:00–16:00. Each day is `{ open, close }` or `null`. `open < close`, `HH:mm`. |
-| Holidays | No | `Workspace.closedDates` (added in #42). `isAfterHours` already reads it. Shape: `{ dates?: string[], ramadan?: { from, to, open, close } }`. | UI and validation. Dates are `YYYY-MM-DD`. Slot generation skips them. |
+| Holidays | No | `Workspace.closedDates` and `isAfterHours` were added in #42. Shape: `{ dates?: string[], ramadan?: { from, to, open, close } }`. | UI and validation. Dates are `YYYY-MM-DD`. `generateViewingSlots` skips those dates, including Ramadan hours, in this viewing-flow change, not #42. |
 | Timezone | Yes, fixed | `Workspace.timezone` | Show `Asia/Dubai` and do not offer another zone in v1. The column already defaults to it. |
 | Logo | No | **NEW** `Workspace.logoKey` | PNG, JPEG, or WebP, max 1 MB. Store the object key, not the bytes, in the same R2 bucket as knowledge files ([06-ai-knowledge-base-rag.md](06-ai-knowledge-base-rag.md)). If R2 is not ready, this field stays disabled and is not a blocker. |
 

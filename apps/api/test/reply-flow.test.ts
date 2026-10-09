@@ -775,11 +775,12 @@ describe("reply flow", () => {
       data: { state: { ...current.state, viewing } },
     });
     const before = sends.filter((send) => send.text === "viewing_reminder_v2").length;
-    const first = await desk.sendScheduledViewingReminder(id, startsAt);
+    const daytime = new Date("2026-10-08T06:00:00Z");
+    const first = await desk.sendScheduledViewingReminder(id, startsAt, daytime);
     expect(first.status).toBe("sent");
     const reminder = sends.find((send) => send.text === "viewing_reminder_v2");
     expect(reminder?.params?.join(" ")).toContain("Saturday 10 October at 11:00");
-    const second = await desk.sendScheduledViewingReminder(id, startsAt);
+    const second = await desk.sendScheduledViewingReminder(id, startsAt, daytime);
     expect(second.status).toBe("skipped");
     expect(sends.filter((send) => send.text === "viewing_reminder_v2")).toHaveLength(before + 1);
     const stored = await db.conversation.findUnique({ where: { id } });
@@ -791,7 +792,7 @@ describe("reply flow", () => {
       where: { id: cancelledId },
       data: { state: { ...cancelled.state, viewing: { ...viewing, status: "declined" } } },
     });
-    const skippedCancel = await desk.sendScheduledViewingReminder(cancelledId, startsAt);
+    const skippedCancel = await desk.sendScheduledViewingReminder(cancelledId, startsAt, daytime);
     expect(skippedCancel).toEqual({ sent: false, status: "skipped", body: "" });
 
     const optedId = await open("+971551120093");
@@ -800,36 +801,161 @@ describe("reply flow", () => {
       where: { id: optedId },
       data: { state: { ...opted.state, optedOut: true, viewing } },
     });
-    const skippedOpt = await desk.sendScheduledViewingReminder(optedId, startsAt);
+    const skippedOpt = await desk.sendScheduledViewingReminder(optedId, startsAt, daytime);
     expect(skippedOpt).toEqual({ sent: false, status: "skipped", body: "" });
     expect(sends.filter((send) => send.text === "viewing_reminder_v2")).toHaveLength(before + 1);
   });
 
-  it("schedules one day-before reminder when the agent confirms a stored time", async () => {
+  it("sends the filled reminder when the window is open and the template when it is closed", async () => {
+    delete process.env.GEMINI_API_KEY;
+    const db = flowDb();
+    const sends: Array<{ text: string; kind: string; params?: string[] }> = [];
+    const desk = deskOf(db, new GeminiService(), {
+      sendOutbound: async (_ctx, _to, outbound) => {
+        sends.push({ text: outbound.text, kind: "text" });
+        return `wa-${sends.length}`;
+      },
+      sendTemplate: async (_ctx, _to, name, _language, params) => {
+        sends.push({ text: name, kind: "template", params });
+        return `tpl-${sends.length}`;
+      },
+    });
+    const startsAt = "2026-10-10T11:00:00+04:00";
+    const viewing = {
+      slotId: "slot:20261010T1100",
+      labelEn: "ignored",
+      labelAr: "ignored",
+      status: "confirmed" as const,
+      startsAt,
+    };
+
+    async function book(phone: string, language: "en" | "ar", inboundAgeMs: number) {
+      const opened = await desk.ingest({
+        phone,
+        text: "I want a viewing",
+        channel: "whatsapp",
+        profileName: "Noura",
+      });
+      const id = String(opened?.id);
+      const current = await desk.getConversation(id);
+      await db.conversation.update({
+        where: { id },
+        data: {
+          language,
+          lastInboundAt: new Date(Date.now() - inboundAgeMs),
+          assignedAgentId: "agent_layla",
+          state: {
+            ...current.state,
+            language,
+            agentId: "agent_layla",
+            agentName: "Layla Hassan",
+            offeredListingRefs: ["JVC-S-2-01"],
+            viewing,
+          },
+        },
+      });
+      return id;
+    }
+
+    const openId = await book("+971551120094", "en", 60_000);
+    const open = await desk.sendFollowUp(openId, "viewing_reminder");
+    expect(open.status).toBe("sent");
+    expect(open.body).toContain("Noura");
+    expect(open.body).toContain("Layla Hassan");
+    expect(open.body).toContain("2 bed in Palm Vista Tower");
+    expect(open.body).toContain("Saturday 10 October at 11:00");
+    expect(open.body).not.toBe("viewing reminder");
+    expect(sends.at(-1)).toMatchObject({ kind: "text" });
+    expect(sends.at(-1)?.text).toBe(open.body);
+
+    const closedId = await book("+971551120095", "en", 25 * 60 * 60_000);
+    const closed = await desk.sendFollowUp(closedId, "viewing_reminder");
+    expect(closed.status).toBe("sent");
+    expect(closed.body).toContain("Noura");
+    expect(closed.body).toContain("Layla Hassan");
+    expect(closed.body).toContain("2 bed in Palm Vista Tower");
+    expect(closed.body).toContain("Saturday 10 October at 11:00");
+    expect(closed.body).not.toBe("viewing reminder");
+    const template = sends.find((send) => send.text === "viewing_reminder_v2");
+    expect(template?.kind).toBe("template");
+    expect(template?.params).toEqual(["Noura", "Layla Hassan", "2 bed in Palm Vista Tower", "Saturday 10 October at 11:00"]);
+
+    const arabicId = await book("+971551120096", "ar", 60_000);
+    const arabic = await desk.sendFollowUp(arabicId, "viewing_reminder");
+    expect(arabic.status).toBe("sent");
+    expect(arabic.body).toContain("Layla Hassan");
+    expect(arabic.body).toContain("2 bed in Palm Vista Tower");
+    expect(arabic.body).toContain("السبت، 10 أكتوبر في 11:00");
+    expect(arabic.body).not.toBe("تذكير بالمعاينة");
+  });
+
+  it("still sends the viewing reminder while an agent holds the chat", async () => {
     delete process.env.GEMINI_API_KEY;
     const db = flowDb();
     const desk = deskOf(db, new GeminiService());
-    const scheduled: Array<{ id: string; startsAt: string; at: string }> = [];
-    desk.setViewingReminderScheduler(async (id, startsAt, at) => {
-      scheduled.push({ id, startsAt, at: at.toISOString() });
-    });
-    const opened = await desk.ingest({ phone: "+971551120094", text: "hello", channel: "simulator" });
+    const startsAt = "2026-10-10T11:00:00+04:00";
+    const opened = await desk.ingest({ phone: "+971551120097", text: "I want a viewing", channel: "simulator", profileName: "Noura" });
     const id = String(opened?.id);
-    const startsAt = "2026-10-12T11:00:00+04:00";
     const current = await desk.getConversation(id);
     await db.conversation.update({
       where: { id },
       data: {
+        assignedAgentId: "agent_layla",
         state: {
           ...current.state,
-          viewing: { slotId: "slot:20261012T1100", labelEn: "Monday", labelAr: "الاثنين", status: "pending", startsAt },
+          humanHeld: true,
+          agentId: "agent_layla",
+          agentName: "Layla Hassan",
+          offeredListingRefs: ["JVC-S-2-01"],
+          viewing: { slotId: "slot:20261010T1100", labelEn: "ignored", labelAr: "ignored", status: "confirmed", startsAt },
         },
       },
     });
-    await desk.agentAction(id, "confirm");
-    expect(scheduled).toEqual([{ id, startsAt, at: "2026-10-11T05:00:00.000Z" }]);
-    await desk.agentAction(id, "decline");
-    expect(scheduled).toHaveLength(1);
+    const sent = await desk.sendScheduledViewingReminder(id, startsAt, new Date("2026-10-08T06:00:00Z"));
+    expect(sent.status).toBe("sent");
+    expect(sent.body).toContain("Layla Hassan");
+    expect(sent.body).toContain("Saturday 10 October at 11:00");
+    const held = await desk.getConversation(id);
+    expect(held.state.humanHeld).toBe(true);
+  });
+
+  it("does not schedule or scan a viewing reminder in demo mode", async () => {
+    delete process.env.GEMINI_API_KEY;
+    const previous = process.env.PRODUCT_MODE;
+    delete process.env.PRODUCT_MODE;
+    try {
+      const db = flowDb();
+      const desk = deskOf(db, new GeminiService());
+      const scheduled: string[] = [];
+      desk.setViewingReminderScheduler(async () => {
+        scheduled.push("scheduled");
+      });
+      const opened = await desk.ingest({ phone: "+971551120098", text: "hello", channel: "simulator" });
+      const id = String(opened?.id);
+      const startsAt = "2026-10-12T11:00:00+04:00";
+      const current = await desk.getConversation(id);
+      await db.conversation.update({
+        where: { id },
+        data: {
+          viewingConfirmedAt: new Date("2026-10-05T06:00:00Z"),
+          state: {
+            ...current.state,
+            viewing: { slotId: "slot:20261012T1100", labelEn: "Monday", labelAr: "الاثنين", status: "pending", startsAt },
+          },
+        },
+      });
+      await desk.agentAction(id, "confirm");
+      expect(scheduled).toEqual([]);
+      desk.runSlaCheck = async () => ({ alerts: 0 });
+      desk.runTokenHealth = async () => ({ checked: false });
+      await desk.runSchedulerTick(new Date("2026-10-11T06:00:00Z"));
+      const stored = await db.conversation.findUnique({ where: { id } });
+      expect(stored?.viewingReminderFor ?? null).toBeNull();
+      expect(scheduled).toEqual([]);
+    } finally {
+      if (previous === undefined) delete process.env.PRODUCT_MODE;
+      else process.env.PRODUCT_MODE = previous;
+    }
   });
 });
 

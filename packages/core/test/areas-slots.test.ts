@@ -7,6 +7,7 @@ import {
   applySelection,
   areaPickerRows,
   calendarDate,
+  dubaiQuietHours,
   formatConfirmedViewingTime,
   isAfterHours,
   parseClosedDates,
@@ -154,9 +155,13 @@ describe("viewing slots", () => {
     expect(formatConfirmedViewingTime(booked, "en")).not.toBe("Wednesday 7 October at 10:00");
     const saturday = "2026-10-10T11:00:00+04:00";
     expect(viewingReminderAt(saturday, new Date("2026-10-08T06:00:00Z"))?.toISOString()).toBe("2026-10-09T05:00:00.000Z");
-    const late = viewingReminderAt(saturday, new Date("2026-10-09T06:00:00Z"));
-    expect(late?.getTime()).toBe(new Date("2026-10-09T06:00:00Z").getTime() + 60_000);
+    expect(viewingReminderAt(saturday, new Date("2026-10-09T06:00:00Z"))?.toISOString()).toBe("2026-10-10T05:00:00.000Z");
     expect(viewingReminderAt(saturday, new Date("2026-10-10T06:00:00Z"))).toBeNull();
+    expect(dubaiQuietHours(new Date("2026-10-09T17:00:00Z"))).toBe(true);
+    expect(dubaiQuietHours(new Date("2026-10-09T19:50:00Z"))).toBe(true);
+    expect(dubaiQuietHours(new Date("2026-10-09T03:59:00Z"))).toBe(true);
+    expect(dubaiQuietHours(new Date("2026-10-09T04:00:00Z"))).toBe(false);
+    expect(dubaiQuietHours(new Date("2026-10-09T05:00:00Z"))).toBe(false);
     expect(calendarDate(new Date(saturday), "Asia/Dubai")).toBe("2026-10-10");
 
     expect(formatConfirmedViewingTime(null, "en")).toBeNull();
@@ -169,6 +174,24 @@ describe("viewing slots", () => {
     expect(formatConfirmedViewingTime({ status: "confirmed", startsAt: "2026-10-10T11:00:00+04:00" }, "ar")).toBe(
       "السبت، 10 أكتوبر في 11:00",
     );
+  });
+});
+
+describe("viewing reminder time", () => {
+  it("books 23:50 for tomorrow 10:00 and sends at 09:00 on the viewing day", () => {
+    expect(viewingReminderAt("2026-10-10T10:00:00+04:00", new Date("2026-10-09T19:50:00Z"))?.toISOString()).toBe(
+      "2026-10-10T05:00:00.000Z",
+    );
+  });
+
+  it("books Monday for Wednesday and sends at 09:00 Dubai the day before", () => {
+    expect(viewingReminderAt("2026-10-07T11:00:00+04:00", new Date("2026-10-05T06:00:00Z"))?.toISOString()).toBe(
+      "2026-10-06T05:00:00.000Z",
+    );
+  });
+
+  it("skips a viewing booked two hours ahead", () => {
+    expect(viewingReminderAt("2026-10-09T15:00:00+04:00", new Date("2026-10-09T09:00:00Z"))).toBeNull();
   });
 });
 
