@@ -2385,11 +2385,17 @@ export class DeskService implements OnModuleInit {
       (row) => row.audience === "manager" && row.status === "internal" && metaReason(row.meta) === "unreplied_inbound",
     );
     if (already) return;
+    const replyInFlight = outbound.some((row) => {
+      if (row.direction !== "out") return false;
+      if (row.audience && row.audience !== "lead") return false;
+      return row.status === "reply_started";
+    });
     await this.recordManagerAlert({
       conversationId: conversation.id,
       workspaceId: (conversation as { workspaceId?: string }).workspaceId ?? "",
       leadPhone: conversation.leadPhone,
       kind: "unreplied_inbound",
+      replyInFlight,
     });
   }
 
@@ -2453,6 +2459,7 @@ export class DeskService implements OnModuleInit {
     reason?: string;
     language?: "en" | "ar";
     outcome?: "sent" | "draft" | "not_sent";
+    replyInFlight?: boolean;
   }) {
     try {
       const settings = await this.getSettings(input.workspaceId);
@@ -2859,9 +2866,15 @@ function managerAlertBody(input: {
   reason?: string;
   language: "en" | "ar";
   outcome?: "sent" | "draft" | "not_sent";
+  replyInFlight?: boolean;
 }): string {
   const ar = input.language === "ar";
   if (input.kind === "unreplied_inbound") {
+    if (input.replyInFlight) {
+      return ar
+        ? `وصل عميل والرد قد لا يكون قد أُرسل؛ يرجى التحقق.\nالعميل: ${input.leadPhone}`
+        : `A lead message was stored and the reply may not have been sent; please check.\nLead: ${input.leadPhone}`;
+    }
     return ar
       ? `وصل عميل ولم يُرسل رد.\nالعميل: ${input.leadPhone}`
       : `A lead message was stored and no reply was sent.\nLead: ${input.leadPhone}`;
