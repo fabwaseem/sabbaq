@@ -199,7 +199,7 @@ describe("indexing files", () => {
       "https://www.instagram.com/getsabbaq/",
       "https://www.youtube.com/@getsabbaq",
       "https://www.tiktok.com/@getsabbaq",
-      "https://www.facebook.com/profile.php?id=61595081197455",
+      "https://www.facebook.com/getsabbaq",
     ]);
     expect(org?.sameAs).toEqual([...brand.sameAs]);
   });

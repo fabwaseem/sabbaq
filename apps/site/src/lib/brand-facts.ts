@@ -23,7 +23,7 @@ export const brand = {
     "https://www.instagram.com/getsabbaq/",
     "https://www.youtube.com/@getsabbaq",
     "https://www.tiktok.com/@getsabbaq",
-    "https://www.facebook.com/profile.php?id=61595081197455",
+    "https://www.facebook.com/getsabbaq",
   ],
 } as const;
 

@@ -28,7 +28,7 @@ describe("honesty and placeholders", () => {
       "https://www.instagram.com/getsabbaq/",
       "https://www.youtube.com/@getsabbaq",
       "https://www.tiktok.com/@getsabbaq",
-      "https://www.facebook.com/profile.php?id=61595081197455",
+      "https://www.facebook.com/getsabbaq",
     ];
     let source = files("src")
       .filter((path) => !path.endsWith("site.config.ts"))
