@@ -92,6 +92,8 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
     path.startsWith("/agents/") ||
     path === "/listings" ||
     path.startsWith("/listings/") ||
+    path === "/knowledge" ||
+    path.startsWith("/knowledge/") ||
     path === "/metrics" ||
     path.startsWith("/metrics/") ||
     path === "/simulator/inbound" ||

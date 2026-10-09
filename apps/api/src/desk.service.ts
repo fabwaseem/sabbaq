@@ -1,5 +1,16 @@
 import { randomUUID } from "crypto";
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit, UnauthorizedException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleInit,
+  Optional,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from "@nestjs/common";
 import { Prisma, type User } from "@prisma/client";
 import {
   SEED_AGENTS,
@@ -99,6 +110,7 @@ import { checkedAddress, SafeUrlError } from "./safe-url";
 import { fetchListingCsv, ListingFetchError } from "./listing-csv-url";
 import { listingData } from "./listing-data";
 import { LISTING_IMPORT_TX } from "./listing-tx";
+import { KnowledgeIngest } from "./knowledge-ingest";
 import { LlmService } from "./llm";
 import { OnboardingService } from "./onboarding";
 import { normalizePhone, toWhatsappNumber } from "./phone";
@@ -152,8 +164,30 @@ export class DeskService implements OnModuleInit {
     private readonly whatsapp: WhatsAppService,
     private readonly llm: LlmService,
     private readonly onboarding: OnboardingService,
+    @Optional() private readonly knowledge?: KnowledgeIngest,
   ) {
     this.progress = new OnboardingStates(prisma);
+  }
+
+  private knowledgeOrThrow(): KnowledgeIngest {
+    if (!this.knowledge) throw new ServiceUnavailableException("Knowledge is not available");
+    return this.knowledge;
+  }
+
+  knowledgeSources(workspaceId?: string | null) {
+    return this.knowledgeOrThrow().list(this.requiredWorkspace(workspaceId));
+  }
+
+  createKnowledgeNote(workspaceId: string | null | undefined, input: { title?: unknown; text?: unknown }) {
+    return this.knowledgeOrThrow().createNote(this.requiredWorkspace(workspaceId), input);
+  }
+
+  updateKnowledgeNote(workspaceId: string | null | undefined, id: string, input: { title?: unknown; text?: unknown }) {
+    return this.knowledgeOrThrow().updateNote(this.requiredWorkspace(workspaceId), id, input);
+  }
+
+  removeKnowledgeSource(workspaceId: string | null | undefined, id: string) {
+    return this.knowledgeOrThrow().remove(this.requiredWorkspace(workspaceId), id);
   }
 
   onboardingState(workspaceId?: string | null) {
@@ -519,6 +553,7 @@ export class DeskService implements OnModuleInit {
         await this.prisma.settings.update({ where: { id: 1 }, data });
       }
       if (productMode() && leavingShadow) await this.progress.trackLive(workspace.id);
+      if (faqs !== undefined) await this.knowledge?.touchFaqs(workspace.id);
       return this.getSettings(workspace.id);
     }
     await this.prisma.settings.update({ where: { id: 1 }, data });

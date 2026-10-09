@@ -1,5 +1,7 @@
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import {
+  EMBEDDING_DIMS,
+  EMBEDDING_MODEL,
   faqClassifyPrompt,
   faqLabelFromModel,
   attachWawBeforeIsolate,
@@ -16,6 +18,7 @@ import { loadConfig } from "./config";
 import { LlmCircuit } from "./llm-circuit";
 import { EXTRACT_MAX_TOKENS, EXTRACTION_SCHEMA, REPLY_MAX_TOKENS, extractPrompt, replyPrompt, sanitizePatch, type PersonaPrompt } from "./llm-prompt";
 import { llmFailureLine, llmOutcome, type LlmFailureReason, type LlmUsage } from "./llm-types";
+import { EmbeddingError } from "./knowledge-ingest";
 import { PrismaService } from "./prisma.service";
 import { withSystemScope } from "./workspace-scope";
 
@@ -44,6 +47,15 @@ type ChatClient = {
       }>;
     };
   };
+  embeddings?: {
+    create: (
+      body: { model: string; input: string[]; dimensions: number },
+      options?: { signal?: AbortSignal },
+    ) => Promise<{
+      data?: Array<{ embedding?: number[]; index?: number }>;
+      usage?: { prompt_tokens?: number; total_tokens?: number };
+    }>;
+  };
   audio: {
     transcriptions: {
       create: (
@@ -56,6 +68,9 @@ type ChatClient = {
     };
   };
 };
+
+const EMBED_CONCURRENCY = 2;
+const EMBED_TIMEOUT_MS = 30_000;
 
 type CallFailure = { ok: false; reason: Exclude<LlmFailureReason, "safety-rejected">; elapsedMs: number };
 type CallSuccess = { ok: true; text: string; inputTokens: number; outputTokens: number; elapsedMs: number };
@@ -70,6 +85,8 @@ export class OpenAIService {
   private sdk: OpenAI | null = null;
   private tokenDay = "";
   private tokensToday = 0;
+  private embedActive = 0;
+  private readonly embedWaiting: Array<() => void> = [];
 
   readonly provider = "openai" as const;
 
@@ -253,6 +270,51 @@ export class OpenAIService {
       usd,
       outcome: llmOutcome("openai", kind),
     };
+  }
+
+  /**
+   * Knowledge embeddings. At most two requests run at once so a large file cannot starve replies.
+   * Throws `EmbeddingError`; `retryable` is false for a missing key or a rejected request.
+   */
+  async embed(texts: string[]): Promise<{ vectors: number[][]; inputTokens: number }> {
+    if (texts.length === 0) return { vectors: [], inputTokens: 0 };
+    if (!this.injected && !this.configured) throw new EmbeddingError("embeddings_unavailable", false);
+    const client = this.client().embeddings;
+    if (!client) throw new EmbeddingError("embeddings_unavailable", false);
+    await this.embedSlot();
+    try {
+      const response = await client.create(
+        { model: EMBEDDING_MODEL, input: texts, dimensions: EMBEDDING_DIMS },
+        { signal: AbortSignal.timeout(EMBED_TIMEOUT_MS) },
+      );
+      const rows = [...(response.data ?? [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+      const vectors = rows.map((row) => row.embedding ?? []);
+      if (vectors.length !== texts.length || vectors.some((vector) => vector.length !== EMBEDDING_DIMS || vector.some((value) => !Number.isFinite(value)))) {
+        throw new EmbeddingError("embedding_shape", true);
+      }
+      return { vectors, inputTokens: response.usage?.prompt_tokens ?? response.usage?.total_tokens ?? 0 };
+    } catch (error) {
+      if (error instanceof EmbeddingError) throw error;
+      const status = error instanceof APIError ? error.status : undefined;
+      const permanent = status === 400 || status === 401 || status === 403 || status === 404;
+      throw new EmbeddingError(permanent ? "embedding_rejected" : `embedding_${failureReason(error)}`, !permanent);
+    } finally {
+      this.embedRelease();
+    }
+  }
+
+  private async embedSlot(): Promise<void> {
+    if (this.embedActive < EMBED_CONCURRENCY) {
+      this.embedActive += 1;
+      return;
+    }
+    await new Promise<void>((resolve) => this.embedWaiting.push(resolve));
+  }
+
+  private embedRelease() {
+    const next = this.embedWaiting.shift();
+    if (next) next();
+    else this.embedActive = Math.max(0, this.embedActive - 1);
   }
 
   private async complete(model: string, prompt: string, json: boolean, timeoutMs: number): Promise<CallResult> {

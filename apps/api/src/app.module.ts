@@ -16,6 +16,7 @@ import { GeminiService } from "./gemini";
 import { LlmService } from "./llm";
 import { OpenAIService } from "./openai";
 import { CryptoService } from "./crypto.service";
+import { KnowledgeIngest } from "./knowledge-ingest";
 import { OnboardingService } from "./onboarding";
 import { PrismaService } from "./prisma.service";
 import { WhatsAppService } from "./whatsapp";
@@ -34,6 +35,11 @@ import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
     GeminiService,
     OpenAIService,
     LlmService,
+    {
+      provide: KnowledgeIngest,
+      useFactory: (prisma: PrismaService, openai: OpenAIService) => new KnowledgeIngest(prisma, openai),
+      inject: [PrismaService, OpenAIService],
+    },
     DeskService,
     AuthService,
     {

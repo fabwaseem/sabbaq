@@ -154,11 +154,15 @@ model KnowledgeSource {
   /// Hash of the last input that synced successfully.
   contentHash String?
   syncedAt    DateTime?
+  /// Failed ingests since the last edit. Retries stop at MAX_INGEST_ATTEMPTS.
+  attempts      Int                 @default(0)
+  nextAttemptAt DateTime?
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
   documents   KnowledgeDocument[]
 
   @@index([workspaceId, status])
+  @@index([status, nextAttemptAt])
 }
 
 /// One extracted version of a source. Only the latest version is active.
@@ -412,8 +416,9 @@ model CostEvent {
   id             String       @id @default(cuid())
   workspaceId    String       @default("demo")
   workspace      Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  conversationId String
-  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// Null for workspace-level work with no lead, such as knowledge embeddings.
+  conversationId String?
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   kind           String
   model          String?
   inputTokens    Int          @default(0)

@@ -441,6 +441,34 @@ export class DeskController {
     return this.desk.syncListingFeedNow(workspaceId);
   }
 
+  @Get("knowledge")
+  knowledgeSources(@Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.knowledgeSources(workspaceId);
+  }
+
+  @Post("knowledge/notes")
+  createKnowledgeNote(@Body() body: { title?: unknown; text?: unknown } | undefined, @Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.createKnowledgeNote(workspaceId, body ?? {});
+  }
+
+  @Put("knowledge/notes/:id")
+  updateKnowledgeNote(
+    @Param("id") id: string,
+    @Body() body: { title?: unknown; text?: unknown } | undefined,
+    @Headers("x-workspace-id") workspaceId?: string,
+  ) {
+    this.assertProduct();
+    return this.desk.updateKnowledgeNote(workspaceId, id, body ?? {});
+  }
+
+  @Delete("knowledge/:id")
+  removeKnowledgeSource(@Param("id") id: string, @Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.removeKnowledgeSource(workspaceId, id);
+  }
+
   @Post("listings/import")
   importListings(
     @Body() body: { csv: string },

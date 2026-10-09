@@ -1,0 +1,486 @@
+import { createHash, randomUUID } from "crypto";
+import { BadRequestException, Logger, NotFoundException } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+import {
+  EMBEDDING_DIMS,
+  EMBEDDING_MODEL,
+  MAX_INGEST_ATTEMPTS,
+  MAX_NOTE_CHARS,
+  MAX_SOURCE_TITLE,
+  chunkKnowledge,
+  documentLanguage,
+  embeddingCostUsd,
+  faqKnowledgeText,
+  productMode,
+  type FaqEntry,
+  type KnowledgeKind,
+  type KnowledgeStatus,
+} from "@sabbaq/core";
+import { knowledgeCaps, knowledgeLimit } from "./plan-limits";
+import type { PrismaService } from "./prisma.service";
+import { withSystemScope, withWorkspace } from "./workspace-scope";
+
+export class EmbeddingError extends Error {
+  constructor(
+    readonly code: string,
+    readonly retryable: boolean,
+  ) {
+    super(code);
+    this.name = "EmbeddingError";
+  }
+}
+
+export interface Embedder {
+  embed(texts: string[]): Promise<{ vectors: number[][]; inputTokens: number }>;
+}
+
+/** Raw SQL for the vector column, which Prisma cannot read or write. Every statement binds the workspace. */
+export interface VectorStore {
+  /** Vectors already stored for these chunk hashes in this workspace. */
+  existing(workspaceId: string, hashes: string[]): Promise<Map<string, number[]>>;
+  write(tx: PrismaService, workspaceId: string, rows: Array<{ id: string; vector: number[] }>): Promise<void>;
+}
+
+export type IngestOutcome =
+  | { status: "ready"; chunks: number; embedded: number }
+  | { status: "skipped"; reason: "unchanged" | "busy" }
+  | { status: "error"; code: string; retryInSeconds: number | null }
+  | { status: "missing" };
+
+export type IngestSender = (sourceId: string, workspaceId: string, delaySeconds?: number) => Promise<void>;
+
+const EMBED_BATCH = 64;
+const STALE_CLAIM_MS = 10 * 60_000;
+const RETRY_BASE_SECONDS = 30;
+const ERROR_MAX = 200;
+
+export function sha256(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+export function retryDelaySeconds(attempt: number): number {
+  return RETRY_BASE_SECONDS * 2 ** Math.max(0, attempt - 1);
+}
+
+export class PgVectorStore implements VectorStore {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async existing(workspaceId: string, hashes: string[]): Promise<Map<string, number[]>> {
+    const found = new Map<string, number[]>();
+    if (hashes.length === 0) return found;
+    const rows = await this.prisma.$queryRaw<Array<{ contentHash: string; embedding: string }>>`
+      SELECT DISTINCT ON ("contentHash") "contentHash", embedding::text AS embedding
+      FROM "KnowledgeChunk"
+      WHERE "workspaceId" = ${workspaceId} AND "contentHash" = ANY(${hashes}::text[]) AND embedding IS NOT NULL`;
+    for (const row of rows) {
+      const vector = parseVector(row.embedding);
+      if (vector) found.set(row.contentHash, vector);
+    }
+    return found;
+  }
+
+  async write(tx: PrismaService, workspaceId: string, rows: Array<{ id: string; vector: number[] }>): Promise<void> {
+    for (const row of rows) {
+      await tx.$executeRaw`UPDATE "KnowledgeChunk" SET embedding = ${vectorLiteral(row.vector)}::vector WHERE id = ${row.id} AND "workspaceId" = ${workspaceId}`;
+    }
+  }
+}
+
+export function vectorLiteral(vector: number[]): string {
+  if (vector.length !== EMBEDDING_DIMS || vector.some((value) => !Number.isFinite(value))) throw new EmbeddingError("embedding_shape", true);
+  return `[${vector.join(",")}]`;
+}
+
+export function parseVector(text: string | null | undefined): number[] | null {
+  if (typeof text !== "string") return null;
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    if (!Array.isArray(parsed) || parsed.length !== EMBEDDING_DIMS || parsed.some((value) => typeof value !== "number")) return null;
+    return parsed as number[];
+  } catch {
+    return null;
+  }
+}
+
+class IngestError extends Error {
+  constructor(
+    readonly code: string,
+    readonly retryable: boolean,
+  ) {
+    super(code);
+  }
+}
+
+interface SourceRow {
+  id: string;
+  workspaceId: string;
+  kind: string;
+  status: string;
+  title: string;
+  config: unknown;
+  contentHash: string | null;
+  attempts: number;
+}
+
+export interface KnowledgeSourceView {
+  id: string;
+  kind: KnowledgeKind;
+  status: KnowledgeStatus;
+  title: string;
+  error: string | null;
+  syncedAt: string | null;
+  updatedAt: string;
+  chunks: number;
+  text?: string;
+}
+
+/**
+ * Turns knowledge sources into searchable chunks. `process` never throws: a bad source ends in
+ * `error` with a short code and the job completes, so one file cannot poison the queue.
+ */
+export class KnowledgeIngest {
+  private readonly log = new Logger(KnowledgeIngest.name);
+  private sender: IngestSender | null = null;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly embedder: Embedder,
+    private readonly vectors: VectorStore = new PgVectorStore(prisma),
+    private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  /** Set by the job runner once pg-boss is up. Until then the sweep picks queued sources up. */
+  attach(sender: IngestSender | null) {
+    this.sender = sender;
+  }
+
+  async request(sourceId: string, workspaceId: string, delaySeconds?: number): Promise<void> {
+    const send = this.sender;
+    if (!send) return;
+    try {
+      await send(sourceId, workspaceId, delaySeconds);
+    } catch (error) {
+      this.log.warn(`Knowledge job for ${sourceId} was not queued: ${message(error)}. The sweep will pick it up.`);
+    }
+  }
+
+  async list(workspaceId: string): Promise<KnowledgeSourceView[]> {
+    return withWorkspace(workspaceId, async () => {
+      const sources = await this.prisma.knowledgeSource.findMany({ where: { workspaceId }, orderBy: { createdAt: "asc" } });
+      const docs = await this.prisma.knowledgeDocument.findMany({
+        where: { workspaceId, active: true },
+        select: { sourceId: true, _count: { select: { chunks: true } } },
+      });
+      const counts = new Map(docs.map((doc) => [doc.sourceId, doc._count.chunks]));
+      return sources.map((source) => view(source, counts.get(source.id) ?? 0));
+    });
+  }
+
+  async createNote(workspaceId: string, input: { title?: unknown; text?: unknown }): Promise<KnowledgeSourceView> {
+    const note = noteInput(input);
+    const source = await withWorkspace(workspaceId, async () => {
+      const caps = knowledgeCaps();
+      if (caps) {
+        const count = await this.prisma.knowledgeSource.count({ where: { workspaceId } });
+        if (count >= caps.sources) throw knowledgeLimit("sources", caps.sources);
+      }
+      return await this.prisma.knowledgeSource.create({
+        data: { workspaceId, kind: "note", title: note.title, status: "queued", config: { text: note.text } },
+      });
+    });
+    await this.request(source.id, workspaceId);
+    return view(source, 0);
+  }
+
+  async updateNote(workspaceId: string, id: string, input: { title?: unknown; text?: unknown }): Promise<KnowledgeSourceView> {
+    const note = noteInput(input);
+    const source = await withWorkspace(workspaceId, async () => {
+      const current = await this.prisma.knowledgeSource.findFirst({ where: { id, workspaceId, kind: "note" } });
+      if (!current) throw new NotFoundException("Note not found");
+      return await this.prisma.knowledgeSource.update({
+        where: { id },
+        data: { title: note.title, config: { text: note.text }, status: "queued", attempts: 0, nextAttemptAt: null, error: null },
+      });
+    });
+    await this.request(source.id, workspaceId);
+    return view(source, 0);
+  }
+
+  async remove(workspaceId: string, id: string): Promise<{ ok: true }> {
+    await withWorkspace(workspaceId, async () => {
+      const current = await this.prisma.knowledgeSource.findFirst({ where: { id, workspaceId }, select: { id: true, kind: true } });
+      if (!current) throw new NotFoundException("Source not found");
+      if (current.kind === "faq") {
+        throw new BadRequestException({ code: "faq_source", field: null, message: "Edit the FAQ list instead of deleting its source" });
+      }
+      await this.prisma.knowledgeSource.delete({ where: { id } });
+    });
+    return { ok: true };
+  }
+
+  /** Called after any FAQ save. An unchanged list is a hash hit and never reaches the embeddings API. */
+  async touchFaqs(workspaceId: string): Promise<void> {
+    if (!productMode()) return;
+    try {
+      const id = await withWorkspace(workspaceId, async () => {
+        const current = await this.prisma.knowledgeSource.findFirst({ where: { workspaceId, kind: "faq" }, select: { id: true } });
+        if (current) {
+          await this.prisma.knowledgeSource.update({ where: { id: current.id }, data: { status: "queued", attempts: 0, nextAttemptAt: null } });
+          return current.id;
+        }
+        const created = await this.prisma.knowledgeSource.create({ data: { workspaceId, kind: "faq", title: "FAQ", status: "queued" } });
+        return created.id;
+      });
+      await this.request(id, workspaceId);
+    } catch (error) {
+      this.log.warn(`FAQ knowledge source was not queued for workspace ${workspaceId}: ${message(error)}`);
+    }
+  }
+
+  /** One-shot copy of `Workspace.faqs` into a `faq` source. Safe to run on every boot. */
+  async migrateFaqs(): Promise<number> {
+    if (!productMode()) return 0;
+    const workspaces = await withSystemScope(
+      async () => await this.prisma.workspace.findMany({ select: { id: true, faqs: true } }),
+    );
+    let created = 0;
+    for (const workspace of workspaces) {
+      if (!Array.isArray(workspace.faqs) || workspace.faqs.length === 0) continue;
+      try {
+        const made = await withWorkspace(workspace.id, async () => {
+          const existing = await this.prisma.knowledgeSource.findFirst({ where: { workspaceId: workspace.id, kind: "faq" }, select: { id: true } });
+          if (existing) return null;
+          return await this.prisma.knowledgeSource.create({ data: { workspaceId: workspace.id, kind: "faq", title: "FAQ", status: "queued" } });
+        });
+        if (made) {
+          created += 1;
+          await this.request(made.id, workspace.id);
+        }
+      } catch (error) {
+        this.log.warn(`FAQ migration skipped workspace ${workspace.id}: ${message(error)}`);
+      }
+    }
+    return created;
+  }
+
+  /** Sources that need a job: queued, due for a retry, or stuck in a claim that outlived its worker. */
+  async sweep(limit = 20): Promise<Array<{ sourceId: string; workspaceId: string }>> {
+    const now = this.now();
+    const rows = await withSystemScope(
+      async () =>
+        await this.prisma.knowledgeSource.findMany({
+          where: {
+            OR: [
+              { status: "queued", OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }] },
+              { status: "error", attempts: { lt: MAX_INGEST_ATTEMPTS }, nextAttemptAt: { lte: now } },
+              { status: "syncing", updatedAt: { lt: new Date(now.getTime() - STALE_CLAIM_MS) } },
+            ],
+          },
+          orderBy: { updatedAt: "asc" },
+          take: limit,
+          select: { id: true, workspaceId: true },
+        }),
+    );
+    return rows.map((row) => ({ sourceId: row.id, workspaceId: row.workspaceId }));
+  }
+
+  async process(sourceId: string, workspaceId: string): Promise<IngestOutcome> {
+    try {
+      return await withWorkspace(workspaceId, async () => await this.run(sourceId, workspaceId));
+    } catch (error) {
+      this.log.warn(`Knowledge ingest ${sourceId} failed outside the source update: ${message(error)}`);
+      return { status: "error", code: "ingest_failed", retryInSeconds: null };
+    }
+  }
+
+  private async run(sourceId: string, workspaceId: string): Promise<IngestOutcome> {
+    const source = (await this.prisma.knowledgeSource.findFirst({ where: { id: sourceId, workspaceId } })) as SourceRow | null;
+    if (!source) return { status: "missing" };
+    let input: { title: string; text: string };
+    try {
+      input = await this.inputFor(source);
+    } catch (error) {
+      return this.fail(source, error);
+    }
+    const hash = sha256([source.kind, input.title, input.text, EMBEDDING_MODEL, EMBEDDING_DIMS].join("\u0000"));
+    if (source.contentHash === hash) {
+      if (source.status !== "ready") {
+        await this.prisma.knowledgeSource.update({ where: { id: source.id }, data: { status: "ready", error: null, attempts: 0, nextAttemptAt: null } });
+      }
+      return { status: "skipped", reason: "unchanged" };
+    }
+    const claimed = await this.prisma.knowledgeSource.updateMany({
+      where: {
+        id: source.id,
+        OR: [{ status: { not: "syncing" } }, { updatedAt: { lt: new Date(this.now().getTime() - STALE_CLAIM_MS) } }],
+      },
+      data: { status: "syncing" },
+    });
+    if (claimed.count === 0) return { status: "skipped", reason: "busy" };
+    try {
+      const result = await this.index(source, input, hash);
+      await this.prisma.knowledgeSource.update({
+        where: { id: source.id },
+        data: { status: "ready", error: null, contentHash: hash, syncedAt: this.now(), attempts: 0, nextAttemptAt: null },
+      });
+      return { status: "ready", ...result };
+    } catch (error) {
+      return this.fail(source, error);
+    }
+  }
+
+  private async inputFor(source: SourceRow): Promise<{ title: string; text: string }> {
+    if (source.kind === "faq") {
+      const workspace = await this.prisma.workspace.findUnique({ where: { id: source.workspaceId }, select: { faqs: true } });
+      return { title: source.title, text: faqKnowledgeText(Array.isArray(workspace?.faqs) ? (workspace.faqs as unknown as FaqEntry[]) : []) };
+    }
+    if (source.kind === "note") {
+      const text = (source.config as { text?: unknown } | null)?.text;
+      if (typeof text !== "string" || !text.trim()) throw new IngestError("No text found", false);
+      return { title: source.title, text };
+    }
+    throw new IngestError("unsupported_kind", false);
+  }
+
+  private async index(source: SourceRow, input: { title: string; text: string }, hash: string): Promise<{ chunks: number; embedded: number }> {
+    const drafts = chunkKnowledge(input.text);
+    if (drafts.length === 0 && source.kind !== "faq") throw new IngestError("No text found", false);
+    const caps = knowledgeCaps();
+    if (caps) {
+      const others = await this.prisma.knowledgeChunk.count({ where: { workspaceId: source.workspaceId, document: { sourceId: { not: source.id }, active: true } } });
+      if (others + drafts.length > caps.chunks) throw new IngestError("plan_limit", false);
+    }
+    const hashes = drafts.map((draft) => sha256(draft.text));
+    const cached = await this.vectors.existing(source.workspaceId, [...new Set(hashes)]);
+    const missing = [...new Set(hashes.filter((key) => !cached.has(key)))];
+    const textByHash = new Map(drafts.map((draft, index) => [hashes[index]!, draft.text]));
+    let tokens = 0;
+    for (let start = 0; start < missing.length; start += EMBED_BATCH) {
+      const batch = missing.slice(start, start + EMBED_BATCH);
+      const result = await this.embedder.embed(batch.map((key) => textByHash.get(key)!));
+      if (result.vectors.length !== batch.length) throw new EmbeddingError("embedding_shape", true);
+      batch.forEach((key, index) => cached.set(key, result.vectors[index]!));
+      tokens += result.inputTokens;
+    }
+    if (tokens > 0) await this.recordCost(source, tokens);
+
+    const write = async (tx: PrismaService) => {
+      const previous = await tx.knowledgeDocument.findMany({ where: { sourceId: source.id, workspaceId: source.workspaceId }, select: { id: true, version: true } });
+      const version = previous.reduce((max, doc) => Math.max(max, doc.version), 0) + 1;
+      if (previous.length) {
+        await tx.knowledgeChunk.deleteMany({ where: { workspaceId: source.workspaceId, documentId: { in: previous.map((doc) => doc.id) } } });
+        await tx.knowledgeDocument.updateMany({ where: { sourceId: source.id, workspaceId: source.workspaceId }, data: { active: false } });
+      }
+      const language = documentLanguage(input.text);
+      const document = await tx.knowledgeDocument.create({
+        data: {
+          sourceId: source.id,
+          workspaceId: source.workspaceId,
+          version,
+          title: input.title,
+          language,
+          text: input.text,
+          contentHash: hash,
+          embeddingModel: EMBEDDING_MODEL,
+          embeddingDims: EMBEDDING_DIMS,
+          active: true,
+        },
+      });
+      const rows = drafts.map((draft, index) => ({
+        id: randomUUID(),
+        documentId: document.id,
+        workspaceId: source.workspaceId,
+        ordinal: draft.ordinal,
+        text: draft.text,
+        textNorm: draft.textNorm,
+        contentHash: hashes[index]!,
+        tokenCount: draft.tokenCount,
+        meta: { sourceId: source.id, title: input.title, language } as Prisma.InputJsonObject,
+      }));
+      if (rows.length) await tx.knowledgeChunk.createMany({ data: rows });
+      await this.vectors.write(tx, source.workspaceId, rows.map((row) => ({ id: row.id, vector: cached.get(row.contentHash)! })));
+    };
+    if (typeof this.prisma.$transaction === "function") {
+      await this.prisma.$transaction(async (tx) => await write(tx as unknown as PrismaService), { timeout: 60_000 });
+    } else {
+      await write(this.prisma);
+    }
+    return { chunks: drafts.length, embedded: missing.length };
+  }
+
+  private async recordCost(source: SourceRow, tokens: number) {
+    try {
+      await this.prisma.costEvent.create({
+        data: {
+          workspaceId: source.workspaceId,
+          conversationId: null,
+          kind: "embedding",
+          model: EMBEDDING_MODEL,
+          inputTokens: tokens,
+          usd: embeddingCostUsd(tokens),
+          detail: `knowledge:${source.kind}`,
+        },
+      });
+    } catch (error) {
+      this.log.warn(`Embedding cost was not recorded for source ${source.id}: ${message(error)}`);
+    }
+  }
+
+  private async fail(source: SourceRow, error: unknown): Promise<IngestOutcome> {
+    const known = error instanceof IngestError || error instanceof EmbeddingError;
+    const code = (known ? error.message : "ingest_failed").slice(0, ERROR_MAX);
+    const retryable = known ? error.retryable : true;
+    const attempts = source.attempts + 1;
+    const retryInSeconds = retryable && attempts < MAX_INGEST_ATTEMPTS ? retryDelaySeconds(attempts) : null;
+    if (!known) this.log.warn(`Knowledge ingest ${source.id} failed: ${message(error)}`);
+    try {
+      await this.prisma.knowledgeSource.update({
+        where: { id: source.id },
+        data: {
+          status: "error",
+          error: code,
+          attempts,
+          nextAttemptAt: retryInSeconds === null ? null : new Date(this.now().getTime() + retryInSeconds * 1000),
+        },
+      });
+    } catch (updateError) {
+      this.log.warn(`Knowledge source ${source.id} error state was not saved: ${message(updateError)}`);
+    }
+    return { status: "error", code, retryInSeconds };
+  }
+}
+
+function noteInput(input: { title?: unknown; text?: unknown }): { title: string; text: string } {
+  const title = typeof input.title === "string" ? input.title.replace(/\s+/g, " ").trim() : "";
+  const text = typeof input.text === "string" ? input.text.replace(/\r\n?/g, "\n").trim() : "";
+  if (!title || title.length > MAX_SOURCE_TITLE) {
+    throw new BadRequestException({ code: "invalid_title", field: "title", limit: MAX_SOURCE_TITLE, message: `Title must be 1 to ${MAX_SOURCE_TITLE} characters` });
+  }
+  if (!text) throw new BadRequestException({ code: "text_required", field: "text", message: "Add the note text" });
+  if (text.length > MAX_NOTE_CHARS) {
+    throw new BadRequestException({ code: "text_too_long", field: "text", limit: MAX_NOTE_CHARS, message: `Notes are limited to ${MAX_NOTE_CHARS} characters` });
+  }
+  return { title, text };
+}
+
+function view(
+  source: { id: string; kind: string; status: string; title: string; error: string | null; syncedAt: Date | null; updatedAt: Date; config: unknown },
+  chunks: number,
+): KnowledgeSourceView {
+  const text = source.kind === "note" ? (source.config as { text?: unknown } | null)?.text : undefined;
+  return {
+    id: source.id,
+    kind: source.kind as KnowledgeKind,
+    status: source.status as KnowledgeStatus,
+    title: source.title,
+    error: source.error,
+    syncedAt: source.syncedAt ? source.syncedAt.toISOString() : null,
+    updatedAt: source.updatedAt.toISOString(),
+    chunks,
+    ...(typeof text === "string" ? { text } : {}),
+  };
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : "error";
+}

@@ -1,12 +1,16 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from "@nestjs/common";
 import { schedulerEnabled } from "@sabbaq/core";
 import { DeskService, SCHEDULER_TICK_TIMEOUT_MS } from "./desk.service";
+import { KnowledgeIngest } from "./knowledge-ingest";
 import { truncateError, webhookInboxConfig, WebhookInbox } from "./webhook-inbox";
 
 /** Previous live queue. Its policy stays `standard` and it is not deleted. New work uses WEBHOOK_QUEUE. */
 export const WEBHOOK_QUEUE_PREVIOUS = "webhook-ingest";
 export const WEBHOOK_QUEUE = "webhook-ingest-v2";
 export const SCHEDULER_QUEUE = "scheduler-tick";
+export const KNOWLEDGE_QUEUE = "knowledge-ingest";
+/** One source per job. Embedding concurrency is capped separately in the OpenAI client. */
+const KNOWLEDGE_EXPIRE_SECONDS = 15 * 60;
 /** pg-boss cron does not fire faster than once a minute. The publisher arms the next tick on an interval. */
 export const SCHEDULER_INTERVAL_SECONDS = 15;
 /**
@@ -96,6 +100,7 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
     private readonly inbox: WebhookInbox,
     private readonly desk: DeskService,
     @Optional() private readonly bossFactory?: BossFactory,
+    @Optional() private readonly knowledge?: KnowledgeIngest,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -110,6 +115,7 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     this.stopped = true;
+    this.knowledge?.attach(null);
     if (this.retryTimer) {
       clearTimeout(this.retryTimer);
       this.retryTimer = null;
@@ -158,6 +164,7 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
       this.boss = boss;
       await this.adoptQueued();
       await this.sweepQueued();
+      await this.startKnowledge(boss, publishSchedule);
       if (publishSchedule) await this.armPublisher();
     } catch (error) {
       const message = error instanceof Error ? error.message : "error";
@@ -211,6 +218,7 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
     await this.ensureSchedulerQueue(boss, schedulerQueue);
     await boss.work(SCHEDULER_QUEUE, { batchSize: 1, pollingIntervalSeconds: 0.5 }, async () => {
       await this.sweepQueued();
+      await this.sweepKnowledge();
       await this.desk.runSchedulerTick();
     });
     try {
@@ -294,6 +302,51 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
     } catch (error) {
       const message = error instanceof Error ? error.message : "error";
       this.log.warn(`Scheduler tick was not armed: ${truncateError(message)}`);
+    }
+  }
+
+  /**
+   * The queue is created and worked in every process. The FAQ copy runs where the scheduler is
+   * published so a fleet does not race on it; it is idempotent either way.
+   */
+  private async startKnowledge(boss: BossHandle, publisher: boolean): Promise<void> {
+    const knowledge = this.knowledge;
+    if (!knowledge) return;
+    try {
+      await boss.createQueue(KNOWLEDGE_QUEUE, { retryLimit: 0, expireInSeconds: KNOWLEDGE_EXPIRE_SECONDS });
+      await boss.work(KNOWLEDGE_QUEUE, { batchSize: 1, localConcurrency: 2, pollingIntervalSeconds: 2 }, async (jobs) => {
+        for (const job of jobs) await this.runKnowledgeJob((job.data ?? {}) as { sourceId?: unknown; workspaceId?: unknown });
+      });
+      knowledge.attach(async (sourceId, workspaceId, delaySeconds) => {
+        const current = this.boss;
+        if (!current) throw new Error("Knowledge queue is not running");
+        const data = { sourceId, workspaceId };
+        if (delaySeconds && delaySeconds > 0) await current.sendAfter(KNOWLEDGE_QUEUE, data, { singletonKey: sourceId }, delaySeconds);
+        else await current.send(KNOWLEDGE_QUEUE, data, { singletonKey: sourceId });
+      });
+      if (publisher) await knowledge.migrateFaqs();
+      await this.sweepKnowledge();
+    } catch (error) {
+      this.log.warn(`Knowledge queue did not start: ${truncateError(error instanceof Error ? error.message : "error")}`);
+    }
+  }
+
+  private async runKnowledgeJob(data: { sourceId?: unknown; workspaceId?: unknown }): Promise<void> {
+    const knowledge = this.knowledge;
+    if (!knowledge || typeof data.sourceId !== "string" || typeof data.workspaceId !== "string") return;
+    const outcome = await knowledge.process(data.sourceId, data.workspaceId);
+    if (outcome.status === "error" && outcome.retryInSeconds !== null) {
+      await knowledge.request(data.sourceId, data.workspaceId, outcome.retryInSeconds);
+    }
+  }
+
+  private async sweepKnowledge(): Promise<void> {
+    const knowledge = this.knowledge;
+    if (!knowledge) return;
+    try {
+      for (const item of await knowledge.sweep()) await knowledge.request(item.sourceId, item.workspaceId);
+    } catch (error) {
+      this.log.warn(`Knowledge sweep failed: ${truncateError(error instanceof Error ? error.message : "error")}`);
     }
   }
 

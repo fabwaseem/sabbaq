@@ -86,7 +86,8 @@ export interface LedgerRow {
   outputTokens: number;
   audioSeconds: number;
   phoneNumberId: string | null;
-  conversationId: string;
+  /** Null for workspace-level work such as knowledge embeddings. */
+  conversationId: string | null;
   createdAt: Date;
 }
 
@@ -158,7 +159,7 @@ export function monthlyLedger(rows: LedgerRow[], capUsd: number | null): Monthly
   const transcribeSeconds = transcribe.reduce((sum, row) => sum + row.audioSeconds, 0);
   const transcribeUsd = transcribe.reduce((sum, row) => sum + row.usd, 0);
   const estimatedUsd = rows.filter((row) => row.kind === "whatsapp" && row.estimated).reduce((sum, row) => sum + row.usd, 0);
-  const conversations = new Set(rows.filter((row) => !row.estimated).map((row) => row.conversationId)).size;
+  const conversations = new Set(rows.filter((row) => !row.estimated && row.conversationId).map((row) => row.conversationId)).size;
   const total = metaUsd + llmUsd + transcribeUsd;
   const costPerLeadUsd = conversations ? total / conversations : 0;
   return {

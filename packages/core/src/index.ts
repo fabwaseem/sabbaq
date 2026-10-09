@@ -3,6 +3,7 @@ export * from "./onboarding";
 export * from "./profile";
 export * from "./persona";
 export * from "./golive";
+export * from "./knowledge";
 export * from "./product-mode";
 export * from "./session-secret";
 export * from "./lead-export";
