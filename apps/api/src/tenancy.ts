@@ -273,6 +273,29 @@ export function assertDemoReset(workspace: ResolvedWorkspace) {
   throw new ForbiddenException("Reset is only available for the demo workspace");
 }
 
+/** Figures the demo shopper report used before workspaces could leave them blank. */
+export const DEMO_BEFORE_LEAK = {
+  beforeMedianMinutes: 78,
+  beforeUnansweredPct: 19,
+  beforeSlowPct: 30,
+  beforeLeadsPerMonth: 600,
+  beforeCostPerLeadAed: 60,
+} as const;
+
+/** Demo mode keeps those figures. Product mode stores null until the brokerage enters them. */
+export function newWorkspaceLeakInputs() {
+  if (productMode()) {
+    return {
+      beforeMedianMinutes: null,
+      beforeUnansweredPct: null,
+      beforeSlowPct: null,
+      beforeLeadsPerMonth: null,
+      beforeCostPerLeadAed: null,
+    };
+  }
+  return { ...DEMO_BEFORE_LEAK };
+}
+
 export function withoutDemoLeakNumbers<T extends Record<string, unknown>>(data: T) {
   return {
     ...data,

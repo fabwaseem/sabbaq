@@ -385,10 +385,11 @@ export class DeskController {
     @Query("agent") agent: string | undefined,
     @Res() res: Response,
   ) {
-    const csv = await this.desk.exportLeads(workspaceId, { from, to, status, agent });
+    const exported = await this.desk.exportLeads(workspaceId, { from, to, status, agent });
     res.setHeader("content-type", "text/csv; charset=utf-8");
     res.setHeader("content-disposition", 'attachment; filename="leads.csv"');
-    res.send(csv);
+    if (exported.truncated) res.setHeader("X-Export-Truncated", "true");
+    res.send(exported.csv);
   }
 
   @Get("metrics/export")

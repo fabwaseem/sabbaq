@@ -30,6 +30,9 @@ export interface LeadExportQuery {
   agentId: string | null;
 }
 
+/** Rows returned in one download. One extra row is read so a full cap can be told from a short one. */
+export const LEAD_EXPORT_CAP = 50_000;
+
 const HEADERS = [
   "id",
   "created_at",
@@ -63,6 +66,54 @@ export function selectLeadExport(rows: LeadExportRecord[], query: LeadExportQuer
     if (query.to && at > query.to) return false;
     return true;
   });
+}
+
+type DateBounds = { gte?: Date; lte?: Date };
+
+/**
+ * Prisma filter for one workspace export. Date uses first inbound, then created time.
+ * `workspaceId` null is the legacy settings row, which has no workspace column filter.
+ */
+export function leadExportWhere(query: LeadExportQuery, workspaceId: string | null) {
+  const where: {
+    workspaceId?: string;
+    systemThread: false;
+    status?: string;
+    assignedAgentId?: string | null;
+    AND?: Array<{
+      OR: [
+        { firstInboundAt: DateBounds },
+        { AND: [{ firstInboundAt: null }, { createdAt: DateBounds }] },
+      ];
+    }>;
+  } = {
+    systemThread: false,
+    ...(workspaceId ? { workspaceId } : {}),
+    ...(query.status ? { status: query.status } : {}),
+    ...(query.unassignedOnly ? { assignedAgentId: null } : query.agentId ? { assignedAgentId: query.agentId } : {}),
+  };
+  if (!query.from && !query.to) return where;
+  const inbound: DateBounds = {};
+  const created: DateBounds = {};
+  if (query.from) {
+    inbound.gte = query.from;
+    created.gte = query.from;
+  }
+  if (query.to) {
+    inbound.lte = query.to;
+    created.lte = query.to;
+  }
+  return {
+    ...where,
+    AND: [
+      {
+        OR: [{ firstInboundAt: inbound }, { AND: [{ firstInboundAt: null }, { createdAt: created }] }] as [
+          { firstInboundAt: DateBounds },
+          { AND: [{ firstInboundAt: null }, { createdAt: DateBounds }] },
+        ],
+      },
+    ],
+  };
 }
 
 export function leadsCsv(rows: LeadExportRecord[]): string {
