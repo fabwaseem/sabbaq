@@ -25,7 +25,7 @@ export function Pricing({ locale }: { locale: Locale }) {
   const demoHref = booking ?? trialHref;
   const demoExternal = Boolean(booking);
   return (
-    <Shell locale={locale} copy={copy} suffix="/pricing">
+    <Shell locale={locale} copy={copy} suffix="/pricing" navBand>
       <JsonLd graph={pricingGraph(site.siteUrl, locale)} />
       <main id="content" className="pricing">
         <header className="sec pricing-top">

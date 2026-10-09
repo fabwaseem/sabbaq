@@ -219,8 +219,17 @@ describe("indexing files", () => {
     }
     const home = homeGraph("https://example.test");
     expect(JSON.stringify(home)).not.toContain("aggregateRating");
-    const homeOffers = (home.find((node) => node["@type"] === "SoftwareApplication")?.offers ?? []) as { price: string }[];
+    const homeOffers = (home.find((node) => node["@type"] === "SoftwareApplication")?.offers ?? []) as {
+      name: string;
+      price: string;
+    }[];
     expect(homeOffers.map((offer) => offer.price)).toEqual(["790", "1490", "2990", "4990"]);
+    expect(homeOffers.map((offer) => offer.name)).toEqual(names.en);
+    const homeAr = homeGraph("https://example.test", "ar");
+    const homeArOffers = (homeAr.find((node) => node["@type"] === "SoftwareApplication")?.offers ?? []) as {
+      name: string;
+    }[];
+    expect(homeArOffers.map((offer) => offer.name)).toEqual(names.ar);
   });
 
   it("keeps writer instructions out of rendered copy", () => {

@@ -196,7 +196,7 @@ const en: PricingCopy = {
     },
     {
       q: "Does Sabbaq sync with our CRM?",
-      a: "Leads can be sent to any system by webhook today. A CRM push, and a custom CRM integration at AED 1,500 once, are set up on request. Starter and Growth do not include that setup. Founding brokerages get a CRM integration, free and set up on request.",
+      a: "Leads can be sent to any system by webhook today. A CRM push, and a custom CRM integration at AED 1,500 once, are set up on request. Starter and Growth do not include that setup. The first 10 brokerages, or until 31 December 2026, get a CRM integration, free and set up on request.",
     },
   ],
   ctaH: "Start on your own leads.",
@@ -334,7 +334,7 @@ const ar: PricingCopy = {
     },
     {
       q: "هل يتزامن سبّاق مع نظام العملاء؟",
-      a: `يمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. دفع العملاء إلى نظامكم، والربط المخصص بـ ${n("1,500")} درهم مرة واحدة، يُجهَّز عند الطلب. الأساسية والنمو لا يشملان هذا التجهيز. ووكالات التأسيس لها ربط نظام العملاء مجاناً ويُجهَّز عند الطلب.`,
+      a: `يمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. دفع العملاء إلى نظامكم، والربط المخصص بـ ${n("1,500")} درهم مرة واحدة، يُجهَّز عند الطلب. الأساسية والنمو لا يشملان هذا التجهيز. وأول ${n("10")} وكالات، أو حتى ${n("31")} ديسمبر ${n("2026")}، لها ربط نظام العملاء مجاناً ويُجهَّز عند الطلب.`,
     },
   ],
   ctaH: "ابدأوا على عملائكم.",

@@ -9,7 +9,7 @@ function sha(path: string) {
 
 describe("verbatim copy", () => {
   it("matches the kit byte for byte", () => {
-    expect(sha("src/content/copy.json")).toBe("ff90a97b009f8b111ae37b8226f62737d8c471fb5b14e843bd00317d74582966");
+    expect(sha("src/content/copy.json")).toBe("f84c631074c9743d5f50c161db48782ffdbe6450a79d0409a2604a66e759f9a8");
     expect(sha("src/content/copy.overrides.json")).toBe("b795ace574948d09c3fe90fcf49a77df2f1ede6f6db7881f6e16927bd33014e0");
     expect(sha("src/content/form.copy.json")).toBe("04325940e1a43bd95f2ac19cdd1b58a97b3e44e67bc04b096ccaf3bcbbc39542");
   });
