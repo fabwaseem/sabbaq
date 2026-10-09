@@ -20,12 +20,13 @@ import { cn } from "@/lib/utils";
 import { OnboardingProgress } from "./onboarding-progress";
 import { ProfileStep, type FieldError, type StepFormHandle } from "./onboarding-profile";
 import { deskJson } from "./onboarding-request";
+import { KnowledgeStep } from "./onboarding-knowledge";
 import { ListingsStep } from "./onboarding-listings";
 import { TeamStep } from "./onboarding-team";
 import { usePrefs } from "./preferences";
 import { btnGhost, btnPrimary, btnSecondary } from "./ui";
 
-const FORM_STEPS: ReadonlySet<OnboardingStep> = new Set(["profile", "team"]);
+const FORM_STEPS: ReadonlySet<OnboardingStep> = new Set(["profile", "team", "knowledge"]);
 
 export function OnboardingWizard({ step }: { step: OnboardingStep }) {
   const router = useRouter();
@@ -146,6 +147,8 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
           <TeamStep ref={form} t={t} external={error?.field ? error : null} />
         ) : step === "listings" ? (
           <ListingsStep t={t} />
+        ) : step === "knowledge" ? (
+          <KnowledgeStep ref={form} t={t} external={error?.field ? error : null} />
         ) : editHref ? (
           <section className="rounded-lg border border-border bg-surface p-5">
             <p className="text-sm text-text-muted">{o.editHint}</p>

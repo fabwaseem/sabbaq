@@ -5,6 +5,8 @@ import {
   checklistVisible,
   errorDay,
   errorField,
+  errorRow,
+  FAQ_EXAMPLES,
   fill,
   isoDay,
   LISTING_TEMPLATE_CSV,
@@ -14,6 +16,7 @@ import {
   permitState,
   slaInput,
   wholeNumber,
+  withPhrase,
   neighbourSteps,
   withArea,
   withHoliday,
@@ -104,6 +107,21 @@ test("listing helpers", () => {
   assert.ok(LISTING_TEMPLATE_CSV.split("\n")[0]?.endsWith(",permitNumber,permitExpiresOn"));
   assert.equal(onboardingErrorCode(409, { code: "duplicate_ref" }), "duplicate_ref");
   assert.equal(onboardingErrorCode(400, { code: "url_blocked" }), "url_blocked");
+});
+
+test("persona helpers", () => {
+  assert.deepEqual(withPhrase([], "  guaranteed   returns "), ["guaranteed returns"]);
+  assert.deepEqual(withPhrase(["Cheap"], "cheap"), ["Cheap"]);
+  assert.deepEqual(withPhrase([], "   "), []);
+  assert.deepEqual(withPhrase([], "x".repeat(81)), []);
+  const full = Array.from({ length: 20 }, (_, i) => `p${i}`);
+  assert.equal(withPhrase(full, "one more").length, 20);
+  assert.equal(errorRow("faqs.2"), 2);
+  assert.equal(errorRow("faqs"), null);
+  assert.equal(errorRow(null), null);
+  assert.equal(FAQ_EXAMPLES.length, 3);
+  assert.ok(FAQ_EXAMPLES.every((example) => example.answerEn && example.answerAr));
+  assert.equal(onboardingErrorCode(400, { code: "faq_answer_required" }), "faq_answer_required");
 });
 
 test("the inbox checklist hides for agents and once setup is finished", () => {

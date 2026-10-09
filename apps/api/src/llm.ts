@@ -1,11 +1,27 @@
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
-import type { AgentGender, Outbound, Qualification } from "@sabbaq/core";
+import { doNotSayHits, type AgentGender, type Outbound, type Qualification } from "@sabbaq/core";
 import { GeminiService } from "./gemini";
+import type { PersonaPrompt } from "./llm-prompt";
 import { geminiBlockedWarning, geminiUsable, llmStartupFault, openaiKeyPresent } from "./llm-gate";
 import type { LlmUsage } from "./llm-types";
 import { OpenAIService } from "./openai";
 
 export type LlmProviderName = "openai" | "gemini" | "off";
+
+/**
+ * A rewrite that adds a do-not-say phrase falls back to the engine's own text.
+ * A phrase already in the source text came from the brokerage's own copy, so it is kept.
+ */
+export function guardDoNotSay(
+  source: string,
+  result: { text: string; usage: LlmUsage | null },
+  phrases: readonly string[],
+): { text: string; usage: LlmUsage | null } {
+  if (!phrases.length || result.text === source) return result;
+  const before = new Set(doNotSayHits(source, phrases));
+  const added = doNotSayHits(result.text, phrases).filter((phrase) => !before.has(phrase));
+  return added.length ? { text: source, usage: result.usage } : result;
+}
 
 /** Explicit LLM_PROVIDER wins when that key exists. Otherwise OpenAI, then Gemini. */
 export function activeProvider(env: NodeJS.ProcessEnv = process.env): LlmProviderName {
@@ -84,11 +100,14 @@ export class LlmService implements OnModuleInit {
     timeoutMs?: number,
     agentGender: AgentGender | null = null,
     protectedNames: string[] = [],
+    persona: PersonaPrompt | null = null,
   ): Promise<{ text: string; usage: LlmUsage | null }> {
     if (outbound.verbatim) return Promise.resolve({ text: outbound.text, usage: null });
     const client = this.active;
     if (!client) return Promise.resolve({ text: outbound.text, usage: null });
-    return client.polish(outbound, language, allowedAmounts, timeoutMs, agentGender, protectedNames);
+    return client
+      .polish(outbound, language, allowedAmounts, timeoutMs, agentGender, protectedNames, persona)
+      .then((result) => guardDoNotSay(outbound.text, result, persona?.doNotSay ?? []));
   }
 
   transcribe(

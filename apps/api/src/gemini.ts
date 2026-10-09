@@ -16,7 +16,7 @@ import {
 import { loadConfig } from "./config";
 import { geminiUsable } from "./llm-gate";
 import { LLM_CIRCUIT_OPEN_MS, LlmCircuit } from "./llm-circuit";
-import { extractPrompt, replyPrompt, sanitizePatch } from "./llm-prompt";
+import { extractPrompt, replyPrompt, sanitizePatch, type PersonaPrompt } from "./llm-prompt";
 import { llmFailureLine, llmOutcome, type LlmFailureReason, type LlmUsage } from "./llm-types";
 
 export type { LlmUsage } from "./llm-types";
@@ -128,11 +128,12 @@ export class GeminiService {
     timeoutMs = this.config.geminiReplyTimeoutMs,
     agentGender: AgentGender | null = null,
     protectedNames: string[] = [],
+    persona: PersonaPrompt | null = null,
   ): Promise<{ text: string; usage: LlmUsage | null }> {
     if (outbound.verbatim) return { text: outbound.text, usage: null };
     if (!this.configured) return { text: outbound.text, usage: null };
     if (this.circuit.blocking() || timeoutMs <= 0) return { text: outbound.text, usage: null };
-    const prompt = replyPrompt(outbound.text, language, agentGender);
+    const prompt = replyPrompt(outbound.text, language, agentGender, persona);
     const deadline = this.circuit.now() + timeoutMs;
     const primary = await this.generate(this.config.geminiReplyModel, [{ text: prompt }], false, timeoutMs);
     const chosen = primary.ok

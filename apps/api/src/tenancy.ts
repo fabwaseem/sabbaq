@@ -5,11 +5,14 @@ import {
   DEMO_SLOT_RULES,
   SEED_MANAGER,
   areaLabels,
+  isTone,
   normalizeReportRecipients,
   parseClosedDates,
+  parseDoNotSay,
   productMode,
   viewingSlotsFor,
   type BusinessHours,
+  type Tone,
   type SlotRules,
   type FaqEntry,
   type QuestionStep,
@@ -69,6 +72,8 @@ export interface ResolvedWorkspace {
   licenceDeferred: boolean;
   closedDates: string[];
   logoKey: string | null;
+  tone: Tone | null;
+  doNotSay: string[];
 }
 
 type WorkspaceRow = {
@@ -117,6 +122,8 @@ type WorkspaceRow = {
   licenceDeferred?: boolean;
   closedDates?: unknown;
   logoKey?: string | null;
+  tone?: string | null;
+  doNotSay?: unknown;
 };
 
 type SettingsRow = {
@@ -191,6 +198,8 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     licenceDeferred: false,
     closedDates: [],
     logoKey: null,
+    tone: null,
+    doNotSay: [],
   };
 }
 
@@ -249,6 +258,8 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     licenceDeferred: row.licenceDeferred === true,
     closedDates,
     logoKey: row.logoKey ?? null,
+    tone: isTone(row.tone) ? row.tone : null,
+    doNotSay: parseDoNotSay(row.doNotSay) ?? [],
   };
 }
 

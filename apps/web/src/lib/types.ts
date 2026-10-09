@@ -107,6 +107,8 @@ export interface Settings {
   licenceDeferred?: boolean;
   closedDates?: string[];
   logoKey?: string | null;
+  tone?: "formal" | "warm" | "brief" | null;
+  doNotSay?: string[];
 }
 
 export type Weekday = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat";

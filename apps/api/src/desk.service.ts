@@ -44,6 +44,11 @@ import {
   parseClosedDates,
   parseLanguages,
   parseSpecialities,
+  isTone,
+  parseDoNotSay,
+  MAX_DO_NOT_SAY,
+  MAX_DO_NOT_SAY_LENGTH,
+  type Tone,
   type FaqEntry,
   type QuestionStep,
   type LeadExportPayload,
@@ -1767,7 +1772,7 @@ export class DeskService implements OnModuleInit {
           listings,
           routeAgents,
           clip,
-          settings.brokerageName,
+          settings,
         )
       : Promise.resolve(untouched);
     const extracted = await extractPromise.catch(() => {
@@ -1798,7 +1803,7 @@ export class DeskService implements OnModuleInit {
         if (await this.dropped(conversation.id)) return null;
         try {
           polished = allowLlm
-            ? await this.polishLead(redo.result.lead, redo.result.state, listings, routeAgents, clip, settings.brokerageName)
+            ? await this.polishLead(redo.result.lead, redo.result.state, listings, routeAgents, clip, settings)
             : redo.result.lead.map((row) => ({ text: row.text, usage: null }));
         } catch {
           llmDown = true;
@@ -1935,14 +1940,15 @@ export class DeskService implements OnModuleInit {
     listings: Listing[],
     agents: RouteAgent[],
     clip: (capMs: number) => number,
-    brokerageName: string,
+    settings: Pick<ResolvedWorkspace, "brokerageName" | "tone" | "doNotSay">,
   ) {
     const amounts = allowedAmounts(listings, state.qualification);
     const gender = agentGender(agents.find((agent) => agent.id === state.agentId)?.gender);
-    const names = [...new Set([brokerageName, state.agentName, ...agents.map((agent) => agent.name)].filter((name): name is string => Boolean(name?.trim())))];
+    const names = [...new Set([settings.brokerageName, state.agentName, ...agents.map((agent) => agent.name)].filter((name): name is string => Boolean(name?.trim())))];
+    const persona = { tone: settings.tone ?? null, doNotSay: settings.doNotSay ?? [] };
     return Promise.all(
       lead.map((outbound) =>
-        this.llm.polish(outbound, state.language, amounts, clip(this.llm.replyTimeoutMs), gender, names),
+        this.llm.polish(outbound, state.language, amounts, clip(this.llm.replyTimeoutMs), gender, names, persona),
       ),
     );
   }
@@ -3097,6 +3103,8 @@ function profilePatch(patch: Record<string, unknown>) {
     closedDates?: string[];
     businessHours?: Prisma.InputJsonValue;
     languages?: string[];
+    tone?: Tone | null;
+    doNotSay?: string[];
   } = {};
   if (patch.licenceNumber !== undefined) {
     const licence = patch.licenceNumber === null ? "" : normalizeLicence(patch.licenceNumber);
@@ -3124,6 +3132,26 @@ function profilePatch(patch: Record<string, unknown>) {
     const languages = parseLanguages(patch.languages);
     if (!languages) throw profileError("invalid_languages", "languages", "Choose English, Arabic, or both");
     out.languages = languages;
+  }
+  if (patch.tone !== undefined) {
+    if (patch.tone !== null && patch.tone !== "" && !isTone(patch.tone)) throw profileError("invalid_tone", "tone", "Choose formal, warm, or brief");
+    out.tone = isTone(patch.tone) ? patch.tone : null;
+  }
+  if (patch.doNotSay !== undefined) {
+    const phrases = parseDoNotSay(patch.doNotSay);
+    if (!phrases) {
+      throw profileError("invalid_do_not_say", "doNotSay", `Up to ${MAX_DO_NOT_SAY} phrases of ${MAX_DO_NOT_SAY_LENGTH} characters or fewer`);
+    }
+    out.doNotSay = phrases;
+  }
+  if (Array.isArray(patch.faqs)) {
+    const index = patch.faqs.findIndex((item) => {
+      if (!item || typeof item !== "object") return false;
+      const row = item as { label?: unknown; answerEn?: unknown; answerAr?: unknown };
+      const answered = [row.answerEn, row.answerAr].some((answer) => typeof answer === "string" && answer.trim());
+      return typeof row.label === "string" && row.label.trim() !== "" && !answered;
+    });
+    if (index >= 0) throw profileError("faq_answer_required", `faqs.${index}`, "Add an answer in English or Arabic");
   }
   return out;
 }

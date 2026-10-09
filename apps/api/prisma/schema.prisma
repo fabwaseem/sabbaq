@@ -81,6 +81,10 @@ model Workspace {
   closedDates          String[]  @default([])
   /// Object key in the knowledge bucket, never the bytes.
   logoKey              String?
+  /// formal, warm, or brief. Null keeps the default reply style.
+  tone                 String?
+  /// Phrases the assistant must not use. Up to 20, 80 characters each.
+  doNotSay             String[]  @default([])
   /// https URL fetched every 6 hours by the scheduler.
   listingFeedUrl       String?
   /// pending, ok, or error.

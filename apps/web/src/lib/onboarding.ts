@@ -32,6 +32,9 @@ export const ONBOARDING_ERROR_CODES = [
   "url_too_large",
   "feed_missing",
   "feed_unavailable",
+  "invalid_tone",
+  "invalid_do_not_say",
+  "faq_answer_required",
   "agent_required",
   "fallback_required",
   "manager_phone_required",
@@ -155,6 +158,46 @@ export function wholeNumber(value: string): number | null {
   if (!/^\d+$/.test(clean)) return null;
   const number = Number(clean);
   return Number.isSafeInteger(number) ? number : null;
+}
+
+/** Shown on an empty FAQ list. Nothing is saved until the owner saves the step. */
+export const FAQ_EXAMPLES = [
+  {
+    label: "Service charge",
+    answerEn: "Service charges depend on the building. Your agent will share the exact figure for any unit you like.",
+    answerAr: "رسوم الخدمة تختلف حسب المبنى. سيرسل لك الوكيل الرقم الدقيق لأي وحدة تعجبك.",
+    keywords: ["service charge", "رسوم الخدمة"],
+  },
+  {
+    label: "Viewings",
+    answerEn: "Viewings run every day during office hours. Pick a time and your agent will confirm it.",
+    answerAr: "المعاينات متاحة يوميًا خلال ساعات العمل. اختر وقتًا وسيؤكده لك الوكيل.",
+    keywords: ["viewing", "visit", "معاينة", "زيارة"],
+  },
+  {
+    label: "Are you a bot",
+    answerEn: "I'm the brokerage's assistant. A licensed agent takes over whenever you'd like.",
+    answerAr: "أنا مساعد الوساطة. يتولى وكيل مرخّص المحادثة متى رغبت.",
+    keywords: ["bot", "robot", "human", "روبوت", "بوت"],
+  },
+] as const;
+
+export const MAX_DO_NOT_SAY = 20;
+export const MAX_DO_NOT_SAY_LENGTH = 80;
+
+/** Adds one trimmed phrase unless it is empty, too long, already there, or the list is full. */
+export function withPhrase(list: readonly string[], value: string): string[] {
+  const phrase = value.replace(/\s+/g, " ").trim();
+  if (!phrase || phrase.length > MAX_DO_NOT_SAY_LENGTH || list.length >= MAX_DO_NOT_SAY) return [...list];
+  if (list.some((item) => item.toLowerCase() === phrase.toLowerCase())) return [...list];
+  return [...list, phrase];
+}
+
+/** Index of the FAQ row named in a `faqs.N` error field. */
+export function errorRow(field: unknown): number | null {
+  if (typeof field !== "string") return null;
+  const match = /^faqs\.(\d+)$/.exec(field);
+  return match ? Number(match[1]) : null;
 }
 
 /** `{name}` placeholders in a copy string. */

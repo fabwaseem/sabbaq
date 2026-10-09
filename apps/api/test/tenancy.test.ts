@@ -279,6 +279,10 @@ describe("workspace isolation", () => {
       [{ businessHours: { mon: { open: "18:00", close: "09:00" } } }, "invalid_hours", "businessHours.mon"],
       [{ languages: ["fr"] }, "invalid_languages", "languages"],
       [{ brokerageName: "x".repeat(121) }, "invalid_name", "brokerageName"],
+      [{ tone: "pirate" }, "invalid_tone", "tone"],
+      [{ doNotSay: ["x".repeat(81)] }, "invalid_do_not_say", "doNotSay"],
+      [{ doNotSay: "cheap" }, "invalid_do_not_say", "doNotSay"],
+      [{ faqs: [{ label: "Fees", answerEn: " ", answerAr: "" }] }, "faq_answer_required", "faqs.0"],
     ];
     for (const [patch, code, field] of cases) {
       const error = await desk.updateSettings({ ...patch, managerName: "Should Not Save" }, other.id).catch((err: unknown) => err);
@@ -286,6 +290,27 @@ describe("workspace isolation", () => {
       expect((error as BadRequestException).getResponse()).toMatchObject({ code, field });
     }
     expect((await desk.getSettings(other.id)).managerName).not.toBe("Should Not Save");
+  });
+
+  it("saves tone and do-not-say, and has no switch for the built-in guards", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    const saved = await desk.updateSettings(
+      { tone: "formal", doNotSay: [" guaranteed  returns", "Guaranteed returns", "cheap"], guardrails: { human: false }, builtInGuards: [] },
+      other.id,
+    );
+    expect(saved.tone).toBe("formal");
+    expect(saved.doNotSay).toEqual(["guaranteed returns", "cheap"]);
+    expect(saved).not.toHaveProperty("guardrails");
+    expect(saved).not.toHaveProperty("builtInGuards");
+    const row = db.workspaceRows().find((item) => item.id === other.id) ?? {};
+    expect(row).not.toHaveProperty("guardrails");
+    expect(row).not.toHaveProperty("builtInGuards");
+    const cleared = await desk.updateSettings({ tone: null, doNotSay: [] }, other.id);
+    expect(cleared.tone).toBeNull();
+    expect(cleared.doNotSay).toEqual([]);
   });
 
   it("counts only open leads and asks the database to group them", async () => {
@@ -1654,6 +1679,7 @@ function tenantDb() {
   const api = {
     users,
     connections,
+    workspaceRows: () => workspaces,
     lastGroupBy: null as null | { by?: string[]; where?: { workspaceId?: string; systemThread?: boolean; status?: { in?: string[] } } },
     messageQueries: [] as Array<{ where?: { phone?: string; direction?: string; conversation?: { workspaceId?: string } } }>,
     settings: {

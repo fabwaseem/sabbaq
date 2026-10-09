@@ -1,4 +1,9 @@
-import type { AgentGender, Qualification } from "@sabbaq/core";
+import { personaPromptLines, type AgentGender, type Qualification, type Tone } from "@sabbaq/core";
+
+export interface PersonaPrompt {
+  tone: Tone | null;
+  doNotSay: string[];
+}
 
 export const REPLY_MAX_TOKENS = 300;
 export const EXTRACT_MAX_TOKENS = 160;
@@ -11,7 +16,7 @@ export function extractPrompt(text: string): string {
   ].join("\n");
 }
 
-export function replyPrompt(text: string, language: "en" | "ar", gender: AgentGender | null): string {
+export function replyPrompt(text: string, language: "en" | "ar", gender: AgentGender | null, persona: PersonaPrompt | null = null): string {
   const lines = [
     language === "ar"
       ? "Rewrite in short polite Gulf Arabic. Return only the message."
@@ -32,6 +37,7 @@ export function replyPrompt(text: string, language: "en" | "ar", gender: AgentGe
       lines.push("Do not use هو or هي for the agent.");
     }
   }
+  lines.push(...personaPromptLines(persona));
   lines.push(text);
   return lines.join("\n");
 }

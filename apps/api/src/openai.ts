@@ -14,7 +14,7 @@ import {
 import OpenAI, { APIConnectionTimeoutError, APIError, APIUserAbortError, toFile } from "openai";
 import { loadConfig } from "./config";
 import { LlmCircuit } from "./llm-circuit";
-import { EXTRACT_MAX_TOKENS, EXTRACTION_SCHEMA, REPLY_MAX_TOKENS, extractPrompt, replyPrompt, sanitizePatch } from "./llm-prompt";
+import { EXTRACT_MAX_TOKENS, EXTRACTION_SCHEMA, REPLY_MAX_TOKENS, extractPrompt, replyPrompt, sanitizePatch, type PersonaPrompt } from "./llm-prompt";
 import { llmFailureLine, llmOutcome, type LlmFailureReason, type LlmUsage } from "./llm-types";
 import { PrismaService } from "./prisma.service";
 import { withSystemScope } from "./workspace-scope";
@@ -152,6 +152,7 @@ export class OpenAIService {
     timeoutMs = this.config.openaiReplyTimeoutMs,
     agentGender: AgentGender | null = null,
     protectedNames: string[] = [],
+    persona: PersonaPrompt | null = null,
   ): Promise<{ text: string; usage: LlmUsage | null }> {
     if (outbound.verbatim) return { text: outbound.text, usage: null };
     if (!this.configured) return { text: outbound.text, usage: null };
@@ -159,7 +160,7 @@ export class OpenAIService {
     if (await this.capReached()) return { text: outbound.text, usage: null };
     const result = await this.complete(
       this.config.openaiReplyModel,
-      replyPrompt(outbound.text, language, agentGender),
+      replyPrompt(outbound.text, language, agentGender, persona),
       false,
       timeoutMs,
     );
