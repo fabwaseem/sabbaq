@@ -111,7 +111,10 @@ function memory() {
           .map((row) => ({ permitNumber: row.permitNumber ?? null, permitExpiresOn: row.permitExpiresOn ?? null })),
     },
     whatsAppConnection: {
-      findUnique: async ({ where }: { where: { workspaceId: string } }) => connections.get(where.workspaceId) ?? null,
+      findMany: async ({ where }: { where: { workspaceId: string } }) => {
+        const row = connections.get(where.workspaceId);
+        return row ? [row] : [];
+      },
     },
     analyticsEvent: {
       create: async ({ data }: { data: (typeof events)[number] }) => {

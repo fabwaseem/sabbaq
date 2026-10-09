@@ -16,6 +16,15 @@ export function planLimit(limit: number): HttpException {
   );
 }
 
+/** WhatsApp numbers per plan (doc 04). Trial, Starter and Growth get one; Scale gets three. */
+export const WHATSAPP_NUMBER_CAPS = { trial: 1, starter: 1, growth: 1, scale: 3 } as const;
+
+/** An unknown or missing plan is treated as the trial. */
+export function whatsappNumberCap(plan: unknown): number {
+  const key = typeof plan === "string" ? plan.trim().toLowerCase() : "";
+  return Object.hasOwn(WHATSAPP_NUMBER_CAPS, key) ? WHATSAPP_NUMBER_CAPS[key as keyof typeof WHATSAPP_NUMBER_CAPS] : WHATSAPP_NUMBER_CAPS.trial;
+}
+
 /** Trial knowledge caps from doc 06. Cost caps, not on the pricing page. */
 export const TRIAL_KNOWLEDGE_SOURCE_CAP = 10;
 export const TRIAL_KNOWLEDGE_CHUNK_CAP = 500;

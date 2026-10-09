@@ -129,7 +129,7 @@ import { LISTING_IMPORT_TX } from "./listing-tx";
 import { KnowledgeIngest } from "./knowledge-ingest";
 import { KnowledgeSearch, runKnowledgeTool } from "./knowledge-search";
 import { LlmService } from "./llm";
-import { OnboardingService } from "./onboarding";
+import { OnboardingService, primaryConnection } from "./onboarding";
 import { normalizePhone, toWhatsappNumber } from "./phone";
 import { PrismaService } from "./prisma.service";
 import { isWaMessageUnique } from "./webhook-inbox";
@@ -167,6 +167,8 @@ interface Inbound {
   mimeType?: string;
   mediaId?: string;
   workspaceId?: string | null;
+  /** The workspace number the message arrived on. */
+  phoneNumberId?: string;
 }
 
 @Injectable()
@@ -437,7 +439,7 @@ export class DeskService implements OnModuleInit {
   }
 
   completeSignup(
-    input: { code: string; phoneNumberId: string; wabaId: string; businessId?: string },
+    input: { code: string; phoneNumberId: string; wabaId: string; businessId?: string; label?: string },
     workspaceId?: string | null,
   ) {
     return this.onboarding.complete(input, this.requestWorkspace(workspaceId));
@@ -455,12 +457,12 @@ export class DeskService implements OnModuleInit {
     return this.onboarding.submitDefaultTemplates(this.requestWorkspace(workspaceId));
   }
 
-  setSystemUserToken(workspaceId: string | null | undefined, token: string) {
-    return this.onboarding.setSystemUserToken(this.requestWorkspace(workspaceId), token);
+  setSystemUserToken(workspaceId: string | null | undefined, token: string, phoneNumberId?: string) {
+    return this.onboarding.setSystemUserToken(this.requestWorkspace(workspaceId), token, phoneNumberId);
   }
 
-  disconnectWhatsapp(workspaceId?: string | null) {
-    return this.onboarding.disconnect(this.requestWorkspace(workspaceId));
+  disconnectWhatsapp(workspaceId?: string | null, phoneNumberId?: string) {
+    return this.onboarding.disconnect(this.requestWorkspace(workspaceId), phoneNumberId);
   }
 
   acceptsWebhookPhone(phoneNumberId: string) {
@@ -1371,7 +1373,7 @@ export class DeskService implements OnModuleInit {
     let reason: string | undefined;
     let sendFailed = false;
     if (conversation.channel === "whatsapp") {
-      const ctx = await this.onboarding.context(workspace.id);
+      const ctx = await this.onboarding.context(workspace.id, conversation.phoneNumberId);
       if (!ctx) {
         status = "not_sent";
         reason = "no_whatsapp_connection";
@@ -1387,7 +1389,7 @@ export class DeskService implements OnModuleInit {
           sendFailed = true;
           reason = sendFailureReason(error);
           this.log.error(`Send failed for conversation ${conversation.id}: ${reason}`);
-          if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(workspace.id);
+          if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(workspace.id, ctx.phoneNumberId);
         }
       }
     } else {
@@ -1706,6 +1708,7 @@ export class DeskService implements OnModuleInit {
       const existing = await this.prisma.message.findUnique({ where: { waMessageId: input.waMessageId } });
       if (existing) return this.conversationOrNull(existing.conversationId, settings.id);
     }
+    const line = input.channel === "whatsapp" ? input.phoneNumberId?.trim() || null : null;
     if (!conversation) {
       conversation = await this.prisma.conversation.create({
         data: {
@@ -1715,12 +1718,16 @@ export class DeskService implements OnModuleInit {
           channel: input.channel,
           state: emptyState() as unknown as Prisma.InputJsonValue,
           status: "new",
+          ...(line ? { phoneNumberId: line } : {}),
         },
       });
+    } else if (line && conversation.phoneNumberId !== line) {
+      await this.prisma.conversation.update({ where: { id: conversation.id }, data: { phoneNumberId: line } });
+      conversation = { ...conversation, phoneNumberId: line };
     }
 
     if (input.mediaId && input.channel === "whatsapp") {
-      const ctx = await this.onboarding.context(settings.id);
+      const ctx = await this.onboarding.context(settings.id, line);
       if (!ctx) {
         text = input.transcriptHint || text;
       } else {
@@ -2329,7 +2336,9 @@ export class DeskService implements OnModuleInit {
       reason = "opted_out";
       this.log.warn(`WhatsApp reply not sent for conversation ${input.conversationId}: opted_out`);
     } else if (!draft && input.channel === "whatsapp") {
-      const ctx = await this.onboarding.context(input.workspaceId);
+      // Leads hear back on the number they wrote to; agent and manager alerts use the primary.
+      const line = input.audience === "lead" ? await this.conversationLine(input.conversationId) : null;
+      const ctx = await this.onboarding.context(input.workspaceId, line);
       const lastInbound =
         input.audience === "lead"
           ? await this.lastLeadInbound(input.conversationId)
@@ -2350,7 +2359,7 @@ export class DeskService implements OnModuleInit {
           this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
           status = "not_sent";
           sendFailed = true;
-          if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(input.workspaceId);
+          if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(input.workspaceId, ctx.phoneNumberId);
         }
       } else {
         const templateName = templateForOutbound(input.audience, outbound.text);
@@ -2369,7 +2378,7 @@ export class DeskService implements OnModuleInit {
             this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
             status = "not_sent";
             sendFailed = true;
-            if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(input.workspaceId);
+            if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(input.workspaceId, ctx.phoneNumberId);
           }
         } else if (templateName) {
           status = "not_sent";
@@ -2500,6 +2509,11 @@ export class DeskService implements OnModuleInit {
     });
     if (!match?.id || !match.status) return null;
     return { id: String(match.id), status: String(match.status) };
+  }
+
+  private async conversationLine(conversationId: string): Promise<string | null> {
+    const row = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    return row?.phoneNumberId ?? null;
   }
 
   private async conversationLanguage(conversationId: string): Promise<"en" | "ar"> {
@@ -2740,7 +2754,18 @@ export class DeskService implements OnModuleInit {
     }
     const connections = this.prisma.whatsAppConnection;
     const byPhone = phone && connections?.findUnique ? await connections.findUnique({ where: { phoneNumberId: phone } }) : null;
-    const byWaba = waba && connections?.findUnique ? await connections.findUnique({ where: { wabaId: waba } }) : null;
+    const wabaRows = waba && connections?.findMany ? await connections.findMany({ where: { wabaId: waba } }) : [];
+    const wabaWorkspaces = new Set(wabaRows.map((row) => row.workspaceId).filter(Boolean));
+    if (wabaWorkspaces.size > 1) {
+      this.log.warn(`Dropping webhook because WABA ${waba} is stored on more than one workspace`);
+      return null;
+    }
+    // A WABA-only event (no phone id) is ambiguous once a WABA carries two numbers.
+    if (!phone && wabaRows.length > 1) {
+      this.log.warn(`Dropping a WABA-only webhook for ${waba}: ${wabaRows.length} numbers share it`);
+      return null;
+    }
+    const byWaba = wabaRows[0] ?? null;
     if (byPhone?.workspaceId && byWaba?.workspaceId && byPhone.workspaceId !== byWaba.workspaceId) {
       this.log.debug("Dropping webhook because the phone id and WABA belong to different workspaces");
       return null;
@@ -2776,20 +2801,25 @@ export class DeskService implements OnModuleInit {
 
   private async listWorkspacesUnscoped() {
     const rows = await this.prisma.workspace.findMany({ orderBy: { createdAt: "asc" }, include: { whatsapp: true } });
-    return rows.map((row) => ({
-      id: row.id,
-      slug: row.slug,
-      name: row.name,
-      brandName: row.brandName,
-      connected: Boolean(row.whatsapp),
-      tokenStatus: tokenHealth({
-        connected: Boolean(row.whatsapp),
-        expiresAt: row.whatsapp?.tokenExpiresAt ?? null,
-        isValid: row.whatsapp?.tokenInvalid ? false : row.whatsapp?.tokenIsValid,
-        checkedAt: row.whatsapp?.tokenCheckedAt ?? null,
-      }),
-      simulatorEnabled: row.simulatorEnabled,
-    }));
+    return rows.map((row) => {
+      const numbers = Array.isArray(row.whatsapp) ? row.whatsapp : row.whatsapp ? [row.whatsapp] : [];
+      const primary = primaryConnection(numbers);
+      return {
+        id: row.id,
+        slug: row.slug,
+        name: row.name,
+        brandName: row.brandName,
+        connected: Boolean(primary),
+        numbers: numbers.length,
+        tokenStatus: tokenHealth({
+          connected: Boolean(primary),
+          expiresAt: primary?.tokenExpiresAt ?? null,
+          isValid: primary?.tokenInvalid ? false : primary?.tokenIsValid,
+          checkedAt: primary?.tokenCheckedAt ?? null,
+        }),
+        simulatorEnabled: row.simulatorEnabled,
+      };
+    });
   }
 
   /**
@@ -3084,9 +3114,9 @@ export class DeskService implements OnModuleInit {
     }
   }
 
-  private async noteTokenInvalid(workspaceId: string) {
+  private async noteTokenInvalid(workspaceId: string, phoneNumberId?: string) {
     try {
-      await this.onboarding.markTokenInvalid(workspaceId);
+      await this.onboarding.markTokenInvalid(workspaceId, phoneNumberId);
     } catch {
       this.log.warn(`Could not mark the WhatsApp token invalid for workspace ${workspaceId}`);
     }

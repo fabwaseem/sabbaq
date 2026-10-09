@@ -99,7 +99,7 @@ model Workspace {
   listings             Listing[]
   conversations        Conversation[]
   costs                CostEvent[]
-  whatsapp             WhatsAppConnection?
+  whatsapp             WhatsAppConnection[]
   users                User[]
   memberships          Membership[]
   templates            WhatsAppTemplate[]
@@ -293,10 +293,15 @@ model WhatsAppConnection {
   id              String     @id @default(cuid())
   settingsId      Int?       @unique
   settings        Settings?  @relation(fields: [settingsId], references: [id], onDelete: Cascade)
-  workspaceId     String     @unique @default("demo")
+  workspaceId     String     @default("demo")
   workspace       Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   phoneNumberId   String   @unique
-  wabaId          String   @unique
+  /// Not unique: two phones often share one WABA. A WABA still belongs to one workspace (checked in code).
+  wabaId          String
+  /// Display name only. Unique per workspace when set (partial index in the migration SQL).
+  label           String?  @db.VarChar(40)
+  /// "The" number for sends without a conversation. One per workspace (partial index in the migration SQL).
+  isPrimary       Boolean  @default(false)
   businessId      String?
   accessTokenEnc  String
   pinEnc          String?
@@ -317,6 +322,9 @@ model WhatsAppConnection {
   connectedByName     String?
   appState        Json?
   historyNote     String?
+
+  @@index([workspaceId])
+  @@index([wabaId])
 }
 
 model Agent {
@@ -384,6 +392,8 @@ model Conversation {
   slaAlertedAt    DateTime?
   isTest          Boolean     @default(false)
   systemThread    Boolean     @default(false)
+  /// The workspace number the lead last wrote to. Replies go out from it.
+  phoneNumberId   String?
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
   messages        Message[]

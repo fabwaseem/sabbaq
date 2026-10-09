@@ -209,6 +209,7 @@ export class DeskController {
         mediaId: event.mediaId,
         voice: event.voice,
         workspaceId,
+        phoneNumberId: event.phoneNumberId || undefined,
       });
       return;
     }
@@ -239,7 +240,7 @@ export class DeskController {
 
   @Post("whatsapp/signup")
   async completeSignup(
-    @Body() body: { code: string; phoneNumberId: string; wabaId: string; businessId?: string },
+    @Body() body: { code: string; phoneNumberId: string; wabaId: string; businessId?: string; label?: string },
     @Headers("x-workspace-id") workspaceId?: string,
     @Headers("x-desk-email") email?: string,
     @Headers("x-superadmin") superadmin?: string,
@@ -269,15 +270,16 @@ export class DeskController {
 
   @Post("whatsapp/system-token")
   systemToken(
-    @Body() body: { token?: string },
+    @Body() body: { token?: string; phoneNumberId?: string },
     @Headers("x-workspace-id") workspaceId?: string,
   ) {
-    return this.desk.setSystemUserToken(workspaceId, body.token ?? "");
+    const phone = typeof body?.phoneNumberId === "string" ? body.phoneNumberId : undefined;
+    return this.desk.setSystemUserToken(workspaceId, typeof body?.token === "string" ? body.token : "", phone);
   }
 
   @Post("whatsapp/disconnect")
-  disconnectWhatsapp(@Headers("x-workspace-id") workspaceId?: string) {
-    return this.desk.disconnectWhatsapp(workspaceId);
+  disconnectWhatsapp(@Headers("x-workspace-id") workspaceId?: string, @Query("phoneNumberId") phoneNumberId?: string) {
+    return this.desk.disconnectWhatsapp(workspaceId, typeof phoneNumberId === "string" ? phoneNumberId : undefined);
   }
 
   @Get("settings")

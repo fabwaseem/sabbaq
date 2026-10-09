@@ -42,6 +42,11 @@ test("signup failures keep their code, and only Meta-side ones carry Meta's reda
   }
   assert.equal(onboardingErrorCode(403, { code: "email_unverified" }), "email_unverified");
   assert.equal(onboardingErrorCode(403, { code: "number_taken" }), "forbidden");
+  assert.equal(onboardingErrorCode(403, { code: "plan_limit", field: "numbers", limit: 1 }), "plan_limit");
+  for (const code of ["label_required", "label_taken", "invalid_label", "signup_conflict"]) {
+    assert.equal(onboardingErrorCode(code === "signup_conflict" ? 409 : 400, { code }), code);
+  }
+  assert.equal(onboardingErrorCode(404, { code: "number_unknown" }), "number_unknown");
 
   assert.equal(
     signupDetail("code_exchange_failed", "Meta did not exchange the signup code: Code expired, EAAsecret123 and Bearer abc.def"),

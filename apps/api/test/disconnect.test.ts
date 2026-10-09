@@ -64,6 +64,79 @@ describe("disconnect unsubscribes the WABA", () => {
   });
 });
 
+describe("disconnect with more than one number", () => {
+  it("promotes the oldest remaining number and keeps a shared WABA subscribed", async () => {
+    process.env.DATA_ENCRYPTION_KEY = "unit-test-key";
+    process.env.WHATSAPP_GRAPH_VERSION = "v21.0";
+    const crypto = new CryptoService();
+    const rows = [
+      numberRow(crypto, "conn-a", "pn-a", "waba-1", true, "2026-01-01"),
+      numberRow(crypto, "conn-b", "pn-b", "waba-1", false, "2026-02-01"),
+      numberRow(crypto, "conn-c", "pn-c", "waba-2", false, "2026-03-01"),
+    ];
+    const calls: string[] = [];
+    globalThis.fetch = async (input, init) => {
+      calls.push(`${init?.method ?? "GET"} ${String(input)}`);
+      return new Response("{}", { status: 200 });
+    };
+    const onboarding = new OnboardingService(multiDb(rows) as unknown as PrismaService, crypto, new WhatsAppService());
+
+    const afterPrimary = await onboarding.disconnect("ws-1");
+    expect(calls).toEqual([]);
+    expect(rows.map((row) => row.id)).toEqual(["conn-b", "conn-c"]);
+    expect(rows.find((row) => row.id === "conn-b")?.isPrimary).toBe(true);
+    expect(afterPrimary.phoneNumberId).toBe("pn-b");
+    expect(afterPrimary.numbers.map((number) => number.phoneNumberId)).toEqual(["pn-b", "pn-c"]);
+
+    const afterOther = await onboarding.disconnect("ws-1", "pn-c");
+    expect(calls).toEqual(["DELETE https://graph.facebook.com/v21.0/waba-2/subscribed_apps"]);
+    expect(afterOther.numbers).toHaveLength(1);
+    expect(rows[0]?.isPrimary).toBe(true);
+
+    await expect(onboarding.disconnect("ws-1", "pn-elsewhere")).rejects.toMatchObject({ response: { code: "number_unknown" } });
+    const last = await onboarding.disconnect("ws-1", "pn-b");
+    expect(calls).toHaveLength(2);
+    expect(last.connected).toBe(false);
+    expect(last.numbers).toEqual([]);
+  });
+});
+
+function numberRow(crypto: CryptoService, id: string, phoneNumberId: string, wabaId: string, isPrimary: boolean, day: string) {
+  return {
+    id,
+    workspaceId: "ws-1",
+    settingsId: null,
+    phoneNumberId,
+    wabaId,
+    isPrimary,
+    label: null,
+    accessTokenEnc: crypto.encrypt(`token-${id}`),
+    connectedAt: new Date(`${day}T00:00:00.000Z`),
+    tokenExpiresAt: null,
+    historyNote: null,
+  };
+}
+
+function multiDb(rows: Array<ReturnType<typeof numberRow>>) {
+  return {
+    workspace: { findUnique: async () => ({ id: "ws-1", plan: "scale" }) },
+    whatsAppConnection: {
+      findMany: async ({ where }: { where: { workspaceId?: string } }) => rows.filter((row) => row.workspaceId === where.workspaceId),
+      deleteMany: async ({ where }: { where: { id: string } }) => {
+        const index = rows.findIndex((row) => row.id === where.id);
+        if (index >= 0) rows.splice(index, 1);
+        return { count: index >= 0 ? 1 : 0 };
+      },
+      update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+        const row = rows.find((item) => item.id === where.id);
+        if (!row) throw new Error("missing");
+        Object.assign(row, data);
+        return row;
+      },
+    },
+  };
+}
+
 function connectionRow(accessTokenEnc: string) {
   return {
     id: "conn-1",
@@ -85,6 +158,7 @@ function service(
   const prisma = {
     whatsAppConnection: {
       findUnique: async () => (stored() ? row : null),
+      findMany: async () => (stored() ? [row] : []),
       deleteMany: async () => {
         setStored(false);
         return { count: 1 };

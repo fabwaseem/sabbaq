@@ -16,6 +16,7 @@ import {
   type OnboardingView,
 } from "@sabbaq/core";
 import { Analytics } from "./analytics";
+import { primaryConnection } from "./onboarding";
 import type { PrismaService } from "./prisma.service";
 import { withSystemScope } from "./workspace-scope";
 
@@ -256,7 +257,7 @@ export class OnboardingStates {
   }
 
   private async facts(workspaceId: string): Promise<StepFacts> {
-    const [workspace, activeAgents, fallbackAgents, listings, connection] = await Promise.all([
+    const [workspace, activeAgents, fallbackAgents, listings, numbers] = await Promise.all([
       this.prisma.workspace.findUnique({
         where: { id: workspaceId },
         select: {
@@ -272,12 +273,13 @@ export class OnboardingStates {
       this.prisma.agent.count({ where: { workspaceId, active: true } }),
       this.prisma.agent.count({ where: { workspaceId, active: true, isFallback: true } }),
       this.prisma.listing.count({ where: { workspaceId } }),
-      this.prisma.whatsAppConnection.findUnique({
+      this.prisma.whatsAppConnection.findMany({
         where: { workspaceId },
-        select: { tokenExpiresAt: true, tokenIsValid: true, tokenInvalid: true, tokenCheckedAt: true },
+        select: { isPrimary: true, connectedAt: true, tokenExpiresAt: true, tokenIsValid: true, tokenInvalid: true, tokenCheckedAt: true },
       }),
     ]);
     if (!workspace) throw new NotFoundException("Workspace not found");
+    const connection = primaryConnection(numbers);
     const health = tokenHealth({
       connected: Boolean(connection),
       expiresAt: connection?.tokenExpiresAt ?? null,

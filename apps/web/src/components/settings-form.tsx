@@ -26,6 +26,9 @@ interface ListingPreview {
 
 interface ConnectionStatus {
   connected: boolean;
+  phoneNumberId?: string | null;
+  label?: string | null;
+  isPrimary?: boolean;
   displayNumber: string | null;
   verifiedName: string | null;
   wabaId: string | null;
@@ -36,17 +39,49 @@ interface ConnectionStatus {
   source: string | null;
 }
 
+interface WorkspaceConnections extends ConnectionStatus {
+  numbers?: ConnectionStatus[];
+  numberLimit?: number;
+}
+
 function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: string) => void; allowConnect?: boolean }) {
   const { locale } = usePrefs();
   const t = copy(locale);
   const configPoll = usePoll<EmbeddedSignupConfig>("/api/desk/whatsapp/signup", 15000);
-  const connectionPoll = usePoll<ConnectionStatus>("/api/desk/whatsapp/connection", 8000);
+  const connectionPoll = usePoll<WorkspaceConnections>("/api/desk/whatsapp/connection", 8000);
   const { sdkReady, launching, launch } = useEmbeddedSignup(configPoll.data ?? undefined);
-  const connection = connectionPoll.data;
+  const [latest, setLatest] = useState<WorkspaceConnections | null>(null);
+  const connection = latest ?? connectionPoll.data;
+  const numbers = connection?.numbers ?? (connection?.connected ? [connection] : []);
+  const roomForAnother = numbers.length > 0 && numbers.length < (connection?.numberLimit ?? 1);
   const warn = connection?.tokenStatus === "expiring" || connection?.tokenStatus === "expired" || connection?.tokenStatus === "invalid";
   const [systemToken, setSystemToken] = useState("");
+  const [newLabel, setNewLabel] = useState("");
+  const [removing, setRemoving] = useState<string | null>(null);
 
-  async function connect(mode: SignupMode) {
+  useEffect(() => {
+    setLatest(null);
+  }, [connectionPoll.data]);
+
+  async function disconnectNumber(number: ConnectionStatus) {
+    if (!number.phoneNumberId || removing) return;
+    const name = number.label || number.displayNumber || number.phoneNumberId;
+    if (!window.confirm(`Disconnect ${name}? Leads who write to it will no longer reach the assistant.`)) return;
+    setRemoving(number.phoneNumberId);
+    const result = await deskJson<WorkspaceConnections>(
+      `/api/desk/whatsapp/disconnect?phoneNumberId=${encodeURIComponent(number.phoneNumberId)}`,
+      "POST",
+    );
+    setRemoving(null);
+    if (!result.ok) {
+      onNotice(t.onboarding.errors[result.error.code]);
+      return;
+    }
+    setLatest(result.data);
+    onNotice(`${name} disconnected.`);
+  }
+
+  async function connect(mode: SignupMode, label?: string) {
     let result;
     try {
       result = await launch(mode);
@@ -58,12 +93,18 @@ function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: s
       onNotice(t.onboarding.whatsapp.cancelled);
       return;
     }
-    const saved = await deskJson<ConnectionStatus>("/api/desk/whatsapp/signup", "POST", result);
+    const saved = await deskJson<WorkspaceConnections>("/api/desk/whatsapp/signup", "POST", label ? { ...result, label } : result);
     if (!saved.ok) {
       const detail = saved.error.detail ? ` ${fill(t.onboarding.whatsapp.metaSaid, { detail: saved.error.detail })}` : "";
-      onNotice(`${t.onboarding.errors[saved.error.code]}${detail}`);
+      const message =
+        saved.error.code === "plan_limit" && saved.error.field === "numbers"
+          ? fill(t.onboarding.whatsapp.numberLimit, { limit: saved.error.limit ?? 1 })
+          : t.onboarding.errors[saved.error.code];
+      onNotice(`${message}${detail}`);
       return;
     }
+    setLatest(saved.data);
+    if (label) setNewLabel("");
     onNotice("WhatsApp connected. The token is stored encrypted.");
   }
 
@@ -72,12 +113,33 @@ function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: s
       <h2 className="text-xl font-semibold">{t.connectTitle}</h2>
       <p className="text-sm text-text-muted">{t.connectHelp}</p>
       {!configPoll.data?.available ? <p className="text-sm">{t.signupMissing}</p> : null}
-      {connection?.connected ? (
-        <p className="text-sm">
-          {connection.displayNumber || "number"}
-          {connection.verifiedName ? ` · ${connection.verifiedName}` : ""}
-          {connection.daysLeft != null ? ` · ${connection.daysLeft}d` : ""}
-        </p>
+      {numbers.length ? (
+        <ul className="flex flex-col gap-1.5">
+          {numbers.map((number) => (
+            <li key={number.phoneNumberId ?? "number"} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+              <span dir="ltr">{number.displayNumber || "number"}</span>
+              {number.label ? <span className="font-medium">{number.label}</span> : null}
+              {number.verifiedName ? <span className="text-text-muted">{number.verifiedName}</span> : null}
+              {number.daysLeft != null ? <span className="text-text-muted">{number.daysLeft}d</span> : null}
+              {number.isPrimary && numbers.length > 1 ? (
+                <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-[12px] font-medium text-text-muted">Primary</span>
+              ) : null}
+              {number.tokenStatus === "invalid" || number.tokenStatus === "expired" ? (
+                <span className="text-[12.5px] text-danger">Needs reconnecting</span>
+              ) : null}
+              {allowConnect && number.phoneNumberId ? (
+                <button
+                  type="button"
+                  className="text-[12.5px] text-danger underline-offset-2 hover:underline disabled:opacity-50"
+                  disabled={removing !== null}
+                  onClick={() => void disconnectNumber(number)}
+                >
+                  {removing === number.phoneNumberId ? "Disconnecting…" : "Disconnect"}
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
       ) : (
         <p className="text-sm">{t.noNumber}</p>
       )}
@@ -99,6 +161,37 @@ function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: s
           Connect a new number
         </button>
       </div>
+      ) : null}
+      {allowConnect && roomForAnother ? (
+        <form
+          className="flex flex-wrap items-end gap-2 border-t border-border pt-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (newLabel.trim()) void connect("coexistence", newLabel.trim());
+          }}
+        >
+          <label className="flex flex-col gap-1">
+            <span className={labelClass}>Add another number · name</span>
+            <input
+              className={cn(inputClass, "max-w-xs")}
+              maxLength={40}
+              placeholder="Leasing"
+              value={newLabel}
+              onChange={(event) => setNewLabel(event.target.value)}
+            />
+          </label>
+          <button type="submit" className={btnSecondary} disabled={!newLabel.trim() || !configPoll.data?.available || !sdkReady || launching}>
+            Add, keeping the app
+          </button>
+          <button
+            type="button"
+            className={btnSecondary}
+            disabled={!newLabel.trim() || !configPoll.data?.available || !sdkReady || launching}
+            onClick={() => void connect("new", newLabel.trim())}
+          >
+            Add a new number
+          </button>
+        </form>
       ) : null}
       {allowConnect && connection?.connected ? (
         <form

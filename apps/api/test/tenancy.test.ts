@@ -2256,16 +2256,21 @@ function tenantDb() {
           if (where.workspaceId) return row.workspaceId === where.workspaceId;
           return false;
         }) ?? null,
+      findMany: async ({ where }: { where?: { workspaceId?: string; wabaId?: string } } = {}) =>
+        connections.filter(
+          (row) => (!where?.workspaceId || row.workspaceId === where.workspaceId) && (!where?.wabaId || row.wabaId === where.wabaId),
+        ),
       update: async ({ where, data }: { where: { id?: string; workspaceId?: string }; data: Record<string, unknown> }) => {
         const row = connections.find((item) => (where.id ? item.id === where.id : item.workspaceId === where.workspaceId));
         if (!row) throw new Error("missing connection");
         Object.assign(row, data);
         return row;
       },
-      deleteMany: async ({ where }: { where?: { workspaceId?: string } } = {}) => {
+      deleteMany: async ({ where }: { where?: { workspaceId?: string; id?: string } } = {}) => {
         let count = 0;
         for (let i = connections.length - 1; i >= 0; i -= 1) {
           if (where?.workspaceId && connections[i].workspaceId !== where.workspaceId) continue;
+          if (where?.id && connections[i].id !== where.id) continue;
           connections.splice(i, 1);
           count += 1;
         }

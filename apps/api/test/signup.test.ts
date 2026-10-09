@@ -405,11 +405,30 @@ function signupDb() {
       findUnique: async ({ where }: { where: { id: string } }) => workspaces.find((row) => row.id === where.id) ?? null,
     },
     whatsAppConnection: {
-      findMany: async () => connections,
+      findMany: async ({ where }: { where?: { workspaceId?: string; wabaId?: string } } = {}) =>
+        connections.filter(
+          (row) => (!where?.workspaceId || row.workspaceId === where.workspaceId) && (!where?.wabaId || row.wabaId === where.wabaId),
+        ),
       findUnique: async ({ where }: { where: { id?: string; phoneNumberId?: string; wabaId?: string; workspaceId?: string; settingsId?: number } }) =>
         findConnection(where),
       create: async ({ data }: { data: Record<string, unknown> }) => {
-        const row = { id: "conn-new", tokenExpiresAt: null, connectedAt: new Date(), historyNote: null, businessId: null, displayNumber: null, verifiedName: null, source: "embedded_signup", ...data };
+        if (connections.some((row) => row.phoneNumberId === data.phoneNumberId)) throw Object.assign(new Error("unique"), { code: "P2002" });
+        if (data.isPrimary && connections.some((row) => row.workspaceId === data.workspaceId && row.isPrimary)) {
+          throw Object.assign(new Error("unique"), { code: "P2002" });
+        }
+        const row = {
+          id: `conn-${connections.length + 1}`,
+          tokenExpiresAt: null,
+          connectedAt: new Date(),
+          historyNote: null,
+          businessId: null,
+          displayNumber: null,
+          verifiedName: null,
+          source: "embedded_signup",
+          label: null,
+          isPrimary: false,
+          ...data,
+        };
         connections.push(row);
         return row;
       },

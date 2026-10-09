@@ -215,7 +215,11 @@ export function WhatsAppStep({ t, allowed, onConnected }: { t: Copy; allowed: bo
             ) : null}
             {error ? (
               <div role="alert" className="mt-3 text-sm text-danger">
-                <p>{t.onboarding.errors[error.code]}</p>
+                <p>
+                  {error.code === "plan_limit" && error.field === "numbers"
+                    ? fill(w.numberLimit, { limit: error.limit ?? 1 })
+                    : t.onboarding.errors[error.code]}
+                </p>
                 {error.detail ? <p className="mt-1 text-[12.5px]">{fill(w.metaSaid, { detail: error.detail })}</p> : null}
               </div>
             ) : null}

@@ -72,6 +72,11 @@ export const ONBOARDING_ERROR_CODES = [
   "subscribe_failed",
   "pin_mismatch",
   "register_failed",
+  "label_required",
+  "label_taken",
+  "invalid_label",
+  "signup_conflict",
+  "number_unknown",
   "forbidden",
   "generic",
 ] as const;
@@ -171,8 +176,8 @@ export function stepEditHref(step: OnboardingStep): string | null {
 
 export function onboardingErrorCode(status: number, payload: unknown): OnboardingErrorCode {
   const code = payload && typeof payload === "object" ? (payload as { code?: unknown }).code : undefined;
-  // The trial gate is the one 403 that is about the workspace, not the caller's role.
-  if (status === 403) return code === "billing_required" || code === "email_unverified" ? code : "forbidden";
+  // These 403s are about the workspace or the account, not the caller's role.
+  if (status === 403) return code === "billing_required" || code === "email_unverified" || code === "plan_limit" ? code : "forbidden";
   if (typeof code === "string" && (ONBOARDING_ERROR_CODES as readonly string[]).includes(code)) return code as OnboardingErrorCode;
   return "generic";
 }

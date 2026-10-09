@@ -85,6 +85,7 @@ export interface WebhookDesk {
     mediaId?: string;
     voice?: boolean;
     workspaceId: string;
+    phoneNumberId?: string;
   }): Promise<unknown>;
   ingestEcho(event: EchoEvent, workspaceId: string): Promise<unknown>;
   ingestHistory(event: HistoryEvent, workspaceId: string): Promise<unknown>;
@@ -357,6 +358,7 @@ export class WebhookInbox {
           mediaId: event.mediaId,
           voice: event.voice,
           workspaceId: resolved,
+          phoneNumberId: event.phoneNumberId || undefined,
         });
         return;
       }
