@@ -276,7 +276,7 @@ M3 can start at SS-17 as soon as you are willing to change the Postgres image. I
 
 ### SS-24. Follow-up and viewing-reminder templates
 
-- **Scope.** Add `lead_followup_v1` and `viewing_reminder_v1` (EN and AR) to `DEFAULT_TEMPLATES`. Pass Meta example values when the body has `{{`. Wizard submits and syncs.
+- **Scope.** Add `lead_followup_v1` and `viewing_reminder_v2` (EN and AR) to `DEFAULT_TEMPLATES`. Pass Meta example values when the body has `{{`. Wizard submits and syncs.
 - **Files.** `packages/core/src/templates.ts`, `apps/api/src/whatsapp.ts` (`createMessageTemplate`), `packages/core/test/templates.test.ts`.
 - **Migration.** None (`WhatsAppTemplate` already exists).
 - **Tests.** Example payload is present for a variable body and absent for the old static bodies. Submit failure on one template does not skip the error report.

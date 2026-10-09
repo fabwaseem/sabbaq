@@ -33,7 +33,7 @@ describe("window templates", () => {
     expect(roleForClosedWindow("lead", "تذكير بالمعاينة غداً")).toBe("viewing_reminder");
     expect(roleForClosedWindow("lead", "Are you looking to buy or rent?")).toBeNull();
     expect(closedWindowTemplates("assignment")[0]).toBe("lead_assigned_v2");
-    expect(closedWindowTemplates("viewing_reminder")).toEqual(["viewing_reminder_v1"]);
+    expect(closedWindowTemplates("viewing_reminder")).toEqual(["viewing_reminder_v2"]);
 
     const details = {
       leadName: "Amina Al Farsi",
@@ -42,9 +42,10 @@ describe("window templates", () => {
       listing: "2 bed in Palm Vista Tower",
       agentName: "Layla Hassan",
       leadLink: "https://app.getsabbaq.com/leads/lead-1",
+      when: "Saturday at 11:00 GST",
       language: "en" as const,
     };
-    for (const name of ["lead_assigned_v2", "sla_alert_v2", "lead_followup_v2", "viewing_reminder_v1", "viewing_confirmed_v2"]) {
+    for (const name of ["lead_assigned_v2", "sla_alert_v2", "lead_followup_v2", "viewing_reminder_v2", "viewing_confirmed_v2"]) {
       const params = templateParams(name, details);
       const body = templateBody(name, "en");
       expect(body).toBeTruthy();
@@ -60,10 +61,31 @@ describe("window templates", () => {
     expect(follow[3]).toBe("Not shared yet");
     expect(follow[4]).toBe("Not shared yet");
     expect(realDetail("  ", "ar")).toBe("لم يُذكر");
-    const arabic = fillTemplate(templateBody("viewing_reminder_v1", "ar") ?? "", templateParams("viewing_reminder_v1", { ...details, language: "ar" }));
+    const reminder = templateParams("viewing_reminder_v2", details);
+    expect(reminder[3]).toBe("Saturday at 11:00 GST");
+    const arabic = fillTemplate(
+      templateBody("viewing_reminder_v2", "ar") ?? "",
+      templateParams("viewing_reminder_v2", { ...details, language: "ar", when: "السبت الساعة 11:00 صباحاً" }),
+    );
     expect(arabic).toContain("تذكير بالمعاينة");
     expect(arabic).toContain("Layla Hassan");
     expect(arabic).toContain("Palm Vista Tower");
+    expect(arabic).toContain("السبت الساعة 11:00 صباحاً");
+    expect(arabic).not.toMatch(/اليوم[.!]?$/);
+  });
+
+  it("pins every v1 template body to the text already submitted", () => {
+    const pinned: Record<string, string> = {
+      "lead_assigned_v1/en": "A new lead is waiting in the desk.",
+      "lead_assigned_v1/ar": "هناك عميل جديد بانتظارك في المكتب.",
+      "sla_alert_v1/en": "A lead is waiting past the response time.",
+      "sla_alert_v1/ar": "هناك عميل تجاوز وقت الرد.",
+      "viewing_confirmed_v1/en": "Your viewing is confirmed. The chat has the time.",
+      "viewing_confirmed_v1/ar": "تم تأكيد المعاينة. تفاصيل الموعد في المحادثة.",
+    };
+    const v1 = DEFAULT_TEMPLATES.filter((row) => row.name.endsWith("_v1"));
+    expect(v1.map((row) => `${row.name}/${row.language}`).sort()).toEqual(Object.keys(pinned).sort());
+    for (const row of v1) expect(row.body).toBe(pinned[`${row.name}/${row.language}`]);
   });
 
   it("keeps every default template inside Meta's body rules", () => {

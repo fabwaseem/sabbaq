@@ -667,13 +667,54 @@ describe("reply flow", () => {
     const refused = await desk.getConversation(String(opened?.id));
     expect(refused.agentAckAt ?? null).toBeNull();
     expect(refused.messages.some((message) => String(message.body).includes("Please follow-up tomorrow"))).toBe(false);
+    const templatesBeforeReminder = sends.filter((send) => send.text === "viewing_reminder_v2").length;
+    const skipped = await desk.sendFollowUp(String(opened?.id), "viewing_reminder");
+    expect(skipped).toEqual({ sent: false, status: "skipped", body: "" });
+    expect(sends.filter((send) => send.text === "viewing_reminder_v2")).toHaveLength(templatesBeforeReminder);
+
+    const current = await desk.getConversation(String(opened?.id));
+    const viewing = { slotId: "slot:20261010T1100", labelEn: "ignored", labelAr: "ignored" };
+    await db.conversation.update({
+      where: { id: String(opened?.id) },
+      data: { state: { ...current.state, viewing: { ...viewing, status: "pending" } } },
+    });
+    const pending = await desk.sendFollowUp(String(opened?.id), "viewing_reminder");
+    expect(pending.status).toBe("skipped");
+
+    await db.conversation.update({
+      where: { id: String(opened?.id) },
+      data: { state: { ...current.state, viewing: { ...viewing, status: "confirmed" } } },
+    });
+    const stale = await desk.sendFollowUp(String(opened?.id), "viewing_reminder");
+    expect(stale.status).toBe("skipped");
+    expect(sends.filter((send) => send.text === "viewing_reminder_v2")).toHaveLength(templatesBeforeReminder);
+
+    const startsAt = "2026-10-10T11:00:00+04:00";
+    await db.conversation.update({
+      where: { id: String(opened?.id) },
+      data: { state: { ...current.state, viewing: { ...viewing, status: "confirmed", startsAt } } },
+    });
     const follow = await desk.sendFollowUp(String(opened?.id), "viewing_reminder");
     expect(follow.status).toBe("sent");
-    const reminder = sends.find((send) => send.text === "viewing_reminder_v1");
+    const reminder = sends.find((send) => send.text === "viewing_reminder_v2");
     expect(reminder?.params?.[0]).toBe("Amina Al Farsi");
+    expect(reminder?.params?.[3]).toBe("Saturday 10 October at 11:00");
+    expect(reminder?.params?.[3]).not.toMatch(/GST|tomorrow|Not shared yet/i);
     expect(reminder?.params?.join(" ")).not.toMatch(/\{\{|\[name\]|\[Listing/i);
     expect(follow.body).toContain("Amina Al Farsi");
+    expect(follow.body).toContain("Saturday 10 October at 11:00");
     expect(follow.body).not.toContain("{{");
+
+    await db.conversation.update({
+      where: { id: String(opened?.id) },
+      data: {
+        language: "ar",
+        state: { ...current.state, language: "ar", viewing: { ...viewing, status: "confirmed", startsAt } },
+      },
+    });
+    const arabic = await desk.sendFollowUp(String(opened?.id), "viewing_reminder");
+    expect(arabic.status).toBe("sent");
+    expect(arabic.body).toContain("السبت، 10 أكتوبر في 11:00");
   });
 
   it("stops the assistant after takeover and sends nothing to an opted-out lead", async () => {

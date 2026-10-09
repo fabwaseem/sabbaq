@@ -29,7 +29,7 @@ import { isMarketingConsent, isOptInSignal, isOptOutSignal, optInConfirmation, o
 import { applyPatch, applySelection, isQualified, nextQuestion, type QuestionStep } from "./qualification";
 import { pickAgent } from "./routing";
 import type { WorkspaceArea } from "./areas";
-import { slotById, type ViewingSlot } from "./slots";
+import { slotById, viewingStartsAt, type ViewingSlot } from "./slots";
 import type {
   AgentGender,
   DeskState,
@@ -356,6 +356,8 @@ export function handleAgentAction(args: {
   action: "ack" | "confirm" | "decline";
   agentName: string;
   agentGender?: AgentGender | null;
+  /** When the agent confirmed. Relative slots are resolved against this instant. */
+  now?: Date;
 }): { state: DeskState; lead: Outbound[]; error?: string } {
   const state: DeskState = clone(args.state);
   if (args.action === "ack") {
@@ -369,7 +371,11 @@ export function handleAgentAction(args: {
     if (state.viewing.status === "declined") {
       return { state, lead: [], error: "This slot was declined." };
     }
-    state.viewing = { ...state.viewing, status: "confirmed" };
+    const startsAt =
+      state.viewing.status === "confirmed" && state.viewing.startsAt
+        ? state.viewing.startsAt
+        : viewingStartsAt(state.viewing.slotId, args.now ?? new Date());
+    state.viewing = { ...state.viewing, status: "confirmed", ...(startsAt ? { startsAt } : {}) };
     state.status = "viewing_booked";
     state.agentAcknowledged = true;
     const label = state.language === "ar" ? state.viewing.labelAr : state.viewing.labelEn;

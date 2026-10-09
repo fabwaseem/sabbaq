@@ -21,7 +21,7 @@ export function closedWindowTemplates(role: TemplateRole): string[] {
     case "follow_up":
       return ["lead_followup_v2"];
     case "viewing_reminder":
-      return ["viewing_reminder_v1"];
+      return ["viewing_reminder_v2"];
   }
 }
 
@@ -45,6 +45,8 @@ export interface TemplateDetails {
   listing: string;
   agentName: string;
   leadLink: string;
+  /** Viewing date and time, such as "Saturday at 11:00 GST". */
+  when?: string;
   language: "en" | "ar";
 }
 
@@ -64,8 +66,8 @@ export function templateParams(name: string, details: TemplateDetails): string[]
       return [leadName, agentName, listing];
     case "lead_followup_v2":
       return [leadName, agentName, listing, area, budget];
-    case "viewing_reminder_v1":
-      return [leadName, agentName, listing];
+    case "viewing_reminder_v2":
+      return [leadName, agentName, listing, realDetail(details.when, details.language)];
     default:
       return [];
   }
@@ -139,70 +141,70 @@ export const DEFAULT_TEMPLATES: UtilityTemplate[] = [
     name: "lead_assigned_v2",
     language: "en",
     category: "UTILITY",
-    body: "A new lead, {{1}}, is waiting in the desk. Area: {{2}}. Budget: {{3}}. Open the lead {{4}} now.",
+    body: "A new lead, {{1}}, is waiting in the desk. The area is {{2}} and the budget is {{3}}. The link is {{4}}. Open it in the desk.",
     example: ["Amina Al Farsi", "JVC", "AED 1500000", SAMPLE_LINK],
   },
   {
     name: "lead_assigned_v2",
     language: "ar",
     category: "UTILITY",
-    body: "عميل جديد {{1}} بانتظارك في المكتب. المنطقة {{2}}. الميزانية {{3}}. افتح ملف العميل {{4}} الآن.",
+    body: "عميل جديد، {{1}}، بانتظاركم في لوحة المتابعة. المنطقة هي {{2}} والميزانية هي {{3}}. الرابط هو {{4}}. افتحوه في لوحة المتابعة.",
     example: ["Amina Al Farsi", "JVC", "AED 1500000", SAMPLE_LINK],
   },
   {
     name: "sla_alert_v2",
     language: "en",
     category: "UTILITY",
-    body: "The lead {{1}} is still waiting past the response time. Area {{2}}. Budget {{3}}. Open the lead {{4}} now.",
+    body: "The lead {{1}} is still waiting past the response time. The area is {{2}} and the budget is {{3}}. The link is {{4}}. Open it in the desk.",
     example: ["Amina Al Farsi", "JVC", "AED 1500000", SAMPLE_LINK],
   },
   {
     name: "sla_alert_v2",
     language: "ar",
     category: "UTILITY",
-    body: "العميل {{1}} ما زال بانتظار الرد. المنطقة {{2}}. الميزانية {{3}}. افتح ملف العميل {{4}} الآن.",
+    body: "العميل {{1}} ما زال بانتظار الرد. المنطقة هي {{2}} والميزانية هي {{3}}. الرابط هو {{4}}. افتحوه في لوحة المتابعة.",
     example: ["Amina Al Farsi", "JVC", "AED 1500000", SAMPLE_LINK],
   },
   {
     name: "viewing_confirmed_v2",
     language: "en",
     category: "UTILITY",
-    body: "Hello {{1}}, your viewing is confirmed. Agent {{2}} has the details for {{3}} today.",
+    body: "Hello {{1}}, your viewing is confirmed. Agent {{2}} has the details for {{3}}. Reply here if you need anything.",
     example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower"],
   },
   {
     name: "viewing_confirmed_v2",
     language: "ar",
     category: "UTILITY",
-    body: "مرحباً {{1}}، تم تأكيد المعاينة. الوكيل {{2}} عنده تفاصيل {{3}} اليوم.",
+    body: "مرحباً {{1}}، تم تأكيد المعاينة. لدى الوكيل {{2}} تفاصيل العقار {{3}}. ردّوا هنا إذا احتجتم أي شيء.",
     example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower"],
   },
   {
     name: "lead_followup_v2",
     language: "en",
     category: "UTILITY",
-    body: "Hello {{1}}, your agent {{2}} can continue with the listing {{3}}. The area is {{4}}. The budget is {{5}} today.",
+    body: "Hello {{1}}, your agent {{2}} can continue with the listing {{3}}. The area is {{4}} and the budget is {{5}}. Reply here if you need anything.",
     example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower", "JVC", "AED 1500000"],
   },
   {
     name: "lead_followup_v2",
     language: "ar",
     category: "UTILITY",
-    body: "مرحباً {{1}}، يستطيع الوكيل {{2}} أن يكمل معك بخصوص العقار {{3}}. المنطقة هي {{4}}. الميزانية هي {{5}} اليوم.",
+    body: "مرحباً {{1}}، يستطيع الوكيل {{2}} متابعة العقار {{3}} معكم. المنطقة هي {{4}} والميزانية هي {{5}}. ردّوا هنا إذا احتجتم أي شيء.",
     example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower", "JVC", "AED 1500000"],
   },
   {
-    name: "viewing_reminder_v1",
+    name: "viewing_reminder_v2",
     language: "en",
     category: "UTILITY",
-    body: "Hello {{1}}, this is a reminder for your viewing with {{2}}. Listing {{3}} today.",
-    example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower"],
+    body: "Hello {{1}}, this is a reminder for your viewing with {{2}}. The listing is {{3}} and the time is {{4}}. Reply here if you need anything.",
+    example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower", "Saturday at 11:00 GST"],
   },
   {
-    name: "viewing_reminder_v1",
+    name: "viewing_reminder_v2",
     language: "ar",
     category: "UTILITY",
-    body: "مرحباً {{1}}، هذا تذكير بالمعاينة مع {{2}}. العقار {{3}} اليوم.",
-    example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower"],
+    body: "مرحباً {{1}}، هذا تذكير بالمعاينة مع {{2}}. العقار هو {{3}} والموعد هو {{4}}. ردّوا هنا إذا احتجتم أي شيء.",
+    example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower", "السبت الساعة 11:00 صباحاً"],
   },
 ];
