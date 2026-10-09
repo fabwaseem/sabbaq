@@ -9,17 +9,23 @@
     "whatsapp-property-enquiries-dubai"
   ],
   "compare": "sabbaq-vs-night-shift-agent",
-  "lastChecked": "2026-10-08",
-  "verify": [
-    "Check whether Property Finder or Bayut publish a recommended reply time, or rank agents on reply time, in the Property Finder Partner Hub and Bayut Pro help. Leave that claim out if it is not on their pages."
-  ],
+  "lastChecked": "2026-10-09",
+  "verify": [],
   "en": {
-    "status": "draft",
+    "status": "published",
     "title": "How fast should a Dubai agency reply to Property Finder and Bayut leads?",
-    "description": "Aim for a first WhatsApp reply in under five minutes, day and night. One vendor-written Dubai case study measured a 78-minute median.",
+    "description": "Property Finder's SuperAgent badge asks for WhatsApp replies within 2 hours. Bayut's Responsive Broker badge asks for replies within 4 hours. Those are badge criteria, not a general recommended reply time.",
     "h1": "How fast should a Dubai real estate agency reply to Property Finder and Bayut leads?",
-    "answer": "Aim for under five minutes, day and night. Buyers often enquire about the same unit with several agencies and talk to whoever answers first. One Dubai brokerage measured a 78-minute median first reply, with 19% of leads never answered. B2B data links replies within five minutes to 32% close rates, against 12% after a day.",
+    "answer": "Aim for minutes, not hours. The portals set a floor: Property Finder's SuperAgent badge asks for WhatsApp replies within 2 hours, and Bayut's Responsive Broker badge within 4 hours. One Dubai brokerage measured a 78-minute median first reply, with 19% of leads never answered. A B2B SaaS study links replies within five minutes to 32% close rates, against 12% after a day.",
     "sections": [
+      {
+        "h2": "These are badge criteria",
+        "paragraphs": [
+          "Property Finder's SuperAgent criteria, on the UAE Partner Hub (published 16 April 2026), ask agents to reply to WhatsApp leads within 2 hours, keep an overall response rate above 80 percent, and get at least 50 percent positive feedback on WhatsApp enquiries. SuperAgent listings receive a visible badge and a ranking boost. The status is awarded automatically each month.",
+          "Bayut's Responsive Broker badge (HelpCentre, 12 September 2025) asks agents to respond to WhatsApp messages within 4 hours, with an overall response rate of at least 70% inside the responsiveness windows: weekdays 9 AM to 9 PM. Messages missed at the weekend or after hours do not count against the agent. Responsive Broker and Quality Lister in the same month is TruBroker.",
+          "These hours are badge criteria on the UAE pages. They are not a general recommended reply time. Qatar and Bahrain help pages use different numbers, so this page cites the UAE pages only."
+        ]
+      },
       {
         "h2": "What one Dubai brokerage measured",
         "paragraphs": [
@@ -28,9 +34,15 @@
         ]
       },
       {
-        "h2": "The five-minute figure is directional",
+        "h2": "A 2022 Property Finder survey",
         "paragraphs": [
-          "An Optifai benchmark of 939 B2B companies links a first reply within five minutes to a 32% close rate, against 12% when the first contact is after 24 hours or more. It is B2B data, not Dubai real estate, so use it as a direction, not a promise of sales."
+          "A 2022 Property Finder survey, reported with the SuperAgent launch, said about 36% of requests were responded to by agents within 30 minutes, and 30% of requests were not responded to. Give it the year. It is not a current market average."
+        ]
+      },
+      {
+        "h2": "The five-minute figure is a B2B SaaS study",
+        "paragraphs": [
+          "The Optifai Pipeline Study, 2026, of 939 B2B SaaS companies (Q2 2025 to Q1 2026, CRM timestamps) links a first reply within five minutes to a 32% close rate, against 12% when the first contact is after 24 hours or more. Say \"a B2B SaaS study\". It is not Dubai real estate data, and it is not a promise of sales."
         ]
       },
       {
@@ -42,11 +54,23 @@
     ],
     "sources": [
       {
+        "label": "Property Finder Partner Hub, SuperAgent",
+        "href": "https://www.propertyfinder.ae/partnerhub/super-agent/"
+      },
+      {
+        "label": "Bayut HelpCentre, Responsive Broker badge",
+        "href": "https://support.bayut.com/hc/en-us/articles/20838002925202-When-will-an-agent-receive-a-Responsive-Broker-Badge"
+      },
+      {
+        "label": "Property Finder, SuperAgent launch (2022 survey)",
+        "href": "https://www.propertyfinder.com/news/property-finder-launches-superagent-menas-first-ai-driven-ranking-system-for-agents/"
+      },
+      {
         "label": "Vendor-written case study of one 32-agent Dubai brokerage",
         "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
       },
       {
-        "label": "Optifai lead-response benchmark, 939 B2B companies (directional)",
+        "label": "Optifai Pipeline Study, 2026, 939 B2B SaaS companies (directional)",
         "href": "https://optif.ai/learn/questions/lead-response-time-benchmark"
       }
     ]
@@ -54,10 +78,18 @@
   "ar": {
     "status": "draft",
     "title": "كم يجب أن تستغرق الوكالة العقارية في دبي للرد على استفسارات Property Finder وBayut؟",
-    "description": "استهدفوا رداً أول عبر واتساب خلال أقل من خمس دقائق، ليلاً ونهاراً. دراسة حالة واحدة كتبها مزوّد الخدمة قاست متوسطاً قدره 78 دقيقة.",
+    "description": "شارة SuperAgent لدى Property Finder تطلب الرد على واتساب خلال ساعتين. شارة Responsive Broker لدى Bayut تطلب الرد خلال 4 ساعات. هذه معايير شارات، وليست زمناً موصى به بشكل عام.",
     "h1": "كم يجب أن تستغرق الوكالة العقارية في دبي للرد على استفسارات <bdi dir=\"ltr\">Property</bdi> <bdi dir=\"ltr\">Finder</bdi> و<bdi dir=\"ltr\">Bayut</bdi>؟",
-    "answer": "استهدفوا أقل من خمس دقائق، ليلاً ونهاراً. كثيراً ما يسأل المشتري عن الوحدة نفسها لدى عدة وكالات ويتحدث مع من يرد أولاً. قاست وكالة واحدة في دبي متوسط أول رد عند <bdi dir=\"ltr\">78</bdi> دقيقة، و<bdi dir=\"ltr\">19%</bdi> من العملاء لم يحصلوا على أي رد. تربط بيانات شركات الأعمال الرد خلال خمس دقائق بنسبة إغلاق <bdi dir=\"ltr\">32%</bdi>، مقابل <bdi dir=\"ltr\">12%</bdi> بعد يوم.",
+    "answer": "استهدفوا الدقائق لا الساعات. البوابات تضع حداً أدنى: شارة <bdi dir=\"ltr\">SuperAgent</bdi> لدى <bdi dir=\"ltr\">Property</bdi> <bdi dir=\"ltr\">Finder</bdi> تطلب الرد على واتساب خلال ساعتين، وشارة <bdi dir=\"ltr\">Responsive</bdi> <bdi dir=\"ltr\">Broker</bdi> لدى <bdi dir=\"ltr\">Bayut</bdi> خلال <bdi dir=\"ltr\">4</bdi> ساعات. قاست وكالة واحدة في دبي متوسط أول رد عند <bdi dir=\"ltr\">78</bdi> دقيقة، و<bdi dir=\"ltr\">19%</bdi> من العملاء لم يحصلوا على أي رد. تربط دراسة لشركات البرمجيات الرد خلال خمس دقائق بنسبة إغلاق <bdi dir=\"ltr\">32%</bdi>، مقابل <bdi dir=\"ltr\">12%</bdi> بعد يوم.",
     "sections": [
+      {
+        "h2": "هذه معايير شارات",
+        "paragraphs": [
+          "معايير <bdi dir=\"ltr\">SuperAgent</bdi> في مركز شركاء الإمارات لدى <bdi dir=\"ltr\">Property</bdi> <bdi dir=\"ltr\">Finder</bdi> (نُشرت <bdi dir=\"ltr\">16</bdi> أبريل <bdi dir=\"ltr\">2026</bdi>) تطلب الرد على استفسارات واتساب خلال ساعتين، ونسبة رد إجمالية أعلى من <bdi dir=\"ltr\">80%</bdi>، و<bdi dir=\"ltr\">50%</bdi> على الأقل من التقييم الإيجابي لاستفسارات واتساب. إعلانات <bdi dir=\"ltr\">SuperAgent</bdi> تحصل على شارة ظاهرة ورفع في الترتيب. وتُمنح الحالة تلقائياً كل شهر.",
+          "شارة <bdi dir=\"ltr\">Responsive</bdi> <bdi dir=\"ltr\">Broker</bdi> لدى <bdi dir=\"ltr\">Bayut</bdi> (مركز المساعدة، <bdi dir=\"ltr\">12</bdi> سبتمبر <bdi dir=\"ltr\">2025</bdi>) تطلب الرد على رسائل واتساب خلال <bdi dir=\"ltr\">4</bdi> ساعات، بنسبة رد إجمالية لا تقل عن <bdi dir=\"ltr\">70%</bdi> داخل نوافذ الاستجابة: أيام الأسبوع من <bdi dir=\"ltr\">9</bdi> صباحاً إلى <bdi dir=\"ltr\">9</bdi> مساءً. الرسائل الفائتة في عطلة نهاية الأسبوع أو بعد الدوام لا تُحتسب على الوكيل. <bdi dir=\"ltr\">Responsive</bdi> <bdi dir=\"ltr\">Broker</bdi> و<bdi dir=\"ltr\">Quality</bdi> <bdi dir=\"ltr\">Lister</bdi> في الشهر نفسه تعني <bdi dir=\"ltr\">TruBroker</bdi>.",
+          "هذه الساعات معايير شارات في صفحات الإمارات. ليست زمناً موصى به بشكل عام. صفحات المساعدة لقطر والبحرين تستخدم أرقاماً مختلفة، لذلك تقتصر هذه الصفحة على صفحات الإمارات."
+        ]
+      },
       {
         "h2": "ما قاسته وكالة واحدة في دبي",
         "paragraphs": [
@@ -66,9 +98,15 @@
         ]
       },
       {
-        "h2": "رقم الدقائق الخمس مؤشر تقريبي",
+        "h2": "استطلاع <bdi dir=\"ltr\">Property</bdi> <bdi dir=\"ltr\">Finder</bdi> في <bdi dir=\"ltr\">2022</bdi>",
         "paragraphs": [
-          "مؤشر <bdi dir=\"ltr\">Optifai</bdi> لـ <bdi dir=\"ltr\">939</bdi> شركة أعمال يربط الرد خلال خمس دقائق بنسبة إغلاق <bdi dir=\"ltr\">32%</bdi>، مقابل <bdi dir=\"ltr\">12%</bdi> إذا كان أول تواصل بعد <bdi dir=\"ltr\">24</bdi> ساعة أو أكثر. البيانات من قطاع الأعمال وليست من عقارات دبي، فهي اتجاه فقط وليست وعداً بمبيعات."
+          "قال استطلاع <bdi dir=\"ltr\">Property</bdi> <bdi dir=\"ltr\">Finder</bdi> عام <bdi dir=\"ltr\">2022</bdi>، نُشر مع إطلاق <bdi dir=\"ltr\">SuperAgent</bdi>، إن نحو <bdi dir=\"ltr\">36%</bdi> من الطلبات رُد عليها خلال <bdi dir=\"ltr\">30</bdi> دقيقة، وإن <bdi dir=\"ltr\">30%</bdi> من الطلبات لم يُرد عليها. اذكروا السنة. ليس متوسطاً حالياً للسوق."
+        ]
+      },
+      {
+        "h2": "رقم الدقائق الخمس من دراسة برمجيات أعمال",
+        "paragraphs": [
+          "دراسة <bdi dir=\"ltr\">Optifai</bdi> <bdi dir=\"ltr\">Pipeline</bdi> <bdi dir=\"ltr\">Study</bdi> لعام <bdi dir=\"ltr\">2026</bdi> على <bdi dir=\"ltr\">939</bdi> شركة برمجيات أعمال (من الربع الثاني <bdi dir=\"ltr\">2025</bdi> إلى الربع الأول <bdi dir=\"ltr\">2026</bdi>، بطوابع نظام العملاء) تربط الرد خلال خمس دقائق بنسبة إغلاق <bdi dir=\"ltr\">32%</bdi>، مقابل <bdi dir=\"ltr\">12%</bdi> إذا كان أول تواصل بعد <bdi dir=\"ltr\">24</bdi> ساعة أو أكثر. قولوا «دراسة لشركات البرمجيات». ليست بيانات عقارات دبي، وليست وعداً بمبيعات."
         ]
       },
       {
@@ -80,11 +118,23 @@
     ],
     "sources": [
       {
+        "label": "مركز شركاء <bdi dir=\"ltr\">Property</bdi> <bdi dir=\"ltr\">Finder،</bdi> <bdi dir=\"ltr\">SuperAgent</bdi>",
+        "href": "https://www.propertyfinder.ae/partnerhub/super-agent/"
+      },
+      {
+        "label": "مركز مساعدة <bdi dir=\"ltr\">Bayut،</bdi> شارة <bdi dir=\"ltr\">Responsive</bdi> <bdi dir=\"ltr\">Broker</bdi>",
+        "href": "https://support.bayut.com/hc/en-us/articles/20838002925202-When-will-an-agent-receive-a-Responsive-Broker-Badge"
+      },
+      {
+        "label": "<bdi dir=\"ltr\">Property</bdi> <bdi dir=\"ltr\">Finder،</bdi> إطلاق <bdi dir=\"ltr\">SuperAgent</bdi> (استطلاع <bdi dir=\"ltr\">2022</bdi>)",
+        "href": "https://www.propertyfinder.com/news/property-finder-launches-superagent-menas-first-ai-driven-ranking-system-for-agents/"
+      },
+      {
         "label": "دراسة حالة كتبها مزوّد الخدمة عن وكالة واحدة في دبي تضم <bdi dir=\"ltr\">32</bdi> وكيلاً",
         "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
       },
       {
-        "label": "مؤشر <bdi dir=\"ltr\">Optifai</bdi> لزمن الرد، <bdi dir=\"ltr\">939</bdi> شركة أعمال (تقريبي)",
+        "label": "دراسة <bdi dir=\"ltr\">Optifai</bdi> لعام <bdi dir=\"ltr\">2026</bdi>، <bdi dir=\"ltr\">939</bdi> شركة برمجيات (تقريبي)",
         "href": "https://optif.ai/learn/questions/lead-response-time-benchmark"
       }
     ]

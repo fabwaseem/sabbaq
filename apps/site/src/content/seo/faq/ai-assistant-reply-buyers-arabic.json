@@ -9,12 +9,10 @@
     "whatsapp-property-enquiries-dubai"
   ],
   "compare": "sabbaq-vs-whatsapp-chatbot-builders",
-  "lastChecked": "2026-10-08",
-  "verify": [
-    "Do not claim Gulf, Levantine or Egyptian dialect coverage until Arabic test conversations in each dialect have been reviewed."
-  ],
+  "lastChecked": "2026-10-09",
+  "verify": [],
   "en": {
-    "status": "draft",
+    "status": "published",
     "title": "Can an AI assistant reply to property buyers in Arabic?",
     "description": "Yes. In the Sabbaq demo, the first Arabic reply went out in 1.24 seconds, logged by the app, on a fictional brokerage.",
     "h1": "Can an AI assistant reply to property buyers in Arabic?",
@@ -31,7 +29,7 @@
         "h2": "What the product does with Arabic",
         "paragraphs": [
           "The assistant follows the language the buyer writes in. Voice notes are transcribed. The inbox used by the brokerage is laid out right to left for Arabic. Customer-facing messages go out in the brokerage's name, not as Sabbaq.",
-          "This page does not claim a particular Arabic dialect. Dialect coverage is checked before a pilot goes live, and the Arabic on this website is still waiting on a native-speaker review."
+          "This page does not name a dialect. The Arabic on this website is still waiting on a native-speaker review."
         ]
       }
     ],
@@ -60,7 +58,7 @@
         "h2": "ماذا يفعل المنتج بالعربية",
         "paragraphs": [
           "يتبع المساعد لغة رسالة المشتري. الرسائل الصوتية تُفرَّغ نصاً. صندوق الوارد يُعرض من اليمين إلى اليسار للعربية. الرسائل التي يراها المشتري تخرج باسم الوكالة، لا باسم سبّاق.",
-          "هذه الصفحة لا تدّعي لهجة عربية بعينها. تُراجع اللهجات قبل أي تجربة، والنص العربي في هذا الموقع ما زال بانتظار مراجعة متحدث أصلي."
+          "هذه الصفحة لا تسمّي لهجة. النص العربي في هذا الموقع ما زال بانتظار مراجعة متحدث أصلي."
         ]
       }
     ],
