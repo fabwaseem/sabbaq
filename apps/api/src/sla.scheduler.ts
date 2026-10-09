@@ -1,5 +1,5 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-import { schedulerEnabled } from "@awwal/core";
+import { schedulerEnabled } from "@sabbaq/core";
 import { DeskService } from "./desk.service";
 
 @Injectable()

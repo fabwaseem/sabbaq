@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { SEED_AGENTS, SEED_LISTINGS } from "@awwal/core";
+import { SEED_AGENTS, SEED_LISTINGS } from "@sabbaq/core";
 import { DeskService, isMissingRow } from "../src/desk.service";
 import { GeminiService, GEMINI_CIRCUIT_OPEN_MS } from "../src/gemini";
 import type { OnboardingService } from "../src/onboarding";

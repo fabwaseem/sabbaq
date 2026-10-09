@@ -1,4 +1,4 @@
-import { productMode } from "@awwal/core";
+import { productMode } from "@sabbaq/core";
 
 const API = process.env.API_URL || "http://127.0.0.1:3001";
 

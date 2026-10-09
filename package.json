@@ -1,17 +1,17 @@
 {
-  "name": "awwal",
+  "name": "sabbaq",
   "private": true,
   "version": "0.1.0",
   "packageManager": "pnpm@10.33.3",
   "scripts": {
-    "dev": "pnpm --filter @awwal/core build && pnpm -r --parallel --filter @awwal/api --filter @awwal/web dev",
-    "build": "pnpm --filter @awwal/core build && pnpm --filter @awwal/api build && pnpm --filter @awwal/web build",
-    "test": "pnpm --filter @awwal/core test && pnpm --filter @awwal/api test",
+    "dev": "pnpm --filter @sabbaq/core build && pnpm -r --parallel --filter @sabbaq/api --filter @sabbaq/web dev",
+    "build": "pnpm --filter @sabbaq/core build && pnpm --filter @sabbaq/api build && pnpm --filter @sabbaq/web build",
+    "test": "pnpm --filter @sabbaq/core test && pnpm --filter @sabbaq/api test",
     "test:admin": "pnpm --dir apps/admin test",
     "typecheck:admin": "pnpm --dir apps/admin typecheck",
-    "db:migrate": "pnpm --filter @awwal/api exec prisma migrate deploy",
-    "db:seed": "pnpm --filter @awwal/api exec prisma db seed",
-    "db:reset": "pnpm --filter @awwal/api exec prisma migrate reset --force"
+    "db:migrate": "pnpm --filter @sabbaq/api exec prisma migrate deploy",
+    "db:seed": "pnpm --filter @sabbaq/api exec prisma db seed",
+    "db:reset": "pnpm --filter @sabbaq/api exec prisma migrate reset --force"
   },
   "engines": {
     "node": ">=22"

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { FSI, PDI } from "@awwal/core";
+import { FSI, PDI } from "@sabbaq/core";
 import { APIError, APIUserAbortError } from "openai";
 import { EXTRACTION_SCHEMA } from "../src/llm-prompt";
 import { DeskService } from "../src/desk.service";

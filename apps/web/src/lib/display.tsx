@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { formatBudgetRange, formatPriceShort, statedBudgetAmount } from "@awwal/core";
+import { formatBudgetRange, formatPriceShort, statedBudgetAmount } from "@sabbaq/core";
 import type { Locale } from "@/components/preferences";
 import type { Qualification } from "@/lib/types";
 

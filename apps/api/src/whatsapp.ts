@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
-import { clampTitle, type Outbound } from "@awwal/core";
+import { clampTitle, type Outbound } from "@sabbaq/core";
 import { loadConfig } from "./config";
 import { toWhatsappNumber } from "./phone";
 

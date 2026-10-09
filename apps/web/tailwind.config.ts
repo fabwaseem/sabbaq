@@ -1,4 +1,4 @@
-// Sabbaq theme for Tailwind CSS v3.4 (lead-desk-demo currently uses tailwindcss ^3.4).
+// Sabbaq theme for Tailwind CSS v3.4.
 // 1) import "./sabbaq.css" (tokens/sabbaq.css) in src/app/globals.css after the @tailwind directives
 // 2) merge this config. Semantic colours read CSS variables, so .dark / [data-theme=dark] switches them at runtime.
 import type { Config } from "tailwindcss";

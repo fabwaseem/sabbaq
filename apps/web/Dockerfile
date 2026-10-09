@@ -7,7 +7,7 @@ COPY apps/web/package.json apps/web/
 RUN pnpm install --frozen-lockfile
 COPY packages/core packages/core
 COPY apps/web apps/web
-RUN pnpm --filter @awwal/core build && pnpm --filter @awwal/web build
+RUN pnpm --filter @sabbaq/core build && pnpm --filter @sabbaq/web build
 WORKDIR /app/apps/web
 ENV PORT=3000
 EXPOSE 3000

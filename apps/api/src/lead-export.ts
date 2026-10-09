@@ -1,5 +1,5 @@
 import { createHmac } from "crypto";
-import type { LeadExportPayload } from "@awwal/core";
+import type { LeadExportPayload } from "@sabbaq/core";
 import { Agent } from "undici";
 import { cancelBody, checkedAddress, defaultLookup, pinnedAgent, SafeUrlError, type HostLookup } from "./safe-url";
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { productMode } from "@awwal/core";
+import { productMode } from "@sabbaq/core";
 import { Shell } from "@/components/shell";
 import { brokerageTitle } from "@/lib/brand";
 import { readSession } from "@/lib/session";

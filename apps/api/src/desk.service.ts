@@ -57,7 +57,7 @@ import {
   type MetricsPhase,
   type OutcomeLead,
   type StateSyncEvent,
-} from "@awwal/core";
+} from "@sabbaq/core";
 import { compare, hash } from "bcryptjs";
 
 /** Real bcrypt hash so a missing account still spends a compare. Not a login. */

@@ -1,5 +1,5 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from "@nestjs/common";
-import { productMode } from "@awwal/core";
+import { productMode } from "@sabbaq/core";
 import { Observable } from "rxjs";
 import { permissionFor, type ProductRequest } from "./product-auth";
 import { withWorkspace } from "./workspace-scope";

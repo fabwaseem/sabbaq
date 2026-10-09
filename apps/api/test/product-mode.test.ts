@@ -1,6 +1,6 @@
 import { ForbiddenException, Logger, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
-import { SEED_LISTINGS, VIEWING_SLOTS } from "@awwal/core";
+import { SEED_LISTINGS, VIEWING_SLOTS } from "@sabbaq/core";
 import { DeskController } from "../src/desk.controller";
 import { DeskService } from "../src/desk.service";
 import { GeminiService } from "../src/gemini";

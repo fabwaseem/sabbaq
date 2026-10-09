@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import localFont from "next/font/local";
-import { productMode } from "@awwal/core";
+import { productMode } from "@sabbaq/core";
 import { PreferencesProvider, type Locale, type Theme } from "@/components/preferences";
 import { ProductModeProvider } from "@/components/product-mode";
 import "./globals.css";

@@ -1,4 +1,4 @@
-import { paragraphDirection } from "@awwal/core/bidi";
+import { paragraphDirection } from "@sabbaq/core/bidi";
 import { FormattedText } from "./formatted-text";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/lib/types";

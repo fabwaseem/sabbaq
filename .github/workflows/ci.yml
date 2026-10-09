@@ -39,11 +39,11 @@ jobs:
 
       - name: Typecheck
         run: |
-          pnpm --filter @awwal/core exec tsc -p tsconfig.json --noEmit
-          pnpm --filter @awwal/core build
-          pnpm --filter @awwal/api exec prisma generate
-          pnpm --filter @awwal/api exec tsc -p tsconfig.json --noEmit
-          pnpm --filter @awwal/web exec tsc --noEmit --pretty false
+          pnpm --filter @sabbaq/core exec tsc -p tsconfig.json --noEmit
+          pnpm --filter @sabbaq/core build
+          pnpm --filter @sabbaq/api exec prisma generate
+          pnpm --filter @sabbaq/api exec tsc -p tsconfig.json --noEmit
+          pnpm --filter @sabbaq/web exec tsc --noEmit --pretty false
 
       - name: Typecheck site
         working-directory: apps/site
@@ -55,9 +55,9 @@ jobs:
 
       - name: Test
         run: |
-          pnpm --filter @awwal/core test
-          pnpm --filter @awwal/api test
-          pnpm --filter @awwal/web test
+          pnpm --filter @sabbaq/core test
+          pnpm --filter @sabbaq/api test
+          pnpm --filter @sabbaq/web test
 
       - name: Test site
         working-directory: apps/site

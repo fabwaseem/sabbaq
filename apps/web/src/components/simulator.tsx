@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Mic, Send } from "lucide-react";
-import { reconcileOptimistic } from "@awwal/core/pending";
+import { reconcileOptimistic } from "@sabbaq/core/pending";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, ChatMessage, Interactive, Qualification, Settings } from "@/lib/types";
 import { agentLabel, assistantLabel, workspaceInitials } from "@/lib/assistant";

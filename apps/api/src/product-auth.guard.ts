@@ -1,5 +1,5 @@
 import { CanActivate, ExecutionContext, Injectable } from "@nestjs/common";
-import { productMode, resolveSessionSecret } from "@awwal/core";
+import { productMode, resolveSessionSecret } from "@sabbaq/core";
 import { AuthService } from "./auth.service";
 import { authorizeProductRequest, type ProductRequest } from "./product-auth";
 

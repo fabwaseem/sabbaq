@@ -1,5 +1,5 @@
 {
-  "name": "@awwal/web",
+  "name": "@sabbaq/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -9,7 +9,7 @@
     "test": "node --experimental-strip-types --test isolate-runs.test.ts poll-pace.test.ts product-mode.test.ts security-headers.test.ts"
   },
   "dependencies": {
-    "@awwal/core": "workspace:*",
+    "@sabbaq/core": "workspace:*",
     "clsx": "^2.1.1",
     "lucide-react": "^0.545.0",
     "next": "^15.5.4",

@@ -1,5 +1,5 @@
 import { readFileSync } from "fs";
-import { planListingImport, type WorkspaceArea } from "@awwal/core";
+import { planListingImport, type WorkspaceArea } from "@sabbaq/core";
 import { LISTING_IMPORT_TX } from "./listing-tx";
 import { createScopedPrisma } from "./prisma.service";
 import { withSystemScope, withWorkspace } from "./workspace-scope";

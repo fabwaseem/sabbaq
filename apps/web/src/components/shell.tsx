@@ -19,7 +19,7 @@ import {
   Sun,
   Users,
 } from "lucide-react";
-import { canPerform } from "@awwal/core";
+import { canPerform } from "@sabbaq/core";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, ConversationSummary, Settings as DeskSettings } from "@/lib/types";
 import { agentsLine, copy } from "@/lib/i18n";

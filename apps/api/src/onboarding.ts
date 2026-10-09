@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { randomInt } from "crypto";
-import { DEFAULT_TEMPLATES, productMode, tokenDaysLeft, tokenExpiresAt, tokenHealth, type TokenHealth } from "@awwal/core";
+import { DEFAULT_TEMPLATES, productMode, tokenDaysLeft, tokenExpiresAt, tokenHealth, type TokenHealth } from "@sabbaq/core";
 import { CryptoService } from "./crypto.service";
 import { loadConfig } from "./config";
 import { PrismaService } from "./prisma.service";

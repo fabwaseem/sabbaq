@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, Listing, Settings } from "@/lib/types";
-import { DEFAULT_QUESTION_STEPS, canPerform, type FaqEntry, type QuestionStep, type ReportRecipient } from "@awwal/core";
+import { DEFAULT_QUESTION_STEPS, canPerform, type FaqEntry, type QuestionStep, type ReportRecipient } from "@sabbaq/core";
 import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useEmbeddedSignup, type EmbeddedSignupConfig } from "@/lib/use-embedded-signup";

@@ -1,4 +1,4 @@
-import { isProductName } from "@awwal/core";
+import { isProductName } from "@sabbaq/core";
 
 /** Short workspace name used in the assistant label. Messages stay the brokerage's. */
 export function shortBrokerage(name: string): string {

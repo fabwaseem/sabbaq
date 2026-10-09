@@ -7,7 +7,7 @@ COPY apps/api/package.json apps/api/
 RUN pnpm install --frozen-lockfile
 COPY packages/core packages/core
 COPY apps/api apps/api
-RUN pnpm --filter @awwal/core build && pnpm --filter @awwal/api build
+RUN pnpm --filter @sabbaq/core build && pnpm --filter @sabbaq/api build
 WORKDIR /app/apps/api
 ENV PORT=3001
 EXPOSE 3001

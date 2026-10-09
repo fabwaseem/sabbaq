@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "crypto";
-import { resolveSessionSecret, sharedDemoPasswordAccepted } from "@awwal/core";
+import { resolveSessionSecret, sharedDemoPasswordAccepted } from "@sabbaq/core";
 
 export interface SessionClaims {
   workspaceId: string;

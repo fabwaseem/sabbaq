@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { canPerform } from "@awwal/core";
+import { canPerform } from "@sabbaq/core";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import { useProductMode } from "@/components/product-mode";
 import { btnPrimary, btnSecondary, inputClass, labelClass } from "@/components/ui";
