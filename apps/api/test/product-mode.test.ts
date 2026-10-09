@@ -41,6 +41,20 @@ describe("PRODUCT_MODE off", () => {
     const controller = new DeskController(desk, {} as WhatsAppService);
     expect(controller.session(undefined)).toEqual({ workspaceId: "demo", superadmin: false });
   });
+
+  it("keeps the old before figures when a workspace is created outside product mode", async () => {
+    delete process.env.PRODUCT_MODE;
+    const db = emptyDb();
+    const desk = deskOf(db);
+    const created = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    expect(created).toMatchObject({
+      beforeMedianMinutes: 78,
+      beforeUnansweredPct: 19,
+      beforeSlowPct: 30,
+      beforeLeadsPerMonth: 600,
+      beforeCostPerLeadAed: 60,
+    });
+  });
 });
 
 describe("PRODUCT_MODE on", () => {

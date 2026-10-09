@@ -10,10 +10,15 @@ import {
   LISTING_TEMPLATE_CSV,
   defaultMetricsChannel,
   hasDealValue,
+  inclusiveRangeDays,
+  leadExportWhere,
+  LEAD_EXPORT_CAP,
   leadLeakCsv,
   leadsCsv,
+  leadsPerMonth,
   outcomeReport,
-  selectLeadExport,
+  recoveredMonthlyAed,
+  selectOutcomeLeads,
   planAgentImport,
   planListingImport,
   emptyState,
@@ -77,6 +82,7 @@ import {
   fromSettings,
   fromWorkspace,
   hasWorkspaceModel,
+  newWorkspaceLeakInputs,
   parseAreas,
   withoutDemoLeakNumbers,
   type ResolvedWorkspace,
@@ -743,17 +749,20 @@ export class DeskService implements OnModuleInit {
       where: settings.legacy ? undefined : { workspaceId: settings.id },
       include: { assignedAgent: true },
     });
-    const report = outcomeReport(
-      rows.filter((row) => row.systemThread !== true).map((row) => this.outcomeLead(row)),
-      {
-        from: parseMetricBound(query.from, false),
-        to: parseMetricBound(query.to, true),
-        phase: parseMetricPhase(query.phase),
-        channel: parseMetricChannel(query.channel, defaultMetricsChannel(settings.slug)),
-        liveSince: settings.liveSince,
-        timeZone: settings.timezone,
-      },
-    );
+    const from = parseMetricBound(query.from, false);
+    const to = parseMetricBound(query.to, true);
+    const outcomeQuery = {
+      from,
+      to,
+      phase: parseMetricPhase(query.phase),
+      channel: parseMetricChannel(query.channel, defaultMetricsChannel(settings.slug)),
+      liveSince: settings.liveSince,
+      timeZone: settings.timezone,
+    };
+    const outcomeLeads = rows.filter((row) => row.systemThread !== true).map((row) => this.outcomeLead(row));
+    const report = outcomeReport(outcomeLeads, outcomeQuery);
+    const selected = selectOutcomeLeads(outcomeLeads, outcomeQuery);
+    const rangeDays = metricRangeDays(from, to, selected);
     const costs = await this.prisma.costEvent.aggregate({
       where: settings.legacy ? undefined : { workspaceId: settings.id },
       _sum: { usd: true },
@@ -764,6 +773,7 @@ export class DeskService implements OnModuleInit {
         ? leakageAed(settings.beforeLeadsPerMonth, settings.beforeUnansweredPct, cost)
         : null;
     const afterLeak = leakageAed(report.leads, report.leakagePct, cost);
+    const monthlyLeads = leadsPerMonth(report.leads, rangeDays);
     return {
       before: {
         medianMinutes: settings.beforeMedianMinutes,
@@ -786,9 +796,19 @@ export class DeskService implements OnModuleInit {
         viewingsBooked: report.viewingsBooked,
         byStatus: report.byStatus,
         leakageAed: afterLeak,
+        leadsPerMonth: monthlyLeads,
       },
       inputsProvided: cost != null,
-      recoveredAed: beforeLeak != null && afterLeak != null ? Math.max(0, beforeLeak - afterLeak) : null,
+      /** AED per month. After volume is the range scaled to 30 days, not the raw lead count. */
+      recoveredAed: recoveredMonthlyAed({
+        beforeLeadsPerMonth: settings.beforeLeadsPerMonth,
+        beforeUnansweredPct: settings.beforeUnansweredPct,
+        afterLeads: report.leads,
+        afterLeakagePct: report.leakagePct,
+        rangeDays,
+        costPerLeadAed: cost,
+      }),
+      recoveredPer: "month" as const,
       spendUsd: costs._sum.usd ?? 0,
       spendAed: usdToAed(costs._sum.usd ?? 0),
       applied: {
@@ -812,25 +832,27 @@ export class DeskService implements OnModuleInit {
     const settings = await this.getSettings(workspaceId);
     const status = parseLeadStatus(query.status);
     const agent = parseAgentFilter(query.agent);
-    const rows = await withWorkspace(settings.id, async () => {
-      return await this.prisma.conversation.findMany({
-        where: settings.legacy ? undefined : { workspaceId: settings.id },
-        include: { assignedAgent: true },
-        orderBy: { createdAt: "asc" },
-      });
-    });
-    const mapped = rows
-      .filter((row) => row.systemThread !== true)
-      .map((row) => leadExportRecord(row));
-    return leadsCsv(
-      selectLeadExport(mapped, {
+    const where = leadExportWhere(
+      {
         from: parseMetricBound(query.from, false),
         to: parseMetricBound(query.to, true),
         status,
         unassignedOnly: agent === "unassigned",
         agentId: agent === "unassigned" ? null : agent,
-      }),
+      },
+      settings.legacy ? null : settings.id,
     );
+    const rows = await withWorkspace(settings.id, async () => {
+      return await this.prisma.conversation.findMany({
+        where,
+        include: { assignedAgent: true },
+        orderBy: { createdAt: "asc" },
+        take: LEAD_EXPORT_CAP + 1,
+      });
+    });
+    const truncated = rows.length > LEAD_EXPORT_CAP;
+    const csv = leadsCsv(rows.slice(0, LEAD_EXPORT_CAP).map((row) => leadExportRecord(row)));
+    return { csv, truncated };
   }
 
   async costs(workspaceId?: string | null, month?: string) {
@@ -2270,11 +2292,7 @@ export class DeskService implements OnModuleInit {
       shadowMode: true,
       fixedDemoSlots: false,
       simulatorEnabled: false,
-      beforeMedianMinutes: null,
-      beforeUnansweredPct: null,
-      beforeSlowPct: null,
-      beforeLeadsPerMonth: null,
-      beforeCostPerLeadAed: null,
+      ...newWorkspaceLeakInputs(),
       agentHint: true,
       complaintKeywords: DEFAULT_COMPLAINT_KEYWORDS,
     };
@@ -2792,6 +2810,22 @@ function seedAgentRow(agent: (typeof SEED_AGENTS)[number], workspaceId: string) 
     sortOrder: agent.sortOrder,
     gender: agent.gender ?? null,
   };
+}
+
+function metricRangeDays(from: Date | null, to: Date | null, leads: OutcomeLead[]): number {
+  let earliest = Number.POSITIVE_INFINITY;
+  let latest = Number.NEGATIVE_INFINITY;
+  for (const lead of leads) {
+    const at = (lead.firstInboundAt ?? lead.createdAt).getTime();
+    if (at < earliest) earliest = at;
+    if (at > latest) latest = at;
+  }
+  const observedFrom = Number.isFinite(earliest) ? new Date(earliest) : null;
+  const observedTo = Number.isFinite(latest) ? new Date(latest) : null;
+  const start = from ?? observedFrom;
+  const end = to ?? observedTo;
+  if (!start || !end) return 1;
+  return inclusiveRangeDays(start, end);
 }
 
 function parseMetricBound(value: string | undefined, end: boolean): Date | null {

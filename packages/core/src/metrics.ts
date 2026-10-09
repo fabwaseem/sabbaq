@@ -345,3 +345,39 @@ export function leakageAed(
   if (!Number.isFinite(leads) || leads < 0 || !Number.isFinite(leakedPct) || leakedPct < 0) return null;
   return leads * (leakedPct / 100) * costPerLeadAed;
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Calendar days touched by the range, including both ends. A single day is 1. */
+export function inclusiveRangeDays(from: Date, to: Date): number {
+  const start = Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate());
+  const end = Date.UTC(to.getUTCFullYear(), to.getUTCMonth(), to.getUTCDate());
+  return Math.max(1, Math.round((end - start) / DAY_MS) + 1);
+}
+
+/** leads in the range ÷ days in the range × 30. */
+export function leadsPerMonth(leads: number, rangeDays: number): number {
+  const days = Number.isFinite(rangeDays) && rangeDays > 0 ? rangeDays : 1;
+  if (!Number.isFinite(leads) || leads < 0) return 0;
+  return (leads / days) * 30;
+}
+
+/**
+ * Before leakage uses the stored monthly volume. After leakage uses the same
+ * month length, so a short range is not compared with a full month of leads.
+ * The result is AED per month.
+ */
+export function recoveredMonthlyAed(input: {
+  beforeLeadsPerMonth: number | null;
+  beforeUnansweredPct: number | null;
+  afterLeads: number;
+  afterLeakagePct: number;
+  rangeDays: number;
+  costPerLeadAed: number | null | undefined;
+}): number | null {
+  if (input.beforeLeadsPerMonth == null || input.beforeUnansweredPct == null) return null;
+  const before = leakageAed(input.beforeLeadsPerMonth, input.beforeUnansweredPct, input.costPerLeadAed);
+  const after = leakageAed(leadsPerMonth(input.afterLeads, input.rangeDays), input.afterLeakagePct, input.costPerLeadAed);
+  if (before == null || after == null) return null;
+  return Math.max(0, before - after);
+}

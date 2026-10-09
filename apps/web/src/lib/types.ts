@@ -75,11 +75,11 @@ export interface Settings {
   shadowMode: boolean;
   managerName: string;
   managerPhone: string;
-  beforeMedianMinutes: number;
-  beforeUnansweredPct: number;
-  beforeSlowPct: number;
-  beforeLeadsPerMonth: number;
-  beforeCostPerLeadAed: number;
+  beforeMedianMinutes: number | null;
+  beforeUnansweredPct: number | null;
+  beforeSlowPct: number | null;
+  beforeLeadsPerMonth: number | null;
+  beforeCostPerLeadAed: number | null;
   areas?: SettingsArea[];
   leadExportUrl?: string | null;
   leadExportSecretSet?: boolean;

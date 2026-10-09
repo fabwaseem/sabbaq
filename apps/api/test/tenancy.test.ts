@@ -130,29 +130,80 @@ describe("workspace isolation", () => {
       },
     });
 
-    const demoCsv = await desk.exportLeads("demo");
-    const otherCsv = await desk.exportLeads(String(other.id));
+    const demoCsv = (await desk.exportLeads("demo")).csv;
+    const otherCsv = (await desk.exportLeads(String(other.id))).csv;
     expect(demoCsv).toContain("+971551110001");
     expect(demoCsv).not.toContain("971551110002");
     expect(demoCsv).not.toContain("971551110003");
-    expect(otherCsv).toContain("'+971551110002");
+    expect(otherCsv).toContain("+971551110002");
+    expect(otherCsv).not.toContain("'+971551110002");
     expect(otherCsv).toContain("'=cmd|'/C calc'!A0");
     expect(otherCsv).toContain("'@North");
     expect(otherCsv).not.toContain("971551110001");
 
     const lost = await desk.exportLeads(String(other.id), { status: "lost" });
-    expect(lost).toContain("971551110002");
-    expect(lost).not.toContain("971551110003");
+    expect(lost.csv).toContain("971551110002");
+    expect(lost.csv).not.toContain("971551110003");
+    expect(db.lastConversationFindMany?.where).toMatchObject({
+      workspaceId: other.id,
+      status: "lost",
+      systemThread: false,
+    });
+    expect(db.lastConversationFindMany?.take).toBe(50_001);
+    expect(db.lastConversationFindMany?.orderBy).toEqual({ createdAt: "asc" });
     const dated = await desk.exportLeads(String(other.id), { from: "2026-10-08", to: "2026-10-08" });
-    expect(dated).toContain("971551110003");
-    expect(dated).not.toContain("971551110002");
+    expect(dated.csv).toContain("971551110003");
+    expect(dated.csv).not.toContain("971551110002");
+    expect(JSON.stringify(db.lastConversationFindMany?.where)).toContain("firstInboundAt");
     const assigned = await desk.exportLeads(String(other.id), { agent: "agent-north" });
-    expect(assigned).toContain("971551110002");
-    expect(assigned).not.toContain("971551110003");
+    expect(assigned.csv).toContain("971551110002");
+    expect(assigned.csv).not.toContain("971551110003");
+    expect(db.lastConversationFindMany?.where).toMatchObject({ assignedAgentId: "agent-north" });
     const unassigned = await desk.exportLeads(String(other.id), { agent: "unassigned" });
-    expect(unassigned).toContain("971551110003");
-    expect(unassigned).not.toContain("971551110002");
+    expect(unassigned.csv).toContain("971551110003");
+    expect(unassigned.csv).not.toContain("971551110002");
+    expect(db.lastConversationFindMany?.where).toMatchObject({ assignedAgentId: null });
     await expect(desk.exportLeads(String(other.id), { status: "nope" })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("caps a lead export at 50000 rows and sets X-Export-Truncated", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    for (let i = 0; i < 50_001; i += 1) {
+      db.conversations.push({
+        id: `cap-${i}`,
+        workspaceId: "demo",
+        leadPhone: `+97155${String(i).padStart(7, "0")}`,
+        leadName: "Cap",
+        language: "en",
+        status: "new",
+        channel: "whatsapp",
+        state: {},
+        systemThread: false,
+        isTest: false,
+        createdAt: new Date("2026-10-08T06:00:00Z"),
+        updatedAt: new Date("2026-10-08T06:00:00Z"),
+        firstInboundAt: new Date("2026-10-08T06:00:00Z"),
+        firstReplyAt: null,
+        assignedAgentId: null,
+      });
+    }
+    const exported = await desk.exportLeads("demo");
+    expect(exported.truncated).toBe(true);
+    expect(exported.csv.trim().split("\n")).toHaveLength(50_001);
+    expect(db.lastConversationFindMany?.take).toBe(50_001);
+    const headers = new Map<string, string>();
+    const controller = new DeskController(desk, {} as WhatsAppService);
+    await controller.exportLeads("demo", undefined, undefined, undefined, undefined, {
+      setHeader(name: string, value: string) {
+        headers.set(name.toLowerCase(), value);
+      },
+      send() {
+        return undefined;
+      },
+    } as unknown as Parameters<DeskController["exportLeads"]>[5]);
+    expect(headers.get("x-export-truncated")).toBe("true");
   });
 
   it("hides another workspace's lead when the session has no header or the wrong workspace", async () => {
@@ -1376,6 +1427,34 @@ function deskOf(db: ReturnType<typeof tenantDb>) {
   );
 }
 
+function matchConversationWhere(row: Record<string, unknown>, where?: Record<string, unknown>): boolean {
+  if (!where) return true;
+  if (where.systemThread === false && row.systemThread === true) return false;
+  if (Array.isArray(where.AND) && !where.AND.every((item) => matchConversationWhere(row, item as Record<string, unknown>))) {
+    return false;
+  }
+  if (Array.isArray(where.OR) && !where.OR.some((item) => matchConversationWhere(row, item as Record<string, unknown>))) {
+    return false;
+  }
+  for (const [key, value] of Object.entries(where)) {
+    if (key === "AND" || key === "OR" || key === "systemThread") continue;
+    if (!matchConversationField(row[key], value)) return false;
+  }
+  return true;
+}
+
+function matchConversationField(raw: unknown, value: unknown): boolean {
+  if (value === null) return raw == null;
+  if (value instanceof Date || typeof value !== "object") return raw === value;
+  const filter = value as { gte?: Date; lte?: Date; not?: unknown };
+  if ("not" in filter) return filter.not === null ? raw != null : raw !== filter.not;
+  if (raw == null) return false;
+  const at = new Date(raw as string).getTime();
+  if (filter.gte != null && at < new Date(filter.gte).getTime()) return false;
+  if (filter.lte != null && at > new Date(filter.lte).getTime()) return false;
+  return true;
+}
+
 function tenantDb() {
   let seq = 0;
   const next = (prefix: string) => `${prefix}-${++seq}`;
@@ -1446,6 +1525,11 @@ function tenantDb() {
   }
 
   const api = {
+    lastConversationFindMany: null as null | {
+      where?: Record<string, unknown>;
+      take?: number;
+      orderBy?: Record<string, string>;
+    },
     users,
     connections,
     lastGroupBy: null as null | { by?: string[]; where?: { workspaceId?: string; systemThread?: boolean; status?: { in?: string[] } } },
@@ -1606,17 +1690,21 @@ function tenantDb() {
         if (!row) return null;
         return withInclude(row, include, select);
       },
-      findMany: async ({
-        where,
-        include,
-      }: {
-        where?: { workspaceId?: string };
+      findMany: async (args: {
+        where?: Record<string, unknown>;
         include?: { messages?: { orderBy?: { createdAt?: string }; take?: number }; assignedAgent?: boolean };
-      } = {}) =>
-        conversations
-          .filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId)
-          .sort((a, b) => new Date(String(b.updatedAt)).getTime() - new Date(String(a.updatedAt)).getTime())
-          .map((row) => withInclude(row, include)),
+        orderBy?: { createdAt?: "asc" | "desc" };
+        take?: number;
+      } = {}) => {
+        api.lastConversationFindMany = args;
+        let rows = conversations.filter((row) => matchConversationWhere(row, args.where));
+        rows =
+          args.orderBy?.createdAt === "asc"
+            ? [...rows].sort((a, b) => new Date(String(a.createdAt)).getTime() - new Date(String(b.createdAt)).getTime())
+            : [...rows].sort((a, b) => new Date(String(b.updatedAt)).getTime() - new Date(String(a.updatedAt)).getTime());
+        if (typeof args.take === "number") rows = rows.slice(0, args.take);
+        return rows.map((row) => withInclude(row, args.include));
+      },
       create: async ({ data }: { data: Record<string, unknown> }) => {
         const row = {
           id: next("conv"),

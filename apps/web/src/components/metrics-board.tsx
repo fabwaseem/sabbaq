@@ -25,8 +25,11 @@ interface Metrics {
     viewingsBooked: number;
     byStatus: Record<string, number>;
     leakageAed: number | null;
+    leadsPerMonth: number;
   };
   inputsProvided: boolean;
+  recoveredAed: number | null;
+  recoveredPer: "month";
   applied: {
     from: string | null;
     to: string | null;
@@ -96,6 +99,7 @@ export function MetricsBoard() {
       ? "—"
       : formatSpeed(data.after.medianFirstReplyMs, locale);
   const aed = data.inputsProvided && data.after.leakageAed != null ? formatMoney(data.after.leakageAed) : t.notProvided;
+  const recovered = data.recoveredAed != null ? formatMoney(data.recoveredAed) : t.notProvided;
 
   return (
     <div className="h-full overflow-auto p-5 sm:p-6">
@@ -161,6 +165,7 @@ export function MetricsBoard() {
           <Kpi label={t.median} value={median} />
           <Kpi label={t.underFive} value={`${Math.round(data.after.answeredUnderFiveMinPct)}%`} />
           <Kpi label={t.aedAtRisk} value={aed} detail={data.inputsProvided ? undefined : t.notProvided} tone={data.inputsProvided ? "signal" : undefined} />
+          <Kpi label={t.recovered} value={recovered} tone={data.recoveredAed != null ? "signal" : undefined} />
         </div>
         <div className="grid gap-4 border-t border-border px-6 py-5 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
           <label className={labelClass}>

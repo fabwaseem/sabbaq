@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deskMetrics, leakageAed, strictMedian, type LeadTiming } from "../src";
+import { deskMetrics, inclusiveRangeDays, leakageAed, leadsPerMonth, recoveredMonthlyAed, strictMedian, type LeadTiming } from "../src";
 
 const now = new Date("2026-10-09T12:00:00Z");
 const inbound = new Date("2026-10-01T12:00:00Z");
@@ -82,5 +82,40 @@ describe("lead leak math", () => {
     expect(leakageAed(10, 30, null)).toBeNull();
     expect(leakageAed(10, 30, 0)).toBeNull();
     expect(leakageAed(10, 30, 60)).toBe(180);
+  });
+
+  it("compares recovered AED on a monthly rate", () => {
+    const from = new Date("2026-10-01T00:00:00.000Z");
+    const to = new Date("2026-10-10T23:59:59.999Z");
+    expect(inclusiveRangeDays(from, to)).toBe(10);
+    expect(inclusiveRangeDays(from, new Date("2026-10-01T23:59:59.999Z"))).toBe(1);
+    expect(leadsPerMonth(10, 10)).toBe(30);
+    const recovered = recoveredMonthlyAed({
+      beforeLeadsPerMonth: 600,
+      beforeUnansweredPct: 19,
+      afterLeads: 10,
+      afterLeakagePct: 30,
+      rangeDays: 10,
+      costPerLeadAed: 60,
+    });
+    const rawWindow = leakageAed(10, 30, 60);
+    expect(recovered).toBe(600 * 0.19 * 60 - 30 * 0.3 * 60);
+    expect(recovered).not.toBe((leakageAed(600, 19, 60) ?? 0) - (rawWindow ?? 0));
+    expect(recoveredMonthlyAed({
+      beforeLeadsPerMonth: 600,
+      beforeUnansweredPct: 19,
+      afterLeads: 10,
+      afterLeakagePct: 30,
+      rangeDays: 10,
+      costPerLeadAed: null,
+    })).toBeNull();
+    expect(recoveredMonthlyAed({
+      beforeLeadsPerMonth: null,
+      beforeUnansweredPct: 19,
+      afterLeads: 10,
+      afterLeakagePct: 30,
+      rangeDays: 10,
+      costPerLeadAed: 60,
+    })).toBeNull();
   });
 });
