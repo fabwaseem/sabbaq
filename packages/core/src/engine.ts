@@ -70,6 +70,9 @@ export interface TurnArgs {
   disclosureRequired?: boolean;
   /** Last message time before this turn. Used for the 30-day disclosure gap. */
   lastActivityAt?: Date | null;
+  /** Product threads pause the assistant after AGENT/وكيل and a low-confidence handoff. */
+  pauseOnHandoff?: boolean;
+  slaMinutes?: number;
 }
 
 export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: number } {
@@ -127,6 +130,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     return finish(state, lead, [], events, rrCursor);
   }
   if (isMarketingConsent(args.input.selectionId)) events.push("marketing_consent");
+  if (state.humanHeld) return finish(state, [], [], events, rrCursor);
 
   let locked: Array<keyof Qualification> = [];
   if (args.input.selectionId) {
@@ -212,7 +216,9 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
       state.language,
       agentName,
       assignedGender(state, args.agents),
+      args.pauseOnHandoff && reason === "human" ? (args.slaMinutes ?? 10) : null,
     );
+    if (args.pauseOnHandoff && reason === "human") state.humanHeld = true;
     lead.push({ text: withIntro(state, args.brokerageName, reply), verbatim: true });
     state.greeted = true;
     pushHandoff(state, args, agent, events, reason);
@@ -273,10 +279,17 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     state.status = "handed_off";
     state.pendingQuestion = null;
     const agentName = state.agentName ?? "an agent";
+    const wait = args.slaMinutes ?? 10;
+    const when = args.pauseOnHandoff
+      ? state.language === "ar"
+        ? ` يرد خلال ${wait} دقيقة.`
+        : ` They reply within ${wait} minutes.`
+      : "";
+    if (args.pauseOnHandoff) state.humanHeld = true;
     const textOut =
       state.language === "ar"
-        ? `عشان ما نطوّل عليك، حوّلت اللي وصلني إلى ${embedLatin(agentName)}.`
-        : `So we don't keep you going in circles, I've handed what I have to ${agentName}.`;
+        ? `عشان ما نطوّل عليك، حوّلت اللي وصلني إلى ${embedLatin(agentName)}.${when}`
+        : `So we don't keep you going in circles, I've handed what I have to ${agentName}.${when}`;
     lead.push({ text: withIntro(state, args.brokerageName, textOut), verbatim: true });
     state.greeted = true;
     pushHandoff(state, args, agent, events, "unanswered");

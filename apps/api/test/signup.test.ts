@@ -80,8 +80,10 @@ describe("embedded signup", () => {
 
     calls.length = 0;
     await onboarding.submitDefaultTemplates("demo");
-    expect(calls.filter((call) => call.url.includes("message_templates") && call.method === "POST")).toHaveLength(6);
-    expect(db.templates).toHaveLength(6);
+    const submitted = calls.filter((call) => call.url.includes("message_templates") && call.method === "POST");
+    expect(submitted).toHaveLength(16);
+    expect(submitted.some((call) => call.body.includes("body_text") && call.body.includes("lead_assigned_v2"))).toBe(true);
+    expect(db.templates).toHaveLength(16);
     await onboarding.syncTemplates("demo");
     expect(await onboarding.approvedTemplate("demo", "lead_assigned_v1", "en")).toBe(true);
   });

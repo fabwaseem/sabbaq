@@ -249,6 +249,7 @@ model Conversation {
   assignedAgentId String?
   assignedAgent   Agent?      @relation(fields: [assignedAgentId], references: [id])
   firstInboundAt  DateTime?
+  lastInboundAt   DateTime?
   firstReplyAt    DateTime?
   handedOffAt     DateTime?
   agentAckAt      DateTime?

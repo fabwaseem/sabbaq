@@ -80,6 +80,12 @@ describe("service window", () => {
     expect(serviceWindowIsOpen(new Date(now - 60_000), now)).toBe(true);
     expect(serviceWindowIsOpen(new Date(now - SERVICE_WINDOW_MS), now)).toBe(false);
     expect(serviceWindowIsOpen(null, now)).toBe(false);
+    const at2359 = new Date(now - (23 * 60 + 59) * 60_000);
+    const at2401 = new Date(now - (24 * 60 + 1) * 60_000);
+    const beforeSafety = new Date(now - (SERVICE_WINDOW_MS - 5 * 60_000 - 60_000));
+    expect(serviceWindowIsOpen(at2359, now)).toBe(false);
+    expect(serviceWindowIsOpen(at2401, now)).toBe(false);
+    expect(serviceWindowIsOpen(beforeSafety, now)).toBe(true);
   });
 });
 

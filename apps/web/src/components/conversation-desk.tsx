@@ -24,6 +24,8 @@ interface Detail {
   id: string;
   leadPhone: string;
   leadName: string | null;
+  channel?: string;
+  serviceWindowOpen?: boolean;
   status: string;
   language: string;
   summary: string;
@@ -37,6 +39,7 @@ interface Detail {
     agentName: string | null;
     offeredListingRefs?: string[];
     optedOut?: boolean;
+    humanHeld?: boolean;
   };
   assignedAgent: { id?: string; name: string; phone: string } | null;
   cost: { usd: number; aed: number; whatsappMessages: number; inputTokens: number; outputTokens: number };
@@ -120,7 +123,7 @@ export function ConversationDesk({
   const waitingForBot = Boolean(last && last.direction === "in" && now - new Date(last.createdAt).getTime() < 20000 && last.status !== "draft");
 
   async function sendReply() {
-    if (!data || !reply.trim()) return;
+    if (!data || !reply.trim() || data.state.optedOut || (data.channel === "whatsapp" && data.serviceWindowOpen === false)) return;
     setBusy(true);
     try {
       await deskSend(`/api/desk/conversations/${data.id}/reply`, "POST", { body: reply });
@@ -144,6 +147,8 @@ export function ConversationDesk({
   }
 
   const optedOut = data?.state.optedOut === true;
+  const humanHeld = data?.state.humanHeld === true;
+  const windowClosed = data?.channel === "whatsapp" && data.serviceWindowOpen === false;
   const offeredRef = data?.state.offeredListingRefs?.[0];
   const offered = offeredRef ? listings?.find((listing) => listing.ref === offeredRef) : undefined;
   const hasSlot = Boolean(data?.state.viewing && data.state.viewing.status !== "declined");
@@ -238,8 +243,17 @@ export function ConversationDesk({
                   <Phone className="h-4 w-4" strokeWidth={1.75} />
                   {t.call}
                 </a>
-                <button type="button" className={cn(btnPrimary, "h-8 whitespace-nowrap px-2.5 text-[13px]")} onClick={() => composer.current?.focus()}>
-                  {t.takeOver}
+                <button
+                  type="button"
+                  className={cn(btnPrimary, "h-8 whitespace-nowrap px-2.5 text-[13px]")}
+                  onClick={() => {
+                    if (!data) return;
+                    void deskSend(`/api/desk/conversations/${data.id}/handoff`, "POST", { action: humanHeld ? "return" : "take" })
+                      .then(() => setToast(humanHeld ? t.handBack : t.takeOver))
+                      .catch((error: unknown) => setToast(error instanceof Error && error.message ? error.message : t.failed));
+                  }}
+                >
+                  {humanHeld ? t.handBack : t.takeOver}
                 </button>
               </div>
             </header>
@@ -279,13 +293,13 @@ export function ConversationDesk({
                         <textarea
                           className="min-h-[72px] w-full rounded-md border border-border-strong bg-surface p-2 text-sm disabled:opacity-60"
                           value={drafts[item.message.id] ?? item.message.body}
-                          disabled={optedOut}
+                          disabled={optedOut || windowClosed}
                           onChange={(event) => setDrafts((prev) => ({ ...prev, [item.message.id]: event.target.value }))}
                         />
                         <button
                           type="button"
                           className={cn(btnPrimary, "self-end")}
-                          disabled={optedOut}
+                          disabled={optedOut || windowClosed}
                           onClick={() =>
                             void deskSend(`/api/desk/conversations/${data.id}/approve`, "POST", {
                               messageId: item.message.id,
@@ -305,6 +319,9 @@ export function ConversationDesk({
               {quick ? <QuickReplies labels={quick} /> : null}
               {waitingForBot ? <TypingDots label={assistant} /> : null}
             </div>
+            {windowClosed ? (
+              <p className="border-t border-border bg-surface-sunken px-4 py-2 text-[13px] text-text">{t.windowClosed}</p>
+            ) : null}
             <form
               className="flex shrink-0 items-center gap-2 border-t border-border bg-surface px-4 py-2.5"
               onSubmit={(event) => {
@@ -323,11 +340,11 @@ export function ConversationDesk({
                     void sendReply();
                   }
                 }}
-                placeholder={optedOut ? t.optedOutHint : replyAs(agentName, locale)}
-                disabled={optedOut}
+                placeholder={optedOut ? t.optedOutHint : windowClosed ? t.windowClosed : replyAs(agentName, locale)}
+                disabled={optedOut || windowClosed}
                 className={cn(inputClass, "box-border !h-10 min-h-0 flex-1 resize-none !py-[9px] !leading-5 disabled:opacity-60")}
               />
-              <button type="submit" className={cn(btnPrimary, "h-10 shrink-0 whitespace-nowrap px-3")} disabled={busy || optedOut || !reply.trim()}>
+              <button type="submit" className={cn(btnPrimary, "h-10 shrink-0 whitespace-nowrap px-3")} disabled={busy || optedOut || windowClosed || !reply.trim()}>
                 <Send className="sb-flip h-4 w-4" strokeWidth={1.75} />
                 {t.send}
               </button>

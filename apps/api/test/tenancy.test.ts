@@ -984,6 +984,70 @@ describe("consent ledger and disclosure", () => {
     }
   });
 
+  it("puts the disclosure back when the link guard replaces the carrier, and does not stamp it otherwise", async () => {
+    process.env.PRODUCT_MODE = "1";
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    const line = "You're chatting with North Brand's AI assistant; an agent can take over anytime.";
+    const fixed = "I can't send a link I don't have.";
+    try {
+      const db = tenantDb();
+      const llm = new GeminiService();
+      llm.polish = async () => ({ text: "See the brochure [Listing Link]", usage: null });
+      const desk = new DeskService(db as unknown as PrismaService, {} as WhatsAppService, llm, {
+        context: async () => null,
+      } as unknown as OnboardingService);
+      await desk.ensureSeed();
+      const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+      const workspaceId = String(other.id);
+      await db.listing.create({
+        data: {
+          workspaceId,
+          ref: "JVC-S-2-01",
+          title: "2BR apartment",
+          community: "JVC",
+          building: "Palm Vista Tower",
+          purpose: "sale",
+          bedrooms: 2,
+          bathrooms: 2,
+          sizeSqft: 1180,
+          priceAed: 1_150_000,
+          furnishing: "Furnished",
+          description: "Fictional 2-bedroom in Palm Vista Tower.",
+        },
+      });
+      await desk.updateSettings(
+        {
+          questionSteps: [
+            { id: "intent", enabled: false },
+            { id: "budget", enabled: false },
+            { id: "area", enabled: false },
+            { id: "bedrooms", enabled: false },
+            { id: "timeline", enabled: false },
+            { id: "financing", enabled: false },
+            { id: "purpose", enabled: false },
+          ],
+        },
+        workspaceId,
+      );
+      const listed = await desk.ingest({ phone: "+971501006082", text: "Hi", channel: "whatsapp", workspaceId });
+      const listedOut = (listed?.messages ?? []).find((message) => message.direction === "out");
+      expect(String(listedOut?.body).startsWith(line)).toBe(true);
+      expect(String(listedOut?.body)).toContain(fixed);
+      expect(String(listedOut?.body)).not.toContain("[Listing Link]");
+      expect(listed?.state.disclosedAt).toBeTruthy();
+      const stamped = listed?.state.disclosedAt;
+
+      const again = await desk.ingest({ phone: "+971501006082", text: "Any update on that?", channel: "whatsapp", workspaceId });
+      const later = (again?.messages ?? []).filter((message) => message.audience === "lead" && message.direction === "out").at(-1);
+      expect(String(later?.body)).toContain(fixed);
+      expect(String(later?.body)).not.toContain(line);
+      expect(again?.state.disclosedAt).toBe(stamped);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
   it("does not mark the lead disclosed when the send fails", async () => {
     process.env.PRODUCT_MODE = "1";
     delete process.env.GEMINI_API_KEY;

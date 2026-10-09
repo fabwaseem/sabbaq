@@ -121,6 +121,8 @@ export interface ConversationSummary {
   lastMessage: { body: string; direction: string; audience: string; createdAt: string } | null;
   deliveryWarning?: { status: string; reason: string } | null;
   optedOut?: boolean;
+  humanHeld?: boolean;
+  serviceWindowOpen?: boolean;
   updatedAt: string;
 }
 

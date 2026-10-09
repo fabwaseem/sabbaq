@@ -368,6 +368,15 @@ export class DeskController {
     return this.desk.agentAction(id, body.action, workspaceId);
   }
 
+  @Post("conversations/:id/handoff")
+  handoff(
+    @Param("id") id: string,
+    @Body() body: { action?: "take" | "return" },
+    @Headers("x-workspace-id") workspaceId?: string,
+  ) {
+    return this.desk.setHumanHandoff(id, body.action === "return" ? "return" : "take", workspaceId);
+  }
+
   @Post("conversations/:id/reply")
   reply(
     @Param("id") id: string,
