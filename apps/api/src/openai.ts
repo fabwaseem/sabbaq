@@ -324,8 +324,7 @@ export class OpenAIService {
     const start = new Date();
     start.setUTCHours(0, 0, 0, 0);
     try {
-      const rows = await withSystemScope(() =>
-        prisma.costEvent.findMany({
+      const rows = await withSystemScope(async () => await prisma.costEvent.findMany({
           where: { createdAt: { gte: start }, detail: { startsWith: "openai_" } },
           select: { inputTokens: true, outputTokens: true },
         }),

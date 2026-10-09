@@ -213,6 +213,7 @@ function flowDb() {
         return row;
       },
     },
+    messages,
     costEvent: {
       create: async ({ data }: { data: Row }) => {
         if (!findConversation({ id: String(data.conversationId) })) throw missing("P2003");
@@ -579,6 +580,37 @@ describe("reply flow", () => {
     const alert = result?.messages.find((message) => (message.meta as { reason?: string } | null)?.reason === "llm_fallback");
     expect(alert?.body).toContain("أُرسل رد ثابت");
     expect(alert?.status).toBe("internal");
+  });
+
+  it("does not send a second WhatsApp reply when reply_started is already stored", async () => {
+    delete process.env.GEMINI_API_KEY;
+    const db = flowDb();
+    let sends = 0;
+    const desk = deskOf(db, new GeminiService(), {
+      sendOutbound: async () => {
+        sends += 1;
+        return `wa-${sends}`;
+      },
+    });
+    await desk.ingest({
+      phone: "+971551120021",
+      text: "I want to talk to an agent",
+      channel: "whatsapp",
+      waMessageId: "wamid.once",
+    });
+    expect(sends).toBe(1);
+    const outbound = db.messages.find((row) => row.audience === "lead" && row.direction === "out");
+    expect(outbound?.meta).toMatchObject({ replyFor: "wamid.once", replySlot: 0 });
+    const inbound = db.messages.findIndex((row) => row.waMessageId === "wamid.once");
+    expect(inbound).toBeGreaterThanOrEqual(0);
+    db.messages.splice(inbound, 1);
+    await desk.ingest({
+      phone: "+971551120021",
+      text: "I want to talk to an agent",
+      channel: "whatsapp",
+      waMessageId: "wamid.once",
+    });
+    expect(sends).toBe(1);
   });
 });
 

@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { parseCloudWebhook, type EchoEvent, type HistoryEvent, type StateSyncEvent, type StatusEvent, type WebhookEvent } from "@sabbaq/core";
 import { PrismaService } from "./prisma.service";
@@ -31,6 +31,7 @@ export interface WebhookEventRow {
   receivedAt: Date;
   processedAt: Date | null;
   nextAttemptAt: Date;
+  lane: string;
 }
 
 export interface WebhookEventSummary {
@@ -52,6 +53,7 @@ export interface TransitionPatch {
   processedAt?: Date | null;
   nextAttemptAt?: Date;
   workspaceId?: string | null;
+  lane?: string;
   expectedNextAttemptAt?: Date;
 }
 
@@ -62,6 +64,12 @@ export interface WebhookEventStore {
   transition(id: string, from: WebhookStatus[], patch: TransitionPatch): Promise<WebhookEventRow | null>;
   listStale(cutoff: Date, limit: number): Promise<Array<Pick<WebhookEventRow, "id" | "status" | "nextAttemptAt">>>;
   listUnresolved(limit: number): Promise<WebhookEventSummary[]>;
+  /** An earlier pending, processing, or failed event on this lane. Done and dead do not block. */
+  earlierOpen(lane: string, receivedAt: Date, id: string): Promise<{ id: string } | null>;
+  /** The next event on this lane that may run. Null while an earlier one is still open or waiting out its backoff. */
+  nextReady(lane: string, now: Date): Promise<string | null>;
+  listOpen(limit: number): Promise<Array<{ id: string; status: WebhookStatus }>>;
+  listDueFailed(now: Date, limit: number): Promise<string[]>;
 }
 
 export interface WebhookDesk {
@@ -82,6 +90,8 @@ export interface WebhookDesk {
   ingestHistory(event: HistoryEvent, workspaceId: string): Promise<unknown>;
   ingestStateSync(event: StateSyncEvent, workspaceId: string): Promise<unknown>;
   applyStatus(event: StatusEvent, workspaceId: string): Promise<unknown>;
+  /** Inbound is stored and this attempt will not send another reply. */
+  alertUnrepliedInbound(waMessageId: string): Promise<void>;
 }
 
 export interface InboxLimits {
@@ -138,8 +148,26 @@ export function webhookRows(body: unknown, slug?: string): NewWebhookRow[] {
   return rows;
 }
 
+const inboxLog = new Logger("WebhookInbox");
+
+interface LaneEntry {
+  at: number;
+  id: string;
+  run: () => Promise<void>;
+  resolve: () => void;
+  reject: (error: unknown) => void;
+}
+
+export interface ProcessOutcome {
+  deferred: boolean;
+  wake: string | null;
+}
+
 export class WebhookInbox {
-  private readonly tails = new Map<string, Promise<void>>();
+  private readonly lanes = new Map<string, LaneEntry[]>();
+  private readonly pumping = new Set<string>();
+  private readonly pumpScheduled = new Set<string>();
+  private readonly pumpAgain = new Set<string>();
 
   constructor(
     private readonly store: WebhookEventStore,
@@ -156,37 +184,59 @@ export class WebhookInbox {
     return found.filter((row) => row.status === "pending").map((row) => row.id);
   }
 
-  async process(id: string, now = new Date()): Promise<void> {
-    const claimed = await this.claim(id, now);
-    if (!claimed) return;
-    if (claimed.attempts > this.limits.maxAttempts) {
-      await this.finish(id, { status: "dead", lastError: truncateError("Exceeded retry limit"), processedAt: now });
-      return;
-    }
-    try {
-      await this.ordered(laneKey(claimed.payload.event), () => this.apply(claimed));
-      await this.finish(id, { status: "done", lastError: null, processedAt: now });
-    } catch (error) {
-      if (isWaMessageUnique(error)) {
-        await this.finish(id, { status: "done", lastError: null, processedAt: now });
-        return;
+  /**
+   * Apply one event. A retryable failure is recorded on the row and rethrown so callers can see it.
+   * The pg-boss handler catches that throw, schedules nextAttemptAt, and completes the job.
+   * Later events for the same lead wait until this one is done or dead.
+   */
+  async process(id: string, now = new Date()): Promise<ProcessOutcome> {
+    const row = await this.store.findById(id);
+    if (!row || row.status === "done" || row.status === "dead") return { deferred: false, wake: null };
+    const lane = row.lane || leadLane(row.payload.event);
+    if (!row.lane) await this.store.transition(id, [row.status], { lane });
+    let deferred = false;
+    let wake: string | null = null;
+    await this.runInArrivalOrder(lane, row.receivedAt.getTime(), row.id, async () => {
+      const current = await this.store.findById(id);
+      if (!current || current.status === "done" || current.status === "dead") return;
+      if (current.status !== "processing") {
+        const blocker = await this.store.earlierOpen(lane, current.receivedAt, current.id);
+        if (blocker) {
+          await this.defer(id, now);
+          deferred = true;
+          return;
+        }
       }
-      const lastError = truncateError(errorText(error));
-      if (claimed.attempts >= this.limits.maxAttempts) {
-        await this.finish(id, { status: "dead", lastError, processedAt: now });
-        return;
-      }
-      await this.finish(id, {
-        status: "failed",
-        lastError,
-        processedAt: null,
-        nextAttemptAt: new Date(now.getTime() + retryDelayMs(claimed.attempts, this.limits.retrySeconds)),
-      });
-      throw error;
-    }
+      await this.applyClaimed(id, now);
+      const next = await this.store.nextReady(lane, now);
+      wake = next && next !== id ? next : null;
+    });
+    return { deferred, wake };
   }
 
-  /** Re-queue pending and processing rows whose next attempt is older than the stale window. */
+  /** When the pg-boss job should be sent again. Null once the row is done, dead, or in flight. */
+  async retryAt(id: string): Promise<Date | null> {
+    const row = await this.store.findById(id);
+    if (!row || (row.status !== "pending" && row.status !== "failed")) return null;
+    return row.nextAttemptAt;
+  }
+
+  /** Pending and processing rows, including ones the previous queue will never run. Processing is returned to pending. */
+  async adopt(now = new Date()): Promise<string[]> {
+    const rows = await this.store.listOpen(500);
+    const ids: string[] = [];
+    for (const row of rows) {
+      if (row.status === "processing") {
+        const moved = await this.store.transition(row.id, ["processing"], { status: "pending", nextAttemptAt: now });
+        if (moved) ids.push(row.id);
+      } else {
+        ids.push(row.id);
+      }
+    }
+    return ids;
+  }
+
+  /** Re-queue pending and processing rows whose next attempt is older than the stale window, plus failed rows that are due. */
   async sweep(now = new Date()): Promise<string[]> {
     const cutoff = new Date(now.getTime() - this.limits.staleMinutes * 60_000);
     const rows = await this.store.listStale(cutoff, 200);
@@ -199,6 +249,10 @@ export class WebhookInbox {
         expectedNextAttemptAt: row.nextAttemptAt,
       });
       if (moved) ids.push(row.id);
+    }
+    const due = await this.store.listDueFailed(now, 200);
+    for (const id of due) {
+      if (!ids.includes(id)) ids.push(id);
     }
     return ids;
   }
@@ -221,6 +275,13 @@ export class WebhookInbox {
         nextAttemptAt: row.nextAttemptAt.toISOString(),
       })),
     };
+  }
+
+  /** Lane used as the pg-boss singleton key so one lead stays in order across workers. */
+  async leadKey(id: string): Promise<string> {
+    const row = await this.store.findById(id);
+    if (!row) return id;
+    return row.lane || leadLane(row.payload.event);
   }
 
   /** Move a failed or dead event back to pending. A pending row is returned so a lost enqueue can be sent again. */
@@ -274,9 +335,11 @@ export class WebhookInbox {
     if (!workspaceId) return;
     const resolved = workspaceId;
     await withWorkspace(resolved, async () => {
-      if ((event.kind === "message" || event.kind === "echo") && event.waMessageId) {
-        if (await this.desk.inboundAlreadyStored(event.waMessageId)) return;
+      if (event.kind === "message" && event.waMessageId && (await this.desk.inboundAlreadyStored(event.waMessageId))) {
+        await this.desk.alertUnrepliedInbound(event.waMessageId);
+        return;
       }
+      if (event.kind === "echo" && event.waMessageId && (await this.desk.inboundAlreadyStored(event.waMessageId))) return;
       if (event.kind === "message") {
         await this.desk.ingest({
           phone: event.from,
@@ -307,20 +370,99 @@ export class WebhookInbox {
     });
   }
 
-  private async ordered(key: string, fn: () => Promise<void>): Promise<void> {
-    const previous = this.tails.get(key) ?? Promise.resolve();
-    let release: () => void = () => undefined;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const tail = previous.then(() => gate);
-    this.tails.set(key, tail);
-    await previous.catch(() => undefined);
+  private async applyClaimed(id: string, now: Date): Promise<void> {
+    const claimed = await this.claim(id, now);
+    if (!claimed) return;
+    if (claimed.attempts > this.limits.maxAttempts) {
+      await this.finish(id, { status: "dead", lastError: truncateError("Exceeded retry limit"), processedAt: now });
+      return;
+    }
     try {
-      await fn();
+      await this.apply(claimed);
+      await this.finish(id, { status: "done", lastError: null, processedAt: now });
+    } catch (error) {
+      if (isWaMessageUnique(error)) {
+        await this.finish(id, { status: "done", lastError: null, processedAt: now });
+        return;
+      }
+      const lastError = truncateError(errorText(error));
+      if (claimed.attempts >= this.limits.maxAttempts) {
+        await this.finish(id, { status: "dead", lastError, processedAt: now });
+        return;
+      }
+      await this.finish(id, {
+        status: "failed",
+        lastError,
+        processedAt: null,
+        nextAttemptAt: new Date(now.getTime() + retryDelayMs(claimed.attempts, this.limits.retrySeconds)),
+      });
+      throw error;
+    }
+  }
+
+  private async defer(id: string, now: Date): Promise<void> {
+    await this.store.transition(id, ["pending", "failed"], {
+      status: "pending",
+      nextAttemptAt: new Date(now.getTime() + retryDelayMs(1, this.limits.retrySeconds)),
+    });
+  }
+
+  /** Overlapping workers register before the pump runs, then apply in receivedAt order. */
+  private runInArrivalOrder(lane: string, at: number, id: string, run: () => Promise<void>): Promise<void> {
+    const entries = this.lanes.get(lane) ?? [];
+    let resolve: () => void = () => undefined;
+    let reject: (error: unknown) => void = () => undefined;
+    const done = new Promise<void>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    entries.push({ at, id, run, resolve, reject });
+    entries.sort((left, right) => left.at - right.at || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+    this.lanes.set(lane, entries);
+    this.schedulePump(lane);
+    return done;
+  }
+
+  private schedulePump(lane: string): void {
+    if (this.pumping.has(lane)) {
+      this.pumpAgain.add(lane);
+      return;
+    }
+    if (this.pumpScheduled.has(lane)) return;
+    this.pumpScheduled.add(lane);
+    setTimeout(() => {
+      this.pumpScheduled.delete(lane);
+      void this.pump(lane);
+    }, 0);
+  }
+
+  private async pump(lane: string): Promise<void> {
+    if (this.pumping.has(lane)) {
+      this.pumpAgain.add(lane);
+      return;
+    }
+    this.pumping.add(lane);
+    try {
+      for (;;) {
+        const entries = this.lanes.get(lane);
+        if (!entries?.length) {
+          this.lanes.delete(lane);
+          break;
+        }
+        const next = entries.shift();
+        if (!next) break;
+        try {
+          await next.run();
+          next.resolve();
+        } catch (error) {
+          next.reject(error);
+        }
+      }
     } finally {
-      release();
-      if (this.tails.get(key) === tail) this.tails.delete(key);
+      this.pumping.delete(lane);
+      if (this.pumpAgain.delete(lane) || (this.lanes.get(lane)?.length ?? 0) > 0) {
+        void this.pump(lane);
+      }
     }
   }
 }
@@ -330,12 +472,15 @@ export class PrismaWebhookStore implements WebhookEventStore {
   constructor(private readonly prisma: PrismaService) {}
 
   async insertMany(rows: NewWebhookRow[]): Promise<void> {
+    const receivedAt = Date.now();
     await this.prisma.webhookEvent.createMany({
-      data: rows.map((row) => ({
+      data: rows.map((row, index) => ({
         provider: "whatsapp",
         dedupeKey: row.dedupeKey,
         payload: row.payload as unknown as Prisma.InputJsonValue,
         status: "pending",
+        lane: leadLane(row.payload.event),
+        receivedAt: new Date(receivedAt + index),
       })),
       skipDuplicates: true,
     });
@@ -363,6 +508,7 @@ export class PrismaWebhookStore implements WebhookEventStore {
     if (patch.processedAt !== undefined) data.processedAt = patch.processedAt;
     if (patch.nextAttemptAt) data.nextAttemptAt = patch.nextAttemptAt;
     if (patch.workspaceId !== undefined) data.workspaceId = patch.workspaceId;
+    if (patch.lane !== undefined) data.lane = patch.lane;
     const where: Prisma.WebhookEventWhereInput = { id, status: { in: from } };
     if (patch.expectedNextAttemptAt) where.nextAttemptAt = patch.expectedNextAttemptAt;
     const result = await this.prisma.webhookEvent.updateMany({ where, data });
@@ -378,6 +524,54 @@ export class PrismaWebhookStore implements WebhookEventStore {
       select: { id: true, status: true, nextAttemptAt: true },
     });
     return rows.map((row) => ({ id: row.id, status: asStatus(row.status), nextAttemptAt: row.nextAttemptAt }));
+  }
+
+  async earlierOpen(lane: string, receivedAt: Date, id: string): Promise<{ id: string } | null> {
+    if (!lane) return null;
+    return this.prisma.webhookEvent.findFirst({
+      where: {
+        lane,
+        id: { not: id },
+        status: { in: ["pending", "processing", "failed"] },
+        OR: [{ receivedAt: { lt: receivedAt } }, { receivedAt, id: { lt: id } }],
+      },
+      orderBy: [{ receivedAt: "asc" }, { id: "asc" }],
+      select: { id: true },
+    });
+  }
+
+  async nextReady(lane: string, now: Date): Promise<string | null> {
+    if (!lane) return null;
+    const head = await this.prisma.webhookEvent.findFirst({
+      where: { lane, status: { in: ["pending", "processing", "failed"] } },
+      orderBy: [{ receivedAt: "asc" }, { id: "asc" }],
+      select: { id: true, status: true, nextAttemptAt: true },
+    });
+    if (!head) return null;
+    if (head.status === "processing") return null;
+    if (head.status === "failed" && head.nextAttemptAt.getTime() > now.getTime()) return null;
+    if (head.status === "pending" || head.status === "failed") return head.id;
+    return null;
+  }
+
+  async listOpen(limit: number): Promise<Array<{ id: string; status: WebhookStatus }>> {
+    const rows = await this.prisma.webhookEvent.findMany({
+      where: { status: { in: ["pending", "processing"] } },
+      orderBy: { receivedAt: "asc" },
+      take: limit,
+      select: { id: true, status: true },
+    });
+    return rows.map((row) => ({ id: row.id, status: asStatus(row.status) }));
+  }
+
+  async listDueFailed(now: Date, limit: number): Promise<string[]> {
+    const rows = await this.prisma.webhookEvent.findMany({
+      where: { status: "failed", nextAttemptAt: { lte: now } },
+      orderBy: { nextAttemptAt: "asc" },
+      take: limit,
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
   }
 
   async listUnresolved(limit: number): Promise<WebhookEventSummary[]> {
@@ -421,6 +615,7 @@ function toRow(row: {
   receivedAt: Date;
   processedAt: Date | null;
   nextAttemptAt: Date;
+  lane?: string | null;
 }): WebhookEventRow {
   return {
     id: row.id,
@@ -434,6 +629,7 @@ function toRow(row: {
     receivedAt: row.receivedAt,
     processedAt: row.processedAt,
     nextAttemptAt: row.nextAttemptAt,
+    lane: row.lane ?? "",
   };
 }
 
@@ -451,17 +647,32 @@ function asStatus(value: string): WebhookStatus {
   return "failed";
 }
 
-function dedupeKeyFor(event: WebhookEvent): string | null {
-  if (event.kind === "message") return event.waMessageId || null;
-  if (event.kind === "status") return `status:${event.waMessageId}:${event.status}`;
-  if (event.kind === "echo") return event.waMessageId ? `echo:${event.waMessageId}` : null;
+function dedupeKeyFor(event: WebhookEvent): string {
+  if (event.kind === "message" && event.waMessageId) return event.waMessageId;
+  if (event.kind === "status" && event.waMessageId) return `status:${event.waMessageId}:${event.status}`;
+  if (event.kind === "echo" && event.waMessageId) return `echo:${event.waMessageId}`;
   if (event.kind === "history") return `history:${digest(event)}`;
-  return `sync:${digest(event)}`;
+  if (event.kind === "state_sync") return `sync:${digest(event)}`;
+  const key = `hash:${digest(event)}`;
+  inboxLog.warn(`Webhook event has no Meta id; using dedupe key ${key}`);
+  return key;
 }
 
-function laneKey(event: WebhookEvent): string {
-  if (event.kind === "message" || event.kind === "echo" || event.kind === "status") return event.waMessageId || event.kind;
-  return event.kind;
+export function leadLane(event: WebhookEvent): string {
+  if (event.kind === "message") return `lead:${event.from || event.waMessageId || "message"}`;
+  if (event.kind === "echo") return `lead:${event.to || event.from || event.waMessageId || "echo"}`;
+  if (event.kind === "status") return `lead:${event.recipient || event.waMessageId || "status"}`;
+  if (event.kind === "history") return `history:${event.phoneNumberId || "history"}`;
+  return `sync:${event.phoneNumberId || "sync"}`;
+}
+
+/**
+ * Stable int4 pair for a lead lane. The inbox no longer holds pg_advisory_xact_lock
+ * across the send: that transaction kept a second pool connection for up to 120s.
+ */
+export function advisoryKeys(key: string): [number, number] {
+  const hash = createHash("sha256").update(`sabbaq-lead:${key}`).digest();
+  return [hash.readInt32BE(0), hash.readInt32BE(4)];
 }
 
 function digest(value: unknown): string {

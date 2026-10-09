@@ -1,12 +1,17 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from "@nestjs/common";
 import { schedulerEnabled } from "@sabbaq/core";
-import { DeskService } from "./desk.service";
+import { DeskService, SCHEDULER_TICK_TIMEOUT_MS } from "./desk.service";
 import { truncateError, webhookInboxConfig, WebhookInbox } from "./webhook-inbox";
 
-export const WEBHOOK_QUEUE = "webhook-ingest";
+/** Previous live queue. Its policy stays `standard` and it is not deleted. New work uses WEBHOOK_QUEUE. */
+export const WEBHOOK_QUEUE_PREVIOUS = "webhook-ingest";
+export const WEBHOOK_QUEUE = "webhook-ingest-v2";
 export const SCHEDULER_QUEUE = "scheduler-tick";
-/** Seconds field keeps the previous 5 second SLA and token-health cadence. */
-export const SCHEDULER_CRON = "*/5 * * * * *";
+/** pg-boss cron does not fire faster than once a minute. The tick reschedules itself. */
+export const SCHEDULER_INTERVAL_SECONDS = 15;
+/** Matches the scheduler transaction timeout so the job is not expired while the tick is open. */
+export const SCHEDULER_EXPIRE_SECONDS = SCHEDULER_TICK_TIMEOUT_MS / 1000;
+const START_RETRY_MS = 5_000;
 
 export interface BossStartOptions {
   connectionString: string;
@@ -14,22 +19,36 @@ export interface BossStartOptions {
   schedule: boolean;
 }
 
+export interface WebhookWorkOptions {
+  batchSize?: number;
+  localConcurrency?: number;
+  pollingIntervalSeconds?: number;
+}
+
 export interface BossHandle {
   on(event: "error", handler: (error: Error) => void): void;
   start(): Promise<unknown>;
   createQueue(name: string, options?: Record<string, unknown>): Promise<void>;
+  updateQueue(name: string, options?: Record<string, unknown>): Promise<void>;
+  getQueue(name: string): Promise<{ policy?: string } | null>;
+  deleteQueue(name: string): Promise<void>;
   work(
     name: string,
-    options: { batchSize?: number },
+    options: WebhookWorkOptions,
     handler: (jobs: Array<{ data?: { id?: string } }>) => Promise<void>,
   ): Promise<string>;
-  send(name: string, data: object, options?: { singletonKey?: string }): Promise<string | null>;
-  schedule(
+  send(name: string, data: object | null, options?: { singletonKey?: string }): Promise<string | null>;
+  sendAfter(
     name: string,
-    cron: string,
-    data?: object | null,
-    options?: { singletonKey?: string; singletonSeconds?: number },
-  ): Promise<void>;
+    data: object | null,
+    options: { singletonKey?: string } | null,
+    seconds: number,
+  ): Promise<string | null>;
+  unschedule(name: string): Promise<void>;
+  /** created and retry jobs. Does not drop the queue. */
+  deleteQueuedJobs(name: string): Promise<void>;
+  /** completed, cancelled, and failed jobs. Does not drop the queue. */
+  deleteStoredJobs(name: string): Promise<void>;
   stop(options?: { graceful?: boolean; timeout?: number }): Promise<void>;
 }
 
@@ -39,6 +58,11 @@ export type BossFactory = (options: BossStartOptions) => BossHandle | Promise<Bo
 export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger(WebhookJobs.name);
   private boss: BossHandle | null = null;
+  private starting = false;
+  private stopped = false;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private armTimer: ReturnType<typeof setInterval> | null = null;
+  private databaseUrl = "";
 
   constructor(
     private readonly inbox: WebhookInbox,
@@ -52,45 +76,20 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
       this.log.warn("Webhook queue skipped because DATABASE_URL is unset");
       return;
     }
-    const limits = webhookInboxConfig();
-    const publishSchedule = schedulerEnabled();
-    const factory = this.bossFactory ?? defaultBoss;
-    const boss = await factory({
-      connectionString: databaseUrl,
-      schema: limits.schema,
-      schedule: publishSchedule,
-    });
-    boss.on("error", (error) => {
-      const message = error instanceof Error ? error.message : "error";
-      this.log.warn(`pg-boss: ${truncateError(message)}`);
-    });
-    await boss.start();
-    await boss.createQueue(WEBHOOK_QUEUE, {
-      retryLimit: Math.max(0, limits.maxAttempts - 1),
-      retryDelay: limits.retrySeconds,
-      retryBackoff: true,
-      expireInSeconds: Math.max(60, limits.staleMinutes * 60),
-    });
-    await boss.work(WEBHOOK_QUEUE, { batchSize: 1 }, async (jobs) => {
-      for (const job of jobs) {
-        const id = job.data?.id;
-        if (typeof id !== "string" || !id) continue;
-        await this.inbox.process(id);
-      }
-    });
-    await boss.createQueue(SCHEDULER_QUEUE, { retryLimit: 0, expireInSeconds: 30 });
-    await boss.work(SCHEDULER_QUEUE, { batchSize: 1 }, async () => {
-      await this.sweepQueued();
-      await this.desk.runSchedulerTick();
-    });
-    if (publishSchedule) {
-      await boss.schedule(SCHEDULER_QUEUE, SCHEDULER_CRON, {}, { singletonKey: "scheduler-tick", singletonSeconds: 5 });
-    }
-    this.boss = boss;
-    await this.sweepQueued();
+    this.databaseUrl = databaseUrl;
+    await this.startBoss();
   }
 
   async onModuleDestroy(): Promise<void> {
+    this.stopped = true;
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+    if (this.armTimer) {
+      clearInterval(this.armTimer);
+      this.armTimer = null;
+    }
     const boss = this.boss;
     this.boss = null;
     if (!boss) return;
@@ -103,7 +102,189 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
     const boss = this.boss;
     if (!boss) throw new Error("Webhook queue is not running");
     for (const id of unique) {
-      await boss.send(WEBHOOK_QUEUE, { id }, { singletonKey: id });
+      const singletonKey = await this.inbox.leadKey(id);
+      await boss.send(WEBHOOK_QUEUE, { id }, { singletonKey });
+    }
+  }
+
+  /** One attempt. A failure is logged and retried in the background so the API keeps accepting inserts. */
+  private async startBoss(): Promise<void> {
+    if (this.stopped || this.boss || this.starting || !this.databaseUrl) return;
+    this.starting = true;
+    let boss: BossHandle | null = null;
+    try {
+      const limits = webhookInboxConfig();
+      const publishSchedule = schedulerEnabled();
+      const factory = this.bossFactory ?? defaultBoss;
+      boss = await factory({
+        connectionString: this.databaseUrl,
+        schema: limits.schema,
+        schedule: false,
+      });
+      boss.on("error", (error) => {
+        const message = error instanceof Error ? error.message : "error";
+        this.log.warn(`pg-boss: ${truncateError(message)}`);
+      });
+      await boss.start();
+      await this.attach(boss, limits);
+      this.boss = boss;
+      await this.adoptQueued();
+      await this.sweepQueued();
+      if (publishSchedule) await this.armPublisher();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`pg-boss start failed: ${truncateError(message)}. Webhooks stay insert-only until the queue retries.`);
+      if (boss && boss !== this.boss) {
+        try {
+          await boss.stop({ graceful: false, timeout: 1_000 });
+        } catch {
+          this.log.warn("pg-boss stop after a failed start did not complete");
+        }
+      }
+      this.boss = null;
+      this.scheduleRetry();
+    } finally {
+      this.starting = false;
+    }
+  }
+
+  private async attach(boss: BossHandle, limits: ReturnType<typeof webhookInboxConfig>): Promise<void> {
+    const webhookQueue = {
+      retryLimit: Math.max(0, limits.maxAttempts - 1),
+      retryDelay: limits.retrySeconds,
+      retryBackoff: true,
+      expireInSeconds: Math.max(60, limits.staleMinutes * 60),
+      policy: "key_strict_fifo",
+    };
+    await boss.createQueue(WEBHOOK_QUEUE, webhookQueue);
+    await boss.updateQueue(WEBHOOK_QUEUE, {
+      retryLimit: webhookQueue.retryLimit,
+      retryDelay: webhookQueue.retryDelay,
+      retryBackoff: true,
+      expireInSeconds: webhookQueue.expireInSeconds,
+    });
+    await this.retirePreviousQueue(boss);
+    await boss.work(
+      WEBHOOK_QUEUE,
+      { batchSize: 1, localConcurrency: 5, pollingIntervalSeconds: 0.5 },
+      async (jobs) => {
+        for (const job of jobs) {
+          const id = job.data?.id;
+          if (typeof id !== "string" || !id) continue;
+          await this.completeJob(id);
+        }
+      },
+    );
+    const schedulerQueue = {
+      retryLimit: 0,
+      expireInSeconds: SCHEDULER_EXPIRE_SECONDS,
+      policy: "stately",
+    };
+    await this.ensureSchedulerQueue(boss, schedulerQueue);
+    await boss.work(SCHEDULER_QUEUE, { batchSize: 1, pollingIntervalSeconds: 0.5 }, async () => {
+      await this.sweepQueued();
+      await this.desk.runSchedulerTick();
+    });
+    try {
+      await boss.unschedule(SCHEDULER_QUEUE);
+      await boss.deleteQueuedJobs(SCHEDULER_QUEUE);
+      await boss.deleteStoredJobs(SCHEDULER_QUEUE);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`pg-boss unschedule failed: ${truncateError(message)}`);
+    }
+  }
+
+  /** Drop leftover jobs on the old queue. The queue row stays so an in-flight worker is not deleted out from under itself. */
+  private async retirePreviousQueue(boss: BossHandle): Promise<void> {
+    try {
+      await boss.deleteQueuedJobs(WEBHOOK_QUEUE_PREVIOUS);
+      await boss.deleteStoredJobs(WEBHOOK_QUEUE_PREVIOUS);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`Old webhook queue was left in place: ${truncateError(message)}`);
+    }
+  }
+
+  /** Record the inbox outcome and always complete the pg-boss job. A failed row retries from nextAttemptAt. */
+  private async completeJob(id: string): Promise<void> {
+    try {
+      const outcome = await this.inbox.process(id);
+      if (outcome.wake) await this.enqueue([outcome.wake]);
+      if (outcome.deferred) await this.enqueueRetry(id);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`Webhook ${id} failed: ${truncateError(message)}`);
+      try {
+        await this.enqueueRetry(id);
+      } catch (retryError) {
+        const retryMessage = retryError instanceof Error ? retryError.message : "error";
+        this.log.warn(`Webhook ${id} retry was not scheduled: ${truncateError(retryMessage)}`);
+      }
+    }
+  }
+
+  private async enqueueRetry(id: string): Promise<void> {
+    const boss = this.boss;
+    const at = await this.inbox.retryAt(id);
+    if (!boss || !at) return;
+    const seconds = Math.max(1, Math.ceil((at.getTime() - Date.now()) / 1000));
+    const singletonKey = await this.inbox.leadKey(id);
+    await boss.sendAfter(WEBHOOK_QUEUE, { id }, { singletonKey }, seconds);
+  }
+
+  /** createQueue does not change an existing policy. Recreate so the tick stays a single singleton. */
+  private async ensureSchedulerQueue(boss: BossHandle, options: Record<string, unknown>): Promise<void> {
+    await boss.createQueue(SCHEDULER_QUEUE, options);
+    const current = await boss.getQueue(SCHEDULER_QUEUE);
+    if (current && current.policy && current.policy !== "stately") {
+      await boss.deleteQueue(SCHEDULER_QUEUE);
+      await boss.createQueue(SCHEDULER_QUEUE, options);
+    }
+    await boss.updateQueue(SCHEDULER_QUEUE, {
+      retryLimit: 0,
+      expireInSeconds: SCHEDULER_EXPIRE_SECONDS,
+    });
+  }
+
+  /** Only the publisher process arms the next tick. The advisory lock keeps a single runner. */
+  private async armPublisher(): Promise<void> {
+    if (this.stopped || this.armTimer) return;
+    await this.armScheduler();
+    if (this.stopped || this.armTimer) return;
+    this.armTimer = setInterval(() => {
+      void this.armScheduler();
+    }, SCHEDULER_INTERVAL_SECONDS * 1000);
+    this.armTimer.unref?.();
+  }
+
+  private async armScheduler(): Promise<void> {
+    const boss = this.boss;
+    if (!boss || this.stopped) return;
+    try {
+      await boss.sendAfter(SCHEDULER_QUEUE, {}, { singletonKey: "scheduler-tick" }, SCHEDULER_INTERVAL_SECONDS);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`Scheduler tick was not armed: ${truncateError(message)}`);
+    }
+  }
+
+  private scheduleRetry(): void {
+    if (this.stopped || this.retryTimer) return;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      void this.startBoss();
+    }, START_RETRY_MS);
+    this.retryTimer.unref?.();
+  }
+
+  private async adoptQueued(): Promise<void> {
+    try {
+      const ids = await this.inbox.adopt();
+      if (ids.length > 0) await this.enqueue(ids);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`Webhook adopt failed: ${truncateError(message)}`);
     }
   }
 
@@ -125,7 +306,6 @@ async function defaultBoss(options: BossStartOptions): Promise<BossHandle> {
     schema: options.schema,
     schedule: options.schedule,
     max: 3,
-    cronWorkerIntervalSeconds: 5,
   });
   return {
     on(event, handler) {
@@ -133,9 +313,15 @@ async function defaultBoss(options: BossStartOptions): Promise<BossHandle> {
     },
     start: () => boss.start(),
     createQueue: (name, queueOptions) => boss.createQueue(name, queueOptions),
+    updateQueue: (name, queueOptions) => boss.updateQueue(name, queueOptions),
+    getQueue: (name) => boss.getQueue(name),
+    deleteQueue: (name) => boss.deleteQueue(name),
     work: (name, workOptions, handler) => boss.work(name, workOptions, handler),
     send: (name, data, sendOptions) => boss.send(name, data, sendOptions),
-    schedule: (name, cron, data, scheduleOptions) => boss.schedule(name, cron, data ?? undefined, scheduleOptions),
+    sendAfter: (name, data, sendOptions, seconds) => boss.sendAfter(name, data, sendOptions, seconds),
+    unschedule: (name) => boss.unschedule(name),
+    deleteQueuedJobs: (name) => boss.deleteQueuedJobs(name),
+    deleteStoredJobs: (name) => boss.deleteStoredJobs(name),
     stop: (stopOptions) => boss.stop(stopOptions),
   };
 }

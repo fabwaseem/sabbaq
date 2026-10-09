@@ -23,9 +23,9 @@ Generate these for the product deployment. Do not reuse the demo values.
 
 | Name | Notes |
 |---|---|
-| `DATABASE_URL` | Product database. Newly generated |
+| `DATABASE_URL` | Product database. Newly generated. Add `connection_limit` for Prisma's pool (the API uses `connection_limit=10` when the parameter is omitted). pg-boss does not read that parameter; it keeps its own pool |
 | `PRODUCT_MODE` | `1` |
-| `SCHEDULER_ENABLED` | `true` on the single API process that should publish the SLA and token-health pg-boss schedule. `false` on every extra replica. Unset means `true`. Replicas with it off still process queued jobs |
+| `SCHEDULER_ENABLED` | `true` on the single API process that should arm the SLA and token-health tick. `false` on every extra replica. Unset means `true`. Replicas with it off still process queued jobs. The tick is about every 15 seconds |
 | `DESK_INTERNAL_KEY` | Newly generated. Same value as the dashboard. The dashboard still sends it. In product mode it is not enough on its own: the API also requires a signed session |
 | `SESSION_SECRET` | Same newly generated value as the dashboard. The API verifies the session cookie |
 | `DATA_ENCRYPTION_KEY` | Newly generated |
@@ -125,13 +125,21 @@ Generate a separate `WHATSAPP_VERIFY_TOKEN` for the product API. Meta's app-leve
 
 `POST /v1/webhooks/whatsapp` and `POST /v1/webhooks/whatsapp/:slug` insert one `WebhookEvent` row per inbound message and per status before they return 200. The dedupe key is the Meta message id for messages and `status:<id>:<status>` for statuses. A duplicate delivery hits the unique key and does not create a second row. If that insert fails, the API returns 500 so Meta retries. The API then enqueues the row on pg-boss, which runs inside the API process and uses the same Postgres. There is no Redis.
 
-pg-boss creates and migrates its own schema the first time the API starts. The default schema name is `pgboss`. It is not part of the Prisma migration. A redeploy of the demo stack, which runs this same code with `PRODUCT_MODE` unset, creates that schema in the demo database and adds `WebhookEvent` when migrations run. No new variable is required. Leave `SCHEDULER_ENABLED` unset on the one API process that should publish the schedule, and set it to `false` on extra replicas.
+pg-boss creates and migrates its own schema the first time the API starts. The default schema name is `pgboss`. It is not part of the Prisma migration. A redeploy of the demo stack, which runs this same code with `PRODUCT_MODE` unset, creates that schema in the demo database and adds `WebhookEvent` when migrations run. No new variable is required. Leave `SCHEDULER_ENABLED` unset on the one API process that should arm the tick, and set it to `false` on extra replicas.
+
+pg-boss cron does not run faster than once a minute, so the SLA and token-health tick is a singleton job the publisher sends again about every 15 seconds. The scheduler queue expires in 60 seconds, the same limit as the tick transaction. An advisory lock still lets only one instance do the work. On startup the API removes the old `*/5` `scheduler-tick` schedule row and deletes stored or queued `scheduler-tick` jobs left by that cron. The publisher then arms the 15 second tick.
+
+Webhook jobs use the queue `webhook-ingest-v2` (`key_strict_fifo`, batch size 1, five workers, poll 0.5s). The previous queue `webhook-ingest` keeps its original policy and is not deleted. Startup deletes queued and stored jobs on that old queue, then re-enqueues pending and processing `WebhookEvent` rows onto `webhook-ingest-v2`. A worker never fails the pg-boss job: the row records the error and `nextAttemptAt`, and the job completes. The same lead's later messages wait until the earlier row is `done` or `dead`, then proceed. A failure on one lead does not fail or block another lead. If pg-boss fails to start, the API keeps accepting webhooks (the row is stored, then 200) and retries the queue in the background.
+
+The reply path writes a `reply_started` message, keyed by the inbound id, before it calls WhatsApp. A retry that finds that row, or a later sent reply for the same inbound, does not send again. Processing does not hold a second pool connection for a per-lead lock during the send. Set `connection_limit` on `DATABASE_URL` when you want a different Prisma pool size than 10.
+
+A message or status with no Meta id is stored under a `hash:` key of the event and a warning is logged. It is not dropped. If an inbound message is already stored and the retry will not send a reply, the desk writes an internal manager alert on that conversation. The alert is skipped for handed-off and human-mode conversations, and a reply counts only when it was sent after that inbound.
 
 | Name | Default | Notes |
 |---|---|---|
 | `PGBOSS_SCHEMA` | `pgboss` | Schema pg-boss owns. Letters, numbers, and underscore only. Anything else falls back to `pgboss` |
 | `WEBHOOK_INBOX_MAX_ATTEMPTS` | `5` | After this many processing attempts the row becomes `dead` |
-| `WEBHOOK_INBOX_STALE_MINUTES` | `5` | On boot, and on the scheduler tick, pending or processing rows older than this are queued again |
+| `WEBHOOK_INBOX_STALE_MINUTES` | `5` | On the 15 second scheduler tick, pending or processing rows older than this are queued again. Boot also re-queues every pending or processing row onto `webhook-ingest-v2` |
 | `WEBHOOK_INBOX_RETRY_SECONDS` | `2` | Base delay. Each retry waits twice as long as the previous one |
 
 Processing uses the same phone-number lookup as before, then `withWorkspace` for the brokerage write. The same Meta message id cannot create a second inbound message or a second reply: the worker checks `Message.waMessageId`, and a unique violation on that column is treated as already handled. Status updates still only move forward (`sent`, then `delivered`, then `read`).

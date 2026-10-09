@@ -1,6 +1,9 @@
+import { readdirSync, readFileSync } from "fs";
+import { join } from "path";
 import { NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
-import { runScopedOperation, withSystemScope, withWorkspace, type QueryArgs } from "../src/workspace-scope";
+import { currentWorkspaceScope, runScopedOperation, scopeCallbackProblems, withSystemScope, withWorkspace, type QueryArgs } from "../src/workspace-scope";
+import { WorkspaceScopeInterceptor } from "../src/workspace-scope.interceptor";
 
 const previousMode = process.env.PRODUCT_MODE;
 
@@ -88,6 +91,35 @@ describe("workspace scope", () => {
     expect(other.calls).toEqual([]);
   });
 
+  it("runs a lazy query while the scope is still bound", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const lazy = {
+      then(onFulfilled: (value: string) => unknown) {
+        const kind = currentWorkspaceScope()?.kind ?? "missing";
+        return Promise.resolve(onFulfilled(kind));
+      },
+    };
+    await expect(withSystemScope(() => lazy as unknown as Promise<string>)).resolves.toBe("system");
+    const workspace = {
+      then(onFulfilled: (value: string) => unknown) {
+        const scope = currentWorkspaceScope();
+        const id = scope?.kind === "workspace" ? scope.workspaceId : "missing";
+        return Promise.resolve(onFulfilled(id));
+      },
+    };
+    await expect(withWorkspace("alpha", () => workspace as unknown as Promise<string>)).resolves.toBe("alpha");
+  });
+
+  it("rejects production scope callbacks that are not async", () => {
+    const root = join(process.cwd(), "src");
+    const problems: string[] = [];
+    for (const file of tsFiles(root)) {
+      const lines = scopeCallbackProblems(readFileSync(file, "utf8"));
+      for (const line of lines) problems.push(`${file}:${line}`);
+    }
+    expect(problems).toEqual([]);
+  });
+
   it("refuses to switch workspace inside a request", async () => {
     process.env.PRODUCT_MODE = "1";
     expect(() => withWorkspace("", () => 1)).toThrow(UnauthorizedException);
@@ -96,6 +128,46 @@ describe("workspace scope", () => {
       const nested = await withWorkspace("alpha", () => capture("User", "count", {}));
       expect(nested.calls[0]?.where).toEqual({ workspaceId: "alpha" });
     });
+  });
+});
+
+function tsFiles(dir: string): string[] {
+  const found: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) found.push(...tsFiles(path));
+    else if (entry.name.endsWith(".ts")) found.push(path);
+  }
+  return found;
+}
+
+describe("workspace interceptor", () => {
+  it("forwards a synchronous throw from the workspace callback as a subscriber error", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const interceptor = new WorkspaceScopeInterceptor();
+    const context = {
+      switchToHttp: () => ({
+        getRequest: () => ({
+          method: "GET",
+          path: "/conversations",
+          url: "/conversations",
+          header: (name: string) => (name.toLowerCase() === "x-workspace-id" ? "alpha" : undefined),
+          headers: { "x-workspace-id": "alpha" },
+        }),
+      }),
+    };
+    const next = {
+      handle: () => {
+        throw new Error("subscribe failed");
+      },
+    };
+    const error = await new Promise<Error>((resolve, reject) => {
+      interceptor.intercept(context as never, next as never).subscribe({
+        next: () => reject(new Error("expected an error")),
+        error: (err: Error) => resolve(err),
+      });
+    });
+    expect(error.message).toBe("subscribe failed");
   });
 });
 

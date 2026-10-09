@@ -86,6 +86,7 @@ import { LlmService } from "./llm";
 import { OnboardingService } from "./onboarding";
 import { normalizePhone, toWhatsappNumber } from "./phone";
 import { PrismaService } from "./prisma.service";
+import { isWaMessageUnique } from "./webhook-inbox";
 import { WhatsAppService, WhatsappPermanentError, WhatsappUnauthorizedError, redactTokens } from "./whatsapp";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
 
@@ -98,6 +99,9 @@ const OPTED_OUT_MESSAGE = "This lead opted out. No further messages will be sent
 /** One scheduler tick across API instances. pg_try_advisory_xact_lock(int, int). */
 const SCHEDULER_LOCK_KEY_1 = 8142;
 const SCHEDULER_LOCK_KEY_2 = 1;
+
+/** Shared with the pg-boss scheduler queue so a tick is not expired while its transaction is open. */
+export const SCHEDULER_TICK_TIMEOUT_MS = 60_000;
 
 interface Inbound {
   phone: string;
@@ -138,7 +142,7 @@ export class DeskService implements OnModuleInit {
   /** Drop the migration's empty Meridian `demo` row. Product mode only, and only when nothing references it. */
   private async removeEmptyDemoWorkspace() {
     if (!productMode() || !hasWorkspaceModel(this.prisma)) return;
-    await withSystemScope(() => this.removeEmptyDemoWorkspaceUnscoped());
+    await withSystemScope(async () => await this.removeEmptyDemoWorkspaceUnscoped());
   }
 
   private async removeEmptyDemoWorkspaceUnscoped() {
@@ -1205,7 +1209,7 @@ export class DeskService implements OnModuleInit {
         await this.runSlaCheck();
         await this.runTokenHealth();
       },
-      { maxWait: 2_000, timeout: 60_000 },
+      { maxWait: 2_000, timeout: SCHEDULER_TICK_TIMEOUT_MS },
     );
   }
 
@@ -1255,7 +1259,7 @@ export class DeskService implements OnModuleInit {
 
   async runSlaCheck() {
     if (!hasWorkspaceModel(this.prisma)) return this.runSlaFor(await this.getSettings());
-    const workspaces = await withSystemScope(() => this.prisma.workspace.findMany({ select: { id: true } }));
+    const workspaces = await withSystemScope(async () => await this.prisma.workspace.findMany({ select: { id: true } }));
     let alerts = 0;
     for (const workspace of workspaces) {
       alerts += await withWorkspace(workspace.id, async () => (await this.runSlaFor(await this.getSettings(workspace.id))).alerts);
@@ -1431,6 +1435,8 @@ export class DeskService implements OnModuleInit {
         channel: input.channel,
         shadow: settings.shadowMode,
         workspaceId: settings.id,
+        replyForWaMessageId: input.waMessageId,
+        replySlot: 0,
       });
       return this.conversationOrNull(conversation.id, settings.id);
     }
@@ -1599,6 +1605,8 @@ export class DeskService implements OnModuleInit {
           configured: this.llm.configured,
           circuitOpen: this.llm.circuitOpen,
         }),
+        replyForWaMessageId: input.waMessageId,
+        replySlot: i,
       });
       if (delivery.status === "not_sent" || delivery.status === "failed" || delivery.status === "window_closed") {
         fallbackOutcome = "not_sent";
@@ -1707,6 +1715,9 @@ export class DeskService implements OnModuleInit {
     workspaceId: string;
     source?: ReplySource;
     suppressAlert?: boolean;
+    /** Inbound Meta id. A reply_started row is committed before send so a lock timeout cannot double-reply. */
+    replyForWaMessageId?: string;
+    replySlot?: number;
   }): Promise<{ sent: boolean; status: string }> {
     const draft = input.audience === "lead" && input.shadow && !input.compliance;
     let outbound = input.outbound;
@@ -1721,6 +1732,7 @@ export class DeskService implements OnModuleInit {
     let source: ReplySource = input.source ?? "ai";
     let reason: string | undefined;
     let sendFailed = false;
+    let reservedId: string | null = null;
     const optedOut =
       input.audience === "lead" && !input.compliance && (await this.leadOptedOut(input.conversationId));
     if (optedOut) {
@@ -1739,6 +1751,9 @@ export class DeskService implements OnModuleInit {
         reason = "no_whatsapp_connection";
         this.log.warn(`WhatsApp reply not sent for conversation ${input.conversationId}: no_whatsapp_connection`);
       } else if (windowOpen) {
+        const guard = await this.guardLeadSend(input, outbound, source);
+        if (guard.skip) return { sent: guard.sent, status: guard.status };
+        reservedId = guard.reservedId;
         try {
           waMessageId = await this.whatsapp.sendOutbound(ctx, input.phone, outbound);
         } catch (error) {
@@ -1755,6 +1770,9 @@ export class DeskService implements OnModuleInit {
         const approved = templateName ? await this.onboarding.approvedTemplate(workspaceId, templateName, language) : false;
         if (templateName && approved) {
           source = "template";
+          const guard = await this.guardLeadSend(input, outbound, source);
+          if (guard.skip) return { sent: guard.sent, status: guard.status };
+          reservedId = guard.reservedId;
           try {
             waMessageId = await this.whatsapp.sendTemplate(ctx, input.phone, templateName, language, []);
           } catch (error) {
@@ -1776,25 +1794,40 @@ export class DeskService implements OnModuleInit {
       await this.logWhatsApp(input.conversationId, input.phone, input.workspaceId);
     }
     const draftText = draft ? outbound.text : undefined;
-    const meta = replyMeta(source, reason ? { reason } : undefined, draftText);
+    const replyMark = input.replyForWaMessageId
+      ? { replyFor: input.replyForWaMessageId, replySlot: input.replySlot ?? 0 }
+      : {};
+    const meta = replyMeta(source, { ...replyMark, ...(reason ? { reason } : {}) }, draftText);
     const sent = status === "sent";
+    const interactive = outbound.interactive ? (outbound.interactive as unknown as Prisma.InputJsonValue) : undefined;
+    const kind = outbound.interactive?.kind ?? "text";
     const saved = await this.writeRow(input.conversationId, () =>
-      this.prisma.message.create({
-        data: {
-          conversationId: input.conversationId,
-          audience: input.audience,
-          phone: input.phone,
-          direction: "out",
-          body: outbound.text,
-          interactive: outbound.interactive
-            ? (outbound.interactive as unknown as Prisma.InputJsonValue)
-            : undefined,
-          kind: outbound.interactive?.kind ?? "text",
-          status,
-          waMessageId,
-          meta,
-        },
-      }),
+      reservedId
+        ? this.prisma.message.update({
+            where: { id: reservedId },
+            data: {
+              body: outbound.text,
+              interactive,
+              kind,
+              status,
+              ...(waMessageId ? { waMessageId } : {}),
+              meta,
+            },
+          })
+        : this.prisma.message.create({
+            data: {
+              conversationId: input.conversationId,
+              audience: input.audience,
+              phone: input.phone,
+              direction: "out",
+              body: outbound.text,
+              interactive,
+              kind,
+              status,
+              waMessageId,
+              meta,
+            },
+          }),
     );
     if (!saved) return { sent, status };
     if (sendFailed && !input.suppressAlert && input.audience !== "manager") {
@@ -1818,6 +1851,66 @@ export class DeskService implements OnModuleInit {
       }
     }
     return { sent, status };
+  }
+
+  /**
+   * Commit reply_started before the WhatsApp call. A later attempt sees that row and does not send again.
+   * not_sent is reused so a failed send can try once more. reply_started means a send may already be in flight.
+   */
+  private async guardLeadSend(
+    input: { conversationId: string; phone: string; audience: string; replyForWaMessageId?: string; replySlot?: number },
+    outbound: Outbound,
+    source: ReplySource,
+  ): Promise<{ skip: true; sent: boolean; status: string } | { skip: false; reservedId: string | null }> {
+    if (input.audience !== "lead" || !input.replyForWaMessageId) return { skip: false, reservedId: null };
+    const slot = input.replySlot ?? 0;
+    const key = `reply:${input.replyForWaMessageId}:${slot}`;
+    const prior = await this.findLeadReply(input.conversationId, input.replyForWaMessageId, slot, key);
+    if (prior && leadReplyReserved(prior.status)) return skippedReply(prior.status);
+    if (prior) return { skip: false, reservedId: prior.id };
+    try {
+      const created = await this.prisma.message.create({
+        data: {
+          conversationId: input.conversationId,
+          audience: "lead",
+          phone: input.phone,
+          direction: "out",
+          body: outbound.text,
+          interactive: outbound.interactive ? (outbound.interactive as unknown as Prisma.InputJsonValue) : undefined,
+          kind: outbound.interactive?.kind ?? "text",
+          status: "reply_started",
+          waMessageId: key,
+          meta: replyMeta(source, { replyFor: input.replyForWaMessageId, replySlot: slot }),
+        },
+      });
+      return { skip: false, reservedId: created.id };
+    } catch (error) {
+      if (!isWaMessageUnique(error)) throw error;
+      const raced = await this.findLeadReply(input.conversationId, input.replyForWaMessageId, slot, key);
+      if (!raced) return { skip: true, sent: false, status: "reply_started" };
+      if (leadReplyReserved(raced.status)) return skippedReply(raced.status);
+      return { skip: false, reservedId: raced.id };
+    }
+  }
+
+  private async findLeadReply(
+    conversationId: string,
+    inboundId: string,
+    slot: number,
+    key: string,
+  ): Promise<{ id: string; status: string } | null> {
+    const byKey = await this.prisma.message.findUnique({ where: { waMessageId: key } });
+    if (byKey?.id && byKey.status) return { id: String(byKey.id), status: String(byKey.status) };
+    if (typeof this.prisma.message.findMany !== "function") return null;
+    const rows = await this.prisma.message.findMany({
+      where: { conversationId, audience: "lead", direction: "out" },
+    });
+    const match = rows.find((row) => {
+      const meta = asMeta(row.meta);
+      return meta.replyFor === inboundId && meta.replySlot === slot;
+    });
+    if (!match?.id || !match.status) return null;
+    return { id: String(match.id), status: String(match.status) };
   }
 
   private async conversationLanguage(conversationId: string): Promise<"en" | "ar"> {
@@ -2046,7 +2139,7 @@ export class DeskService implements OnModuleInit {
   }
 
   async workspaceForWebhook(phoneNumberId: string, slug?: string, wabaId?: string): Promise<string | null> {
-    return withSystemScope(() => this.routeWebhook(phoneNumberId, slug, wabaId));
+    return withSystemScope(async () => await this.routeWebhook(phoneNumberId, slug, wabaId));
   }
 
   private async routeWebhook(phoneNumberId: string, slug?: string, wabaId?: string): Promise<string | null> {
@@ -2089,7 +2182,7 @@ export class DeskService implements OnModuleInit {
 
   async listWorkspaces() {
     if (!hasWorkspaceModel(this.prisma)) return [];
-    return withSystemScope(() => this.listWorkspacesUnscoped());
+    return withSystemScope(async () => await this.listWorkspacesUnscoped());
   }
 
   private async listWorkspacesUnscoped() {
@@ -2141,8 +2234,7 @@ export class DeskService implements OnModuleInit {
       agentHint: true,
       complaintKeywords: DEFAULT_COMPLAINT_KEYWORDS,
     };
-    return withSystemScope(() =>
-      this.prisma.workspace.create({
+    return withSystemScope(async () => await this.prisma.workspace.create({
         data: (productMode() ? withoutDemoLeakNumbers(data) : data) as Prisma.WorkspaceUncheckedCreateInput,
       }),
     );
@@ -2155,12 +2247,11 @@ export class DeskService implements OnModuleInit {
     if (!email.includes("@") || password.length < 8) {
       throw new BadRequestException("Email and a password of at least 8 characters are required");
     }
-    const workspace = await withSystemScope(() => this.getSettings(input.workspaceId));
-    const existing = await withSystemScope(() => this.prisma.user.findUnique({ where: { email } }));
+    const workspace = await withSystemScope(async () => await this.getSettings(input.workspaceId));
+    const existing = await withSystemScope(async () => await this.prisma.user.findUnique({ where: { email } }));
     if (existing) throw new BadRequestException("That email already has a login");
     const passwordHash = await hash(password, 10);
-    const user = await withWorkspace(workspace.id, () =>
-      this.prisma.user.create({
+    const user = await withWorkspace(workspace.id, async () => await this.prisma.user.create({
         data: {
           email,
           passwordHash,
@@ -2175,7 +2266,7 @@ export class DeskService implements OnModuleInit {
 
   async loginUser(email: string, password: string) {
     if (!this.prisma.user?.findUnique) return null;
-    return withSystemScope(() => this.loginUserUnscoped(email, password));
+    return withSystemScope(async () => await this.loginUserUnscoped(email, password));
   }
 
   private async loginUserUnscoped(email: string, password: string) {
@@ -2199,7 +2290,7 @@ export class DeskService implements OnModuleInit {
   private async ensureSuperadmin() {
     const config = loadConfig();
     if (!config.superadminEmail || !config.superadminPassword || !this.prisma.user?.findUnique) return;
-    await withSystemScope(() => this.ensureSuperadminUnscoped());
+    await withSystemScope(async () => await this.ensureSuperadminUnscoped());
   }
 
   private async ensureSuperadminUnscoped() {
@@ -2262,6 +2353,46 @@ export class DeskService implements OnModuleInit {
     return this.seen(waMessageId);
   }
 
+  /**
+   * The inbound row is already stored and this attempt will not reply again.
+   * A crash between that insert and the outbound reply used to end here with no notice.
+   */
+  async alertUnrepliedInbound(waMessageId: string): Promise<void> {
+    if (!waMessageId || typeof this.prisma.message?.findUnique !== "function") return;
+    const inbound = await this.prisma.message.findUnique({ where: { waMessageId } });
+    if (!inbound || inbound.direction !== "in" || (inbound.audience && inbound.audience !== "lead")) return;
+    const conversation = await this.prisma.conversation.findUnique({ where: { id: inbound.conversationId } });
+    if (!conversation || conversationLeftToHuman(conversation)) return;
+    const inboundAt = inbound.createdAt ? new Date(inbound.createdAt).getTime() : 0;
+    const outbound = typeof this.prisma.message.findMany === "function"
+      ? await this.prisma.message.findMany({
+          where: {
+            conversationId: inbound.conversationId,
+            direction: "out",
+            ...(inbound.createdAt ? { createdAt: { gt: inbound.createdAt } } : {}),
+          },
+        })
+      : [];
+    const replied = outbound.some((row) => {
+      if (row.direction !== "out" || row.audience !== "lead") return false;
+      if (row.status !== "sent" && row.status !== "delivered" && row.status !== "read") return false;
+      if (internalMeta(row.meta)) return false;
+      const at = row.createdAt ? new Date(row.createdAt).getTime() : 0;
+      return at > inboundAt;
+    });
+    if (replied) return;
+    const already = outbound.some(
+      (row) => row.audience === "manager" && row.status === "internal" && metaReason(row.meta) === "unreplied_inbound",
+    );
+    if (already) return;
+    await this.recordManagerAlert({
+      conversationId: conversation.id,
+      workspaceId: (conversation as { workspaceId?: string }).workspaceId ?? "",
+      leadPhone: conversation.leadPhone,
+      kind: "unreplied_inbound",
+    });
+  }
+
   private async seen(waMessageId: string): Promise<boolean> {
     if (!waMessageId) return false;
     const existing = await this.prisma.message.findUnique({ where: { waMessageId } });
@@ -2318,7 +2449,7 @@ export class DeskService implements OnModuleInit {
     conversationId: string;
     workspaceId: string;
     leadPhone: string;
-    kind: "send_failed" | "llm_fallback";
+    kind: "send_failed" | "llm_fallback" | "unreplied_inbound";
     reason?: string;
     language?: "en" | "ar";
     outcome?: "sent" | "draft" | "not_sent";
@@ -2723,13 +2854,18 @@ function leadReplySource(input: {
 }
 
 function managerAlertBody(input: {
-  kind: "send_failed" | "llm_fallback";
+  kind: "send_failed" | "llm_fallback" | "unreplied_inbound";
   leadPhone: string;
   reason?: string;
   language: "en" | "ar";
   outcome?: "sent" | "draft" | "not_sent";
 }): string {
   const ar = input.language === "ar";
+  if (input.kind === "unreplied_inbound") {
+    return ar
+      ? `وصل عميل ولم يُرسل رد.\nالعميل: ${input.leadPhone}`
+      : `A lead message was stored and no reply was sent.\nLead: ${input.leadPhone}`;
+  }
   if (input.kind === "send_failed") {
     const reason = input.reason || "send_failed";
     return ar
@@ -2753,6 +2889,15 @@ function managerAlertBody(input: {
     : `The assistant could not use the model.\nLead: ${input.leadPhone}\n${detail}`;
 }
 
+function leadReplyReserved(status: string): boolean {
+  return status === "reply_started" || status === "sent" || status === "delivered" || status === "read" || status === "draft";
+}
+
+function skippedReply(status: string): { skip: true; sent: boolean; status: string } {
+  const sent = status === "sent" || status === "delivered" || status === "read";
+  return { skip: true, sent, status };
+}
+
 function replyMeta(source: ReplySource, extra?: Record<string, unknown>, draft?: string): Prisma.InputJsonValue {
   return {
     ...(extra ?? {}),
@@ -2763,6 +2908,23 @@ function replyMeta(source: ReplySource, extra?: Record<string, unknown>, draft?:
 
 function llmCallFailed(outcome: string | undefined): boolean {
   return Boolean(outcome && (outcome.endsWith("_timeout") || outcome.endsWith("_http_error")));
+}
+
+function conversationLeftToHuman(conversation: { handedOffAt?: Date | null; status?: string; state?: unknown }): boolean {
+  if (conversation.handedOffAt) return true;
+  if (conversation.status === "handed_off") return true;
+  const state = asState(conversation.state);
+  return state.handoffSent || state.agentAcknowledged || state.status === "handed_off";
+}
+
+function internalMeta(value: unknown): boolean {
+  return Boolean(value && typeof value === "object" && (value as { internal?: unknown }).internal === true);
+}
+
+function metaReason(value: unknown): string {
+  if (!value || typeof value !== "object") return "";
+  const reason = (value as { reason?: unknown }).reason;
+  return typeof reason === "string" ? reason : "";
 }
 
 function asMeta(value: unknown): Record<string, unknown> {

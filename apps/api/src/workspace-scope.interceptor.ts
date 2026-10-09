@@ -22,8 +22,17 @@ export class WorkspaceScopeInterceptor implements NestInterceptor {
     if (!workspaceId) return next.handle();
     return new Observable((subscriber) => {
       let subscription: { unsubscribe(): void } | undefined;
-      withWorkspace(workspaceId, () => {
-        subscription = next.handle().subscribe(subscriber);
+      let pending: Promise<unknown>;
+      try {
+        pending = withWorkspace(workspaceId, async () => {
+          subscription = next.handle().subscribe(subscriber);
+        });
+      } catch (error) {
+        subscriber.error(error);
+        return () => undefined;
+      }
+      void pending.catch((error: unknown) => {
+        subscriber.error(error);
       });
       return () => subscription?.unsubscribe();
     });

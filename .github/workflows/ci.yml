@@ -8,6 +8,23 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_USER: postgres
+          POSTGRES_DB: sabbaq
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres@localhost:5432/sabbaq
+      SABBAQ_SCOPE_INTEGRATION: "1"
     steps:
       - uses: actions/checkout@v4
 
@@ -52,6 +69,9 @@ jobs:
       - name: Typecheck admin
         working-directory: apps/admin
         run: pnpm --ignore-workspace typecheck
+
+      - name: Migrate API database
+        run: pnpm --filter @sabbaq/api exec prisma migrate deploy
 
       - name: Test
         run: |

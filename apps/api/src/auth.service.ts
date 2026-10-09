@@ -46,7 +46,7 @@ export class AuthService {
   constructor(private readonly prisma: PrismaService) {}
 
   async loadUser(email: string) {
-    const user = await withSystemScope(() => this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } }));
+    const user = await withSystemScope(async () => await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } }));
     if (!user) return null;
     return {
       id: user.id,
@@ -73,13 +73,13 @@ export class AuthService {
     const email = normalizeEmail(input.email);
     if (!email.includes("@")) throw new BadRequestException("Enter an email address");
     if (input.role !== "owner" && input.role !== "manager") throw new BadRequestException("Choose a role");
-    return withWorkspace(input.workspaceId, () => this.inviteInWorkspace(email, input.role, input.workspaceId));
+    return withWorkspace(input.workspaceId, async () => await this.inviteInWorkspace(email, input.role, input.workspaceId));
   }
 
   private async inviteInWorkspace(email: string, role: "owner" | "manager", workspaceId: string) {
     const workspace = await this.prisma.workspace.findUnique({ where: { id: workspaceId } });
     if (!workspace) throw new NotFoundException("Workspace not found");
-    const existing = await withSystemScope(() => this.prisma.user.findUnique({ where: { email } }));
+    const existing = await withSystemScope(async () => await this.prisma.user.findUnique({ where: { email } }));
     if (existing) throw new BadRequestException("That email already has a login");
     const token = this.newToken();
     const now = this.now();
@@ -101,7 +101,7 @@ export class AuthService {
   }
 
   async acceptInvite(input: { token: string; password: string }) {
-    return withSystemScope(() => this.acceptInviteUnscoped(input));
+    return withSystemScope(async () => await this.acceptInviteUnscoped(input));
   }
 
   private async acceptInviteUnscoped(input: { token: string; password: string }) {
@@ -128,7 +128,7 @@ export class AuthService {
   }
 
   async requestReset(email: string) {
-    return withSystemScope(() => this.requestResetUnscoped(email));
+    return withSystemScope(async () => await this.requestResetUnscoped(email));
   }
 
   private async requestResetUnscoped(email: string) {
@@ -141,7 +141,7 @@ export class AuthService {
   }
 
   async resetPassword(input: { token: string; password: string }) {
-    return withSystemScope(() => this.resetPasswordUnscoped(input));
+    return withSystemScope(async () => await this.resetPasswordUnscoped(input));
   }
 
   private async resetPasswordUnscoped(input: { token: string; password: string }) {
@@ -182,7 +182,7 @@ export class AuthService {
   }
 
   async revoke(email: string) {
-    return withSystemScope(() => this.revokeUnscoped(email));
+    return withSystemScope(async () => await this.revokeUnscoped(email));
   }
 
   private async revokeUnscoped(email: string) {
