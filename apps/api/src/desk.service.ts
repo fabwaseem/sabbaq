@@ -40,6 +40,7 @@ import {
   normalizeLicence,
   parseClosedDates,
   parseLanguages,
+  parseSpecialities,
   type FaqEntry,
   type QuestionStep,
   type LeadExportPayload,
@@ -99,6 +100,7 @@ import { isUniqueViolation } from "./prisma-errors";
 import { MEMBERSHIP_SELECT, defaultMembership, type MembershipRow } from "./membership";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
 import { OnboardingStates } from "./onboarding-state";
+import { agentCap, planLimit } from "./plan-limits";
 
 export { normalizePhone };
 
@@ -501,44 +503,79 @@ export class DeskService implements OnModuleInit {
       maxOpenLeads?: number | null;
       active?: boolean;
       brn?: string | null;
+      specialities?: unknown;
     },
     workspaceId?: string | null,
+    options: { capChecked?: boolean } = {},
   ) {
     const workspace = await this.getSettings(workspaceId);
     const allowed = new Set(workspace.areas.map((area) => area.name));
     const existing = await this.listAgents(workspace.legacy ? undefined : workspace.id);
+    const name = agentName(input.name);
+    const phone = requireE164(input.phone);
+    const languages = agentLanguages(input.languages);
+    const specialities = input.specialities === undefined ? [] : agentSpecialities(input.specialities);
+    if (existing.some((agent) => agent.phone === phone)) {
+      throw new ConflictException({ code: "duplicate_phone", field: "phone", message: "Another agent already uses that number" });
+    }
+    const active = input.active !== false;
+    const cap = agentCap();
+    if (!options.capChecked && active && cap !== null && existing.filter((agent) => agent.active).length >= cap) {
+      throw planLimit(cap);
+    }
     const sortOrder = existing.reduce((max, agent) => Math.max(max, agent.sortOrder), 0) + 1;
-    return this.prisma.agent.create({
+    const created = await this.prisma.agent.create({
       data: {
         workspaceId: workspace.id,
-        name: input.name.trim(),
-        phone: requireE164(input.phone),
-        languages: input.languages.filter((lang) => lang === "en" || lang === "ar"),
-        areas: input.areas.filter((area) => allowed.has(area)),
+        name,
+        phone,
+        languages,
+        areas: (Array.isArray(input.areas) ? input.areas : []).filter((area) => allowed.has(area)),
         sortOrder,
         gender: input.gender === "female" || input.gender === "male" ? input.gender : null,
         brn: input.brn?.trim() || null,
-        active: input.active !== false,
+        active,
         isFallback: Boolean(input.isFallback),
+        specialities,
         maxOpenLeads: typeof input.maxOpenLeads === "number" ? Math.max(0, Math.round(input.maxOpenLeads)) : null,
       },
     });
+    if (created.isFallback) await this.clearOtherFallbacks(existing, created.id);
+    return created;
   }
 
-  async updateAgent(id: string, patch: Record<string, unknown>, workspaceId?: string | null) {
+  /** One fallback per workspace: picking a new one clears the old. */
+  private async clearOtherFallbacks(agents: Array<{ id: string; isFallback: boolean }>, keepId: string) {
+    for (const other of agents) {
+      if (other.id !== keepId && other.isFallback) {
+        await this.prisma.agent.update({ where: { id: other.id }, data: { isFallback: false } });
+      }
+    }
+  }
+
+  async updateAgent(id: string, patch: Record<string, unknown>, workspaceId?: string | null, options: { capChecked?: boolean } = {}) {
     const workspace = await this.getSettings(workspaceId);
     const agent = await this.prisma.agent.findUnique({ where: { id } });
     if (!agent) throw new NotFoundException("Agent not found");
     assertWorkspaceMatch(workspace, (agent as { workspaceId?: string }).workspaceId);
     const allowed = new Set(workspace.areas.map((area) => area.name));
-    return this.prisma.agent.update({
+    const roster = await this.listAgents(workspace.legacy ? undefined : workspace.id);
+    const phone = typeof patch.phone === "string" ? requireE164(patch.phone) : undefined;
+    if (phone && roster.some((other) => other.id !== id && other.phone === phone)) {
+      throw new ConflictException({ code: "duplicate_phone", field: "phone", message: "Another agent already uses that number" });
+    }
+    const cap = agentCap();
+    const activating = patch.active === true && agent.active === false;
+    if (!options.capChecked && activating && cap !== null && roster.filter((other) => other.active).length >= cap) {
+      throw planLimit(cap);
+    }
+    const updated = await this.prisma.agent.update({
       where: { id },
       data: {
-        name: typeof patch.name === "string" ? patch.name.trim() : undefined,
-        phone: typeof patch.phone === "string" ? requireE164(patch.phone) : undefined,
-        languages: Array.isArray(patch.languages)
-          ? patch.languages.filter((lang) => lang === "en" || lang === "ar")
-          : undefined,
+        name: typeof patch.name === "string" ? agentName(patch.name) : undefined,
+        phone,
+        languages: Array.isArray(patch.languages) ? agentLanguages(patch.languages) : undefined,
+        specialities: patch.specialities !== undefined ? agentSpecialities(patch.specialities) : undefined,
         areas: Array.isArray(patch.areas)
           ? patch.areas.filter((area) => typeof area === "string" && allowed.has(area))
           : undefined,
@@ -561,27 +598,45 @@ export class DeskService implements OnModuleInit {
               : undefined,
       },
     });
+    if (updated.isFallback && patch.isFallback === true) await this.clearOtherFallbacks(roster, updated.id);
+    return updated;
   }
 
   async importAgents(csv: string, options?: { workspaceId?: string | null; mode?: "dry-run" | "apply"; confirm?: boolean }) {
     const workspace = await this.getSettings(options?.workspaceId);
-    const existing = await this.listAgents(workspace.legacy ? undefined : workspace.id);
+    const scope = workspace.legacy ? undefined : workspace.id;
+    const existing = await this.listAgents(scope);
     const plan = planAgentImport(
       csv,
       workspace.areas,
       existing.map((agent) => agent.phone),
       (phone) => Boolean(toWhatsappNumber(phone)),
     );
-    const summary = { valid: plan.valid, errors: plan.errors, toCreate: plan.toCreate, toUpdate: plan.toUpdate };
+    const inFile = new Set(plan.rows.map((row) => row.phone));
+    const activeNow = existing.filter((agent) => agent.active).length;
+    const activeAfter =
+      existing.filter((agent) => agent.active && !inFile.has(agent.phone)).length + plan.rows.filter((row) => row.active).length;
+    const cap = agentCap();
+    const overCap = cap !== null && activeAfter > cap && activeAfter > activeNow;
+    const summary = {
+      valid: plan.valid,
+      errors: plan.errors,
+      toCreate: plan.toCreate,
+      toUpdate: plan.toUpdate,
+      ...(cap !== null ? { limit: cap, activeAfter, overLimit: overCap } : {}),
+    };
     if (options?.mode !== "apply") return summary;
     if (options.confirm !== true) throw new BadRequestException("Confirm the dry run before applying the agent file");
     if (!plan.valid) throw new BadRequestException("Fix the agent file before applying it");
+    if (overCap) throw planLimit(cap);
     for (const row of plan.rows) {
       const current = existing.find((agent) => agent.phone === row.phone);
       if (current) {
-        await this.updateAgent(current.id, { ...row } as Record<string, unknown>, workspace.legacy ? undefined : workspace.id);
+        const { specialities, ...rest } = row;
+        const patch: Record<string, unknown> = specialities.length ? { ...rest, specialities } : { ...rest };
+        await this.updateAgent(current.id, patch, scope, { capChecked: true });
       } else {
-        await this.createAgent(row, workspace.legacy ? undefined : workspace.id);
+        await this.createAgent(row, scope, { capChecked: true });
       }
     }
     return { ...summary, imported: plan.rows.length };
@@ -2874,6 +2929,10 @@ function profilePatch(patch: Record<string, unknown>) {
     const length = value.trim().length;
     if (length < 2 || length > 120) throw profileError("invalid_name", field, "Use 2 to 120 characters");
   }
+  for (const field of ["managerPhone", "approverPhone"] as const) {
+    const value = patch[field];
+    if (typeof value === "string" && value.trim()) requireE164(value, field);
+  }
   const out: {
     licenceNumber?: string | null;
     licenceDeferred?: boolean;
@@ -2947,10 +3006,32 @@ async function leadExportUrlPatch(value: unknown): Promise<string | null | undef
   return trimmed;
 }
 
-function requireE164(raw: string): string {
-  const phone = normalizePhone(raw);
-  if (!toWhatsappNumber(phone)) throw new BadRequestException("Phone must be a valid E.164 number");
+function requireE164(raw: string, field = "phone"): string {
+  const phone = normalizePhone(typeof raw === "string" ? raw : "");
+  if (!toWhatsappNumber(phone)) {
+    throw new BadRequestException({ code: "invalid_phone", field, message: "Phone must be a valid E.164 number" });
+  }
   return phone;
+}
+
+function agentName(value: unknown): string {
+  const name = typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+  if (!name || name.length > 80) throw new BadRequestException({ code: "invalid_name", field: "name", message: "Enter a name up to 80 characters" });
+  return name;
+}
+
+function agentLanguages(value: unknown): Language[] {
+  const languages = parseLanguages(value);
+  if (!languages) throw new BadRequestException({ code: "invalid_languages", field: "languages", message: "Choose English, Arabic, or both" });
+  return languages;
+}
+
+function agentSpecialities(value: unknown): string[] {
+  const tags = parseSpecialities(value);
+  if (!tags) {
+    throw new BadRequestException({ code: "invalid_specialities", field: "specialities", message: "Use up to 10 short tags" });
+  }
+  return tags;
 }
 
 function deliveryWarning(

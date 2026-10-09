@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEMO_AREAS, planAgentImport, pickAgent, type RouteAgent } from "../src";
+import { DEMO_AREAS, parseSpecialities, planAgentImport, pickAgent, type RouteAgent } from "../src";
 
 function agent(patch: Partial<RouteAgent> & Pick<RouteAgent, "id" | "areas" | "languages">): RouteAgent {
   return {
@@ -95,5 +95,28 @@ describe("agent csv import", () => {
       brn: "12345",
     });
     expect(plan.rows[1]).toMatchObject({ phone: "+971501110001", active: false, brn: null, areas: ["Downtown"] });
+    expect(plan.rows[0]?.specialities).toEqual([]);
+  });
+
+  it("reads an optional specialities column as free tags", () => {
+    const csv = [
+      "name,phone,languages,areas,specialities",
+      "Lina,+971501110000,en,marina,Off Plan|luxury|LUXURY",
+      "Omar,+971501110001,ar,Downtown,",
+    ].join("\n");
+    const plan = planAgentImport(csv, DEMO_AREAS, []);
+    expect(plan.valid).toBe(true);
+    expect(plan.rows[0]?.specialities).toEqual(["off-plan", "luxury"]);
+    expect(plan.rows[1]?.specialities).toEqual([]);
+    const bad = planAgentImport(["name,phone,languages,areas,specialities", "Lina,+971501110000,en,marina,x"].join("\n"), DEMO_AREAS, []);
+    expect(bad.errors.map((error) => error.field)).toEqual(["specialities"]);
+  });
+
+  it("caps and checks specialities from the API too", () => {
+    expect(parseSpecialities(["rent", " Ready "])).toEqual(["rent", "ready"]);
+    expect(parseSpecialities(["إيجار"])).toEqual(["إيجار"]);
+    expect(parseSpecialities([1])).toBeNull();
+    expect(parseSpecialities(Array.from({ length: 11 }, (_, i) => `tag${i}`))).toBeNull();
+    expect(parseSpecialities({})).toBeNull();
   });
 });

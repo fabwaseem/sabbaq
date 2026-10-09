@@ -8,6 +8,27 @@ export interface AgentCsvRow {
   gender: "female" | "male" | null;
   active: boolean;
   brn: string | null;
+  specialities: string[];
+}
+
+export const MAX_SPECIALITIES = 10;
+
+/**
+ * Free tags such as `off-plan`, `ready`, `rent`, `luxury`. Lowercased, de-duplicated, at most 10 of 2 to 30 characters.
+ * Null when any tag has another shape, so the caller can name the field.
+ */
+export function parseSpecialities(value: unknown): string[] | null {
+  const items = typeof value === "string" ? splitList(value) : Array.isArray(value) ? value : null;
+  if (!items) return null;
+  const tags: string[] = [];
+  for (const item of items) {
+    if (typeof item !== "string") return null;
+    const tag = item.trim().toLowerCase().replace(/\s+/g, "-");
+    if (!tag) continue;
+    if (!/^[\p{L}\p{N}][\p{L}\p{N}-]{1,29}$/u.test(tag)) return null;
+    if (!tags.includes(tag)) tags.push(tag);
+  }
+  return tags.length > MAX_SPECIALITIES ? null : tags;
 }
 
 export interface AgentCsvError {
@@ -105,8 +126,12 @@ function parseAgentRow(
   const activeKnown = activeRaw === "" || inactive || activeRaw === "true" || activeRaw === "yes" || activeRaw === "1";
   if (!activeKnown) errors.push({ row, field: "active", message: "active must be true or false" });
   const brn = get("brn") || null;
-  if (errors.length > before || !name || !phoneOk(phone) || languages.length === 0) return null;
-  return { name, phone, languages, areas: resolved, gender, active: !inactive, brn };
+  const specialities = parseSpecialities(get("specialities") || get("specialties"));
+  if (!specialities) {
+    errors.push({ row, field: "specialities", message: `specialities must be up to ${MAX_SPECIALITIES} short tags, like off-plan|luxury` });
+  }
+  if (errors.length > before || !name || !phoneOk(phone) || languages.length === 0 || !specialities) return null;
+  return { name, phone, languages, areas: resolved, gender, active: !inactive, brn, specialities };
 }
 
 function splitList(value: string): string[] {

@@ -5,7 +5,10 @@ import {
   checklistVisible,
   errorDay,
   errorField,
+  fill,
   licenceInput,
+  nameHint,
+  slaInput,
   neighbourSteps,
   withArea,
   withHoliday,
@@ -61,6 +64,19 @@ test("areas and holidays do not duplicate", () => {
   assert.deepEqual(withHoliday(["2026-12-03"], "2026-12-02"), ["2026-12-02", "2026-12-03"]);
   assert.deepEqual(withHoliday(["2026-12-02"], "2026-12-02"), ["2026-12-02"]);
   assert.deepEqual(withHoliday([], "tomorrow"), []);
+});
+
+test("team helpers", () => {
+  assert.equal(fill("The trial allows {limit} agents. {missing}", { limit: 5 }), "The trial allows 5 agents. {missing}");
+  assert.equal(slaInput("10"), 10);
+  assert.equal(slaInput("0,5"), 0.5);
+  assert.equal(slaInput("0"), null);
+  assert.equal(slaInput("1441"), null);
+  assert.equal(slaInput("soon"), null);
+  assert.equal(slaInput(""), null);
+  assert.equal(nameHint("noor.haddad@palm.ae"), "Noor Haddad");
+  assert.equal(nameHint(undefined), "");
+  assert.equal(onboardingErrorCode(402, { code: "plan_limit", limit: 5 }), "plan_limit");
 });
 
 test("the inbox checklist hides for agents and once setup is finished", () => {

@@ -61,6 +61,7 @@ export interface Agent {
   brn?: string | null;
   isFallback?: boolean;
   maxOpenLeads?: number | null;
+  specialities?: string[];
 }
 
 export interface SettingsArea {
@@ -97,6 +98,8 @@ export interface Settings {
   agentHint?: boolean;
   reportRecipients?: Array<{ name: string; contact: string; weekday: number; time: string }>;
   name?: string;
+  approverName?: string | null;
+  approverPhone?: string | null;
   languages?: string[];
   timezone?: string;
   businessHours?: Partial<Record<Weekday, { open: string; close: string } | null>>;

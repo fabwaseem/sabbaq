@@ -1,0 +1,1 @@
+ALTER TABLE "Agent" ADD COLUMN "specialities" TEXT[] DEFAULT ARRAY[]::TEXT[];

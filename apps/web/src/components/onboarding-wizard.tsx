@@ -7,8 +7,8 @@ import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import type { OnboardingStep, OnboardingView } from "@sabbaq/core";
 import {
   WIZARD_SKIPPABLE,
+  fill,
   neighbourSteps,
-  onboardingErrorCode,
   stepEditHref,
   stepHref,
   stepIndex,
@@ -19,30 +19,12 @@ import { usePoll } from "@/lib/use-poll";
 import { cn } from "@/lib/utils";
 import { OnboardingProgress } from "./onboarding-progress";
 import { ProfileStep, type FieldError, type StepFormHandle } from "./onboarding-profile";
+import { deskJson } from "./onboarding-request";
+import { TeamStep } from "./onboarding-team";
 import { usePrefs } from "./preferences";
 import { btnGhost, btnPrimary, btnSecondary } from "./ui";
 
-type Result = { ok: true; view: OnboardingView } | { ok: false; error: FieldError };
-
-const FORM_STEPS: ReadonlySet<OnboardingStep> = new Set(["profile"]);
-
-async function send(path: string, method: string, body?: unknown): Promise<Result> {
-  try {
-    const response = await fetch(path, {
-      method,
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const payload = await response.json().catch(() => null);
-    if (!response.ok) {
-      const field = (payload as { field?: unknown } | null)?.field;
-      return { ok: false, error: { code: onboardingErrorCode(response.status, payload), field: typeof field === "string" ? field : null } };
-    }
-    return { ok: true, view: payload as OnboardingView };
-  } catch {
-    return { ok: false, error: { code: "generic", field: null } };
-  }
-}
+const FORM_STEPS: ReadonlySet<OnboardingStep> = new Set(["profile", "team"]);
 
 export function OnboardingWizard({ step }: { step: OnboardingStep }) {
   const router = useRouter();
@@ -76,8 +58,8 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
     if (!loaded.data || recorded.current === step) return;
     recorded.current = step;
     if (loaded.data.currentStep === step) return;
-    void send("/api/desk/onboarding", "PUT", { currentStep: step }).then((result) => {
-      if (result.ok) setLocal(result.view);
+    void deskJson<OnboardingView>("/api/desk/onboarding", "PUT", { currentStep: step }).then((result) => {
+      if (result.ok) setLocal(result.data);
     });
   }, [loaded.data, step]);
 
@@ -94,20 +76,21 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
     }
     const result =
       kind === "complete"
-        ? await send(`/api/desk/onboarding/${step}/complete`, "POST")
-        : await send(`/api/desk/onboarding/${step}/skip`, "POST", step === "knowledge" ? { confirm } : {});
+        ? await deskJson<OnboardingView>(`/api/desk/onboarding/${step}/complete`, "POST")
+        : await deskJson<OnboardingView>(`/api/desk/onboarding/${step}/skip`, "POST", step === "knowledge" ? { confirm } : {});
     if (!result.ok) {
       setError(result.error);
       setBusy(null);
       return;
     }
-    setLocal(result.view);
+    const nextView = result.data;
+    setLocal(nextView);
     setBusy(null);
-    if (result.view.finished) {
+    if (nextView.finished) {
       router.push("/");
       return;
     }
-    router.push(`${stepHref(result.view.currentStep)}?done=${step}`);
+    router.push(`${stepHref(nextView.currentStep)}?done=${step}`);
   }
 
   if (!view) {
@@ -158,6 +141,8 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
 
         {step === "profile" ? (
           <ProfileStep ref={form} t={t} external={error?.field ? error : null} />
+        ) : step === "team" ? (
+          <TeamStep ref={form} t={t} external={error?.field ? error : null} />
         ) : editHref ? (
           <section className="rounded-lg border border-border bg-surface p-5">
             <p className="text-sm text-text-muted">{o.editHint}</p>
@@ -196,7 +181,7 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
 
         {error && !(hasForm && error.field) ? (
           <p role="alert" className="text-sm text-danger">
-            {o.errors[error.code]}
+            {fill(o.errors[error.code], { limit: error.limit ?? 5 })}
           </p>
         ) : null}
 

@@ -54,6 +54,8 @@ import { withWorkspace } from "./workspace-scope";
 import { SIGNUP_ABUSE, SignupAbuse } from "./signup-abuse";
 import { GOOGLE_AUTH, GoogleAuth } from "./google-auth";
 
+const AGENT_CSV_MAX_CHARS = 1_000_000;
+
 @Controller()
 export class DeskController {
   private readonly log = new Logger(DeskController.name);
@@ -319,22 +321,39 @@ export class DeskController {
 
   @Post("agents/import")
   importAgents(
-    @Body() body: { csv: string; confirm?: boolean },
+    @Body() body: { csv?: unknown; confirm?: boolean } | undefined,
     @Query("mode") mode: string,
     @Headers("x-workspace-id") workspaceId?: string,
   ) {
-    return this.desk.importAgents(body.csv ?? "", {
+    const csv = typeof body?.csv === "string" ? body.csv : "";
+    if (csv.length > AGENT_CSV_MAX_CHARS) {
+      throw new BadRequestException({ code: "file_too_large", field: "csv", message: "The agent file is larger than 1 MB" });
+    }
+    return this.desk.importAgents(csv, {
       workspaceId,
       mode: mode === "apply" ? "apply" : "dry-run",
-      confirm: body.confirm === true,
+      confirm: body?.confirm === true,
     });
   }
 
   @Post("agents")
   createAgent(
-    @Body() body: { name: string; phone: string; languages: Array<"en" | "ar">; areas: string[] },
+    @Body()
+    body: {
+      name: string;
+      phone: string;
+      languages: Array<"en" | "ar">;
+      areas: string[];
+      isFallback?: boolean;
+      active?: boolean;
+      specialities?: unknown;
+      gender?: string | null;
+      brn?: string | null;
+      maxOpenLeads?: number | null;
+    },
     @Headers("x-workspace-id") workspaceId?: string,
   ) {
+    if (!body || typeof body !== "object") throw new BadRequestException({ code: "invalid_name", field: "name", message: "Enter a name" });
     return this.desk.createAgent(body, workspaceId);
   }
 

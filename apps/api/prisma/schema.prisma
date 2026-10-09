@@ -227,6 +227,8 @@ model Agent {
   gender        String?
   brn           String?
   isFallback    Boolean        @default(false)
+  /// Free tags (off-plan, ready, rent, luxury). Stored now; pickAgent does not read them yet.
+  specialities  String[]       @default([])
   maxOpenLeads  Int?
   workingHours  Json?
   conversations Conversation[]

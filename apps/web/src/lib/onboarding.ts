@@ -16,6 +16,11 @@ export const ONBOARDING_ERROR_CODES = [
   "invalid_hours",
   "invalid_languages",
   "invalid_name",
+  "invalid_phone",
+  "duplicate_phone",
+  "invalid_specialities",
+  "plan_limit",
+  "file_too_large",
   "agent_required",
   "fallback_required",
   "manager_phone_required",
@@ -100,6 +105,34 @@ export function withArea(areas: readonly AreaInput[], name: string, nameAr?: str
 export function withHoliday(dates: readonly string[], value: string): string[] {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return [...dates];
   return [...new Set([...dates, value])].sort();
+}
+
+export const AGENT_TEMPLATE_CSV =
+  "name,phone,languages,areas,gender,active,brn,specialities\nNoor Haddad,+971501234567,en|ar,Dubai Marina|JVC,female,true,,off-plan|luxury\n";
+
+export const SPECIALITY_TAGS = ["off-plan", "ready", "rent", "luxury"] as const;
+
+/** `{name}` placeholders in a copy string. */
+export function fill(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
+}
+
+/** SLA minutes as typed. Null when outside 0.1 to 1440. */
+export function slaInput(value: string): number | null {
+  const minutes = Number(value.trim().replace(",", "."));
+  if (!value.trim() || !Number.isFinite(minutes) || minutes < 0.1 || minutes > 1440) return null;
+  return minutes;
+}
+
+/** Suggested first-agent name from the signed-in email. Only ever a placeholder the owner replaces. */
+export function nameHint(email: string | undefined): string {
+  const local = (email ?? "").split("@")[0] ?? "";
+  return local
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ")
+    .slice(0, 80);
 }
 
 export function stepIndex(step: OnboardingStep): number {

@@ -43,6 +43,7 @@ export interface StepFormHandle {
 export interface FieldError {
   code: OnboardingErrorCode;
   field: string | null;
+  limit?: number;
 }
 
 function formOf(settings: Settings): ProfileForm {

@@ -1,4 +1,11 @@
-import { BadRequestException, ForbiddenException, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  NotFoundException,
+  UnauthorizedException,
+} from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_COMPLAINT_KEYWORDS, DEFAULT_OPT_IN_EN, DEFAULT_OPT_OUT_EN, DEMO_AREAS, emptyState } from "@sabbaq/core";
 import { AuthService } from "../src/auth.service";
@@ -393,6 +400,83 @@ describe("workspace isolation", () => {
     expect(lina?.brn).toBe("BRN-9");
     expect(lina?.areas).toEqual(["JVC", "Dubai Marina"]);
     expect(lina?.active).toBe(true);
+  });
+
+  it("keeps one fallback, rejects a repeated phone, and stores specialities", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    await desk.updateSettings({ areas: DEMO_AREAS }, other.id);
+    const first = await desk.createAgent(
+      { name: "Ada", phone: "+971500000101", languages: ["en"], areas: ["JVC"], isFallback: true, specialities: ["Off Plan", "rent"] },
+      other.id,
+    );
+    expect(first.specialities).toEqual(["off-plan", "rent"]);
+    const second = await desk.createAgent({ name: "Bea", phone: "+971500000102", languages: ["ar"], areas: [], isFallback: true }, other.id);
+    let roster = await desk.listAgents(other.id);
+    expect(roster.filter((agent) => agent.isFallback).map((agent) => agent.id)).toEqual([second.id]);
+    await desk.updateAgent(first.id, { isFallback: true }, other.id);
+    roster = await desk.listAgents(other.id);
+    expect(roster.filter((agent) => agent.isFallback).map((agent) => agent.id)).toEqual([first.id]);
+    const repeat = await desk
+      .createAgent({ name: "Cy", phone: "+971 50 000 0101", languages: ["en"], areas: [] }, other.id)
+      .catch((error: unknown) => error);
+    expect(repeat).toBeInstanceOf(ConflictException);
+    expect((repeat as ConflictException).getResponse()).toMatchObject({ code: "duplicate_phone", field: "phone" });
+    const moved = await desk.updateAgent(second.id, { phone: "+971500000101" }, other.id).catch((error: unknown) => error);
+    expect(moved).toBeInstanceOf(ConflictException);
+    for (const [input, code] of [
+      [{ name: " ", phone: "+971500000109", languages: ["en"], areas: [] }, "invalid_name"],
+      [{ name: "Dee", phone: "12", languages: ["en"], areas: [] }, "invalid_phone"],
+      [{ name: "Dee", phone: "+971500000109", languages: [], areas: [] }, "invalid_languages"],
+      [{ name: "Dee", phone: "+971500000109", languages: ["en"], areas: [], specialities: ["x"] }, "invalid_specialities"],
+    ] as const) {
+      const error = await desk.createAgent(input as never, other.id).catch((err: unknown) => err);
+      expect((error as BadRequestException).getResponse()).toMatchObject({ code });
+    }
+  });
+
+  it("caps active agents at the trial number in product mode", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    process.env.PRODUCT_MODE = "1";
+    try {
+      for (let i = 1; i <= 5; i += 1) {
+        await desk.createAgent({ name: `Agent ${i}`, phone: `+97150000020${i}`, languages: ["en"], areas: [] }, other.id);
+      }
+      const sixth = await desk
+        .createAgent({ name: "Agent 6", phone: "+971500000206", languages: ["en"], areas: [] }, other.id)
+        .catch((error: unknown) => error);
+      expect((sixth as HttpException).getStatus()).toBe(402);
+      expect((sixth as HttpException).getResponse()).toMatchObject({ code: "plan_limit", limit: 5 });
+      const parked = await desk.createAgent({ name: "Parked", phone: "+971500000207", languages: ["en"], areas: [], active: false }, other.id);
+      const wake = await desk.updateAgent(parked.id, { active: true }, other.id).catch((error: unknown) => error);
+      expect((wake as HttpException).getStatus()).toBe(402);
+      const csv = "name,phone,languages,areas\nNew One,+971500000208,en,\n";
+      const dry = await desk.importAgents(csv, { workspaceId: other.id, mode: "dry-run" });
+      expect(dry).toMatchObject({ valid: true, limit: 5, activeAfter: 6, overLimit: true });
+      const apply = await desk.importAgents(csv, { workspaceId: other.id, mode: "apply", confirm: true }).catch((error: unknown) => error);
+      expect((apply as HttpException).getStatus()).toBe(402);
+      expect((await desk.listAgents(other.id)).length).toBe(6);
+      const update = "name,phone,languages,areas\nAgent One,+971500000201,ar,\n";
+      expect((await desk.importAgents(update, { workspaceId: other.id, mode: "apply", confirm: true })).imported).toBe(1);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("rejects a manager or approver phone WhatsApp cannot reach", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    const error = await desk.updateSettings({ approverPhone: "12345" }, other.id).catch((err: unknown) => err);
+    expect((error as BadRequestException).getResponse()).toMatchObject({ code: "invalid_phone", field: "approverPhone" });
+    const saved = await desk.updateSettings({ managerPhone: "050 000 0099", approverPhone: "" }, other.id);
+    expect(saved.managerPhone).toBe("+971500000099");
   });
 
   it("clears a delivery warning after a later successful send", async () => {
@@ -1577,7 +1661,7 @@ function tenantDb() {
       update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
         const row = agents.find((item) => item.id === where.id);
         if (!row) throw new Error("missing agent");
-        Object.assign(row, data);
+        Object.assign(row, Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)));
         return row;
       },
       create: async ({ data }: { data: Record<string, unknown> }) => {
