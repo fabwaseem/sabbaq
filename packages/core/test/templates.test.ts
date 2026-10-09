@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   closedWindowTemplates,
+  DEFAULT_TEMPLATES,
   fillTemplate,
   realDetail,
+  templateFormatIssues,
   roleForClosedWindow,
   templateBody,
   templateForOutbound,
@@ -53,6 +55,8 @@ describe("window templates", () => {
     }
     const follow = templateParams("lead_followup_v2", { ...details, leadName: "[name]", area: "", budget: "{{1}}" });
     expect(follow[0]).toBe("Not shared yet");
+    expect(follow[1]).toBe("Layla Hassan");
+    expect(follow[2]).toBe("2 bed in Palm Vista Tower");
     expect(follow[3]).toBe("Not shared yet");
     expect(follow[4]).toBe("Not shared yet");
     expect(realDetail("  ", "ar")).toBe("لم يُذكر");
@@ -60,6 +64,13 @@ describe("window templates", () => {
     expect(arabic).toContain("تذكير بالمعاينة");
     expect(arabic).toContain("Layla Hassan");
     expect(arabic).toContain("Palm Vista Tower");
+  });
+
+  it("keeps every default template inside Meta's body rules", () => {
+    expect(DEFAULT_TEMPLATES.length).toBeGreaterThan(0);
+    for (const template of DEFAULT_TEMPLATES) {
+      expect(templateFormatIssues(template), `${template.name}/${template.language}`).toEqual([]);
+    }
   });
 
   it("treats a token with no expiry as healthy and a rejected token as invalid", () => {

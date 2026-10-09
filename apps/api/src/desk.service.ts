@@ -120,7 +120,7 @@ export { normalizePhone };
 type Channel = "simulator" | "whatsapp";
 
 const OPTED_OUT_MESSAGE = "This lead opted out. No further messages will be sent until they reply START.";
-const WINDOW_CLOSED_MESSAGE = "The 24-hour window is closed. Only an approved template can be sent.";
+const WINDOW_CLOSED_MESSAGE = "Window closed, template only";
 
 /** One scheduler tick across API instances. pg_try_advisory_xact_lock(int, int). */
 const SCHEDULER_LOCK_KEY_1 = 8142;
@@ -725,7 +725,9 @@ export class DeskService implements OnModuleInit {
         deliveryWarning: deliveryWarning(row.messages),
         optedOut: state.optedOut === true,
         humanHeld: state.humanHeld === true,
-        serviceWindowOpen: row.channel !== "whatsapp" || serviceWindowIsOpen(row.lastInboundAt ? new Date(row.lastInboundAt) : null),
+        serviceWindowOpen:
+          row.channel !== "whatsapp" ||
+          serviceWindowIsOpen(listedInboundAt(row.lastInboundAt, row.messages)),
         updatedAt: row.updatedAt,
       };
     });
@@ -1170,7 +1172,8 @@ export class DeskService implements OnModuleInit {
         reason = "no_whatsapp_connection";
         this.log.warn(`WhatsApp reply not sent for conversation ${conversation.id}: no_whatsapp_connection`);
       } else if (!windowOpen) {
-        const role = roleForClosedWindow("lead", text);
+        const detected = roleForClosedWindow("lead", text);
+        const role = !productMode() && detected === "follow_up" ? null : detected;
         const language = conversation.language === "ar" ? "ar" : "en";
         const prepared = role
           ? await this.prepareClosedTemplate({
@@ -1329,8 +1332,7 @@ export class DeskService implements OnModuleInit {
     const text = body.trim();
     if (!text) throw new BadRequestException("Message is empty");
     const windowOpen = conversation.channel !== "whatsapp" || serviceWindowIsOpen(await this.lastLeadInbound(conversation.id));
-    const templateRole = windowOpen ? null : roleForClosedWindow("lead", text);
-    if (!windowOpen && !templateRole) throw new BadRequestException(WINDOW_CLOSED_MESSAGE);
+    if (!windowOpen) throw new BadRequestException(WINDOW_CLOSED_MESSAGE);
     state.agentAcknowledged = true;
     await this.persistState(conversation.id, state, { agentAckAt: conversation.agentAckAt ?? new Date() });
     const delivered = await this.deliver({
@@ -1342,7 +1344,6 @@ export class DeskService implements OnModuleInit {
       shadow: false,
       workspaceId: workspace.id,
       source: "human",
-      templateRole,
     });
     await this.prisma.message.create({
       data: {
@@ -1386,6 +1387,7 @@ export class DeskService implements OnModuleInit {
       });
       return this.getConversation(conversationId, workspace.id);
     }
+    if (state.humanHeld) return this.getConversation(conversationId, workspace.id);
     const agentName = conversation.assignedAgent?.name || state.agentName || (language === "ar" ? "الوكيل" : "An agent");
     state.humanHeld = true;
     state.handoffReason = state.handoffReason ?? "human";
@@ -1619,7 +1621,7 @@ export class DeskService implements OnModuleInit {
         continue;
       }
       alerts += 1;
-      await this.reassignMissedSla(row, settings, now);
+      if (productMode()) await this.reassignMissedSla(row, settings, now);
     }
     return { alerts };
   }
@@ -2163,7 +2165,8 @@ export class DeskService implements OnModuleInit {
           if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(input.workspaceId);
         }
       } else {
-        const role = input.templateRole ?? roleForClosedWindow(input.audience, outbound.text);
+        const detected = input.templateRole ?? roleForClosedWindow(input.audience, outbound.text);
+        const role = !input.templateRole && !productMode() && detected === "follow_up" ? null : detected;
         const language = await this.conversationLanguage(input.conversationId);
         const prepared = role
           ? await this.prepareClosedTemplate({
@@ -3002,6 +3005,7 @@ export class DeskService implements OnModuleInit {
 
   /** Desk-side alert. A failed WhatsApp line is not asked to deliver this. */
   private async alertWindowClosed(input: { conversationId: string; workspaceId: string; leadPhone: string }) {
+    if (!productMode()) return;
     try {
       if (typeof this.prisma.message.findMany === "function") {
         const rows = await this.prisma.message.findMany({
@@ -3473,6 +3477,16 @@ function requireE164(raw: string): string {
   const phone = normalizePhone(raw);
   if (!toWhatsappNumber(phone)) throw new BadRequestException("Phone must be a valid E.164 number");
   return phone;
+}
+
+/** Newest included inbound when the column is still null. Messages are already newest-first. */
+function listedInboundAt(
+  lastInboundAt: Date | string | null | undefined,
+  messages: Array<{ audience: string; direction: string; createdAt: Date | string }> | null | undefined,
+): Date | null {
+  if (lastInboundAt) return new Date(lastInboundAt);
+  const inbound = (messages ?? []).find((message) => message.audience === "lead" && message.direction === "in");
+  return inbound?.createdAt ? new Date(inbound.createdAt) : null;
 }
 
 function deliveryWarning(

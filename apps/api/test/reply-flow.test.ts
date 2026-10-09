@@ -311,6 +311,12 @@ describe("reply flow", () => {
     const stored = await desk.getConversation(String(result?.id));
     expect(stored.slaAlertedAt).toBeTruthy();
     expect(stored.messages.some((message) => message.audience === "manager" && message.body.includes("SLA alert"))).toBe(true);
+    expect(stored.assignedAgent?.name ?? stored.state.agentName).toBe("Layla Hassan");
+    expect(sends.filter((send) => send.kind === "template")).toEqual([
+      expect.objectContaining({ to: "+971500000001", text: "lead_assigned_v2", kind: "template" }),
+    ]);
+    expect(sends.some((send) => send.to === "+971500000002")).toBe(false);
+    expect(stored.messages.some((message) => String(message.body).includes("New lead"))).toBe(false);
   });
 
   it("hands off an Arabic request for the agent", async () => {
@@ -652,7 +658,15 @@ describe("reply flow", () => {
       where: { id: String(opened?.id) },
       data: { lastInboundAt: new Date(Date.now() - (24 * 60 + 1) * 60_000) },
     });
-    await expect(desk.agentReply(String(opened?.id), "Still free-form")).rejects.toBeInstanceOf(BadRequestException);
+    await expect(desk.agentReply(String(opened?.id), "Still free-form")).rejects.toThrow(/window closed, template only/i);
+    const templatesBefore = sends.filter((send) => send.kind === "template").length;
+    await expect(desk.agentReply(String(opened?.id), "Please follow-up tomorrow")).rejects.toThrow(/window closed, template only/i);
+    await expect(desk.agentReply(String(opened?.id), "متابعة على العقار")).rejects.toThrow(/window closed, template only/i);
+    expect(sends.filter((send) => send.kind === "template")).toHaveLength(templatesBefore);
+    expect(sends.some((send) => send.text === "lead_followup_v2")).toBe(false);
+    const refused = await desk.getConversation(String(opened?.id));
+    expect(refused.agentAckAt ?? null).toBeNull();
+    expect(refused.messages.some((message) => String(message.body).includes("Please follow-up tomorrow"))).toBe(false);
     const follow = await desk.sendFollowUp(String(opened?.id), "viewing_reminder");
     expect(follow.status).toBe("sent");
     const reminder = sends.find((send) => send.text === "viewing_reminder_v1");
@@ -672,6 +686,9 @@ describe("reply flow", () => {
     expect(taken?.handedOffAt).toBeTruthy();
     const before = (taken?.messages ?? []).filter((message) => message.audience === "lead" && message.direction === "out").length;
     expect((taken?.messages ?? []).some((message) => String(message.body).includes("has this chat now"))).toBe(true);
+    const again = await desk.setHumanHandoff(String(opened?.id), "take");
+    expect(again?.state.humanHeld).toBe(true);
+    expect((again?.messages ?? []).filter((message) => String(message.body).includes("has this chat now"))).toHaveLength(1);
     const later = await desk.ingest({ phone: "+971551120089", text: "What is the price?", channel: "simulator" });
     const after = (later?.messages ?? []).filter((message) => message.audience === "lead" && message.direction === "out").length;
     expect(after).toBe(before);
