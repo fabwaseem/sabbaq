@@ -16,7 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "jose": "^5.10.0",
+    "jose": "^6.2.12",
     "next": "^15.5.4",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
