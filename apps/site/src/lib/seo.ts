@@ -175,7 +175,9 @@ export function webPageNode(input: {
 }
 
 export function jsonLd(graph: GraphNode[]): string {
-  return JSON.stringify({ "@context": "https://schema.org", "@graph": graph });
+  // Escape "<" so the inline script cannot close early. The site CSP allows
+  // 'unsafe-inline' and is not changed for this script.
+  return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
 }
 
 export function homeGraph(siteUrl: string): GraphNode[] {
