@@ -23,9 +23,11 @@ import {
   SCHEDULER_EXPIRE_SECONDS,
   SCHEDULER_INTERVAL_SECONDS,
   SCHEDULER_QUEUE,
+  SCHEDULER_SEND_AFTER_SECONDS,
   WEBHOOK_QUEUE,
   WEBHOOK_QUEUE_PREVIOUS,
   WebhookJobs,
+  schedulerTickTimes,
   type BossHandle,
   type BossStartOptions,
   type WebhookWorkOptions,
@@ -463,7 +465,7 @@ describe("pg-boss schedules", () => {
     const started = await boot();
     expect(started.options.schedule).toBe(false);
     expect(started.boss.sent).toEqual([
-      `${SCHEDULER_QUEUE} scheduler-tick ${SCHEDULER_INTERVAL_SECONDS}`,
+      `${SCHEDULER_QUEUE} scheduler-tick ${SCHEDULER_SEND_AFTER_SECONDS}`,
     ]);
     expect(started.boss.unscheduled).toEqual([SCHEDULER_QUEUE]);
     expect(started.boss.deletedQueued).toContain(SCHEDULER_QUEUE);
@@ -474,6 +476,15 @@ describe("pg-boss schedules", () => {
       policy: "stately",
     });
     await started.jobs.onModuleDestroy();
+  });
+
+  it("keeps the effective tick cadence at about 15s", () => {
+    expect(SCHEDULER_INTERVAL_SECONDS).toBe(15);
+    expect(SCHEDULER_SEND_AFTER_SECONDS).toBeLessThan(SCHEDULER_INTERVAL_SECONDS);
+    const gaps = gapsOf(schedulerTickTimes(6));
+    expect(gaps).toEqual([15, 15, 15, 15, 15]);
+    const dropped = gapsOf(schedulerTickTimes(6, SCHEDULER_INTERVAL_SECONDS, SCHEDULER_INTERVAL_SECONDS));
+    expect(dropped).toEqual([30, 30]);
   });
 
   it("stays up when pg-boss start fails and retries in the background", async () => {
@@ -816,6 +827,10 @@ function fakeBoss(): BossHandle & {
     },
   };
   return boss;
+}
+
+function gapsOf(times: number[]): number[] {
+  return times.slice(1).map((time, index) => time - times[index]!);
 }
 
 async function boot() {

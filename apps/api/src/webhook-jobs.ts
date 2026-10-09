@@ -7,10 +7,38 @@ import { truncateError, webhookInboxConfig, WebhookInbox } from "./webhook-inbox
 export const WEBHOOK_QUEUE_PREVIOUS = "webhook-ingest";
 export const WEBHOOK_QUEUE = "webhook-ingest-v2";
 export const SCHEDULER_QUEUE = "scheduler-tick";
-/** pg-boss cron does not fire faster than once a minute. The tick reschedules itself. */
+/** pg-boss cron does not fire faster than once a minute. The publisher arms the next tick on an interval. */
 export const SCHEDULER_INTERVAL_SECONDS = 15;
+/**
+ * How long the armed job stays queued. This must be shorter than the arm interval.
+ * A 15s sendAfter is still queued when the next arm runs, pg-boss drops that singleton,
+ * and the tick lands about every 30s.
+ */
+export const SCHEDULER_SEND_AFTER_SECONDS = 1;
 /** Matches the scheduler transaction timeout so the job is not expired while the tick is open. */
 export const SCHEDULER_EXPIRE_SECONDS = SCHEDULER_TICK_TIMEOUT_MS / 1000;
+
+/**
+ * Start times of ticks that are not dropped as a duplicate singleton.
+ * A job stays queued until its sendAfter elapses. An arm at that instant still
+ * sees the previous job, so it is skipped. With a 1s sendAfter the period is
+ * the 15s arm interval. With a 15s sendAfter the period doubles.
+ */
+export function schedulerTickTimes(
+  arms: number,
+  intervalSeconds = SCHEDULER_INTERVAL_SECONDS,
+  sendAfterSeconds = SCHEDULER_SEND_AFTER_SECONDS,
+): number[] {
+  const starts: number[] = [];
+  let queuedUntil = -1;
+  for (let arm = 0; arm < arms; arm += 1) {
+    const at = arm * intervalSeconds;
+    if (at <= queuedUntil) continue;
+    queuedUntil = at + sendAfterSeconds;
+    starts.push(queuedUntil);
+  }
+  return starts;
+}
 const START_RETRY_MS = 5_000;
 
 export interface BossStartOptions {
@@ -262,7 +290,7 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
     const boss = this.boss;
     if (!boss || this.stopped) return;
     try {
-      await boss.sendAfter(SCHEDULER_QUEUE, {}, { singletonKey: "scheduler-tick" }, SCHEDULER_INTERVAL_SECONDS);
+      await boss.sendAfter(SCHEDULER_QUEUE, {}, { singletonKey: "scheduler-tick" }, SCHEDULER_SEND_AFTER_SECONDS);
     } catch (error) {
       const message = error instanceof Error ? error.message : "error";
       this.log.warn(`Scheduler tick was not armed: ${truncateError(message)}`);
