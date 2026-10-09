@@ -4,7 +4,10 @@ import { useState } from "react";
 import { canPerform } from "@sabbaq/core";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import { useProductMode } from "@/components/product-mode";
+import { usePrefs } from "@/components/preferences";
 import { btnPrimary, btnSecondary, inputClass, labelClass } from "@/components/ui";
+import { roleLabelKey } from "@/lib/account";
+import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface DeskUser {
@@ -21,41 +24,57 @@ interface DeskSession {
   workspaceId?: string;
 }
 
+type InviteRole = "manager" | "agent";
+
 export default function UsersPage() {
   const product = useProductMode();
+  const { locale } = usePrefs();
+  const t = copy(locale);
   const session = usePoll<DeskSession>(product ? "/api/desk/session" : null, 30000);
   const users = usePoll<DeskUser[]>(product ? "/api/desk/users" : null, 8000);
   const [email, setEmail] = useState("");
+  const [role, setRole] = useState<InviteRole>("manager");
   const [notice, setNotice] = useState("");
   const [link, setLink] = useState("");
+  const [busy, setBusy] = useState(false);
   const allowed = !product || canPerform(session.data ?? {}, "users");
 
   async function invite(event: React.FormEvent) {
     event.preventDefault();
+    if (busy) return;
+    setBusy(true);
     setNotice("");
     setLink("");
     try {
-      const result = await deskSend("/api/desk/users/invite", "POST", { email });
+      const result = (await deskSend("/api/desk/users/invite", "POST", { email: email.trim(), role })) as {
+        link?: string;
+        added?: boolean;
+      };
       setEmail("");
-      if (result.link) {
+      if (result.added) {
+        setNotice(t.inviteAdded);
+      } else if (result.link) {
         setLink(result.link);
-        setNotice("Mail isn't configured. Send this link to the manager. It works once and expires in 7 days.");
+        setNotice(t.inviteLinkNotice);
       } else {
-        setNotice("Invite sent.");
+        setNotice(t.inviteSent);
       }
       users.reload();
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not send the invite");
+      setNotice(error instanceof Error ? error.message : t.inviteFailed);
+    } finally {
+      setBusy(false);
     }
   }
 
   async function remove(id: string) {
     setNotice("");
+    setLink("");
     try {
       await deskSend(`/api/desk/users/${id}`, "DELETE");
       users.reload();
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not remove that user");
+      setNotice(error instanceof Error ? error.message : t.removeFailed);
     }
   }
 
@@ -63,41 +82,43 @@ export default function UsersPage() {
     setNotice("");
     setLink("");
     try {
-      const result = await deskSend(`/api/desk/users/${id}/reset`, "POST");
+      const result = (await deskSend(`/api/desk/users/${id}/reset`, "POST")) as { link?: string };
       if (result.link) {
         setLink(result.link);
-        setNotice("Mail isn't configured. Send this reset link. It works once and expires in an hour.");
+        setNotice(t.resetLinkNotice);
       } else {
-        setNotice("Reset link sent.");
+        setNotice(t.resetSent);
       }
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not create a reset link");
+      setNotice(error instanceof Error ? error.message : t.resetFailed);
     }
   }
 
   if (!allowed) {
-    return <p className="p-6 text-sm text-text-muted">Owners manage who can sign in.</p>;
+    return <p className="p-6 text-sm text-text-muted">{t.ownersOnly}</p>;
   }
 
   return (
     <div className="h-full overflow-auto p-5 sm:p-6">
-      <h1 className="text-[28px] font-semibold tracking-tight">People</h1>
-      <p className="mt-1 max-w-xl text-sm text-text-muted">Invite a manager. They can run the inbox and settings. Billing, WhatsApp connect, and people stay with the owner.</p>
+      <h1 className="text-[28px] font-semibold tracking-tight">{t.people}</h1>
+      <p className="mt-1 max-w-xl text-sm text-text-muted">{t.peopleLede}</p>
       {users.error ? <p className="mt-4 text-sm text-danger">{users.error}</p> : null}
       <ul className="mt-4 flex max-w-2xl flex-col gap-2">
         {(users.data ?? []).map((user) => (
           <li key={user.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
-            <div>
-              <div className="font-medium">{user.email}</div>
-              <div className="text-text-muted">{user.superadmin ? "Superadmin" : user.role}</div>
+            <div className="min-w-0">
+              <bdi dir="ltr" className="block truncate font-medium">
+                {user.email}
+              </bdi>
+              <div className="text-text-muted">{t[roleLabelKey(user.role, user.superadmin)]}</div>
             </div>
             {user.email !== session.data?.email && !user.superadmin ? (
               <div className="flex gap-2">
                 <button type="button" className={btnSecondary} onClick={() => void reset(user.id)}>
-                  Reset link
+                  {t.resetLinkButton}
                 </button>
                 <button type="button" className={btnSecondary} onClick={() => void remove(user.id)}>
-                  Remove
+                  {t.removeMember}
                 </button>
               </div>
             ) : null}
@@ -106,17 +127,42 @@ export default function UsersPage() {
       </ul>
       <form onSubmit={(event) => void invite(event)} className="mt-6 flex max-w-md flex-col gap-3">
         <label className={labelClass}>
-          Manager email
-          <input className={cn(inputClass, "mt-1")} type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
+          {t.inviteEmail}
+          <input
+            className={cn(inputClass, "mt-1")}
+            type="email"
+            dir="ltr"
+            required
+            maxLength={200}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
         </label>
-        <button type="submit" className={cn(btnPrimary, "self-start")}>
-          Invite manager
+        <fieldset>
+          <legend className={labelClass}>{t.inviteRole}</legend>
+          <div className="mt-1 flex gap-2">
+            {(["manager", "agent"] as const).map((value) => (
+              <label
+                key={value}
+                className={cn(
+                  "flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm",
+                  role === value ? "border-text bg-surface-sunken font-medium" : "border-border text-text-muted",
+                )}
+              >
+                <input type="radio" name="role" value={value} checked={role === value} onChange={() => setRole(value)} className="sr-only" />
+                {t[roleLabelKey(value)]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <button type="submit" className={cn(btnPrimary, "self-start")} disabled={busy}>
+          {busy ? t.sending : t.inviteSubmit}
         </button>
       </form>
       {notice ? <p className="mt-4 max-w-xl text-sm">{notice}</p> : null}
       {link ? (
         <label className={cn(labelClass, "mt-3 block max-w-xl")}>
-          Link
+          {t.linkLabel}
           <input className={cn(inputClass, "mt-1 font-mono text-[13px]")} readOnly value={link} onFocus={(event) => event.currentTarget.select()} />
         </label>
       ) : null}

@@ -5,6 +5,7 @@ import { PrismaService } from "./prisma.service";
 import { MAGIC_TTL_MS, VERIFY_TTL_MS, accountError, emailShapeOk, type AccountLocale, type SignupInput } from "./account";
 import { isUniqueViolation } from "./prisma-errors";
 import {
+  addedMail,
   appOrigin,
   deliverAuthMail,
   inviteMail,
@@ -55,6 +56,10 @@ interface UserRow {
 
 type GoogleUserRow = UserRow & { emailVerifiedAt: Date | null; googleSub: string | null };
 
+/** Owners come from signup or the admin console; the People page invites managers and agents. */
+export type InviteRole = "owner" | "manager" | "agent";
+const INVITE_ROLES: ReadonlySet<string> = new Set<InviteRole>(["owner", "manager", "agent"]);
+
 @Injectable()
 export class AuthService {
   private readonly log = new Logger(AuthService.name);
@@ -88,29 +93,43 @@ export class AuthService {
     };
   }
 
+  /** Everyone with a Membership here, plus pre-membership logins whose home is this workspace. */
   async listUsers(workspaceId: string) {
-    const rows = await this.prisma.user.findMany({ where: { workspaceId }, orderBy: { createdAt: "asc" } });
-    return rows.map((row) => ({
-      id: row.id,
-      email: row.email,
-      role: row.role,
-      superadmin: row.superadmin,
-      createdAt: row.createdAt,
-    }));
+    return withSystemScope(async () => {
+      const members = (await this.prisma.membership.findMany({
+        where: { workspaceId },
+        include: { user: { select: { id: true, email: true, superadmin: true, createdAt: true } } },
+        orderBy: { createdAt: "asc" },
+      })) as Array<{ role: string; user: { id: string; email: string; superadmin: boolean; createdAt: Date } | null }>;
+      const seen = new Set<string>();
+      const out: Array<{ id: string; email: string; role: string; superadmin: boolean; createdAt: Date }> = [];
+      for (const row of members) {
+        if (!row.user || seen.has(row.user.id)) continue;
+        seen.add(row.user.id);
+        out.push({ id: row.user.id, email: row.user.email, role: row.role, superadmin: row.user.superadmin, createdAt: row.user.createdAt });
+      }
+      const legacy = await this.prisma.user.findMany({ where: { workspaceId, memberships: { none: {} } }, orderBy: { createdAt: "asc" } });
+      for (const row of legacy) {
+        if (seen.has(row.id) || row.workspaceId !== workspaceId) continue;
+        seen.add(row.id);
+        out.push({ id: row.id, email: row.email, role: row.role, superadmin: row.superadmin, createdAt: row.createdAt });
+      }
+      return out;
+    });
   }
 
-  async invite(input: { email: string; role: "owner" | "manager"; workspaceId: string }) {
+  async invite(input: { email: string; role: InviteRole; workspaceId: string }) {
     const email = normalizeEmail(input.email);
-    if (!email.includes("@")) throw new BadRequestException("Enter an email address");
-    if (input.role !== "owner" && input.role !== "manager") throw new BadRequestException("Choose a role");
+    if (!emailShapeOk(email)) throw new BadRequestException("Enter an email address");
+    if (!INVITE_ROLES.has(input.role)) throw new BadRequestException("Choose a role");
     return withWorkspace(input.workspaceId, async () => await this.inviteInWorkspace(email, input.role, input.workspaceId));
   }
 
-  private async inviteInWorkspace(email: string, role: "owner" | "manager", workspaceId: string) {
+  private async inviteInWorkspace(email: string, role: InviteRole, workspaceId: string) {
     const workspace = await this.prisma.workspace.findUnique({ where: { id: workspaceId } });
     if (!workspace) throw new NotFoundException("Workspace not found");
     const existing = await withSystemScope(async () => await this.prisma.user.findUnique({ where: { email } }));
-    if (existing) throw new BadRequestException("That email already has a login");
+    if (existing) return await this.addExisting(existing as GoogleUserRow, role, workspace);
     const token = this.newToken();
     const now = this.now();
     await this.prisma.authToken.create({
@@ -130,6 +149,51 @@ export class AuthService {
     });
   }
 
+  /**
+   * A verified login joins this workspace straight away and gets a heads-up mail.
+   * An unverified row may be a squatter's signup, so it is refused rather than attached.
+   */
+  private async addExisting(user: GoogleUserRow, role: InviteRole, workspace: { id: string; name: string; brandName: string | null }) {
+    return withSystemScope(async () => {
+      if (user.superadmin) throw accountError("invite_unavailable", "That email can't be added to a workspace");
+      if (user.emailVerifiedAt === null) {
+        throw accountError("invite_unverified", "That person hasn't confirmed their email yet. Ask them to finish signing up first.");
+      }
+      if (await this.memberIn(user, workspace.id)) throw accountError("already_member", "That person is already in this workspace");
+      try {
+        await this.prisma.membership.create({ data: { userId: user.id, workspaceId: workspace.id, role } });
+      } catch (error) {
+        if (isUniqueViolation(error, "userId") || isUniqueViolation(error, "workspaceId")) {
+          throw accountError("already_member", "That person is already in this workspace");
+        }
+        throw error;
+      }
+      if (!user.workspaceId) {
+        await this.prisma.user.update({
+          where: { id: user.id },
+          data: { workspaceId: workspace.id, role, ...(user.lastWorkspaceId ? {} : { lastWorkspaceId: workspace.id }) },
+        });
+      }
+      const link = `${this.origin()}/login`;
+      const sent = await this.sendLink({ to: user.email, link, mail: addedMail({ brokerage: workspace.brandName || workspace.name, link }) });
+      return { added: true as const, emailed: sent.emailed };
+    });
+  }
+
+  /** The caller's membership in a workspace, or the legacy home column for a login that has no rows yet. */
+  private async memberIn(
+    user: { id: string; workspaceId: string | null; role: string },
+    workspaceId: string,
+  ): Promise<{ id: string | null; role: string } | null> {
+    const row = (await this.prisma.membership.findUnique({
+      where: { userId_workspaceId: { userId: user.id, workspaceId } },
+    })) as { id: string; role: string } | null;
+    if (row) return { id: row.id, role: row.role };
+    const any = await this.prisma.membership.findMany({ where: { userId: user.id }, select: { id: true } });
+    if (any.length === 0 && user.workspaceId === workspaceId) return { id: null, role: user.role };
+    return null;
+  }
+
   async acceptInvite(input: { token: string; password: string }) {
     return withSystemScope(async () => await this.acceptInviteUnscoped(input));
   }
@@ -137,7 +201,7 @@ export class AuthService {
   private async acceptInviteUnscoped(input: { token: string; password: string }) {
     if ((input.password ?? "").length < 8) throw new BadRequestException("Use at least 8 characters");
     const row = await this.takeToken(input.token, "invite");
-    if (!row?.workspaceId || (row.role !== "owner" && row.role !== "manager")) {
+    if (!row?.workspaceId || !row.role || !INVITE_ROLES.has(row.role as InviteRole)) {
       throw new BadRequestException("This link is invalid or expired");
     }
     const existing = await this.prisma.user.findUnique({ where: { email: row.email } });
@@ -196,23 +260,100 @@ export class AuthService {
     return { ok: true as const };
   }
 
+  /**
+   * The owner sees the link only for someone who belongs to this workspace alone. A person who is
+   * also in another workspace gets it by email, so one owner cannot take over a login another
+   * workspace depends on.
+   */
   async resetLinkForUser(input: { userId: string; workspaceId: string }) {
-    const user = await this.prisma.user.findUnique({ where: { id: input.userId } });
-    if (!user || user.workspaceId !== input.workspaceId || user.superadmin) throw new NotFoundException("User not found");
-    return this.issueReset(user, true);
+    return withSystemScope(async () => {
+      const user = await this.prisma.user.findUnique({ where: { id: input.userId } });
+      if (!user || user.superadmin || !(await this.memberIn(user, input.workspaceId))) throw new NotFoundException("User not found");
+      const rows = (await this.prisma.membership.findMany({ where: { userId: user.id }, select: { workspaceId: true } })) as Array<{
+        workspaceId: string;
+      }>;
+      const shared = rows.some((row) => row.workspaceId !== input.workspaceId);
+      const sent = (await this.issueReset(user, true)) as { emailed: boolean; link?: string };
+      return shared ? { emailed: sent.emailed } : sent;
+    });
   }
 
+  /**
+   * Removes the membership. The login itself goes only with its last membership.
+   * A superadmin is never removed and a workspace keeps at least one owner.
+   */
   async removeUser(input: { userId: string; workspaceId: string; actorEmail: string }) {
-    const user = await this.prisma.user.findUnique({ where: { id: input.userId } });
-    if (!user || user.workspaceId !== input.workspaceId) throw new NotFoundException("User not found");
-    if (user.email === input.actorEmail.trim().toLowerCase()) throw new ForbiddenException("You can't remove yourself");
-    if (user.superadmin) throw new ForbiddenException("You can't remove this user");
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { sessionVersion: (user.sessionVersion ?? 0) + 1 },
+    return withSystemScope(async () => {
+      const user = (await this.prisma.user.findUnique({ where: { id: input.userId } })) as UserRow | null;
+      const member = user ? await this.memberIn(user, input.workspaceId) : null;
+      if (!user || !member) throw new NotFoundException("User not found");
+      if (user.email === input.actorEmail.trim().toLowerCase()) throw new ForbiddenException("You can't remove yourself");
+      if (user.superadmin) throw new ForbiddenException("You can't remove this user");
+      if (member.id && member.role === "owner") {
+        const owners = await this.prisma.membership.count({ where: { workspaceId: input.workspaceId, role: "owner" } });
+        if (owners <= 1) throw new ForbiddenException("A workspace needs at least one owner");
+      }
+      const rows = (await this.prisma.membership.findMany({
+        where: { userId: user.id },
+        select: { id: true, workspaceId: true, role: true },
+        orderBy: { createdAt: "asc" },
+      })) as MembershipRow[];
+      const rest = rows.filter((row) => row.workspaceId !== input.workspaceId);
+      const bumped = (user.sessionVersion ?? 0) + 1;
+      if (rest.length === 0) {
+        await this.prisma.user.update({ where: { id: user.id }, data: { sessionVersion: bumped } });
+        await this.prisma.user.delete({ where: { id: user.id } });
+        return { ok: true as const, deleted: true };
+      }
+      if (member.id) await this.prisma.membership.delete({ where: { id: member.id } });
+      const next = rest[0] as MembershipRow;
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          sessionVersion: bumped,
+          ...(user.workspaceId === input.workspaceId ? { workspaceId: next.workspaceId, role: next.role } : {}),
+          ...(user.lastWorkspaceId === input.workspaceId ? { lastWorkspaceId: next.workspaceId } : {}),
+        },
+      });
+      return { ok: true as const, deleted: false };
     });
-    await this.prisma.user.delete({ where: { id: user.id } });
-    return { ok: true as const };
+  }
+
+  /** Workspaces the switcher lists for this login. */
+  async workspacesFor(email: string) {
+    return withSystemScope(async () => {
+      const user = (await this.prisma.user.findUnique({
+        where: { email: normalizeEmail(email) },
+        include: {
+          memberships: {
+            select: { ...MEMBERSHIP_SELECT, workspace: { select: { id: true, name: true, brandName: true, slug: true } } },
+            orderBy: { createdAt: "asc" },
+          },
+        },
+      })) as (UserRow & { memberships?: Array<MembershipRow & { workspace?: { name: string; brandName: string | null; slug: string } | null }> }) | null;
+      if (!user) throw new UnauthorizedException("Sign in required");
+      return (user.memberships ?? []).map((row) => ({
+        id: row.workspaceId,
+        name: row.workspace?.brandName?.trim() || row.workspace?.name || row.workspaceId,
+        slug: row.workspace?.slug ?? null,
+        role: row.role,
+      }));
+    });
+  }
+
+  /** `POST /v1/session/workspace`. 403 unless the login is a member of the target. */
+  async switchWorkspace(input: { email: string; workspaceId: string }) {
+    return withSystemScope(async () => {
+      const user = (await this.prisma.user.findUnique({
+        where: { email: normalizeEmail(input.email) },
+        include: { memberships: { select: MEMBERSHIP_SELECT } },
+      })) as (UserRow & { memberships?: MembershipRow[] }) | null;
+      if (!user) throw new UnauthorizedException("Sign in required");
+      if (user.superadmin) throw new ForbiddenException("Superadmins open workspaces from the admin app");
+      const member = user.memberships?.find((row) => row.workspaceId === input.workspaceId);
+      if (!member) throw new ForbiddenException("You are not a member of that workspace");
+      return await this.enterWorkspace(user, member);
+    });
   }
 
   async revoke(email: string) {
@@ -467,16 +608,20 @@ export class AuthService {
       })) as (UserRow & { memberships?: MembershipRow[] }) | null;
       const member = user?.memberships?.find((row) => row.workspaceId === input.workspaceId);
       if (!user || !member) throw new NotFoundException("Workspace not found");
-      await this.prisma.user.update({
-        where: { id: user.id },
-        data: {
-          lastWorkspaceId: member.workspaceId,
-          // Legacy columns stay filled for readers that have not moved to Membership yet.
-          ...(user.workspaceId ? {} : { workspaceId: member.workspaceId, role: member.role }),
-        },
-      });
-      return await this.sessionFor(user.email);
+      return await this.enterWorkspace(user, member);
     });
+  }
+
+  private async enterWorkspace(user: UserRow, member: MembershipRow) {
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        lastWorkspaceId: member.workspaceId,
+        // Legacy columns stay filled for readers that have not moved to Membership yet.
+        ...(user.workspaceId ? {} : { workspaceId: member.workspaceId, role: member.role }),
+      },
+    });
+    return await this.sessionFor(user.email);
   }
 
   /** Claims the dashboard signs into `awwal_session`. Runs under the caller's system scope. */

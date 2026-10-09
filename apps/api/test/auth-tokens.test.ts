@@ -222,6 +222,143 @@ describe("invite and reset tokens", () => {
   });
 });
 
+describe("people and workspace switching", () => {
+  const verifiedAt = new Date("2026-10-01T00:00:00Z");
+  function team() {
+    const db = memory();
+    db.workspaces.push({ id: "ws-a", name: "Alpha LLC", brandName: "Alpha", slug: "alpha" });
+    db.workspaces.push({ id: "ws-b", name: "Beta LLC", brandName: "Beta", slug: "beta" });
+    db.users.push(
+      { id: "owner-a", email: "owner@alpha.test", role: "owner", superadmin: false, sessionVersion: 0, workspaceId: "ws-a", emailVerifiedAt: verifiedAt },
+      { id: "owner-b", email: "owner@beta.test", role: "owner", superadmin: false, sessionVersion: 0, workspaceId: "ws-b", emailVerifiedAt: verifiedAt },
+      { id: "fresh", email: "fresh@broker.test", role: "owner", superadmin: false, sessionVersion: 0, workspaceId: null, emailVerifiedAt: verifiedAt },
+      { id: "squat", email: "squat@broker.test", role: "owner", superadmin: false, sessionVersion: 0, workspaceId: null, emailVerifiedAt: null },
+      { id: "root", email: "root@getsabbaq.com", role: "owner", superadmin: true, sessionVersion: 0, workspaceId: null, emailVerifiedAt: verifiedAt },
+    );
+    db.memberships.push(
+      { id: "mb-oa", userId: "owner-a", workspaceId: "ws-a", role: "owner" },
+      { id: "mb-ob", userId: "owner-b", workspaceId: "ws-b", role: "owner" },
+    );
+    const sent: string[] = [];
+    const { service } = mailerService(db);
+    service.deliver = async (message) => {
+      sent.push(`${message.to}|${message.subject}`);
+      return { emailed: true };
+    };
+    return { db, service, sent };
+  }
+
+  it("adds an existing verified login to the workspace instead of refusing it", async () => {
+    const { db, service, sent } = team();
+    const result = await service.invite({ email: "Owner@Beta.test", role: "agent", workspaceId: "ws-a" });
+    expect(result).toEqual({ added: true, emailed: true });
+    expect(db.memberships.find((row) => row.userId === "owner-b" && row.workspaceId === "ws-a")?.role).toBe("agent");
+    expect(db.users.find((row) => row.id === "owner-b")?.workspaceId).toBe("ws-b");
+    expect(sent).toEqual(["owner@beta.test|You've been added to Alpha on Sabbaq"]);
+    expect(db.tokens).toHaveLength(0);
+
+    await service.invite({ email: "fresh@broker.test", role: "manager", workspaceId: "ws-a" });
+    expect(db.users.find((row) => row.id === "fresh")).toMatchObject({ workspaceId: "ws-a", role: "manager", lastWorkspaceId: "ws-a" });
+  });
+
+  it("400s an unverified login, a superadmin, and someone already in the workspace", async () => {
+    const { db, service } = team();
+    const codeOf = async (promise: Promise<unknown>) => {
+      const error = await promise.then(() => null, (caught: unknown) => caught);
+      expect(error).toBeInstanceOf(BadRequestException);
+      return ((error as BadRequestException).getResponse() as { code?: string }).code;
+    };
+    expect(await codeOf(service.invite({ email: "squat@broker.test", role: "manager", workspaceId: "ws-a" }))).toBe("invite_unverified");
+    expect(await codeOf(service.invite({ email: "root@getsabbaq.com", role: "manager", workspaceId: "ws-a" }))).toBe("invite_unavailable");
+    expect(await codeOf(service.invite({ email: "owner@alpha.test", role: "manager", workspaceId: "ws-a" }))).toBe("already_member");
+    await expect(service.invite({ email: "x@y.test", role: "boss" as "manager", workspaceId: "ws-a" })).rejects.toBeInstanceOf(BadRequestException);
+    expect(db.memberships).toHaveLength(2);
+  });
+
+  it("invites a new agent by link and the accepted login is an agent here", async () => {
+    const { db, service } = team();
+    service.deliver = (message) => deliverAuthMail(message, {}, () => undefined);
+    const issued = await service.invite({ email: "agent@alpha.test", role: "agent", workspaceId: "ws-a" });
+    const token = (issued as { link?: string }).link?.split("/invite/")[1] ?? "";
+    await service.acceptInvite({ token, password: "agent-pass-1" });
+    const agent = db.users.find((row) => row.email === "agent@alpha.test");
+    expect(db.memberships.find((row) => row.userId === agent?.id)).toMatchObject({ workspaceId: "ws-a", role: "agent" });
+    const listed = await service.listUsers("ws-a");
+    expect(listed.map((row) => [row.email, row.role])).toEqual([
+      ["owner@alpha.test", "owner"],
+      ["agent@alpha.test", "agent"],
+    ]);
+  });
+
+  it("removes only the membership while another workspace remains, and the login with the last one", async () => {
+    const { db, service } = team();
+    await service.invite({ email: "owner@beta.test", role: "manager", workspaceId: "ws-a" });
+    const beta = db.users.find((row) => row.id === "owner-b");
+    if (beta) beta.lastWorkspaceId = "ws-a";
+    expect((await service.listUsers("ws-a")).map((row) => row.email)).toEqual(["owner@alpha.test", "owner@beta.test"]);
+    expect(await service.removeUser({ userId: "owner-b", workspaceId: "ws-a", actorEmail: "owner@alpha.test" })).toEqual({ ok: true, deleted: false });
+    expect(db.users.find((row) => row.id === "owner-b")).toMatchObject({ workspaceId: "ws-b", lastWorkspaceId: "ws-b", sessionVersion: 1 });
+    expect(db.memberships.filter((row) => row.userId === "owner-b").map((row) => row.workspaceId)).toEqual(["ws-b"]);
+    await expect(service.removeUser({ userId: "owner-b", workspaceId: "ws-a", actorEmail: "owner@alpha.test" })).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+
+    await service.invite({ email: "fresh@broker.test", role: "manager", workspaceId: "ws-a" });
+    expect(await service.removeUser({ userId: "fresh", workspaceId: "ws-a", actorEmail: "owner@alpha.test" })).toEqual({ ok: true, deleted: true });
+    expect(db.users.some((row) => row.id === "fresh")).toBe(false);
+    expect(db.memberships.some((row) => row.userId === "fresh")).toBe(false);
+  });
+
+  it("never deletes a superadmin and never removes the last owner", async () => {
+    const { db, service } = team();
+    db.memberships.push({ id: "mb-root", userId: "root", workspaceId: "ws-a", role: "manager" });
+    await expect(service.removeUser({ userId: "root", workspaceId: "ws-a", actorEmail: "owner@alpha.test" })).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(db.users.some((row) => row.id === "root")).toBe(true);
+    await expect(service.removeUser({ userId: "owner-a", workspaceId: "ws-a", actorEmail: "root@getsabbaq.com" })).rejects.toThrow(
+      "A workspace needs at least one owner",
+    );
+    expect(db.users.some((row) => row.id === "owner-a")).toBe(true);
+  });
+
+  it("emails rather than shows a reset link for someone another workspace also relies on", async () => {
+    const { service } = team();
+    service.deliver = (message) => deliverAuthMail(message, {}, () => undefined);
+    const solo = await service.resetLinkForUser({ userId: "owner-b", workspaceId: "ws-b" });
+    expect((solo as { link?: string }).link).toContain("/reset/");
+    await service.invite({ email: "owner@beta.test", role: "manager", workspaceId: "ws-a" });
+    expect(await service.resetLinkForUser({ userId: "owner-b", workspaceId: "ws-a" })).toEqual({ emailed: false });
+    expect(await service.resetLinkForUser({ userId: "owner-b", workspaceId: "ws-b" })).toEqual({ emailed: false });
+    await expect(service.resetLinkForUser({ userId: "owner-a", workspaceId: "ws-b" })).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it("switches only into a workspace the login belongs to, and the session follows", async () => {
+    const { db, service } = team();
+    await service.invite({ email: "owner@beta.test", role: "agent", workspaceId: "ws-a" });
+    expect(await service.workspacesFor("owner@beta.test")).toEqual([
+      { id: "ws-b", name: "ws-b", slug: null, role: "owner" },
+      { id: "ws-a", name: "ws-a", slug: null, role: "agent" },
+    ]);
+    const claims = await service.switchWorkspace({ email: "owner@beta.test", workspaceId: "ws-a" });
+    const membership = db.memberships.find((row) => row.userId === "owner-b" && row.workspaceId === "ws-a");
+    expect(claims).toEqual({ workspaceId: "ws-a", role: "agent", email: "owner@beta.test", superadmin: false, sessionVersion: 0, membershipId: membership?.id });
+    expect(db.users.find((row) => row.id === "owner-b")?.lastWorkspaceId).toBe("ws-a");
+
+    const token = signDeskSession(claims, secret, Date.now() + 60_000);
+    const loadMember = async (email: string) => service.loadUser(email);
+    const actor = await resolveProductActor({ token, secret, loadUser: loadMember });
+    expect(actor).toMatchObject({ workspaceId: "ws-a", role: "agent", membershipId: membership?.id });
+
+    await expect(service.switchWorkspace({ email: "owner@alpha.test", workspaceId: "ws-b" })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.switchWorkspace({ email: "root@getsabbaq.com", workspaceId: "ws-a" })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(db.users.find((row) => row.id === "owner-a")?.lastWorkspaceId).toBeUndefined();
+
+    await service.removeUser({ userId: "owner-b", workspaceId: "ws-a", actorEmail: "owner@alpha.test" });
+    await expect(resolveProductActor({ token, secret, loadUser: loadMember })).rejects.toThrow("Sign in required");
+  });
+});
+
 describe("impersonation codes", () => {
   function seeded() {
     const db = memory();
@@ -379,7 +516,10 @@ function memory() {
           users.find((row) => (where.email ? row.email === where.email : row.id === where.id)),
           include,
         ),
-      findMany: async ({ where }: { where: { workspaceId: string } }) => users.filter((row) => row.workspaceId === where.workspaceId),
+      findMany: async ({ where }: { where: { workspaceId: string; memberships?: { none?: object } } }) =>
+        users.filter(
+          (row) => row.workspaceId === where.workspaceId && (!where.memberships?.none || !memberships.some((item) => item.userId === row.id)),
+        ),
       create: async ({ data }: { data: Record<string, unknown> }) => {
         const { memberships: nested, ...fields } = data as { memberships?: { create: { workspaceId: string; role: string } } };
         const row = { id: `user-${++seq}`, sessionVersion: 0, superadmin: false, createdAt: new Date(), ...fields } as (typeof users)[number];
@@ -398,6 +538,31 @@ function memory() {
         if (index < 0) throw new Error("missing user");
         for (let i = memberships.length - 1; i >= 0; i--) if (memberships[i]?.userId === where.id) memberships.splice(i, 1);
         return users.splice(index, 1)[0];
+      },
+    },
+    membership: {
+      findUnique: async ({ where }: { where: { userId_workspaceId: { userId: string; workspaceId: string } } }) =>
+        memberships.find(
+          (row) => row.userId === where.userId_workspaceId.userId && row.workspaceId === where.userId_workspaceId.workspaceId,
+        ) ?? null,
+      findMany: async ({ where, include }: { where: { userId?: string; workspaceId?: string }; include?: { user?: unknown } }) =>
+        memberships
+          .filter((row) => (where.userId === undefined || row.userId === where.userId) && (where.workspaceId === undefined || row.workspaceId === where.workspaceId))
+          .map((row) => (include?.user ? { ...row, user: users.find((item) => item.id === row.userId) ?? null } : { ...row })),
+      count: async ({ where }: { where: { workspaceId: string; role?: string } }) =>
+        memberships.filter((row) => row.workspaceId === where.workspaceId && (where.role === undefined || row.role === where.role)).length,
+      create: async ({ data }: { data: { userId: string; workspaceId: string; role: string } }) => {
+        if (memberships.some((row) => row.userId === data.userId && row.workspaceId === data.workspaceId)) {
+          throw Object.assign(new Error("dup"), { code: "P2002", meta: { target: ["userId", "workspaceId"] } });
+        }
+        const row = { id: `mb-${++seq}`, ...data };
+        memberships.push(row);
+        return row;
+      },
+      delete: async ({ where }: { where: { id: string } }) => {
+        const index = memberships.findIndex((row) => row.id === where.id);
+        if (index < 0) throw new Error("missing membership");
+        return memberships.splice(index, 1)[0];
       },
     },
     authToken: {

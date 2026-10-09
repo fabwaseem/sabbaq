@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { authErrorCode, landingFor, legalLinks, localeParam, memberClaims, slugPreview } from "./src/lib/account.ts";
+import { authErrorCode, landingFor, legalLinks, localeParam, memberClaims, roleLabelKey, slugPreview } from "./src/lib/account.ts";
 import { googleConsentUrl, googleEnabled, googleErrorPath, googleStateBlob, loginErrorCode } from "./src/lib/google.ts";
 import { isOpenAppPath, workspaceLessAllows } from "./src/lib/open-paths.ts";
 import { readSession, signSession } from "./src/lib/session.ts";
@@ -42,6 +42,15 @@ test("API failures become stable codes, not English text", () => {
   assert.equal(authErrorCode(409, { code: "slug_taken" }), "slug_taken");
   assert.equal(authErrorCode(400, { code: "something_new" }), "generic");
   assert.equal(authErrorCode(500, null), "generic");
+});
+
+test("stored roles read as Owner, Admin, Agent; unknown roles read as the least access", () => {
+  assert.equal(roleLabelKey("owner"), "roleOwner");
+  assert.equal(roleLabelKey("manager"), "roleAdmin");
+  assert.equal(roleLabelKey("agent"), "roleAgent");
+  assert.equal(roleLabelKey("viewer"), "roleAgent");
+  assert.equal(roleLabelKey(undefined), "roleAgent");
+  assert.equal(roleLabelKey("owner", true), "roleSuperadmin");
 });
 
 test("the slug preview matches the API rule", () => {

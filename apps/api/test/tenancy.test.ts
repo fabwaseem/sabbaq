@@ -1372,6 +1372,15 @@ function tenantDb() {
   const templates: Array<Record<string, unknown>> = [];
   const authTokens: Array<Record<string, unknown>> = [];
 
+  function memberRows(): Array<{ id: string; userId: string; workspaceId: string; role: string }> {
+    return users.flatMap((user) =>
+      ((user.memberships as Array<{ id: string; workspaceId: string; role: string }> | undefined) ?? []).map((row) => ({
+        ...row,
+        userId: String(user.id),
+      })),
+    );
+  }
+
   function conversationBy(where: {
     id?: string;
     leadPhone?: string;
@@ -1481,6 +1490,32 @@ function tenantDb() {
         const row = { id: next("user"), ...create };
         users.push(row);
         return row;
+      },
+    },
+    membership: {
+      findUnique: async ({ where }: { where: { userId_workspaceId: { userId: string; workspaceId: string } } }) =>
+        memberRows().find(
+          (row) => row.userId === where.userId_workspaceId.userId && row.workspaceId === where.userId_workspaceId.workspaceId,
+        ) ?? null,
+      findMany: async ({ where, include }: { where: { userId?: string; workspaceId?: string }; include?: { user?: unknown } }) =>
+        memberRows()
+          .filter((row) => (where.userId === undefined || row.userId === where.userId) && (where.workspaceId === undefined || row.workspaceId === where.workspaceId))
+          .map((row) => (include?.user ? { ...row, user: users.find((item) => item.id === row.userId) ?? null } : row)),
+      count: async ({ where }: { where: { workspaceId: string; role?: string } }) =>
+        memberRows().filter((row) => row.workspaceId === where.workspaceId && (where.role === undefined || row.role === where.role)).length,
+      create: async ({ data }: { data: { userId: string; workspaceId: string; role: string } }) => {
+        const owner = users.find((row) => row.id === data.userId) as Record<string, unknown> | undefined;
+        if (!owner) throw new Error("missing user");
+        const row = { id: next("mb"), workspaceId: data.workspaceId, role: data.role };
+        owner.memberships = [...((owner.memberships as unknown[]) ?? []), row];
+        return { ...row, userId: data.userId };
+      },
+      delete: async ({ where }: { where: { id: string } }) => {
+        for (const user of users as Array<Record<string, unknown>>) {
+          const rows = (user.memberships as Array<{ id: string }> | undefined) ?? [];
+          if (rows.some((row) => row.id === where.id)) user.memberships = rows.filter((row) => row.id !== where.id);
+        }
+        return { id: where.id };
       },
     },
     agent: {

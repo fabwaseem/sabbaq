@@ -77,6 +77,16 @@ export function authErrorCode(status: number, body: unknown): AuthErrorCode {
   return typeof raw === "string" && CODES.has(raw as AuthErrorCode) ? (raw as AuthErrorCode) : "generic";
 }
 
+export type RoleLabelKey = "roleOwner" | "roleAdmin" | "roleAgent" | "roleSuperadmin";
+
+/** The stored role `manager` is shown as Admin. Unknown roles read as the least access. */
+export function roleLabelKey(role: string | undefined, superadmin = false): RoleLabelKey {
+  if (superadmin) return "roleSuperadmin";
+  if (role === "owner") return "roleOwner";
+  if (role === "manager") return "roleAdmin";
+  return "roleAgent";
+}
+
 /** Mirrors the API's slug rule so the preview matches what gets stored. */
 export function slugPreview(value: string): string {
   return value

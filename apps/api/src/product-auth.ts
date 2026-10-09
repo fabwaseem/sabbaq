@@ -62,6 +62,8 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
     return "auth";
   }
   if (verb === "GET" && path === "/session") return "session";
+  if (verb === "GET" && path === "/session/workspaces") return "session";
+  if (verb === "POST" && path === "/session/workspace") return "session";
   // Signed in, workspace optional: a verified signup creates its first workspace here.
   if (verb === "POST" && path === "/workspaces") return "session";
   if (verb === "POST" && (path === "/auth/revoke" || path === "/auth/impersonate/exit")) return "session";
@@ -78,6 +80,8 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   if (verb === "POST" && /^\/users\/[^/]+\/reset$/.test(path)) return "users";
   if (verb === "DELETE" && /^\/users\/[^/]+$/.test(path)) return "users";
   if (verb === "POST" && /^\/conversations\/[^/]+\/(reply|approve|agent)$/.test(path)) return "reply";
+  // Read-only for anyone who works the inbox: SLA, shadow flag, brand name, and the agent roster.
+  if (verb === "GET" && (path === "/settings" || path === "/agents")) return "inbox";
   if (path === "/conversations" || path.startsWith("/conversations/")) return "inbox";
   if (
     path === "/settings" ||

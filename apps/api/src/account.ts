@@ -32,7 +32,10 @@ export type AccountErrorCode =
   | "captcha_failed"
   | "google_failed"
   | "google_state"
-  | "google_unverified";
+  | "google_unverified"
+  | "invite_unverified"
+  | "invite_unavailable"
+  | "already_member";
 
 export function accountError(code: AccountErrorCode, message: string): BadRequestException {
   return new BadRequestException({ message, code });

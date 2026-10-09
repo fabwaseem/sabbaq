@@ -23,6 +23,15 @@ export function inviteMail(input: { brokerage: string; link: string }): { subjec
   };
 }
 
+/** An existing login was added to another workspace. Nothing to accept; it shows in their switcher. */
+export function addedMail(input: { brokerage: string; link: string }): { subject: string; text: string } {
+  const brokerage = input.brokerage.trim() || "a brokerage";
+  return {
+    subject: `You've been added to ${brokerage} on Sabbaq`,
+    text: `You now have access to ${brokerage} on Sabbaq.\n\nSign in with your usual login and pick it from the workspace menu: ${input.link}\n\nIf you didn't expect this, tell the person who added you.`,
+  };
+}
+
 export function resetMail(input: { link: string }): { subject: string; text: string } {
   return {
     subject: "Reset your Sabbaq password",

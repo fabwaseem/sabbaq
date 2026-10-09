@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { workspaceInitials } from "@/lib/assistant";
 import { useProductMode } from "./product-mode";
 import { usePrefs } from "./preferences";
+import { WorkspaceSwitcher } from "./workspace-switcher";
 import { Lockup } from "./logo";
 import { btnGhost, btnPrimary } from "./ui";
 
@@ -118,6 +119,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const showBilling = !product || canPerform(session ?? {}, "billing");
   const showUsers = product && canPerform(session ?? {}, "users");
+  const showSettings = !product || canPerform(session ?? {}, "settings");
   const links = [
     { href: "/", id: "inbox", label: t.inbox, icon: InboxIcon, count: counts.attention, live: counts.attention > 0 },
     { href: "/conversations", id: "conversations", label: t.conversations, icon: MessageCircle, count: counts.total, live: false },
@@ -126,7 +128,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
     { href: "/settings#agents", id: "agents", label: t.agents, icon: Users, count: 0, live: false },
     { href: "/metrics", id: "leak", label: t.leak, icon: LineChart, count: 0, live: false },
     { href: "/costs", id: "costs", label: t.costsTitle, icon: Receipt, count: 0, live: false },
-  ].filter((link) => !(product && link.id === "simulator") && !(link.id === "costs" && !showBilling));
+  ].filter(
+    (link) =>
+      !(product && link.id === "simulator") &&
+      !(link.id === "costs" && !showBilling) &&
+      !((link.id === "agents" || link.id === "leak") && !showSettings),
+  );
 
   function active(id: string) {
     if (id === "inbox") return path === "/" && tab !== "booked";
@@ -145,7 +152,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link href="/" className="flex items-center px-2 pb-[18px] pt-1" aria-label="Sabbaq">
             <Lockup />
           </Link>
-          <div className="mb-4 flex items-center gap-2.5 rounded-md border border-border p-2.5">
+          <WorkspaceSwitcher
+            enabled={product && !parked && !session?.superadmin && !session?.impersonating}
+            currentId={session?.workspaceId}
+            className="mb-4 flex items-center gap-2.5 rounded-md border border-border p-2.5"
+          >
             <div className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-inverse text-[11px] font-semibold text-inverse-fg">
               {name ? workspaceInitials(name) : "…"}
             </div>
@@ -167,7 +178,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 )}
               </small>
             </div>
-          </div>
+          </WorkspaceSwitcher>
           {noWorkspace ? null : (
             <>
               <nav className="flex flex-col gap-0.5">
@@ -177,12 +188,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </nav>
               <div className="sb-label mb-1.5 ms-2.5 mt-[18px]">{t.workspace}</div>
               <nav className="flex flex-col gap-0.5">
-                <NavLink href="/settings" id="settings" label={t.settings} icon={Settings} count={0} live={false} on={path.startsWith("/settings")} />
+                {showSettings ? (
+                  <NavLink href="/settings" id="settings" label={t.settings} icon={Settings} count={0} live={false} on={path.startsWith("/settings")} />
+                ) : null}
                 {product ? null : (
                   <NavLink href="/pilot" id="pilot" label={t.pilot} icon={Flag} count={0} live={false} on={path.startsWith("/pilot")} />
                 )}
                 {showUsers ? (
-                  <NavLink href="/users" id="users" label="People" icon={Users} count={0} live={false} on={path.startsWith("/users")} />
+                  <NavLink href="/users" id="users" label={t.people} icon={Users} count={0} live={false} on={path.startsWith("/users")} />
                 ) : null}
               </nav>
             </>
@@ -269,7 +282,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <button type="button" onClick={toggleTheme} className={btnGhost + " h-9 w-9 shrink-0 px-0"} aria-label={theme === "dark" ? "light" : "dark"}>
               {theme === "dark" ? <Sun className="h-4 w-4" strokeWidth={1.75} /> : <Moon className="h-4 w-4" strokeWidth={1.75} />}
             </button>
-            <button type="button" onClick={() => void toggleShadow()} className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-text-muted">
+            <button
+              type="button"
+              onClick={() => void toggleShadow()}
+              disabled={!showSettings}
+              aria-pressed={Boolean(settings?.shadowMode)}
+              className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-text-muted disabled:cursor-default disabled:opacity-70"
+            >
               <span className={cn("relative h-[18px] w-8 shrink-0 rounded-full transition duration-fast", settings?.shadowMode ? "bg-accent" : "bg-border-strong")}>
                 <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-surface transition duration-fast", settings?.shadowMode ? "start-4" : "start-0.5")} />
               </span>
@@ -360,7 +379,7 @@ function sectionLabel(path: string, tab: string | null, t: ReturnType<typeof cop
   if (path.startsWith("/costs")) return t.costsTitle;
   if (path.startsWith("/settings")) return t.sectionSettings;
   if (path.startsWith("/pilot")) return t.sectionPilot;
-  if (path.startsWith("/users")) return "People";
+  if (path.startsWith("/users")) return t.people;
   if (tab === "booked") return t.viewings;
   return t.sectionLeads;
 }

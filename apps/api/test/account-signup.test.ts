@@ -562,6 +562,45 @@ describe("google sign-in", () => {
   });
 });
 
+describe("people and switcher routes", () => {
+  function stubbed() {
+    process.env.PRODUCT_MODE = "1";
+    const calls: Array<[string, unknown]> = [];
+    const auth = {
+      invite: async (input: unknown) => (calls.push(["invite", input]), { ok: true }),
+      switchWorkspace: async (input: unknown) => (calls.push(["switch", input]), { workspaceId: "ws-b" }),
+      workspacesFor: async (email: string) => (calls.push(["list", email]), []),
+    } as unknown as AuthService;
+    return { calls, controller: new DeskController({} as DeskService, {} as WhatsAppService, auth) };
+  }
+
+  it("invites Admin (manager) or Agent only, defaulting to manager", async () => {
+    const { calls, controller } = stubbed();
+    await controller.inviteManager("ws-a", { email: "a@b.co" });
+    await controller.inviteManager("ws-a", { email: "a@b.co", role: "agent" });
+    expect(calls.map(([, input]) => (input as { role: string }).role)).toEqual(["manager", "agent"]);
+    for (const role of ["owner", "superadmin", 1]) {
+      expect(await rejection(() => controller.inviteManager("ws-a", { email: "a@b.co", role }))).toBeInstanceOf(BadRequestException);
+    }
+    expect(calls).toHaveLength(2);
+  });
+
+  it("switches a member, and refuses a superadmin, an impersonation, or a blank target", async () => {
+    const { calls, controller } = stubbed();
+    await controller.switchWorkspace({ workspaceId: " ws-b " }, "a@b.co");
+    expect(calls).toEqual([["switch", { email: "a@b.co", workspaceId: "ws-b" }]]);
+    expect(await rejection(() => controller.switchWorkspace({ workspaceId: "ws-b" }, "root@x.co", "1"))).toBeInstanceOf(ForbiddenException);
+    expect(await rejection(() => controller.switchWorkspace({ workspaceId: "ws-b" }, "root@x.co", undefined, "1"))).toBeInstanceOf(ForbiddenException);
+    expect(await rejection(() => controller.switchWorkspace({ workspaceId: "" }, "a@b.co"))).toBeInstanceOf(BadRequestException);
+    expect(await rejection(() => controller.switchWorkspace({ workspaceId: "ws-b" }, undefined))).toBeInstanceOf(UnauthorizedException);
+    expect(await controller.sessionWorkspaces("root@x.co", "1")).toEqual([]);
+    expect(permissionFor("POST", "/v1/session/workspace")).toBe("session");
+    expect(permissionFor("GET", "/v1/session/workspaces")).toBe("session");
+    delete process.env.PRODUCT_MODE;
+    expect(await rejection(() => controller.switchWorkspace({ workspaceId: "ws-b" }, "a@b.co"))).toBeInstanceOf(NotFoundException);
+  });
+});
+
 describe("routes", () => {
   it("maps signup, verify, and resend as public auth and POST /workspaces as session-only", () => {
     expect(permissionFor("POST", "/v1/auth/signup")).toBe("auth");

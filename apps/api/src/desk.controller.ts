@@ -481,6 +481,30 @@ export class DeskController {
     return sessionBody(workspaceId || "demo", admin, role, email, viewing);
   }
 
+  @Get("session/workspaces")
+  sessionWorkspaces(@Headers("x-desk-email") email?: string, @Headers("x-superadmin") superadmin?: string) {
+    this.assertProduct();
+    if (superadmin === "1") return [];
+    if (!email?.trim()) throw new UnauthorizedException("Sign in required");
+    return this.authService().workspacesFor(email);
+  }
+
+  /** Returns claims for the target workspace; the dashboard re-signs the cookie. */
+  @Post("session/workspace")
+  switchWorkspace(
+    @Body() body: { workspaceId?: unknown },
+    @Headers("x-desk-email") email?: string,
+    @Headers("x-superadmin") superadmin?: string,
+    @Headers("x-desk-impersonating") impersonating?: string,
+  ) {
+    this.assertProduct();
+    if (superadmin === "1" || impersonating === "1") throw new ForbiddenException("Superadmins open workspaces from the admin app");
+    if (!email?.trim()) throw new UnauthorizedException("Sign in required");
+    const workspaceId = typeof body?.workspaceId === "string" ? body.workspaceId.trim() : "";
+    if (!workspaceId || workspaceId.length > 64) throw new BadRequestException("Choose a workspace");
+    return this.authService().switchWorkspace({ email, workspaceId });
+  }
+
   /** Redeems the admin app's one-time code. The dashboard sets a 15-minute cookie from the claims. */
   @Post("auth/impersonate")
   async impersonate(
@@ -822,10 +846,13 @@ export class DeskController {
     return this.authService().listUsers(requiredWorkspace(workspaceId));
   }
 
+  /** Managers (shown as Admin) or agents. Owners are not invited from here. */
   @Post("users/invite")
-  inviteManager(@Headers("x-workspace-id") workspaceId: string | undefined, @Body() body: { email?: string }) {
+  inviteManager(@Headers("x-workspace-id") workspaceId: string | undefined, @Body() body: { email?: string; role?: unknown }) {
     this.assertProduct();
-    return this.authService().invite({ email: body.email ?? "", role: "manager", workspaceId: requiredWorkspace(workspaceId) });
+    const role = body?.role === undefined || body.role === "manager" ? "manager" : body.role === "agent" ? "agent" : null;
+    if (!role) throw new BadRequestException("Choose Admin or Agent");
+    return this.authService().invite({ email: body.email ?? "", role, workspaceId: requiredWorkspace(workspaceId) });
   }
 
   @Post("users/:id/reset")

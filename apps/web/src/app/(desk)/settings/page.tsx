@@ -1,5 +1,10 @@
+import { RoleGate } from "@/components/role-gate";
 import { SettingsForm } from "@/components/settings-form";
 
 export default function SettingsPage() {
-  return <SettingsForm />;
+  return (
+    <RoleGate action="settings">
+      <SettingsForm />
+    </RoleGate>
+  );
 }
