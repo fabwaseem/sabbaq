@@ -67,6 +67,23 @@ describe("workspace scope", () => {
     );
     expect(created.calls[0]?.data).toEqual({ name: "Ada", workspaceId: "alpha" });
 
+    const consent = await withWorkspace("alpha", () =>
+      capture("ConsentEvent", "findMany", { where: { purpose: "service" } }),
+    );
+    expect(consent.calls[0]?.where).toEqual({ AND: [{ purpose: "service" }, { workspaceId: "alpha" }] });
+    const ledger = await withWorkspace("alpha", () =>
+      capture("ConsentEvent", "create", { data: { phone: "+971500000001", purpose: "service", workspaceId: "beta" } }),
+    );
+    expect(ledger.calls[0]?.data).toMatchObject({ phone: "+971500000001", workspaceId: "alpha" });
+    await expect(withWorkspace("alpha", () => capture("ConsentEvent", "update", { where: { id: "row" }, data: { action: "granted" } }))).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    await expect(withWorkspace("alpha", () => capture("ConsentEvent", "deleteMany", { where: { purpose: "service" } }))).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    const retained = await withSystemScope(() => capture("ConsentEvent", "deleteMany", { where: { purpose: "service" } }));
+    expect(retained.calls[0]?.where).toEqual({ purpose: "service" });
+
     const compound = await withWorkspace("alpha", () =>
       capture("WhatsAppTemplate", "findUnique", {
         where: { workspaceId_name_language: { workspaceId: "beta", name: "hello", language: "en" } },

@@ -68,6 +68,9 @@ model Workspace {
   agentHint            Boolean   @default(false)
   optOutEn             String?
   optOutAr             String?
+  /// Empty means the default disclosure in product mode, and no extra line in demo mode.
+  disclosureEn         String?
+  disclosureAr         String?
   reportRecipients     Json?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
@@ -108,6 +111,26 @@ model User {
   createdAt      DateTime   @default(now())
 
   @@index([workspaceId])
+}
+
+/// Append-only consent ledger. Inserts only. A future retention job is the only delete.
+/// No foreign keys, so removing a conversation or a user does not erase the row.
+model ConsentEvent {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  conversationId String?
+  phone          String
+  /// "service" on the first inbound. "marketing" only after an explicit action.
+  purpose        String
+  /// "granted" | "withdrawn"
+  action         String
+  /// Channel, keyword, button, or explicit.
+  source         String
+  language       String?
+  createdAt      DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, phone])
 }
 
 /// One signed-in browser. Logout writes the cookie's sid here. Other devices keep their own sid.

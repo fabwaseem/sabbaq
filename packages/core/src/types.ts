@@ -126,6 +126,8 @@ export interface DeskState {
   deflections: number;
   greeted: boolean;
   optedOut?: boolean;
+  /** When the AI disclosure line was last attached. Absent until the first one. */
+  disclosedAt?: string | null;
   offeredListingRefs: string[];
   slotsOffered: boolean;
   viewing: {
@@ -148,6 +150,8 @@ export interface DeskState {
 export interface TurnInput {
   text: string;
   selectionId?: string | null;
+  /** Template quick-reply payload, separate from an in-chat list or button id. */
+  buttonPayload?: string | null;
   voice?: boolean;
 }
 
@@ -156,6 +160,11 @@ export interface TurnResult {
   lead: Outbound[];
   agent: Outbound[];
   events: string[];
+  /**
+   * Exact disclosure to prepend after polish. Unset when this turn should not disclose.
+   * disclosedAt is set by the desk only after a sent message or a shadow draft contains it.
+   */
+  disclosure?: string;
 }
 
 export function emptyQualification(): Qualification {

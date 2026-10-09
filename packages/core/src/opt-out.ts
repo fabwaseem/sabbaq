@@ -6,16 +6,51 @@ export const DEFAULT_OPT_OUT_AR = "تم إيقاف الرسائل الآلية. 
 export const DEFAULT_OPT_IN_EN = "You are opted back in. We can message you again.";
 export const DEFAULT_OPT_IN_AR = "تم استئناف الرسائل. يمكننا مراسلتك مرة أخرى.";
 
-/** The whole message is STOP, unsubscribe, or إيقاف. */
+/** Whole-message keywords. Arabic forms are compared after diacritics and alef folding. */
+const OPT_OUT_KEYWORDS = new Set(["stop", "unsubscribe", "ايقاف", "توقف", "الغاء الاشتراك"]);
+const OPT_IN_KEYWORDS = new Set(["start", "ابدا"]);
+/** Meta's marketing opt-out quick reply, plus the payload names used on that button. */
+const META_OPT_OUT_PAYLOADS = new Set(["stop promotions", "opt out", "opt-out", "opt_out"]);
+
+/** The whole message is STOP, UNSUBSCRIBE, إيقاف, توقف, or الغاء الاشتراك. */
 export function isOptOut(text: string): boolean {
-  const normalized = normalize(text).replace(/[.!?؟]+$/g, "").trim();
-  return normalized === "stop" || normalized === "unsubscribe" || normalized === "ايقاف";
+  return OPT_OUT_KEYWORDS.has(keyword(text));
 }
 
 /** The whole message is START or ابدأ. A later question does not opt the lead back in. */
 export function isOptIn(text: string): boolean {
-  const normalized = normalize(text).replace(/[.!?؟]+$/g, "").trim();
-  return normalized === "start" || normalized === "ابدا";
+  return OPT_IN_KEYWORDS.has(keyword(text));
+}
+
+/** A template quick-reply payload Meta sends when the lead taps opt-out. */
+export function isMetaOptOutPayload(value: string): boolean {
+  return META_OPT_OUT_PAYLOADS.has(keyword(value));
+}
+
+export function isOptOutSignal(text: string, ...payloads: Array<string | null | undefined>): boolean {
+  if (isOptOut(text) || isMetaOptOutPayload(text)) return true;
+  return payloads.some((value) => Boolean(value && (isOptOut(value) || isMetaOptOutPayload(value))));
+}
+
+export function isOptInSignal(text: string, ...payloads: Array<string | null | undefined>): boolean {
+  if (isOptIn(text)) return true;
+  return payloads.some((value) => Boolean(value && isOptIn(value)));
+}
+
+/** Button payload wins over a typed keyword so the ledger records how the lead opted out. */
+export function optOutSource(_text: string, ...payloads: Array<string | null | undefined>): "button" | "keyword" {
+  if (payloads.some((value) => Boolean(value && (isOptOut(value) || isMetaOptOutPayload(value))))) return "button";
+  return "keyword";
+}
+
+export function optInSource(text: string, ...payloads: Array<string | null | undefined>): "button" | "keyword" {
+  if (payloads.some((value) => Boolean(value && isOptIn(value)))) return "button";
+  return isOptIn(text) ? "keyword" : "button";
+}
+
+/** Explicit marketing opt-in. A first inbound message is service consent, not this. */
+export function isMarketingConsent(selectionId?: string | null): boolean {
+  return (selectionId ?? "").trim().toLowerCase() === "consent:marketing";
 }
 
 export function optInConfirmation(language: Language): string {
@@ -26,4 +61,8 @@ export function optOutConfirmation(language: Language, custom: string | null | u
   const fallback = language === "ar" ? DEFAULT_OPT_OUT_AR : DEFAULT_OPT_OUT_EN;
   const text = custom?.trim() || fallback;
   return text.split("{brand}").join(brand);
+}
+
+function keyword(value: string): string {
+  return normalize(value).replace(/[.!?؟]+$/g, "").trim();
 }
