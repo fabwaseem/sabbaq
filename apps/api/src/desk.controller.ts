@@ -470,6 +470,12 @@ export class DeskController {
     return this.desk.uploadKnowledgeFile(workspaceId, { buffer: req.body, name });
   }
 
+  @Post("knowledge/website")
+  saveKnowledgeWebsite(@Body() body: { url?: unknown } | undefined, @Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.saveKnowledgeWebsite(workspaceId, body ?? {});
+  }
+
   @Post("knowledge/:id/confirm-plan")
   confirmKnowledgePlan(@Param("id") id: string, @Headers("x-workspace-id") workspaceId?: string) {
     this.assertProduct();

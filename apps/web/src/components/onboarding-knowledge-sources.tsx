@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FileText, StickyNote, Trash2, Upload } from "lucide-react";
 import type { Copy } from "@/lib/i18n";
 import {
+  KNOWLEDGE_CRAWL_PAGES,
   KNOWLEDGE_FILE_MAX_MB,
   KNOWLEDGE_FILE_TYPES,
   fill,
@@ -30,6 +31,7 @@ export interface KnowledgeSourceItem {
   text?: string;
   file?: { name: string; pages: number; bytes: number; scanned: boolean };
   paymentPlan?: { lines: string[]; confirmed: boolean } | null;
+  site?: { url: string; pages: number | null; warning: "page_cap" | "time_cap" | null };
 }
 
 const BUSY_POLL_MS = 3000;
@@ -52,6 +54,8 @@ export function KnowledgeSources({ t }: { t: Copy }) {
   const [note, setNote] = useState({ title: "", text: "" });
   const [savingNote, setSavingNote] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
+  const [website, setWebsite] = useState<string | null>(null);
+  const [savingSite, setSavingSite] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const mounted = useRef(true);
 
@@ -114,6 +118,20 @@ export function KnowledgeSources({ t }: { t: Copy }) {
     setNoteOpen(false);
   };
 
+  const siteSource = sources?.find((source) => source.kind === "url") ?? null;
+  const websiteValue = website ?? siteSource?.site?.url ?? "";
+
+  const saveWebsite = async () => {
+    setError(null);
+    setSavingSite(true);
+    const result = await deskJson<KnowledgeSourceItem>("/api/desk/knowledge/website", "POST", { url: websiteValue });
+    if (!mounted.current) return;
+    setSavingSite(false);
+    if (!result.ok) return setError(result.error);
+    upsert(result.data);
+    setWebsite(null);
+  };
+
   const remove = async (id: string) => {
     setError(null);
     setPending(id);
@@ -148,6 +166,40 @@ export function KnowledgeSources({ t }: { t: Copy }) {
         {m.title}
       </h2>
       <p className="mt-0.5 text-[13px] text-text-muted">{m.hint}</p>
+
+      <form
+        className="mt-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void saveWebsite();
+        }}
+      >
+        <label className={labelClass} htmlFor="knowledge-website">
+          {m.websiteLabel}
+        </label>
+        <div className="mt-1.5 flex flex-wrap gap-2">
+          <input
+            id="knowledge-website"
+            type="text"
+            inputMode="url"
+            autoComplete="url"
+            dir="ltr"
+            className={cn(inputClass, "min-w-0 flex-1")}
+            placeholder={m.websitePlaceholder}
+            value={websiteValue}
+            maxLength={2048}
+            aria-invalid={error?.field === "url" || undefined}
+            aria-describedby="knowledge-website-hint"
+            onChange={(event) => setWebsite(event.target.value)}
+          />
+          <button type="submit" className={btnSecondary} disabled={savingSite || !websiteValue.trim()}>
+            {savingSite ? m.crawling : siteSource && (website === null || website === siteSource.site?.url) ? m.recrawl : m.crawl}
+          </button>
+        </div>
+        <p id="knowledge-website-hint" className="mt-1.5 text-[12px] text-text-muted">
+          {fill(m.websiteHint, { limit: KNOWLEDGE_CRAWL_PAGES })}
+        </p>
+      </form>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <input
@@ -251,12 +303,14 @@ export function KnowledgeSources({ t }: { t: Copy }) {
                       m.kinds[source.kind] ?? source.kind,
                       source.file ? fill(m.pages, { count: source.file.pages }) : null,
                       source.file?.scanned ? m.scanned : null,
+                      source.site?.pages ? fill(m.sitePages, { count: source.site.pages }) : null,
                       source.status === "ready" ? fill(m.passages, { count: source.chunks }) : null,
                     ]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
                   {source.status === "error" ? <p className="mt-0.5 text-[12px] text-danger">{sourceFailure(source.error, m.failures)}</p> : null}
+                  {source.status !== "error" && source.site?.warning ? <p className="mt-0.5 text-[12px] text-text-muted">{m.siteWarnings[source.site.warning]}</p> : null}
                 </div>
                 <span
                   className={cn(

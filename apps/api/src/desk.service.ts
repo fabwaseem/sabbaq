@@ -216,6 +216,10 @@ export class DeskService implements OnModuleInit {
     return this.knowledgeOrThrow().confirmPaymentPlan(this.requiredWorkspace(workspaceId), id);
   }
 
+  saveKnowledgeWebsite(workspaceId: string | null | undefined, input: { url?: unknown }) {
+    return this.knowledgeOrThrow().saveWebsite(this.requiredWorkspace(workspaceId), input);
+  }
+
   onboardingState(workspaceId?: string | null) {
     return this.progress.view(this.requiredWorkspace(workspaceId));
   }

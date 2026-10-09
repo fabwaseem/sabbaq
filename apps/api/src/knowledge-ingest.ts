@@ -29,9 +29,11 @@ import {
   paymentPlanLines,
   tooManyPages,
 } from "./knowledge-files";
+import { CrawlError, DEFAULT_CRAWL_PAGES, HttpSiteCrawler, crawlText, seedUrl, type CrawlResult, type SiteCrawler } from "./knowledge-crawl";
 import { ObjectStoreError, knowledgeObjectKey, type ObjectStore } from "./object-store";
 import { knowledgeCaps, knowledgeLimit } from "./plan-limits";
 import type { PrismaService } from "./prisma.service";
+import { checkedAddress, defaultLookup, SafeUrlError, type HostLookup } from "./safe-url";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
 
 export class EmbeddingError extends Error {
@@ -56,7 +58,19 @@ export interface ScannedReader {
 export interface IngestOptions {
   store?: ObjectStore | null;
   scanned?: ScannedReader | null;
+  crawler?: SiteCrawler;
+  /** Seed checks at save time. Tests pass a resolver so no live DNS is needed. */
+  lookup?: HostLookup;
 }
+
+interface SiteConfig {
+  url: string;
+  pages?: number;
+  warning?: CrawlResult["warning"];
+}
+
+/** A crawled site is due again after this long. */
+export const RECRAWL_AFTER_MS = 7 * 24 * 60 * 60_000;
 
 interface FileConfig {
   key: string;
@@ -178,6 +192,7 @@ export interface KnowledgeSourceView {
   file?: { name: string; pages: number; bytes: number; scanned: boolean };
   /** Figures the owner must confirm before retrieval may use them. */
   paymentPlan?: { lines: string[]; confirmed: boolean } | null;
+  site?: { url: string; pages: number | null; warning: "page_cap" | "time_cap" | null };
 }
 
 /**
@@ -190,6 +205,8 @@ export class KnowledgeIngest {
 
   private readonly store: ObjectStore | null;
   private readonly scanned: ScannedReader | null;
+  private readonly crawler: SiteCrawler;
+  private readonly lookup: HostLookup;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -200,6 +217,54 @@ export class KnowledgeIngest {
   ) {
     this.store = options.store ?? null;
     this.scanned = options.scanned ?? null;
+    this.lookup = options.lookup ?? defaultLookup;
+    this.crawler = options.crawler ?? new HttpSiteCrawler({ lookup: this.lookup });
+  }
+
+  /**
+   * One website per workspace. Saving a new address replaces the old one; saving the same
+   * address queues a re-crawl, which is a hash hit when nothing on the site changed.
+   */
+  async saveWebsite(workspaceId: string, input: { url?: unknown }): Promise<KnowledgeSourceView> {
+    const url = seedUrl(input.url);
+    try {
+      await checkedAddress(url.href, this.lookup);
+    } catch (error) {
+      if (error instanceof SafeUrlError && error.code === "network") {
+        throw new BadRequestException({ code: "url_fetch_failed", field: "url", message: "That website could not be reached" });
+      }
+      throw new BadRequestException({ code: "url_blocked", field: "url", message: "This address can't be used" });
+    }
+    const title = url.hostname.replace(/^www\./, "").slice(0, MAX_SOURCE_TITLE);
+    const source = await withWorkspace(workspaceId, async () => {
+      const current = await this.prisma.knowledgeSource.findFirst({ where: { workspaceId, kind: "url" } });
+      if (current) {
+        const same = siteConfig(current.config)?.url === url.href;
+        if (same && (current.status === "queued" || current.status === "syncing")) return current;
+        return await this.prisma.knowledgeSource.update({
+          where: { id: current.id },
+          data: {
+            title,
+            config: (same ? current.config : { url: url.href }) as Prisma.InputJsonObject,
+            status: "queued",
+            attempts: 0,
+            nextAttemptAt: null,
+            error: null,
+            ...(same ? {} : { contentHash: null }),
+          },
+        });
+      }
+      const caps = knowledgeCaps();
+      if (caps) {
+        const count = await this.prisma.knowledgeSource.count({ where: { workspaceId } });
+        if (count >= caps.sources) throw knowledgeLimit("sources", caps.sources);
+      }
+      return await this.prisma.knowledgeSource.create({
+        data: { workspaceId, kind: "url", title, status: "queued", config: { url: url.href } },
+      });
+    });
+    await this.request(source.id, workspaceId);
+    return view(source, 0);
   }
 
   get uploadsEnabled(): boolean {
@@ -418,6 +483,7 @@ export class KnowledgeIngest {
   /** Sources that need a job: queued, due for a retry, or stuck in a claim that outlived its worker. */
   async sweep(limit = 20): Promise<Array<{ sourceId: string; workspaceId: string }>> {
     const now = this.now();
+    const recrawlBefore = new Date(now.getTime() - RECRAWL_AFTER_MS);
     const rows = await withSystemScope(
       async () =>
         await this.prisma.knowledgeSource.findMany({
@@ -426,6 +492,8 @@ export class KnowledgeIngest {
               { status: "queued", OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }] },
               { status: "error", attempts: { lt: MAX_INGEST_ATTEMPTS }, nextAttemptAt: { lte: now } },
               { status: "syncing", updatedAt: { lt: new Date(now.getTime() - STALE_CLAIM_MS) } },
+              { kind: "url", status: "ready", syncedAt: { lt: recrawlBefore } },
+              { kind: "url", status: "error", nextAttemptAt: null, updatedAt: { lt: recrawlBefore } },
             ],
           },
           orderBy: { updatedAt: "asc" },
@@ -448,6 +516,7 @@ export class KnowledgeIngest {
   private async run(sourceId: string, workspaceId: string): Promise<IngestOutcome> {
     const source = (await this.prisma.knowledgeSource.findFirst({ where: { id: sourceId, workspaceId } })) as SourceRow | null;
     if (!source) return { status: "missing" };
+    if (source.kind === "url") return this.runCrawl(source);
     let input: IngestInput;
     try {
       input = await this.inputFor(source);
@@ -461,14 +530,7 @@ export class KnowledgeIngest {
       }
       return { status: "skipped", reason: "unchanged" };
     }
-    const claimed = await this.prisma.knowledgeSource.updateMany({
-      where: {
-        id: source.id,
-        OR: [{ status: { not: "syncing" } }, { updatedAt: { lt: new Date(this.now().getTime() - STALE_CLAIM_MS) } }],
-      },
-      data: { status: "syncing" },
-    });
-    if (claimed.count === 0) return { status: "skipped", reason: "busy" };
+    if (!(await this.claim(source))) return { status: "skipped", reason: "busy" };
     try {
       const loaded = await input.load();
       const result = await this.index(source, { title: input.title, ...loaded }, hash);
@@ -477,6 +539,49 @@ export class KnowledgeIngest {
         data: { status: "ready", error: null, contentHash: hash, syncedAt: this.now(), attempts: 0, nextAttemptAt: null },
       });
       return { status: "ready", ...result };
+    } catch (error) {
+      return this.fail(source, error);
+    }
+  }
+
+  private async claim(source: SourceRow): Promise<boolean> {
+    const claimed = await this.prisma.knowledgeSource.updateMany({
+      where: {
+        id: source.id,
+        OR: [{ status: { not: "syncing" } }, { updatedAt: { lt: new Date(this.now().getTime() - STALE_CLAIM_MS) } }],
+      },
+      data: { status: "syncing" },
+    });
+    return claimed.count > 0;
+  }
+
+  /**
+   * The content is only known after fetching, so a site is claimed first and hashed after.
+   * An unchanged site still moves `syncedAt`, which is what the weekly re-crawl keys on.
+   */
+  private async runCrawl(source: SourceRow): Promise<IngestOutcome> {
+    const config = siteConfig(source.config);
+    if (!config) return this.fail(source, new IngestError("url_invalid", false));
+    if (!(await this.claim(source))) return { status: "skipped", reason: "busy" };
+    try {
+      let result: CrawlResult;
+      try {
+        result = await this.crawler.crawl(config.url, knowledgeCaps()?.crawlPages ?? DEFAULT_CRAWL_PAGES);
+      } catch (error) {
+        if (error instanceof CrawlError) throw new IngestError(error.code, error.retryable);
+        throw error;
+      }
+      const text = crawlText(result.pages);
+      const hash = sha256([source.kind, source.title, text, EMBEDDING_MODEL, EMBEDDING_DIMS].join("\u0000"));
+      const nextConfig: SiteConfig = { url: config.url, pages: result.pages.length, warning: result.warning };
+      const done = { status: "ready", error: null, syncedAt: this.now(), attempts: 0, nextAttemptAt: null, config: nextConfig as unknown as Prisma.InputJsonObject };
+      if (source.contentHash === hash) {
+        await this.prisma.knowledgeSource.update({ where: { id: source.id }, data: done });
+        return { status: "skipped", reason: "unchanged" };
+      }
+      const indexed = await this.index(source, { title: source.title, text, unconfirmed: [] }, hash);
+      await this.prisma.knowledgeSource.update({ where: { id: source.id }, data: { ...done, contentHash: hash } });
+      return { status: "ready", ...indexed };
     } catch (error) {
       return this.fail(source, error);
     }
@@ -702,6 +807,7 @@ function view(
 ): KnowledgeSourceView {
   const text = source.kind === "note" ? (source.config as { text?: unknown } | null)?.text : undefined;
   const file = source.kind === "file" ? fileConfig(source.config) : null;
+  const site = source.kind === "url" ? siteConfig(source.config) : null;
   return {
     id: source.id,
     kind: source.kind as KnowledgeKind,
@@ -718,6 +824,18 @@ function view(
           paymentPlan: file.paymentPlanDraft?.lines.length ? { lines: file.paymentPlanDraft.lines, confirmed: Boolean(file.paymentPlanConfirmed) } : null,
         }
       : {}),
+    ...(site ? { site: { url: site.url, pages: site.pages ?? null, warning: site.warning ?? null } } : {}),
+  };
+}
+
+function siteConfig(config: unknown): SiteConfig | null {
+  if (!config || typeof config !== "object" || Array.isArray(config)) return null;
+  const row = config as Partial<SiteConfig>;
+  if (typeof row.url !== "string" || !row.url.startsWith("https://")) return null;
+  return {
+    url: row.url,
+    ...(typeof row.pages === "number" ? { pages: row.pages } : {}),
+    ...(row.warning === "page_cap" || row.warning === "time_cap" ? { warning: row.warning } : {}),
   };
 }
 

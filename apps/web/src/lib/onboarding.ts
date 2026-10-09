@@ -60,11 +60,14 @@ export const ONBOARDING_ERROR_CODES = [
   "text_too_long",
   "faq_source",
   "no_payment_plan",
+  "url_portal",
   "forbidden",
   "generic",
 ] as const;
 
 export const KNOWLEDGE_FILE_MAX_MB = 20;
+/** The trial's crawl cap. The API enforces it; this is only the hint text. */
+export const KNOWLEDGE_CRAWL_PAGES = 20;
 export const KNOWLEDGE_FILE_TYPES = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /** Checked again by the API from the bytes. This only saves a slow upload of the wrong file. */

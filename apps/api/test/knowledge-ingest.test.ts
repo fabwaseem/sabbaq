@@ -88,7 +88,7 @@ describe("knowledge ingest", () => {
     expect(await ingest.sweep()).toEqual([]);
     expect(calls).toEqual([]);
     db.sources.push({ id: "src-url", workspaceId: "ws-1", kind: "url", status: "queued", title: "Site", config: {}, contentHash: null, attempts: 0, nextAttemptAt: null, updatedAt: new Date(0) });
-    expect(await ingest.process("src-url", "ws-1")).toMatchObject({ status: "error", code: "unsupported_kind", retryInSeconds: null });
+    expect(await ingest.process("src-url", "ws-1")).toMatchObject({ status: "error", code: "url_invalid", retryInSeconds: null });
   });
 
   it("a flaky embeddings call backs off, retries through the sweep, and stops after the attempt limit", async () => {

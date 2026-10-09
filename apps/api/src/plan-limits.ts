@@ -21,9 +21,13 @@ export const TRIAL_KNOWLEDGE_SOURCE_CAP = 10;
 export const TRIAL_KNOWLEDGE_CHUNK_CAP = 500;
 /** File pages extracted across all uploads. */
 export const TRIAL_FILE_PAGE_CAP = 20;
+/** Website pages crawled per crawl. Over it the crawl stops with a warning, not an error. */
+export const TRIAL_CRAWL_PAGE_CAP = 20;
 
-export function knowledgeCaps(): { sources: number; chunks: number; filePages: number } | null {
-  return productMode() ? { sources: TRIAL_KNOWLEDGE_SOURCE_CAP, chunks: TRIAL_KNOWLEDGE_CHUNK_CAP, filePages: TRIAL_FILE_PAGE_CAP } : null;
+export function knowledgeCaps(): { sources: number; chunks: number; filePages: number; crawlPages: number } | null {
+  return productMode()
+    ? { sources: TRIAL_KNOWLEDGE_SOURCE_CAP, chunks: TRIAL_KNOWLEDGE_CHUNK_CAP, filePages: TRIAL_FILE_PAGE_CAP, crawlPages: TRIAL_CRAWL_PAGE_CAP }
+    : null;
 }
 
 const KNOWLEDGE_LIMIT_NOUN = { sources: "knowledge sources", chunks: "knowledge chunks", filePages: "file pages" } as const;
