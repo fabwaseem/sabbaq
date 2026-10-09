@@ -171,7 +171,7 @@ const en: PricingCopy = {
     "If the median first reply on leads we handle in your first paid month isn’t under 5 minutes, that month is refunded. It covers reply time, not sales. Once you are live, Sabbaq typically replies in about 1–2 seconds.",
   foundingH: "Founding offer",
   founding:
-    "For the first 10 brokerages, or until 31 December 2026: your price stays locked for 12 months, and a CRM integration is set up on request. Leads can be sent to any system by webhook today. In return, a named case study with before-and-after reply times, your logo on the site, and a 20-minute feedback call each month.",
+    "For the first 10 brokerages, or until 31 December 2026: your price stays locked for 12 months, and a CRM integration, free and set up on request. Leads can be sent to any system by webhook today. In return, a named case study with before-and-after reply times, your logo on the site, and a 20-minute feedback call each month.",
   faqH: "Pricing questions",
   faq: [
     {
@@ -196,7 +196,7 @@ const en: PricingCopy = {
     },
     {
       q: "Does Sabbaq sync with our CRM?",
-      a: "Leads can be sent to any system by webhook today. A CRM push, and a custom CRM integration at AED 1,500 once, are set up on request. Starter and Growth do not include that setup. Founding brokerages have the integration set up on request.",
+      a: "Leads can be sent to any system by webhook today. A CRM push, and a custom CRM integration at AED 1,500 once, are set up on request. Starter and Growth do not include that setup. Founding brokerages get a CRM integration, free and set up on request.",
     },
   ],
   ctaH: "Start on your own leads.",
@@ -309,7 +309,7 @@ const ar: PricingCopy = {
   guaranteeH: "ضمان الدقائق الخمس",
   guarantee: `إذا لم يكن وسيط أول رد على العملاء الذين نتولاهم في أول شهر مدفوع أقل من ${n("5")} دقائق، نعيد رسوم ذلك الشهر. الضمان لزمن الرد، لا للمبيعات. بعد التشغيل، يرد سبّاق عادةً خلال ثانية إلى ثانيتين تقريباً.`,
   foundingH: "عرض التأسيس",
-  founding: `لأول ${n("10")} وكالات، أو حتى ${n("31")} ديسمبر ${n("2026")}: يبقى السعر ثابتاً لمدة ${n("12")} شهراً، وربط نظام العملاء يُجهَّز عند الطلب. ويمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. في المقابل: دراسة حالة باسمكم بأرقام زمن الرد قبل وبعد، وشعاركم على الموقع، ومكالمة ملاحظات مدتها ${n("20")} دقيقة كل شهر.`,
+  founding: `لأول ${n("10")} وكالات، أو حتى ${n("31")} ديسمبر ${n("2026")}: يبقى السعر ثابتاً لمدة ${n("12")} شهراً، وربط نظام العملاء مجاناً ويُجهَّز عند الطلب. ويمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. في المقابل: دراسة حالة باسمكم بأرقام زمن الرد قبل وبعد، وشعاركم على الموقع، ومكالمة ملاحظات مدتها ${n("20")} دقيقة كل شهر.`,
   faqH: "أسئلة عن الأسعار",
   faq: [
     {
@@ -334,7 +334,7 @@ const ar: PricingCopy = {
     },
     {
       q: "هل يتزامن سبّاق مع نظام العملاء؟",
-      a: `يمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. دفع العملاء إلى نظامكم، والربط المخصص بـ ${n("1,500")} درهم مرة واحدة، يُجهَّز عند الطلب. الأساسية والنمو لا يشملان هذا التجهيز. ووكالات التأسيس يُجهَّز ربطها عند الطلب.`,
+      a: `يمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. دفع العملاء إلى نظامكم، والربط المخصص بـ ${n("1,500")} درهم مرة واحدة، يُجهَّز عند الطلب. الأساسية والنمو لا يشملان هذا التجهيز. ووكالات التأسيس لها ربط نظام العملاء مجاناً ويُجهَّز عند الطلب.`,
     },
   ],
   ctaH: "ابدأوا على عملائكم.",
