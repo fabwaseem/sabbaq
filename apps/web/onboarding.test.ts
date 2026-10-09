@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   WIZARD_STEPS,
   checklistVisible,
+  inboxEmpty,
   errorDay,
   errorField,
   errorRow,
@@ -269,4 +270,14 @@ test("the inbox checklist hides for agents and once setup is finished", () => {
   assert.equal(checklistVisible({ finished: false }, false), false);
   assert.equal(checklistVisible({ finished: true }, true), false);
   assert.equal(checklistVisible(null, true), false);
+});
+
+test("a fresh inbox points an owner still in setup at the next step", () => {
+  const open = { finished: false, nextStep: "team" as const, currentStep: "profile" as const };
+  assert.deepEqual(inboxEmpty({ total: 0, shown: 0, view: open }), { kind: "fresh", setup: "team" });
+  assert.deepEqual(inboxEmpty({ total: 0, shown: 0, view: { ...open, nextStep: null } }), { kind: "fresh", setup: "profile" });
+  assert.deepEqual(inboxEmpty({ total: 0, shown: 0, view: { ...open, finished: true } }), { kind: "fresh", setup: null });
+  assert.deepEqual(inboxEmpty({ total: 0, shown: 0, view: null }), { kind: "fresh", setup: null });
+  assert.deepEqual(inboxEmpty({ total: 4, shown: 0, view: open }), { kind: "filtered" });
+  assert.equal(inboxEmpty({ total: 4, shown: 2, view: open }), null);
 });

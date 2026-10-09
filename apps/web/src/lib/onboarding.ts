@@ -287,6 +287,23 @@ export function checklistVisible(view: Pick<OnboardingView, "finished"> | null |
   return !view.finished;
 }
 
+export type InboxEmpty = { kind: "filtered" } | { kind: "fresh"; setup: OnboardingStep | null };
+
+/**
+ * A fresh workspace has no conversations yet: point an owner still in setup at the next step,
+ * otherwise say where leads will come from. Leads hidden by a tab or search are a different message.
+ */
+export function inboxEmpty(input: {
+  total: number;
+  shown: number;
+  view: Pick<OnboardingView, "finished" | "nextStep" | "currentStep"> | null | undefined;
+}): InboxEmpty | null {
+  if (input.shown > 0) return null;
+  if (input.total > 0) return { kind: "filtered" };
+  const view = input.view;
+  return { kind: "fresh", setup: view && !view.finished ? (view.nextStep ?? view.currentStep) : null };
+}
+
 /** The API's `field` (for example `businessHours.mon`) reduced to the form section that shows the message. */
 export function errorField(field: unknown): string | null {
   if (typeof field !== "string" || !field) return null;

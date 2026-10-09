@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { canPerform } from "@sabbaq/core";
 import { BillingPlans } from "@/components/billing-plans";
@@ -8,7 +9,9 @@ import { BillingPortalButton, BillingStatus } from "@/components/onboarding-bill
 import { usePrefs } from "@/components/preferences";
 import { useProductMode } from "@/components/product-mode";
 import { copy } from "@/lib/i18n";
-import { fill } from "@/lib/onboarding";
+import { btnSecondary } from "@/components/ui";
+import { fill, stepHref } from "@/lib/onboarding";
+import { cn } from "@/lib/utils";
 import type { BillingState } from "@/lib/types";
 import { usePoll } from "@/lib/use-poll";
 
@@ -60,7 +63,19 @@ export default function BillingPage() {
         ) : null}
         {state ? (
           <>
-            <BillingStatus t={t} state={state} />
+            {state.status === null ? (
+              <section className="rounded-lg border border-dashed border-border-strong bg-surface p-5 text-sm">
+                <h2 className="text-[15px] font-semibold">{b.noPlanTitle}</h2>
+                <p className="mt-1 max-w-2xl text-text-muted">{b.noPlanBody}</p>
+                {canPerform(session.data ?? {}, "billing") ? (
+                  <Link href={stepHref("billing")} className={cn(btnSecondary, "mt-3")}>
+                    {b.noPlanAction}
+                  </Link>
+                ) : null}
+              </section>
+            ) : (
+              <BillingStatus t={t} state={state} />
+            )}
             {state.portal ? <BillingPortalButton t={t} allowed={canPerform(session.data ?? {}, "billing")} /> : null}
             <BillingUsage t={t} state={state} />
             <BillingPlans t={t} state={state} allowed={canPerform(session.data ?? {}, "billing")} />

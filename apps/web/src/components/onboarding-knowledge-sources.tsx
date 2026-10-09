@@ -289,7 +289,7 @@ export function KnowledgeSources({ t }: { t: Copy }) {
       ) : !sources ? (
         <div className="mt-4 h-16 animate-pulse rounded-md bg-surface-sunken" aria-busy="true" />
       ) : shown.length === 0 ? (
-        <p className="mt-4 text-[13px] text-text-muted">{m.empty}</p>
+        <p className="mt-4 rounded-md border border-dashed border-border-strong p-4 text-[13px] text-text-muted">{m.empty}</p>
       ) : (
         <ul className="mt-4 flex flex-col divide-y divide-border rounded-md border border-border">
           {shown.map((source) => (

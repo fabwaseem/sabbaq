@@ -14,6 +14,7 @@ import { copy, handedLine, replyAs } from "@/lib/i18n";
 import { formatClock, slaOf, tickSla } from "@/lib/sla";
 import { cn } from "@/lib/utils";
 import { usePrefs } from "./preferences";
+import { useProductMode } from "./product-mode";
 import { LangChip, LeadAvatar, ReplyBadge, SlaBadge, StatusBadge } from "./badges";
 import { ChatBubble, QuickReplies, TypingDots, type BubbleRole, type Tick } from "./chat/chat-bubble";
 import { QualifyGrid } from "./qualify";
@@ -58,6 +59,7 @@ export function ConversationDesk({
   const arabic = locale === "ar";
   const router = useRouter();
   const { data: leads, fetchedAt } = usePoll<ConversationSummary[]>("/api/desk/conversations", 1500);
+  const product = useProductMode();
   const { data: settings } = usePoll<Settings>("/api/desk/settings", 5000);
   const { data: listings } = usePoll<Listing[]>("/api/desk/listings", 10000);
   const selected = id ?? leads?.[0]?.id ?? null;
@@ -187,7 +189,8 @@ export function ConversationDesk({
         {leads && leads.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
             <Seal />
-            <p className="text-sm text-text-muted">{t.emptyBody}</p>
+            <p className="text-sm font-medium">{product ? t.freshTitle : t.emptyTitle}</p>
+            <p className="text-sm text-text-muted">{product ? t.freshLiveBody : t.emptyBody}</p>
           </div>
         ) : null}
       </aside>
