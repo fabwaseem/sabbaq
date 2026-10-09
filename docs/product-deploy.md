@@ -11,7 +11,9 @@ Generate these for the product deployment. Do not reuse the demo values.
 | Name | Where |
 |---|---|
 | `DATABASE_URL` | API. New Postgres 18 database |
-| `DATA_ENCRYPTION_KEY` | API. Long random string. Encrypts WhatsApp tokens and PINs |
+| `DATA_ENCRYPTION_KEY` | API. Long random string. Legacy key for WhatsApp tokens, PINs, system-user tokens, and the lead-export secret. Keep the current value |
+| `ENCRYPTION_KEY_V2` | API. Standard base64 of exactly 32 random bytes. `openssl rand -base64 32` |
+| `ENCRYPTION_SALT_V2` | API. Standard base64 of at least 16 random bytes. Use a second `openssl rand -base64 32` |
 | `DESK_INTERNAL_KEY` | API and dashboard. Same value on both. Not a user password |
 | `SESSION_SECRET` | API and dashboard. The same value on both. At least 32 characters. Signs the session cookie |
 | `SUPERADMIN_PASSWORD` | API. First superadmin password. Hashed before it is stored |
@@ -28,7 +30,9 @@ Generate these for the product deployment. Do not reuse the demo values.
 | `SCHEDULER_ENABLED` | `true` on the single API process that should arm the SLA and token-health tick. `false` on every extra replica. Unset means `true`. Replicas with it off still process queued jobs. The tick is about every 15 seconds |
 | `DESK_INTERNAL_KEY` | Newly generated. Same value as the dashboard. The dashboard still sends it. In product mode it is not enough on its own: the API also requires a signed session |
 | `SESSION_SECRET` | Same newly generated value as the dashboard. The API verifies the session cookie |
-| `DATA_ENCRYPTION_KEY` | Newly generated |
+| `DATA_ENCRYPTION_KEY` | Keep the existing legacy passphrase. Required to read rows that are not yet `v2:` |
+| `ENCRYPTION_KEY_V2` | Newly generated. Standard base64 of 32 bytes. See below |
+| `ENCRYPTION_SALT_V2` | Newly generated. Standard base64 of at least 16 bytes. Paired with `ENCRYPTION_KEY_V2` |
 | `SUPERADMIN_EMAIL` | Bootstrap login |
 | `SUPERADMIN_PASSWORD` | Newly generated |
 | `PORT` | API port. Default `3001` |
@@ -61,6 +65,74 @@ Generate these for the product deployment. Do not reuse the demo values.
 | `EMAIL_FROM` | From address Resend will accept, for example `Sabbaq <desk@getsabbaq.com>`. Both this and `RESEND_API_KEY` must be set or mail is skipped |
 
 `DEMO_PASSWORD` is ignored while `PRODUCT_MODE=1`.
+
+## Encryption at rest
+
+`accessTokenEnc`, `pinEnc`, `systemUserTokenEnc`, and `leadExportSecretEnc` are AES-256-GCM. Nothing else is encrypted with this key.
+
+Legacy ciphertext has no prefix. The key is `scrypt(DATA_ENCRYPTION_KEY, "banowi-static-salt")`. Leave `DATA_ENCRYPTION_KEY` unchanged until every secret column is `v2:` and you have decided you will not roll this release back. Do not change the salt. Old rows stop opening if you do.
+
+`v2:` ciphertext uses a different key. `ENCRYPTION_KEY_V2` is the HKDF input (exactly 32 bytes, standard base64). `ENCRYPTION_SALT_V2` is the per-install HKDF salt (at least 16 bytes, standard base64). The info string is `sabbaq-encryption-v2`. Generate each value on the server and paste the single base64 line with no quotes:
+
+```bash
+openssl rand -base64 32
+```
+
+Set both, or neither. A malformed value, or only one of the pair, stops the API at startup. The error names the variable and does not print the value. When both are unset, encrypt keeps writing the legacy format and the API logs a warning at startup. When both are set, encrypt always writes `v2:`. Decrypt reads `v2:` with the v2 key and any other value with the legacy key.
+
+Re-encrypt existing rows after the new process is up. From the repo root in the API container (env already injected):
+
+```bash
+pnpm --filter @sabbaq/api reencrypt --dry-run
+pnpm --filter @sabbaq/api reencrypt
+```
+
+The script rewrites every non-null `*Enc` value that does not already start with `v2:`, in batches, each batch inside a transaction. It is idempotent. `--dry-run` prints the same counts and writes nothing. The only output is counts (`scanned`, `skipped`, `rewritten`, `failed`). It does not print plaintext or ciphertext. `failed` greater than 0 exits non-zero: the legacy key could not open a value, or a batch did not commit. Fix `DATA_ENCRYPTION_KEY` and run it again. A second real run should report `rewritten: 0`.
+
+Confirm with counts, not by reading the columns:
+
+```sql
+SELECT
+  (SELECT count(*) FROM "WhatsAppConnection"
+    WHERE "accessTokenEnc" NOT LIKE 'v2:%'
+       OR ("pinEnc" IS NOT NULL AND "pinEnc" NOT LIKE 'v2:%')
+       OR ("systemUserTokenEnc" IS NOT NULL AND "systemUserTokenEnc" NOT LIKE 'v2:%'))
+  + (SELECT count(*) FROM "Workspace"
+    WHERE "leadExportSecretEnc" IS NOT NULL AND "leadExportSecretEnc" NOT LIKE 'v2:%')
+  AS still_legacy;
+```
+
+`still_legacy` should be 0. Do not add the ciphertext to a log or a ticket.
+
+### Adding v3 later
+
+1. Add `ENCRYPTION_KEY_V3` (base64 of 32 bytes) and `ENCRYPTION_SALT_V3` (base64 of at least 16 bytes).
+2. Decrypt accepts a `v3:` prefix. Derive that AES key with HKDF-SHA256 and info `sabbaq-encryption-v3`.
+3. Encrypt writes `v3:` when the v3 pair is set. Keep accepting legacy and `v2:`.
+4. Keep `ENCRYPTION_KEY_V2`, `ENCRYPTION_SALT_V2`, and `DATA_ENCRYPTION_KEY` until the rewrite finishes, so a mixed row still opens.
+5. Point the re-encrypt script at v3. It skips values that already have the `v3:` prefix, rewrites the rest in batches inside transactions, and still prints counts only.
+
+Startup validation stays the same shape: a malformed v3 value fails fast and the message does not include the value. Unset means "do not write v3".
+
+### Rolling back
+
+There is no downgrade script. The previous image cannot read a `v2:` value.
+
+- Before this release has written any `v2:` value, roll back the image. `DATA_ENCRYPTION_KEY` must be the one that wrote the legacy rows.
+- If the new process crash-loops on a bad v2 value, no rewrite has run. Fix the env or unset both v2 variables. Unset means new writes stay legacy.
+- After any `v2:` value is stored, do not roll the image back. Check without selecting the secret:
+
+```sql
+SELECT
+  (SELECT count(*) FROM "WhatsAppConnection"
+    WHERE "accessTokenEnc" LIKE 'v2:%'
+       OR "pinEnc" LIKE 'v2:%'
+       OR "systemUserTokenEnc" LIKE 'v2:%')
+  + (SELECT count(*) FROM "Workspace" WHERE "leadExportSecretEnc" LIKE 'v2:%')
+  AS v2_values;
+```
+
+`v2_values = 0` means the previous image can still decrypt every secret. Anything else means it cannot. Keep this release and both keys.
 
 When `RESEND_API_KEY` or `EMAIL_FROM` is unset, the API logs a redacted line (no link, no full address) and the workspace screen shows the invite or reset link so concierge onboarding still works. Login attempts are limited in memory on each API process: 8 failures per email and 30 per IP in 15 minutes.
 
