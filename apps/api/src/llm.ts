@@ -1,6 +1,7 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import type { AgentGender, Outbound, Qualification } from "@sabbaq/core";
 import { GeminiService } from "./gemini";
+import { geminiBlockedWarning, geminiUsable, llmStartupFault, openaiKeyPresent } from "./llm-gate";
 import type { LlmUsage } from "./llm-types";
 import { OpenAIService } from "./openai";
 
@@ -9,8 +10,8 @@ export type LlmProviderName = "openai" | "gemini" | "off";
 /** Explicit LLM_PROVIDER wins when that key exists. Otherwise OpenAI, then Gemini. */
 export function activeProvider(env: NodeJS.ProcessEnv = process.env): LlmProviderName {
   const explicit = env.LLM_PROVIDER?.trim().toLowerCase();
-  const openai = Boolean(env.OPENAI_API_KEY);
-  const gemini = Boolean(env.GEMINI_API_KEY);
+  const openai = openaiKeyPresent(env);
+  const gemini = geminiUsable(env);
   if (explicit === "openai") return openai ? "openai" : gemini ? "gemini" : "off";
   if (explicit === "gemini") return gemini ? "gemini" : openai ? "openai" : "off";
   if (openai) return "openai";
@@ -19,11 +20,20 @@ export function activeProvider(env: NodeJS.ProcessEnv = process.env): LlmProvide
 }
 
 @Injectable()
-export class LlmService {
+export class LlmService implements OnModuleInit {
+  private readonly log = new Logger(LlmService.name);
+
   constructor(
     private readonly gemini: GeminiService,
     private readonly openai: OpenAIService,
   ) {}
+
+  onModuleInit(): void {
+    const warning = geminiBlockedWarning();
+    if (warning) this.log.warn(warning);
+    const fault = llmStartupFault();
+    if (fault) throw new Error(fault);
+  }
 
   get provider(): LlmProviderName {
     return activeProvider();

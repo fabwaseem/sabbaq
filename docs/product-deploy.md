@@ -44,7 +44,7 @@ Generate these for the product deployment. Do not reuse the demo values.
 | `META_ES_CONFIG_ID` | Embedded Signup configuration |
 | `WHATSAPP_TOKEN` | Leave blank. Product mode does not use the env test token |
 | `WHATSAPP_PHONE_NUMBER_ID` | Leave blank |
-| `LLM_PROVIDER` | `openai` or `gemini`, or leave blank |
+| `LLM_PROVIDER` | `openai` or `gemini`, or leave blank. In product mode `gemini` is used only when `LLM_GEMINI_DISCLOSED=true` |
 | `OPENAI_API_KEY` | Optional |
 | `OPENAI_REPLY_MODEL` | Default `gpt-4.1-mini` |
 | `OPENAI_EXTRACT_MODEL` | Default `gpt-4.1-mini` |
@@ -52,7 +52,8 @@ Generate these for the product deployment. Do not reuse the demo values.
 | `OPENAI_REPLY_TIMEOUT_MS` | Default `4000` |
 | `OPENAI_EXTRACT_TIMEOUT_MS` | Default `3000` |
 | `OPENAI_DAILY_TOKEN_CAP` | Optional. Unset means no cap |
-| `GEMINI_API_KEY` | Optional |
+| `GEMINI_API_KEY` | Optional. Ignored in product mode unless `LLM_GEMINI_DISCLOSED=true` |
+| `LLM_GEMINI_DISCLOSED` | Set to `true` only when sending lead text to Gemini is an accepted disclosure. Without it, product mode does not call Gemini and logs a warning if `GEMINI_API_KEY` is set. If Gemini is the only configured LLM, the API refuses to start |
 | `GEMINI_REPLY_MODEL` | Default `gemini-3.5-flash-lite` |
 | `GEMINI_REPLY_FALLBACK_MODEL` | Optional |
 | `GEMINI_EXTRACT_MODEL` | Default `gemini-3.5-flash-lite` |
