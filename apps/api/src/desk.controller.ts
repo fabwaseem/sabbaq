@@ -376,6 +376,21 @@ export class DeskController {
     return this.desk.agentReply(id, body.body ?? "", workspaceId);
   }
 
+  @Get("leads/export")
+  async exportLeads(
+    @Headers("x-workspace-id") workspaceId: string | undefined,
+    @Query("from") from: string | undefined,
+    @Query("to") to: string | undefined,
+    @Query("status") status: string | undefined,
+    @Query("agent") agent: string | undefined,
+    @Res() res: Response,
+  ) {
+    const csv = await this.desk.exportLeads(workspaceId, { from, to, status, agent });
+    res.setHeader("content-type", "text/csv; charset=utf-8");
+    res.setHeader("content-disposition", 'attachment; filename="leads.csv"');
+    res.send(csv);
+  }
+
   @Get("metrics/export")
   async exportMetrics(
     @Headers("x-workspace-id") workspaceId: string | undefined,

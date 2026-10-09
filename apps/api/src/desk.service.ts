@@ -9,8 +9,11 @@ import {
   buildSummary,
   LISTING_TEMPLATE_CSV,
   defaultMetricsChannel,
+  hasDealValue,
   leadLeakCsv,
+  leadsCsv,
   outcomeReport,
+  selectLeadExport,
   planAgentImport,
   planListingImport,
   emptyState,
@@ -37,6 +40,7 @@ import {
   type FaqEntry,
   type QuestionStep,
   type LeadExportPayload,
+  type LeadExportRecord,
   shouldApplyStatus,
   applyAgentEcho,
   echoTimestamp,
@@ -363,15 +367,23 @@ export class DeskService implements OnModuleInit {
     if (typeof patch.shadowMode === "boolean") data.shadowMode = patch.shadowMode;
     if (typeof patch.managerName === "string") data.managerName = patch.managerName.trim();
     if (typeof patch.managerPhone === "string") data.managerPhone = normalizePhone(patch.managerPhone);
-    for (const key of [
-      "beforeMedianMinutes",
-      "beforeUnansweredPct",
-      "beforeSlowPct",
-      "beforeCostPerLeadAed",
-    ] as const) {
-      if (typeof patch[key] === "number") data[key] = patch[key] as number;
-    }
-    if (typeof patch.beforeLeadsPerMonth === "number") data.beforeLeadsPerMonth = Math.round(patch.beforeLeadsPerMonth);
+    const beforePatch = {
+      beforeMedianMinutes: optionalMetric(patch.beforeMedianMinutes),
+      beforeUnansweredPct: optionalMetric(patch.beforeUnansweredPct),
+      beforeSlowPct: optionalMetric(patch.beforeSlowPct),
+      beforeCostPerLeadAed: optionalMetric(patch.beforeCostPerLeadAed),
+      beforeLeadsPerMonth:
+        patch.beforeLeadsPerMonth === null
+          ? null
+          : typeof patch.beforeLeadsPerMonth === "number" && Number.isFinite(patch.beforeLeadsPerMonth)
+            ? Math.round(patch.beforeLeadsPerMonth)
+            : undefined,
+    };
+    if (typeof beforePatch.beforeMedianMinutes === "number") data.beforeMedianMinutes = beforePatch.beforeMedianMinutes;
+    if (typeof beforePatch.beforeUnansweredPct === "number") data.beforeUnansweredPct = beforePatch.beforeUnansweredPct;
+    if (typeof beforePatch.beforeSlowPct === "number") data.beforeSlowPct = beforePatch.beforeSlowPct;
+    if (typeof beforePatch.beforeCostPerLeadAed === "number") data.beforeCostPerLeadAed = beforePatch.beforeCostPerLeadAed;
+    if (typeof beforePatch.beforeLeadsPerMonth === "number") data.beforeLeadsPerMonth = beforePatch.beforeLeadsPerMonth;
     const questionSteps = Array.isArray(patch.questionSteps)
       ? normalizeQuestionSteps(patch.questionSteps as QuestionStep[])
       : undefined;
@@ -424,11 +436,11 @@ export class DeskService implements OnModuleInit {
           llmMonthlyCapUsd: typeof patch.llmMonthlyCapUsd === "number" ? patch.llmMonthlyCapUsd : undefined,
           languages: Array.isArray(patch.languages) ? patch.languages.filter((lang) => typeof lang === "string") : undefined,
           areas: areas as Prisma.InputJsonValue | undefined,
-          beforeMedianMinutes: typeof data.beforeMedianMinutes === "number" ? data.beforeMedianMinutes : undefined,
-          beforeUnansweredPct: typeof data.beforeUnansweredPct === "number" ? data.beforeUnansweredPct : undefined,
-          beforeSlowPct: typeof data.beforeSlowPct === "number" ? data.beforeSlowPct : undefined,
-          beforeCostPerLeadAed: typeof data.beforeCostPerLeadAed === "number" ? data.beforeCostPerLeadAed : undefined,
-          beforeLeadsPerMonth: typeof data.beforeLeadsPerMonth === "number" ? data.beforeLeadsPerMonth : undefined,
+          beforeMedianMinutes: beforePatch.beforeMedianMinutes,
+          beforeUnansweredPct: beforePatch.beforeUnansweredPct,
+          beforeSlowPct: beforePatch.beforeSlowPct,
+          beforeCostPerLeadAed: beforePatch.beforeCostPerLeadAed,
+          beforeLeadsPerMonth: beforePatch.beforeLeadsPerMonth,
           ...(exportUrl !== undefined ? { leadExportUrl: exportUrl } : {}),
           ...(exportSecret !== undefined ? { leadExportSecretEnc: exportSecret } : {}),
           ...(complaintKeywords !== undefined ? { complaintKeywords: complaintKeywords as unknown as Prisma.InputJsonValue } : {}),
@@ -746,30 +758,28 @@ export class DeskService implements OnModuleInit {
       where: settings.legacy ? undefined : { workspaceId: settings.id },
       _sum: { usd: true },
     });
-    const beforeLeak = leakageAed(
-      settings.beforeLeadsPerMonth,
-      settings.beforeUnansweredPct,
-      settings.beforeSlowPct,
-      settings.beforeCostPerLeadAed,
-    );
-    const afterLeak = leakageAed(
-      settings.beforeLeadsPerMonth,
-      report.noReplyPct,
-      report.slowPct,
-      settings.beforeCostPerLeadAed,
-    );
+    const cost = hasDealValue(settings.beforeCostPerLeadAed) ? settings.beforeCostPerLeadAed : null;
+    const beforeLeak =
+      settings.beforeLeadsPerMonth != null && settings.beforeUnansweredPct != null
+        ? leakageAed(settings.beforeLeadsPerMonth, settings.beforeUnansweredPct, cost)
+        : null;
+    const afterLeak = leakageAed(report.leads, report.leakagePct, cost);
     return {
       before: {
         medianMinutes: settings.beforeMedianMinutes,
         unansweredPct: settings.beforeUnansweredPct,
         slowPct: settings.beforeSlowPct,
         leadsPerMonth: settings.beforeLeadsPerMonth,
-        costPerLeadAed: settings.beforeCostPerLeadAed,
+        costPerLeadAed: cost,
         leakageAed: beforeLeak,
       },
       after: {
         leads: report.leads,
+        replied: report.replied,
+        leaked: report.leaked,
+        leakagePct: report.leakagePct,
         medianFirstReplyMs: report.medianFirstReplyMs,
+        medianIsUnanswered: report.medianIsUnanswered,
         noReplyPct: report.noReplyPct,
         slowPct: report.slowPct,
         answeredUnderFiveMinPct: report.answeredUnderFiveMinPct,
@@ -777,7 +787,8 @@ export class DeskService implements OnModuleInit {
         byStatus: report.byStatus,
         leakageAed: afterLeak,
       },
-      recoveredAed: Math.max(0, beforeLeak - afterLeak),
+      inputsProvided: cost != null,
+      recoveredAed: beforeLeak != null && afterLeak != null ? Math.max(0, beforeLeak - afterLeak) : null,
       spendUsd: costs._sum.usd ?? 0,
       spendAed: usdToAed(costs._sum.usd ?? 0),
       applied: {
@@ -792,6 +803,34 @@ export class DeskService implements OnModuleInit {
 
   metricsCsv(workspaceId?: string | null, query: { from?: string; to?: string; phase?: string; channel?: string } = {}) {
     return this.metrics(workspaceId, query).then((report) => leadLeakCsv(report.outcomes));
+  }
+
+  async exportLeads(
+    workspaceId?: string | null,
+    query: { from?: string; to?: string; status?: string; agent?: string } = {},
+  ) {
+    const settings = await this.getSettings(workspaceId);
+    const status = parseLeadStatus(query.status);
+    const agent = parseAgentFilter(query.agent);
+    const rows = await withWorkspace(settings.id, async () => {
+      return await this.prisma.conversation.findMany({
+        where: settings.legacy ? undefined : { workspaceId: settings.id },
+        include: { assignedAgent: true },
+        orderBy: { createdAt: "asc" },
+      });
+    });
+    const mapped = rows
+      .filter((row) => row.systemThread !== true)
+      .map((row) => leadExportRecord(row));
+    return leadsCsv(
+      selectLeadExport(mapped, {
+        from: parseMetricBound(query.from, false),
+        to: parseMetricBound(query.to, true),
+        status,
+        unassignedOnly: agent === "unassigned",
+        agentId: agent === "unassigned" ? null : agent,
+      }),
+    );
   }
 
   async costs(workspaceId?: string | null, month?: string) {
@@ -2231,6 +2270,11 @@ export class DeskService implements OnModuleInit {
       shadowMode: true,
       fixedDemoSlots: false,
       simulatorEnabled: false,
+      beforeMedianMinutes: null,
+      beforeUnansweredPct: null,
+      beforeSlowPct: null,
+      beforeLeadsPerMonth: null,
+      beforeCostPerLeadAed: null,
       agentHint: true,
       complaintKeywords: DEFAULT_COMPLAINT_KEYWORDS,
     };
@@ -2780,6 +2824,65 @@ interface LeadExportJob {
   createdAt: Date | null | undefined;
   before: { status: string; viewingConfirmed: boolean };
   after: DeskState;
+}
+
+const LEAD_STATUSES = new Set(["new", "qualifying", "qualified", "handed_off", "viewing_booked", "lost"]);
+
+function parseLeadStatus(value: string | undefined): string | null {
+  const status = value?.trim() ?? "";
+  if (!status || status === "all") return null;
+  if (!LEAD_STATUSES.has(status)) throw new BadRequestException("status is not a lead status");
+  return status;
+}
+
+function parseAgentFilter(value: string | undefined): string | "unassigned" | null {
+  const agent = value?.trim() ?? "";
+  if (!agent || agent === "all") return null;
+  if (agent === "unassigned") return "unassigned";
+  return agent;
+}
+
+function optionalMetric(value: unknown): number | null | undefined {
+  if (value === null) return null;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  return undefined;
+}
+
+function leadExportRecord(row: {
+  id: string;
+  createdAt: Date;
+  firstInboundAt: Date | null;
+  firstReplyAt: Date | null;
+  leadPhone: string;
+  leadName: string | null;
+  language: string;
+  status: string;
+  channel: string;
+  assignedAgentId: string | null;
+  assignedAgent: { id: string; name: string } | null;
+  state: unknown;
+  isTest: boolean;
+}): LeadExportRecord {
+  const state = asState(row.state);
+  return {
+    id: row.id,
+    createdAt: row.createdAt,
+    firstInboundAt: row.firstInboundAt,
+    firstReplyAt: row.firstReplyAt,
+    phone: row.leadPhone,
+    name: row.leadName,
+    language: row.language,
+    status: row.status,
+    channel: row.channel,
+    agentId: row.assignedAgent?.id ?? row.assignedAgentId ?? null,
+    agentName: row.assignedAgent?.name ?? null,
+    area: state.qualification.area,
+    intent: state.qualification.intent,
+    budgetMinAed: state.qualification.budgetMinAed,
+    budgetMaxAed: state.qualification.budgetMaxAed,
+    bedrooms: state.qualification.bedrooms,
+    isTest: row.isTest === true,
+  };
 }
 
 function optionalText(value: unknown): string | null | undefined {

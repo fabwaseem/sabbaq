@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import { deskMetrics, leakageAed, strictMedian, type LeadTiming } from "../src";
+
+const now = new Date("2026-10-09T12:00:00Z");
+const inbound = new Date("2026-10-01T12:00:00Z");
+
+function timing(patch: Partial<LeadTiming> = {}): LeadTiming {
+  return {
+    status: "new",
+    firstInboundAt: inbound,
+    firstReplyAt: null,
+    viewingBooked: false,
+    ...patch,
+  };
+}
+
+describe("lead leak math", () => {
+  it("counts 3 leaked leads out of 10 as 30% leakage, not 50%", () => {
+    const leads: LeadTiming[] = [
+      ...Array.from({ length: 3 }, () => timing()),
+      ...Array.from({ length: 2 }, () =>
+        timing({
+          status: "handed_off",
+          firstReplyAt: new Date(inbound.getTime() + 2 * 60 * 60_000),
+        }),
+      ),
+      ...Array.from({ length: 5 }, () =>
+        timing({
+          status: "handed_off",
+          firstReplyAt: new Date(inbound.getTime() + 60_000),
+        }),
+      ),
+    ];
+    const report = deskMetrics(leads, now);
+    expect(report.leads).toBe(10);
+    expect(report.leaked).toBe(3);
+    expect(report.replied).toBe(7);
+    expect(report.noReplyPct).toBe(30);
+    expect(report.slowPct).toBe(20);
+    expect(report.noReplyPct + report.slowPct).toBe(50);
+    expect(report.leakagePct).toBe(30);
+    expect(report.leakagePct).not.toBe(report.noReplyPct + report.slowPct);
+  });
+
+  it("does not count a no-reply as a slow reply, and waits out the 72-hour window", () => {
+    const fresh = timing({ firstInboundAt: new Date(now.getTime() - 60 * 60_000) });
+    const late = timing({
+      status: "handed_off",
+      firstReplyAt: new Date(inbound.getTime() + 73 * 60 * 60_000),
+    });
+    const report = deskMetrics([fresh, late, timing({ firstReplyAt: new Date(inbound.getTime() + 30_000) })], now);
+    expect(report.leaked).toBe(1);
+    expect(report.noReplyPct).toBeCloseTo(100 / 3);
+    expect(report.slowPct).toBeCloseTo(100 / 3);
+    expect(report.replied).toBe(2);
+  });
+
+  it("uses the higher middle reply and treats an unanswered lead as the slowest", () => {
+    expect(strictMedian([60_000, 120_000, 180_000, 240_000])).toEqual({ ms: 180_000, unanswered: false });
+    const replies = [1, 2, 3, 4].map((minutes) =>
+      timing({
+        status: "handed_off",
+        firstReplyAt: new Date(inbound.getTime() + minutes * 60_000),
+      }),
+    );
+    expect(deskMetrics(replies, now).medianFirstReplyMs).toBe(3 * 60_000);
+
+    const mixed = deskMetrics(
+      [
+        timing({ status: "handed_off", firstReplyAt: new Date(inbound.getTime() + 60_000) }),
+        timing({ status: "handed_off", firstReplyAt: new Date(inbound.getTime() + 2 * 60_000) }),
+        timing(),
+        timing(),
+      ],
+      now,
+    );
+    expect(mixed.medianFirstReplyMs).toBeNull();
+    expect(mixed.medianIsUnanswered).toBe(true);
+  });
+
+  it("returns no AED figure until a positive cost per lead is provided", () => {
+    expect(leakageAed(10, 30, null)).toBeNull();
+    expect(leakageAed(10, 30, 0)).toBeNull();
+    expect(leakageAed(10, 30, 60)).toBe(180);
+  });
+});
