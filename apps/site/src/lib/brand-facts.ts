@@ -17,6 +17,13 @@ export const brand = {
   locationAr: "دبي، الإمارات العربية المتحدة",
   contact: "Demo request form on this website",
   contactAr: "نموذج طلب العرض في هذا الموقع",
+  /** Confirmed public profiles. Add new ones here. X and Facebook are not listed. */
+  sameAs: [
+    "https://www.linkedin.com/company/getsabbaq/",
+    "https://www.instagram.com/getsabbaq/",
+    "https://www.youtube.com/@getsabbaq",
+    "https://www.tiktok.com/@getsabbaq",
+  ],
 } as const;
 
 export const pilotOffer = {

@@ -87,6 +87,7 @@ export function organizationNode(siteUrl: string): GraphNode {
     description: brand.description,
     areaServed: brand.location,
     knowsLanguage: ["en", "ar"],
+    sameAs: [...brand.sameAs],
   };
 }
 

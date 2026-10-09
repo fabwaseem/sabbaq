@@ -23,10 +23,17 @@ describe("honesty and placeholders", () => {
     expect(blob).toContain("AED 2,990");
     expect(blob).toContain("AED 3,500");
     expect(blob).toContain("about 1–2 seconds");
-    const source = files("src")
+    const confirmedProfiles = [
+      "https://www.linkedin.com/company/getsabbaq/",
+      "https://www.instagram.com/getsabbaq/",
+      "https://www.youtube.com/@getsabbaq",
+      "https://www.tiktok.com/@getsabbaq",
+    ];
+    let source = files("src")
       .filter((path) => !path.endsWith("site.config.ts"))
       .map((path) => readFileSync(path, "utf8"))
       .join("\n");
+    for (const url of confirmedProfiles) source = source.replaceAll(url, "");
     expect(source).not.toContain("971XXXXXXXXX");
     expect(source).not.toContain("CALENDAR-PLACEHOLDER");
     expect(source).not.toContain("getsabbaq.com");

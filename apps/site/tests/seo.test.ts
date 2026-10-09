@@ -4,11 +4,12 @@ import sitemap from "@/app/sitemap";
 import { brand } from "@/lib/brand-facts";
 import { llmsText } from "@/lib/llms";
 import { AI_CRAWLERS, homeGraph, robotsPolicy } from "@/lib/seo";
+import { decideIndexing, PRODUCTION_SITE_URL } from "../site.config";
 
-const PUBLISHED = ["F4", "F8", "F9", "F10"];
+const PUBLISHED = ["F1", "F4", "F5", "F8", "F9", "F10", "F18"];
 
 describe("page status", () => {
-  it("publishes only the four English FAQs with no open checks", () => {
+  it("publishes only the cleared English FAQs with no open checks", () => {
     const published = allDocuments()
       .filter((doc) => doc.en.status === "published")
       .map((doc) => doc.id)
@@ -27,6 +28,14 @@ describe("page status", () => {
     expect(hubCopy("faq", "ar").status).toBe("draft");
     expect(hubCopy("compare", "en").status).toBe("draft");
     expect(hubCopy("compare", "ar").status).toBe("draft");
+    const cost = renderedBlob(allDocuments().find((doc) => doc.id === "F2")!, "en").toLowerCase();
+    expect(cost).not.toContain("35");
+    expect(cost).not.toContain("portal lead price of");
+    const channel = renderedBlob(allDocuments().find((doc) => doc.id === "F18")!, "en");
+    expect(channel).not.toContain("9,785");
+    expect(channel).not.toContain("9785");
+    expect(channel).not.toContain("32,294");
+    expect(channel).not.toContain("32294");
   });
 
   it("does not render verification markers or the unapproved legal sentence", () => {
@@ -66,8 +75,9 @@ describe("indexing files", () => {
     const entries = sitemap();
     const urls = entries.map((entry) => entry.url);
     expect(urls.some((url) => url.endsWith("/en/faq/does-meta-charge-for-ai-replies-whatsapp"))).toBe(true);
+    expect(urls.some((url) => url.endsWith("/en/faq/reply-time-property-finder-bayut-leads"))).toBe(true);
     expect(urls.some((url) => url.includes("/ar/faq/"))).toBe(false);
-    expect(urls.some((url) => url.includes("reply-time-property-finder"))).toBe(false);
+    expect(urls.some((url) => url.includes("cost-of-unanswered-property-leads"))).toBe(false);
     expect(urls.some((url) => url.includes("/compare/"))).toBe(false);
     const published = entries.find((entry) => entry.url.endsWith("/en/faq/what-is-shadow-mode-ai-whatsapp"));
     expect(published?.alternates?.languages).toMatchObject({
@@ -89,6 +99,26 @@ describe("indexing files", () => {
     const org = homeGraph("https://example.test").find((node) => node["@type"] === "Organization");
     expect(org?.name).toBe(brand.name);
     expect(org?.alternateName).toBe(brand.nameAr);
-    expect(org).not.toHaveProperty("sameAs");
+    expect(org?.sameAs).toEqual([...brand.sameAs]);
+  });
+
+  it("indexes the production origin and stays closed on every other host", () => {
+    const preview = "https://site.preview.sslip.io";
+    expect(decideIndexing(PRODUCTION_SITE_URL)).toBe(true);
+    expect(decideIndexing(`${PRODUCTION_SITE_URL}/`)).toBe(true);
+    expect(decideIndexing(preview)).toBe(false);
+    expect(decideIndexing("http://localhost:3000")).toBe(false);
+    expect(decideIndexing("https://www.getsabbaq.com")).toBe(false);
+    expect(decideIndexing(PRODUCTION_SITE_URL, "false")).toBe(false);
+    expect(decideIndexing(preview, "true")).toBe(false);
+
+    const production = robotsPolicy(decideIndexing(PRODUCTION_SITE_URL), PRODUCTION_SITE_URL);
+    expect(production.sitemap).toBe(`${PRODUCTION_SITE_URL}/sitemap.xml`);
+    const openRules = Array.isArray(production.rules) ? production.rules : [production.rules];
+    expect(openRules[0]).toEqual({ userAgent: "*", allow: "/" });
+
+    const closed = robotsPolicy(decideIndexing(preview), preview);
+    expect(closed).toEqual({ rules: { userAgent: "*", disallow: "/" } });
+    expect(closed).not.toHaveProperty("sitemap");
   });
 });
