@@ -7,6 +7,7 @@ import {
   applySelection,
   areaPickerRows,
   formatConfirmedViewingTime,
+  viewingStartsAt,
   generateViewingSlots,
   matchArea,
   nextQuestion,
@@ -120,18 +121,26 @@ describe("viewing slots", () => {
     ]);
   });
 
-  it("formats a confirmed viewing in Dubai time and skips any other slot", () => {
-    const now = new Date("2026-10-09T06:00:00Z");
-    const slot = { slotId: "slot:20261010T1100", labelEn: "ignored", labelAr: "ignored" };
-    expect(formatConfirmedViewingTime(null, "en", now)).toBeNull();
-    expect(formatConfirmedViewingTime({ ...slot, status: "pending" }, "en", now)).toBeNull();
-    expect(formatConfirmedViewingTime({ ...slot, status: "declined" }, "en", now)).toBeNull();
-    expect(formatConfirmedViewingTime({ ...slot, status: "confirmed" }, "en", now)).toBe("Saturday 10 October at 11:00");
-    expect(formatConfirmedViewingTime({ ...slot, status: "confirmed" }, "ar", now)).toBe("السبت، 10 أكتوبر في 11:00");
-    expect(formatConfirmedViewingTime({ slotId: "slot:tomorrow_10", status: "confirmed" }, "en", now)).toBe(
-      "Saturday 10 October at 10:00",
+  it("formats the time stored at confirmation and does not re-resolve a relative slot", () => {
+    const monday = new Date("2026-10-05T06:00:00Z");
+    const tuesday = new Date("2026-10-06T08:00:00Z");
+    const startsAt = viewingStartsAt("slot:tomorrow_10", monday);
+    expect(startsAt).toBe("2026-10-06T10:00:00+04:00");
+    const booked = { slotId: "slot:tomorrow_10", status: "confirmed" as const, startsAt };
+    expect(formatConfirmedViewingTime(booked, "en")).toBe("Tuesday 6 October at 10:00");
+    expect(formatConfirmedViewingTime(booked, "ar")).toBe("الثلاثاء، 6 أكتوبر في 10:00");
+    expect(formatConfirmedViewingTime({ ...booked, startsAt }, "en")).toBe("Tuesday 6 October at 10:00");
+    expect(viewingStartsAt("slot:tomorrow_10", tuesday)).toBe("2026-10-07T10:00:00+04:00");
+    expect(formatConfirmedViewingTime(booked, "en")).not.toBe("Wednesday 7 October at 10:00");
+
+    expect(formatConfirmedViewingTime(null, "en")).toBeNull();
+    expect(formatConfirmedViewingTime({ slotId: "slot:tomorrow_10", status: "pending", startsAt }, "en")).toBeNull();
+    expect(formatConfirmedViewingTime({ slotId: "slot:tomorrow_10", status: "confirmed" }, "en")).toBeNull();
+    expect(formatConfirmedViewingTime({ slotId: "slot:20261010T1100", status: "confirmed" }, "en")).toBeNull();
+    expect(formatConfirmedViewingTime({ status: "confirmed", startsAt: "2026-10-10T11:00:00+04:00" }, "en")).toBe(
+      "Saturday 10 October at 11:00",
     );
-    expect(formatConfirmedViewingTime({ slotId: "slot:sat_11", status: "confirmed" }, "ar", now)).toBe(
+    expect(formatConfirmedViewingTime({ status: "confirmed", startsAt: "2026-10-10T11:00:00+04:00" }, "ar")).toBe(
       "السبت، 10 أكتوبر في 11:00",
     );
   });

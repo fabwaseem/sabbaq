@@ -98,18 +98,25 @@ const EN_WEEKDAY: Record<WeekdayKey, string> = {
 
 const DUBAI = "Asia/Dubai";
 
+/** Dubai wall-clock instant for a slot, resolved at confirmation. Null if the id is unknown. */
+export function viewingStartsAt(slotId: string, confirmedAt: Date): string | null {
+  const instant = viewingInstant(slotId, confirmedAt);
+  if (!instant) return null;
+  const parts = localParts(instant, DUBAI);
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour.padStart(2, "0")}:${parts.minute.padStart(2, "0")}:00+04:00`;
+}
+
 /**
- * Appointment time for a viewing reminder. Null unless the slot is confirmed
- * and its id can be placed on the Dubai clock.
+ * Reminder time from the instant stored at confirmation.
+ * A confirmed slot with no stored time is old data and is not guessed again.
  */
 export function formatConfirmedViewingTime(
-  viewing: { slotId?: string | null; status?: string | null } | null | undefined,
+  viewing: { status?: string | null; startsAt?: string | null } | null | undefined,
   language: "en" | "ar",
-  now: Date = new Date(),
 ): string | null {
-  if (!viewing || viewing.status !== "confirmed" || !viewing.slotId) return null;
-  const instant = viewingInstant(viewing.slotId, now);
-  if (!instant) return null;
+  if (!viewing || viewing.status !== "confirmed" || !viewing.startsAt) return null;
+  const instant = new Date(viewing.startsAt);
+  if (Number.isNaN(instant.getTime())) return null;
   return new Intl.DateTimeFormat(language === "ar" ? "ar-AE-u-nu-latn" : "en-GB", {
     timeZone: DUBAI,
     weekday: "long",

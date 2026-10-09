@@ -135,6 +135,8 @@ export interface DeskState {
     labelEn: string;
     labelAr: string;
     status: "pending" | "confirmed" | "declined";
+    /** Absolute appointment time, Asia/Dubai, resolved when the viewing was confirmed. */
+    startsAt?: string;
   } | null;
   handoffReason: HandoffReason | null;
   handoffSent: boolean;

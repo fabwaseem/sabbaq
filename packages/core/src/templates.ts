@@ -21,7 +21,7 @@ export function closedWindowTemplates(role: TemplateRole): string[] {
     case "follow_up":
       return ["lead_followup_v2"];
     case "viewing_reminder":
-      return ["viewing_reminder_v1"];
+      return ["viewing_reminder_v2"];
   }
 }
 
@@ -66,7 +66,7 @@ export function templateParams(name: string, details: TemplateDetails): string[]
       return [leadName, agentName, listing];
     case "lead_followup_v2":
       return [leadName, agentName, listing, area, budget];
-    case "viewing_reminder_v1":
+    case "viewing_reminder_v2":
       return [leadName, agentName, listing, realDetail(details.when, details.language)];
     default:
       return [];
@@ -132,7 +132,7 @@ const SAMPLE_LINK = "https://app.getsabbaq.com/leads/example";
 
 export const DEFAULT_TEMPLATES: UtilityTemplate[] = [
   { name: "lead_assigned_v1", language: "en", category: "UTILITY", body: "A new lead is waiting in the desk." },
-  { name: "lead_assigned_v1", language: "ar", category: "UTILITY", body: "هناك عميل جديد بانتظارك في لوحة المتابعة." },
+  { name: "lead_assigned_v1", language: "ar", category: "UTILITY", body: "هناك عميل جديد بانتظارك في المكتب." },
   { name: "sla_alert_v1", language: "en", category: "UTILITY", body: "A lead is waiting past the response time." },
   { name: "sla_alert_v1", language: "ar", category: "UTILITY", body: "هناك عميل تجاوز وقت الرد." },
   { name: "viewing_confirmed_v1", language: "en", category: "UTILITY", body: "Your viewing is confirmed. The chat has the time." },
@@ -194,14 +194,14 @@ export const DEFAULT_TEMPLATES: UtilityTemplate[] = [
     example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower", "JVC", "AED 1500000"],
   },
   {
-    name: "viewing_reminder_v1",
+    name: "viewing_reminder_v2",
     language: "en",
     category: "UTILITY",
     body: "Hello {{1}}, this is a reminder for your viewing with {{2}}. The listing is {{3}} and the time is {{4}}. Reply here if you need anything.",
     example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower", "Saturday at 11:00 GST"],
   },
   {
-    name: "viewing_reminder_v1",
+    name: "viewing_reminder_v2",
     language: "ar",
     category: "UTILITY",
     body: "مرحباً {{1}}، هذا تذكير بالمعاينة مع {{2}}. العقار هو {{3}} والموعد هو {{4}}. ردّوا هنا إذا احتجتم أي شيء.",

@@ -1275,6 +1275,7 @@ export class DeskService implements OnModuleInit {
         action,
         agentName: conversation.assignedAgent?.name ?? state.agentName ?? "Agent",
         agentGender: agentGender(conversation.assignedAgent?.gender),
+        now: new Date(),
       });
       if (result.error) return { error: result.error, conversation: await this.getConversation(conversationId, workspace.id) };
       await this.persistState(conversation.id, result.state, {
