@@ -1,5 +1,6 @@
 import type { Metadata, MetadataRoute } from "next";
-import { brand, pilotOffer } from "./brand-facts";
+import { brand } from "./brand-facts";
+import { PLAN_PRICE, pricingCopy } from "./plans";
 import type { Locale } from "./config";
 import { site } from "./config";
 
@@ -125,22 +126,42 @@ export function websiteNode(siteUrl: string): GraphNode {
   };
 }
 
-export function softwareNode(siteUrl: string): GraphNode {
+export function planOffer(locale: Locale, id: keyof typeof PLAN_PRICE): GraphNode {
+  const plan = pricingCopy(locale).plans.find((item) => item.id === id)!;
+  const price = PLAN_PRICE[id];
+  return {
+    "@type": "Offer",
+    name: plan.name,
+    price: price.price,
+    priceCurrency: "AED",
+    description:
+      locale === "ar"
+        ? plan.from
+          ? `ابتداءً من ${price.display} درهماً شهرياً`
+          : `${price.display} درهماً شهرياً`
+        : plan.from
+          ? `From AED ${price.display} a month`
+          : `AED ${price.display} a month`,
+    priceSpecification: {
+      "@type": "UnitPriceSpecification",
+      price: price.price,
+      priceCurrency: "AED",
+      valueAddedTaxIncluded: false,
+      billingDuration: "P1M",
+    },
+  };
+}
+
+export function softwareNode(siteUrl: string, locale: Locale = "en"): GraphNode {
   return {
     "@type": "SoftwareApplication",
     "@id": `${siteUrl}/#app`,
     name: brand.name,
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web, WhatsApp",
-    description: brand.description,
+    description: locale === "ar" ? brand.descriptionAr : brand.description,
     publisher: { "@id": orgId(siteUrl) },
-    offers: {
-      "@type": "Offer",
-      name: pilotOffer.name,
-      price: pilotOffer.price,
-      priceCurrency: pilotOffer.priceCurrency,
-      description: pilotOffer.description,
-    },
+    offers: (["starter", "growth", "scale", "enterprise"] as const).map((id) => planOffer(locale, id)),
   };
 }
 
@@ -203,6 +224,24 @@ export function jsonLd(graph: GraphNode[]): string {
 
 export function homeGraph(siteUrl: string): GraphNode[] {
   return [organizationNode(siteUrl), websiteNode(siteUrl), softwareNode(siteUrl)];
+}
+
+export function pricingGraph(siteUrl: string, locale: Locale): GraphNode[] {
+  const copy = pricingCopy(locale);
+  const path = "/pricing";
+  return [
+    softwareNode(siteUrl, locale),
+    breadcrumbNode(siteUrl, locale, [
+      { name: copy.home, path: "" },
+      { name: copy.h1, path },
+    ]),
+    faqNode({
+      siteUrl,
+      locale,
+      path,
+      questions: copy.faq.map((item) => ({ name: item.q, text: item.a.replace(/<[^>]+>/g, "") })),
+    }),
+  ];
 }
 
 export function indexable(published: boolean): boolean {

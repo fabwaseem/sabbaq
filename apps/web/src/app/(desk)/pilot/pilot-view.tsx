@@ -24,7 +24,7 @@ export function PilotView() {
           <p className="max-w-xl text-sm text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_80%,transparent)]">{t.pilotFoot}</p>
           <div className="text-end">
             <div className="sb-label text-sb-signal">{t.replyWord}</div>
-            <div className="font-mono text-5xl font-semibold tracking-tight">PILOT</div>
+            <div className="font-mono text-5xl font-semibold tracking-tight">GROWTH</div>
             <div className="mt-3 flex items-center justify-end gap-2 text-[11px] text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_70%,transparent)]">
               <Seal className="h-4 w-4" />
               <span>{t.powered}</span>

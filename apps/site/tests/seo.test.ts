@@ -8,7 +8,9 @@ import { Footer } from "@/components/Footer";
 import { brand } from "@/lib/brand-facts";
 import { getCopy } from "@/lib/copy";
 import { llmsText } from "@/lib/llms";
-import { AI_CRAWLERS, homeGraph, languageSwitchHref, pageMetadata, robotsPolicy } from "@/lib/seo";
+import { plain } from "@/components/Rich";
+import { pricingCopy } from "@/lib/plans";
+import { AI_CRAWLERS, homeGraph, languageSwitchHref, pageMetadata, pricingGraph, robotsPolicy } from "@/lib/seo";
 import { decideIndexing, PRODUCTION_SITE_URL } from "../site.config";
 
 const WRITER_NOTES = [
@@ -160,6 +162,65 @@ describe("indexing files", () => {
     const home = renderToStaticMarkup(createElement(Nav, { locale: "en", copy: getCopy("en") }));
     expect(home).toContain('href="#request"');
     expect(home).not.toContain('href="/en#request"');
+    expect(home).toContain('href="/en/pricing"');
+  });
+
+  it("lists pricing with hreflang and drops placeholder legal pages", () => {
+    const entries = sitemap();
+    const urls = entries.map((entry) => entry.url);
+    expect(urls.some((url) => url.endsWith("/en/pricing"))).toBe(true);
+    expect(urls.some((url) => url.endsWith("/ar/pricing"))).toBe(true);
+    expect(urls.some((url) => url.includes("/privacy"))).toBe(false);
+    expect(urls.some((url) => url.includes("/terms"))).toBe(false);
+    for (const entry of entries) expect(entry.lastModified).toBeInstanceOf(Date);
+    const pricing = entries.find((entry) => entry.url.endsWith("/en/pricing"));
+    expect(pricing?.alternates?.languages).toMatchObject({
+      en: expect.stringMatching(/\/en\/pricing$/),
+      ar: expect.stringMatching(/\/ar\/pricing$/),
+      "x-default": expect.stringMatching(/\/en\/pricing$/),
+    });
+  });
+
+  it("publishes one AED offer per plan and a FAQ that matches the page", () => {
+    const names = {
+      en: ["Starter", "Growth", "Scale", "Enterprise"],
+      ar: ["الأساسية", "النمو", "التوسّع", "المؤسسات"],
+    };
+    for (const locale of ["en", "ar"] as const) {
+      const graph = pricingGraph("https://example.test", locale);
+      expect(JSON.stringify(graph)).not.toContain("aggregateRating");
+      const app = graph.find((node) => node["@type"] === "SoftwareApplication");
+      const offers = app?.offers as {
+        name: string;
+        price: string;
+        priceCurrency: string;
+        priceSpecification: Record<string, unknown>;
+      }[];
+      expect(offers.map((offer) => offer.price)).toEqual(["790", "1490", "2990", "4990"]);
+      expect(offers.map((offer) => offer.name)).toEqual(names[locale]);
+      for (const offer of offers) {
+        expect(offer.priceCurrency).toBe("AED");
+        expect(offer.priceSpecification).toMatchObject({
+          "@type": "UnitPriceSpecification",
+          price: offer.price,
+          priceCurrency: "AED",
+          valueAddedTaxIncluded: false,
+          billingDuration: "P1M",
+        });
+      }
+      const copy = pricingCopy(locale);
+      const faq = graph.find((node) => node["@type"] === "FAQPage");
+      const entities = faq?.mainEntity as { name: string; acceptedAnswer: { text: string } }[];
+      expect(entities.map((item) => item.name)).toEqual(copy.faq.map((item) => item.q));
+      expect(entities.map((item) => item.acceptedAnswer.text)).toEqual(copy.faq.map((item) => plain(item.a)));
+      const crumbs = graph.find((node) => node["@type"] === "BreadcrumbList");
+      const items = crumbs?.itemListElement as { name: string }[];
+      expect(items.map((item) => item.name)).toEqual(locale === "ar" ? ["الرئيسية", "الأسعار"] : ["Home", "Pricing"]);
+    }
+    const home = homeGraph("https://example.test");
+    expect(JSON.stringify(home)).not.toContain("aggregateRating");
+    const homeOffers = (home.find((node) => node["@type"] === "SoftwareApplication")?.offers ?? []) as { price: string }[];
+    expect(homeOffers.map((offer) => offer.price)).toEqual(["790", "1490", "2990", "4990"]);
   });
 
   it("keeps writer instructions out of rendered copy", () => {

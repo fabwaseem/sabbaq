@@ -12,8 +12,8 @@ export function Hero({ locale, copy }: { locale: Locale; copy: Dict }) {
     <section className="hero" aria-labelledby="h1">
       <div className="wrap">
         <div>
-          <span className="kick on-dark">{text(copy.kick)}</span>
           <h1 id="h1">
+            <span className="eyebrow">{text(copy.kick)}</span>
             <Rich html={text(copy.h1)} />
           </h1>
           <p className="sub">{text(copy.sub)}</p>

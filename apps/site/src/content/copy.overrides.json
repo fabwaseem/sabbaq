@@ -1,8 +1,8 @@
 {
  "_note": "Brand Bot answers to design-gaps.md (2026-10-08). Keys mirror copy.json; only changed/new keys are listed. s5.* is superseded by form.copy.json (the #book-with-form partial). Arabic: native-speaker review still pending.",
  "en": {
-  "nav_cta": "Book a demo",
-  "cta1": "Book a demo",
+  "nav_cta": "Book a 15-min demo",
+  "cta1": "Book a 15-min demo",
   "f1_chip": "0:01",
   "f1_txt": "Replied in seconds, at 21:14 on a Friday.",
   "s2.steps[0][1]": "Once live, every enquiry gets a WhatsApp reply in about 1–2 seconds, 24/7, in Arabic or English, from your number and in your brokerage’s name. Voice notes understood.",
@@ -12,9 +12,9 @@
   "s3.poster": "assets/demo-poster_rev5.jpg",
   "s3.alt": "Frame from the demo video: an agent confirms a viewing booked over WhatsApp",
   "s3.play_aria": "Play video: From enquiry to booked viewing (1:15)",
-  "s4.btn": "Start with a demo",
+  "s4.btn": "See the plans",
   "s4.fine_append": "Reply speed: once live, Sabbaq typically replies in about 1–2 seconds. The guarantee is a median first reply under 5 minutes.",
-  "foot.l1[3]": "Book a demo",
+  "foot.l1[3]": "Book a 15-min demo",
   "ui.skip": "Skip to content",
   "ui.ph_banner": "PLACEHOLDER · booking link · WhatsApp number · domain",
   "ui.ph_items": {
@@ -33,8 +33,8 @@
   "s5.alt_h_booking_only": "Prefer to pick a time yourself?"
  },
  "ar": {
-  "nav_cta": "احجزوا عرضاً توضيحياً",
-  "cta1": "احجزوا عرضاً توضيحياً",
+  "nav_cta": "احجزوا عرضاً توضيحياً (<bdi dir=\"ltr\">15</bdi> دقيقة)",
+  "cta1": "احجزوا عرضاً توضيحياً (<bdi dir=\"ltr\">15</bdi> دقيقة)",
   "f1_chip": "0:01",
   "f1_txt": "رد خلال ثوانٍ، الساعة <bdi dir=\"ltr\">21:14</bdi> مساء الجمعة.",
   "s2.steps[0][1]": "بعد التشغيل الفعلي، يحصل كل استفسار على رد عبر واتساب خلال ثانية إلى ثانيتين تقريباً، على مدار الساعة، بالعربية أو الإنجليزية، من رقمكم وباسم وكالتكم. مع فهم الرسائل الصوتية.",
@@ -44,9 +44,9 @@
   "s3.poster": "assets/demo-poster_rev5.jpg",
   "s3.alt": "لقطة من فيديو العرض: وكيل يؤكد معاينة محجوزة عبر واتساب",
   "s3.play_aria": "تشغيل الفيديو: من الاستفسار إلى حجز المعاينة (<bdi dir=\"ltr\">1:15</bdi>، بالإنجليزية)",
-  "s4.btn": "ابدأوا بعرض توضيحي",
-  "s4.fine_append": "سرعة الرد: بعد التشغيل الفعلي، يرد سبّاق عادةً خلال ثانية إلى ثانيتين تقريباً. أما الضمان فهو أن يكون متوسط أول رد أقل من <bdi dir=\"ltr\">5</bdi> دقائق.",
-  "foot.l1[3]": "احجزوا عرضاً توضيحياً",
+  "s4.btn": "اطّلعوا على الباقات",
+  "s4.fine_append": "سرعة الرد: بعد التشغيل الفعلي، يرد سبّاق عادةً خلال ثانية إلى ثانيتين تقريباً. أما الضمان فهو أن يكون وسيط أول رد أقل من <bdi dir=\"ltr\">5</bdi> دقائق.",
+  "foot.l1[3]": "احجزوا عرضاً توضيحياً (<bdi dir=\"ltr\">15</bdi> دقيقة)",
   "ui.skip": "الانتقال إلى المحتوى",
   "ui.ph_banner": "بيانات مؤقتة · رابط الحجز · رقم واتساب · النطاق",
   "ui.ph_items": {

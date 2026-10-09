@@ -16,9 +16,9 @@ export function Nav({
 }) {
   const other = locale === "en" ? "ar" : "en";
   const nav = copy.nav as string[];
-  const hrefs = ["#problem", "#how", "#demo", "#pilot"];
+  const hrefs = ["#problem", "#how", "#demo", `/${locale}/pricing`];
   const ui = copy.ui as Dict;
-  const section = (hash: string) => (suffix ? `/${locale}${hash}` : hash);
+  const section = (hash: string) => (hash.startsWith("/") ? hash : suffix ? `/${locale}${hash}` : hash);
   return (
     <header className="nav">
       <div className="wrap">

@@ -43,6 +43,16 @@ describe("encryption v2", () => {
     expect(crypto.decrypt(legacy)).toBe("pin-code");
   });
 
+  it("rejects a v2 authentication tag that is not 16 bytes", () => {
+    setV2();
+    const stored = new CryptoService().encrypt("tag-length");
+    const body = stored.slice(V2_PREFIX.length);
+    const [iv, tag, data] = body.split(".");
+    const short = Buffer.from(tag, "base64").subarray(0, 8).toString("base64");
+    const truncated = `${V2_PREFIX}${iv}.${short}.${data}`;
+    expect(() => new CryptoService().decrypt(truncated)).toThrow("Ciphertext could not be decrypted");
+  });
+
   it("fails a wrong key without echoing the value or the ciphertext", () => {
     setV2();
     const stored = new CryptoService().encrypt("lead-export-secret");

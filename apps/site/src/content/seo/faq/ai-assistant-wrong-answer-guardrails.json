@@ -27,13 +27,13 @@
       {
         "h2": "Listing answers come from your file",
         "paragraphs": [
-          "The pilot includes basic listing-aware answers from the brokerage's own CSV. If the sheet does not contain a fact, the assistant is not supposed to invent one. An agent still confirms the viewing and any price conversation."
+          "Growth includes basic listing-aware answers from the brokerage's own CSV. If the sheet does not contain a fact, the assistant is not supposed to invent one. An agent still confirms the viewing and any price conversation."
         ]
       },
       {
         "h2": "Shadow mode is the first week",
         "paragraphs": [
-          "For the first 7 days of the pilot, an agent approves each draft before it is sent. That is the time to see a wrong phrase while it is still a draft."
+          "During the 14-day shadow-mode trial, an agent approves each draft before it is sent. That is the time to see a wrong phrase while it is still a draft."
         ]
       }
     ],
@@ -67,7 +67,7 @@
       {
         "h2": "وضع الظل هو الأسبوع الأول",
         "paragraphs": [
-          "في الأيام السبعة الأولى من التجربة، يعتمد الوكيل كل مسودة قبل إرسالها. هذا هو الوقت الذي تُرى فيه العبارة الخطأ وهي ما زالت مسودة."
+          "خلال تجربة وضع الظل لمدة <bdi dir=\"ltr\">14</bdi> يوماً، يعتمد الوكيل كل مسودة قبل إرسالها. هذا هو الوقت الذي تُرى فيه العبارة الخطأ وهي ما زالت مسودة."
         ]
       }
     ],
