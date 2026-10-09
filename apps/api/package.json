@@ -8,6 +8,7 @@
     "start": "node dist/main.js",
     "test": "vitest run",
     "listings:import": "ts-node --compiler-options {\"module\":\"CommonJS\"} src/listings-import-cli.ts",
+    "reencrypt": "ts-node --compiler-options {\"module\":\"CommonJS\"} src/reencrypt-cli.ts",
     "prisma": "prisma"
   },
   "prisma": {

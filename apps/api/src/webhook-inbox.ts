@@ -68,7 +68,7 @@ export interface WebhookEventStore {
   earlierOpen(lane: string, receivedAt: Date, id: string): Promise<{ id: string } | null>;
   /** The next event on this lane that may run. Null while an earlier one is still open or waiting out its backoff. */
   nextReady(lane: string, now: Date): Promise<string | null>;
-  listOpen(limit: number): Promise<Array<{ id: string; status: WebhookStatus }>>;
+  listOpen(limit: number): Promise<Array<{ id: string; status: WebhookStatus; nextAttemptAt: Date }>>;
   listDueFailed(now: Date, limit: number): Promise<string[]>;
 }
 
@@ -221,12 +221,18 @@ export class WebhookInbox {
     return row.nextAttemptAt;
   }
 
-  /** Pending and processing rows, including ones the previous queue will never run. Processing is returned to pending. */
+  /**
+   * Pending rows are queued again. Processing rows are reset only when they are
+   * older than the stale window, so a rolling deploy does not take a row another
+   * container is still processing.
+   */
   async adopt(now = new Date()): Promise<string[]> {
+    const cutoff = new Date(now.getTime() - this.limits.staleMinutes * 60_000);
     const rows = await this.store.listOpen(500);
     const ids: string[] = [];
     for (const row of rows) {
       if (row.status === "processing") {
+        if (row.nextAttemptAt.getTime() >= cutoff.getTime()) continue;
         const moved = await this.store.transition(row.id, ["processing"], { status: "pending", nextAttemptAt: now });
         if (moved) ids.push(row.id);
       } else {
@@ -554,14 +560,14 @@ export class PrismaWebhookStore implements WebhookEventStore {
     return null;
   }
 
-  async listOpen(limit: number): Promise<Array<{ id: string; status: WebhookStatus }>> {
+  async listOpen(limit: number): Promise<Array<{ id: string; status: WebhookStatus; nextAttemptAt: Date }>> {
     const rows = await this.prisma.webhookEvent.findMany({
       where: { status: { in: ["pending", "processing"] } },
       orderBy: { receivedAt: "asc" },
       take: limit,
-      select: { id: true, status: true },
+      select: { id: true, status: true, nextAttemptAt: true },
     });
-    return rows.map((row) => ({ id: row.id, status: asStatus(row.status) }));
+    return rows.map((row) => ({ id: row.id, status: asStatus(row.status), nextAttemptAt: row.nextAttemptAt }));
   }
 
   async listDueFailed(now: Date, limit: number): Promise<string[]> {

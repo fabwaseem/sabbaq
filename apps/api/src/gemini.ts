@@ -14,6 +14,7 @@ import {
   type Qualification,
 } from "@sabbaq/core";
 import { loadConfig } from "./config";
+import { geminiUsable } from "./llm-gate";
 import { LLM_CIRCUIT_OPEN_MS, LlmCircuit } from "./llm-circuit";
 import { extractPrompt, replyPrompt, sanitizePatch } from "./llm-prompt";
 import { llmFailureLine, llmOutcome, type LlmFailureReason, type LlmUsage } from "./llm-types";
@@ -51,7 +52,7 @@ export class GeminiService {
   readonly provider = "gemini" as const;
 
   get configured(): boolean {
-    return Boolean(this.config.geminiApiKey);
+    return Boolean(this.config.geminiApiKey.trim()) && geminiUsable();
   }
 
   get replyTimeoutMs(): number {

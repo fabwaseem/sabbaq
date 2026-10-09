@@ -23,9 +23,11 @@ import {
   SCHEDULER_EXPIRE_SECONDS,
   SCHEDULER_INTERVAL_SECONDS,
   SCHEDULER_QUEUE,
+  SCHEDULER_SEND_AFTER_SECONDS,
   WEBHOOK_QUEUE,
   WEBHOOK_QUEUE_PREVIOUS,
   WebhookJobs,
+  schedulerTickTimes,
   type BossHandle,
   type BossStartOptions,
   type WebhookWorkOptions,
@@ -99,6 +101,31 @@ describe("durable webhook inbox", () => {
     await inbox.process(recovered[0]!);
     expect(replies).toBe(1);
     expect(store.rows[0]?.status).toBe("done");
+  });
+
+  it("adopts pending rows and only stale processing rows", async () => {
+    const store = new MemoryWebhookStore();
+    const inbox = new WebhookInbox(store, deskOf({}), limits);
+    const [freshId] = await inbox.stage(payload(["wamid.fresh"]));
+    const [staleId] = await inbox.stage(payload(["wamid.stale"]));
+    const [pendingId] = await inbox.stage(payload(["wamid.pending"]));
+    const [boundaryId] = await inbox.stage(payload(["wamid.boundary"]));
+    const now = new Date();
+    store.rows[0]!.status = "processing";
+    store.rows[0]!.nextAttemptAt = now;
+    store.rows[1]!.status = "processing";
+    store.rows[1]!.nextAttemptAt = new Date(now.getTime() - 10 * 60_000);
+    store.rows[3]!.status = "processing";
+    store.rows[3]!.nextAttemptAt = new Date(now.getTime() - limits.staleMinutes * 60_000);
+    const ids = await inbox.adopt(now);
+    expect(ids).not.toContain(freshId);
+    expect(ids).not.toContain(boundaryId);
+    expect(store.rows[0]?.status).toBe("processing");
+    expect(store.rows[3]?.status).toBe("processing");
+    expect(ids).toContain(staleId);
+    expect(store.rows[1]?.status).toBe("pending");
+    expect(ids).toContain(pendingId);
+    expect(store.rows[2]?.status).toBe("pending");
   });
 
   it("recovers a row left in processing", async () => {
@@ -463,7 +490,7 @@ describe("pg-boss schedules", () => {
     const started = await boot();
     expect(started.options.schedule).toBe(false);
     expect(started.boss.sent).toEqual([
-      `${SCHEDULER_QUEUE} scheduler-tick ${SCHEDULER_INTERVAL_SECONDS}`,
+      `${SCHEDULER_QUEUE} scheduler-tick ${SCHEDULER_SEND_AFTER_SECONDS}`,
     ]);
     expect(started.boss.unscheduled).toEqual([SCHEDULER_QUEUE]);
     expect(started.boss.deletedQueued).toContain(SCHEDULER_QUEUE);
@@ -474,6 +501,15 @@ describe("pg-boss schedules", () => {
       policy: "stately",
     });
     await started.jobs.onModuleDestroy();
+  });
+
+  it("keeps the effective tick cadence at about 15s", () => {
+    expect(SCHEDULER_INTERVAL_SECONDS).toBe(15);
+    expect(SCHEDULER_SEND_AFTER_SECONDS).toBeLessThan(SCHEDULER_INTERVAL_SECONDS);
+    const gaps = gapsOf(schedulerTickTimes(6));
+    expect(gaps).toEqual([15, 15, 15, 15, 15]);
+    const dropped = gapsOf(schedulerTickTimes(6, SCHEDULER_INTERVAL_SECONDS, SCHEDULER_INTERVAL_SECONDS));
+    expect(dropped).toEqual([30, 30]);
   });
 
   it("stays up when pg-boss start fails and retries in the background", async () => {
@@ -642,7 +678,7 @@ class MemoryWebhookStore implements WebhookEventStore {
   async listOpen() {
     return this.rows
       .filter((row) => row.status === "pending" || row.status === "processing")
-      .map((row) => ({ id: row.id, status: row.status }));
+      .map((row) => ({ id: row.id, status: row.status, nextAttemptAt: row.nextAttemptAt }));
   }
 
   async listDueFailed(now: Date) {
@@ -816,6 +852,10 @@ function fakeBoss(): BossHandle & {
     },
   };
   return boss;
+}
+
+function gapsOf(times: number[]): number[] {
+  return times.slice(1).map((time, index) => time - times[index]!);
 }
 
 async function boot() {

@@ -26,6 +26,44 @@ describe("unreplied inbound alert", () => {
     expect(alerts[0]?.meta).toMatchObject({ reason: "unreplied_inbound", internal: true, source: "engine" });
   });
 
+  it("says the reply may not have been sent when a reply_started row is stored", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const db = alertDb();
+    db.messages.push({
+      conversationId: "conv-1",
+      audience: "lead",
+      direction: "out",
+      status: "reply_started",
+      createdAt: new Date("2026-10-09T00:02:00.000Z"),
+      meta: { source: "ai" },
+    });
+    const desk = new DeskService(db as unknown as PrismaService, {} as WhatsAppService, new GeminiService(), {} as OnboardingService);
+    await desk.alertUnrepliedInbound("wamid.stored");
+    const alerts = db.messages.filter((row) => row.audience === "manager" && row.status === "internal");
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]?.body).toContain("may not have been sent; please check");
+    expect(alerts[0]?.body).not.toContain("no reply was sent");
+  });
+
+  it("uses the same caution in Arabic when a reply_started row is stored", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const db = alertDb({ language: "ar" });
+    db.messages.push({
+      conversationId: "conv-1",
+      audience: "lead",
+      direction: "out",
+      status: "reply_started",
+      createdAt: new Date("2026-10-09T00:02:00.000Z"),
+      meta: { source: "ai" },
+    });
+    const desk = new DeskService(db as unknown as PrismaService, {} as WhatsAppService, new GeminiService(), {} as OnboardingService);
+    await desk.alertUnrepliedInbound("wamid.stored");
+    const alerts = db.messages.filter((row) => row.audience === "manager" && row.status === "internal");
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]?.body).toContain("يرجى التحقق");
+    expect(alerts[0]?.body).not.toContain("ولم يُرسل رد");
+  });
+
   it("stays quiet when a live outbound reply was sent after that inbound", async () => {
     process.env.PRODUCT_MODE = "1";
     const db = alertDb();

@@ -11,7 +11,9 @@ Generate these for the product deployment. Do not reuse the demo values.
 | Name | Where |
 |---|---|
 | `DATABASE_URL` | API. New Postgres 18 database |
-| `DATA_ENCRYPTION_KEY` | API. Long random string. Encrypts WhatsApp tokens and PINs |
+| `DATA_ENCRYPTION_KEY` | API. Long random string. Legacy key for WhatsApp tokens, PINs, system-user tokens, and the lead-export secret. Keep the current value |
+| `ENCRYPTION_KEY_V2` | API. Standard base64 of exactly 32 random bytes. `openssl rand -base64 32` |
+| `ENCRYPTION_SALT_V2` | API. Standard base64 of at least 16 random bytes. Use a second `openssl rand -base64 32` |
 | `DESK_INTERNAL_KEY` | API and dashboard. Same value on both. Not a user password |
 | `SESSION_SECRET` | API and dashboard. The same value on both. At least 32 characters. Signs the session cookie |
 | `SUPERADMIN_PASSWORD` | API. First superadmin password. Hashed before it is stored |
@@ -28,7 +30,9 @@ Generate these for the product deployment. Do not reuse the demo values.
 | `SCHEDULER_ENABLED` | `true` on the single API process that should arm the SLA and token-health tick. `false` on every extra replica. Unset means `true`. Replicas with it off still process queued jobs. The tick is about every 15 seconds |
 | `DESK_INTERNAL_KEY` | Newly generated. Same value as the dashboard. The dashboard still sends it. In product mode it is not enough on its own: the API also requires a signed session |
 | `SESSION_SECRET` | Same newly generated value as the dashboard. The API verifies the session cookie |
-| `DATA_ENCRYPTION_KEY` | Newly generated |
+| `DATA_ENCRYPTION_KEY` | Keep the existing legacy passphrase. Required to read rows that are not yet `v2:` |
+| `ENCRYPTION_KEY_V2` | Newly generated. Standard base64 of 32 bytes. See below |
+| `ENCRYPTION_SALT_V2` | Newly generated. Standard base64 of at least 16 bytes. Paired with `ENCRYPTION_KEY_V2` |
 | `SUPERADMIN_EMAIL` | Bootstrap login |
 | `SUPERADMIN_PASSWORD` | Newly generated |
 | `PORT` | API port. Default `3001` |
@@ -40,7 +44,7 @@ Generate these for the product deployment. Do not reuse the demo values.
 | `META_ES_CONFIG_ID` | Embedded Signup configuration |
 | `WHATSAPP_TOKEN` | Leave blank. Product mode does not use the env test token |
 | `WHATSAPP_PHONE_NUMBER_ID` | Leave blank |
-| `LLM_PROVIDER` | `openai` or `gemini`, or leave blank |
+| `LLM_PROVIDER` | `openai` or `gemini`, or leave blank. In product mode `gemini` is used only when `LLM_GEMINI_DISCLOSED=true` |
 | `OPENAI_API_KEY` | Optional |
 | `OPENAI_REPLY_MODEL` | Default `gpt-4.1-mini` |
 | `OPENAI_EXTRACT_MODEL` | Default `gpt-4.1-mini` |
@@ -48,7 +52,8 @@ Generate these for the product deployment. Do not reuse the demo values.
 | `OPENAI_REPLY_TIMEOUT_MS` | Default `4000` |
 | `OPENAI_EXTRACT_TIMEOUT_MS` | Default `3000` |
 | `OPENAI_DAILY_TOKEN_CAP` | Optional. Unset means no cap |
-| `GEMINI_API_KEY` | Optional |
+| `GEMINI_API_KEY` | Optional. Ignored in product mode unless `LLM_GEMINI_DISCLOSED=true` |
+| `LLM_GEMINI_DISCLOSED` | Set to `true` only when sending lead text to Gemini is an accepted disclosure. Without it, product mode does not call Gemini and logs a warning if `GEMINI_API_KEY` is set. If Gemini is the only configured LLM, the API refuses to start |
 | `GEMINI_REPLY_MODEL` | Default `gemini-3.5-flash-lite` |
 | `GEMINI_REPLY_FALLBACK_MODEL` | Optional |
 | `GEMINI_EXTRACT_MODEL` | Default `gemini-3.5-flash-lite` |
@@ -61,6 +66,74 @@ Generate these for the product deployment. Do not reuse the demo values.
 | `EMAIL_FROM` | From address Resend will accept, for example `Sabbaq <desk@getsabbaq.com>`. Both this and `RESEND_API_KEY` must be set or mail is skipped |
 
 `DEMO_PASSWORD` is ignored while `PRODUCT_MODE=1`.
+
+## Encryption at rest
+
+`accessTokenEnc`, `pinEnc`, `systemUserTokenEnc`, and `leadExportSecretEnc` are AES-256-GCM. Nothing else is encrypted with this key.
+
+Legacy ciphertext has no prefix. The key is `scrypt(DATA_ENCRYPTION_KEY, "banowi-static-salt")`. Leave `DATA_ENCRYPTION_KEY` unchanged until every secret column is `v2:` and you have decided you will not roll this release back. Do not change the salt. Old rows stop opening if you do.
+
+`v2:` ciphertext uses a different key. `ENCRYPTION_KEY_V2` is the HKDF input (exactly 32 bytes, standard base64). `ENCRYPTION_SALT_V2` is the per-install HKDF salt (at least 16 bytes, standard base64). The info string is `sabbaq-encryption-v2`. Generate each value on the server and paste the single base64 line with no quotes:
+
+```bash
+openssl rand -base64 32
+```
+
+Set both, or neither. A malformed value, or only one of the pair, stops the API at startup. The error names the variable and does not print the value. When both are unset, encrypt keeps writing the legacy format and the API logs a warning at startup. When both are set, encrypt always writes `v2:`. Decrypt reads `v2:` with the v2 key and any other value with the legacy key.
+
+Re-encrypt existing rows after the new process is up. From the repo root in the API container (env already injected):
+
+```bash
+pnpm --filter @sabbaq/api reencrypt --dry-run
+pnpm --filter @sabbaq/api reencrypt
+```
+
+The script rewrites every non-null `*Enc` value that does not already start with `v2:`, in batches, each batch inside a transaction. It is idempotent. `--dry-run` prints the same counts and writes nothing. The only output is counts (`scanned`, `skipped`, `rewritten`, `failed`). It does not print plaintext or ciphertext. `failed` greater than 0 exits non-zero: the legacy key could not open a value, or a batch did not commit. Fix `DATA_ENCRYPTION_KEY` and run it again. A second real run should report `rewritten: 0`.
+
+Confirm with counts, not by reading the columns:
+
+```sql
+SELECT
+  (SELECT count(*) FROM "WhatsAppConnection"
+    WHERE "accessTokenEnc" NOT LIKE 'v2:%'
+       OR ("pinEnc" IS NOT NULL AND "pinEnc" NOT LIKE 'v2:%')
+       OR ("systemUserTokenEnc" IS NOT NULL AND "systemUserTokenEnc" NOT LIKE 'v2:%'))
+  + (SELECT count(*) FROM "Workspace"
+    WHERE "leadExportSecretEnc" IS NOT NULL AND "leadExportSecretEnc" NOT LIKE 'v2:%')
+  AS still_legacy;
+```
+
+`still_legacy` should be 0. Do not add the ciphertext to a log or a ticket.
+
+### Adding v3 later
+
+1. Add `ENCRYPTION_KEY_V3` (base64 of 32 bytes) and `ENCRYPTION_SALT_V3` (base64 of at least 16 bytes).
+2. Decrypt accepts a `v3:` prefix. Derive that AES key with HKDF-SHA256 and info `sabbaq-encryption-v3`.
+3. Encrypt writes `v3:` when the v3 pair is set. Keep accepting legacy and `v2:`.
+4. Keep `ENCRYPTION_KEY_V2`, `ENCRYPTION_SALT_V2`, and `DATA_ENCRYPTION_KEY` until the rewrite finishes, so a mixed row still opens.
+5. Point the re-encrypt script at v3. It skips values that already have the `v3:` prefix, rewrites the rest in batches inside transactions, and still prints counts only.
+
+Startup validation stays the same shape: a malformed v3 value fails fast and the message does not include the value. Unset means "do not write v3".
+
+### Rolling back
+
+There is no downgrade script. The previous image cannot read a `v2:` value.
+
+- Before this release has written any `v2:` value, roll back the image. `DATA_ENCRYPTION_KEY` must be the one that wrote the legacy rows.
+- If the new process crash-loops on a bad v2 value, no rewrite has run. Fix the env or unset both v2 variables. Unset means new writes stay legacy.
+- After any `v2:` value is stored, do not roll the image back. Check without selecting the secret:
+
+```sql
+SELECT
+  (SELECT count(*) FROM "WhatsAppConnection"
+    WHERE "accessTokenEnc" LIKE 'v2:%'
+       OR "pinEnc" LIKE 'v2:%'
+       OR "systemUserTokenEnc" LIKE 'v2:%')
+  + (SELECT count(*) FROM "Workspace" WHERE "leadExportSecretEnc" LIKE 'v2:%')
+  AS v2_values;
+```
+
+`v2_values = 0` means the previous image can still decrypt every secret. Anything else means it cannot. Keep this release and both keys.
 
 When `RESEND_API_KEY` or `EMAIL_FROM` is unset, the API logs a redacted line (no link, no full address) and the workspace screen shows the invite or reset link so concierge onboarding still works. Login attempts are limited in memory on each API process: 8 failures per email and 30 per IP in 15 minutes.
 
@@ -127,9 +200,9 @@ Generate a separate `WHATSAPP_VERIFY_TOKEN` for the product API. Meta's app-leve
 
 pg-boss creates and migrates its own schema the first time the API starts. The default schema name is `pgboss`. It is not part of the Prisma migration. A redeploy of the demo stack, which runs this same code with `PRODUCT_MODE` unset, creates that schema in the demo database and adds `WebhookEvent` when migrations run. No new variable is required. Leave `SCHEDULER_ENABLED` unset on the one API process that should arm the tick, and set it to `false` on extra replicas.
 
-pg-boss cron does not run faster than once a minute, so the SLA and token-health tick is a singleton job the publisher sends again about every 15 seconds. The scheduler queue expires in 60 seconds, the same limit as the tick transaction. An advisory lock still lets only one instance do the work. On startup the API removes the old `*/5` `scheduler-tick` schedule row and deletes stored or queued `scheduler-tick` jobs left by that cron. The publisher then arms the 15 second tick.
+pg-boss cron does not run faster than once a minute, so the SLA and token-health tick is a singleton job the publisher arms about every 15 seconds. The job is sent with a 1 second delay. A 15 second delay stays queued until the next arm, and that arm is dropped as a duplicate, so the tick would land about every 30 seconds. The scheduler queue expires in 60 seconds, the same limit as the tick transaction. An advisory lock still lets only one instance do the work. On startup the API removes the old `*/5` `scheduler-tick` schedule row and deletes stored or queued `scheduler-tick` jobs left by that cron. The publisher then arms the 15 second tick.
 
-Webhook jobs use the queue `webhook-ingest-v2` (`key_strict_fifo`, batch size 1, five workers, poll 0.5s). The previous queue `webhook-ingest` keeps its original policy and is not deleted. Startup deletes queued and stored jobs on that old queue, then re-enqueues pending and processing `WebhookEvent` rows onto `webhook-ingest-v2`. A worker never fails the pg-boss job: the row records the error and `nextAttemptAt`, and the job completes. The same lead's later messages wait until the earlier row is `done` or `dead`, then proceed. A failure on one lead does not fail or block another lead. If pg-boss fails to start, the API keeps accepting webhooks (the row is stored, then 200) and retries the queue in the background.
+Webhook jobs use the queue `webhook-ingest-v2` (`key_strict_fifo`, batch size 1, five workers, poll 0.5s). The previous queue `webhook-ingest` keeps its original policy and is not deleted. Startup deletes queued and stored jobs on that old queue, then re-enqueues pending `WebhookEvent` rows onto `webhook-ingest-v2`. Processing rows are included only when they are older than `WEBHOOK_INBOX_STALE_MINUTES`. A worker never fails the pg-boss job: the row records the error and `nextAttemptAt`, and the job completes. The same lead's later messages wait until the earlier row is `done` or `dead`, then proceed. A failure on one lead does not fail or block another lead. If pg-boss fails to start, the API keeps accepting webhooks (the row is stored, then 200) and retries the queue in the background.
 
 The reply path writes a `reply_started` message, keyed by the inbound id, before it calls WhatsApp. A retry that finds that row, or a later sent reply for the same inbound, does not send again. Processing does not hold a second pool connection for a per-lead lock during the send. Set `connection_limit` on `DATABASE_URL` when you want a different Prisma pool size than 10.
 
@@ -139,7 +212,7 @@ A message or status with no Meta id is stored under a `hash:` key of the event a
 |---|---|---|
 | `PGBOSS_SCHEMA` | `pgboss` | Schema pg-boss owns. Letters, numbers, and underscore only. Anything else falls back to `pgboss` |
 | `WEBHOOK_INBOX_MAX_ATTEMPTS` | `5` | After this many processing attempts the row becomes `dead` |
-| `WEBHOOK_INBOX_STALE_MINUTES` | `5` | On the 15 second scheduler tick, pending or processing rows older than this are queued again. Boot also re-queues every pending or processing row onto `webhook-ingest-v2` |
+| `WEBHOOK_INBOX_STALE_MINUTES` | `5` | On the 15 second scheduler tick, pending or processing rows older than this are queued again. Boot re-queues pending rows onto `webhook-ingest-v2`. Processing rows are reset only when they are older than this window, so a rolling deploy does not take a row another container is still processing |
 | `WEBHOOK_INBOX_RETRY_SECONDS` | `2` | Base delay. Each retry waits twice as long as the previous one |
 
 Processing uses the same phone-number lookup as before, then `withWorkspace` for the brokerage write. The same Meta message id cannot create a second inbound message or a second reply: the worker checks `Message.waMessageId`, and a unique violation on that column is treated as already handled. Status updates still only move forward (`sent`, then `delivered`, then `read`).
