@@ -27,6 +27,7 @@ import {
   ACCOUNT_LIMITS,
   DPA_VERSION,
   TERMS_VERSION,
+  accountError,
   accountLocale,
   normalizeEmail,
   parseNewWorkspace,
@@ -51,6 +52,7 @@ import { WebhookInbox } from "./webhook-inbox";
 import { WebhookJobs } from "./webhook-jobs";
 import { withWorkspace } from "./workspace-scope";
 import { SIGNUP_ABUSE, SignupAbuse } from "./signup-abuse";
+import { GOOGLE_AUTH, GoogleAuth } from "./google-auth";
 
 @Controller()
 export class DeskController {
@@ -59,6 +61,7 @@ export class DeskController {
   private readonly loginLimits: LoginRateLimiter;
   private readonly rates: RateWindowStore;
   private readonly abuse: SignupAbuse;
+  private readonly google: GoogleAuth;
 
   constructor(
     private readonly desk: DeskService,
@@ -70,8 +73,10 @@ export class DeskController {
     @Optional() private readonly jobs?: WebhookJobs,
     @Optional() private readonly audit?: AuditLog,
     @Optional() @Inject(SIGNUP_ABUSE) abuse?: SignupAbuse,
+    @Optional() @Inject(GOOGLE_AUTH) google?: GoogleAuth,
   ) {
     this.abuse = abuse ?? SignupAbuse.fromEnv();
+    this.google = google ?? GoogleAuth.fromEnv();
     this.rates = rates ?? new MemoryFixedWindowStore();
     this.loginLimits = limits ?? new LoginRateLimiter(undefined, undefined, rates);
   }
@@ -696,6 +701,42 @@ export class DeskController {
     await this.abuse.assertHuman(turnstileToken(body), "magic", ip);
     if (this.abuse.deniedEmail(email)) return { ok: true as const };
     return this.authService().requestMagic({ email, locale: accountLocale(body?.locale) });
+  }
+
+  /** Returns Google's consent URL and the signed state the dashboard keeps in a cookie. */
+  @Post("auth/google/start")
+  async startGoogle(
+    @Body() body: { turnstileToken?: unknown },
+    @Headers("x-forwarded-for") forwarded?: string,
+    @Req() req?: Request,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    this.assertProduct();
+    if (!this.google.enabled) throw new NotFoundException();
+    const ip = clientIp(forwarded, req?.ip);
+    await this.rejectWhenLimited(res, [
+      { key: `google:ip:${ip}`, limit: PUBLIC_LIMITS.magicIp, windowMs: PUBLIC_LIMITS.authWindowMs },
+    ]);
+    await this.abuse.assertHuman(turnstileToken(body), ["google", "signup"], ip);
+    return this.google.start();
+  }
+
+  /** Returns session claims; the dashboard signs the cookie. */
+  @Post("auth/google/callback")
+  async finishGoogle(
+    @Body() body: { code?: unknown; state?: unknown; stateBlob?: unknown },
+    @Headers("x-forwarded-for") forwarded?: string,
+    @Req() req?: Request,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    this.assertProduct();
+    if (!this.google.enabled) throw new NotFoundException();
+    await this.rejectWhenLimited(res, [
+      { key: `google-callback:ip:${clientIp(forwarded, req?.ip)}`, limit: PUBLIC_LIMITS.verifyIp, windowMs: PUBLIC_LIMITS.authWindowMs },
+    ]);
+    const identity = await this.google.finish({ code: body?.code, state: body?.state, stateBlob: body?.stateBlob });
+    if (this.abuse.deniedEmail(identity.email)) throw accountError("google_failed", "Use a work email address");
+    return this.authService().googleSignIn(identity);
   }
 
   /** Returns session claims; the dashboard signs the cookie. */

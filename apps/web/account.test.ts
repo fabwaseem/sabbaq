@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { authErrorCode, landingFor, legalLinks, localeParam, memberClaims, slugPreview } from "./src/lib/account.ts";
+import { googleConsentUrl, googleEnabled, googleErrorPath, googleStateBlob, loginErrorCode } from "./src/lib/google.ts";
 import { isOpenAppPath, workspaceLessAllows } from "./src/lib/open-paths.ts";
 import { readSession, signSession } from "./src/lib/session.ts";
 import { verifyPath } from "./src/lib/signup-memory.ts";
@@ -89,4 +90,24 @@ test("locale query and legal links", () => {
   assert.equal(localeParam(null), null);
   assert.deepEqual(legalLinks("ar", {}), { terms: "https://getsabbaq.com/ar/terms", dpa: "https://getsabbaq.com/ar/privacy" });
   assert.equal(legalLinks("en", { NEXT_PUBLIC_DPA_URL: "https://getsabbaq.com/en/dpa" }).dpa, "https://getsabbaq.com/en/dpa");
+});
+
+test("google button needs product mode and a client id; callback paths stay on the login page", () => {
+  assert.equal(googleEnabled({ PRODUCT_MODE: "1", GOOGLE_CLIENT_ID: "id" }), true);
+  assert.equal(googleEnabled({ PRODUCT_MODE: "1", GOOGLE_CLIENT_ID: " " }), false);
+  assert.equal(googleEnabled({ GOOGLE_CLIENT_ID: "id" }), false);
+  assert.equal(googleConsentUrl("https://accounts.google.com/o/oauth2/v2/auth?x=1"), "https://accounts.google.com/o/oauth2/v2/auth?x=1");
+  assert.equal(googleConsentUrl("https://accounts.google.com.evil.example/o"), null);
+  assert.equal(googleConsentUrl("http://accounts.google.com/o"), null);
+  assert.equal(googleConsentUrl("javascript:alert(1)"), null);
+  assert.equal(googleStateBlob("g1.a.b"), "g1.a.b");
+  assert.equal(googleStateBlob("v1.a.b"), null);
+  assert.equal(googleErrorPath(400, { code: "email_unverified" }), "/login?error=email_unverified");
+  assert.equal(googleErrorPath(400, { code: "invalid_slug" }), "/login?error=google_failed");
+  assert.equal(googleErrorPath(429, {}), "/login?error=rate_limited");
+  assert.equal(loginErrorCode("google_state"), "google_state");
+  assert.equal(loginErrorCode("<script>"), null);
+  assert.equal(isOpenAppPath("/auth/google"), true);
+  assert.equal(isOpenAppPath("/auth/google/callback"), true);
+  assert.equal(isOpenAppPath("/auth"), false);
 });

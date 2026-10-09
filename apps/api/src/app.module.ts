@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { RATE_LIMIT_STORE, PostgresRateWindowStore } from "./rate-limit";
 import { SIGNUP_ABUSE, SignupAbuse } from "./signup-abuse";
+import { GOOGLE_AUTH, GoogleAuth } from "./google-auth";
 import { DeskController } from "./desk.controller";
 import { AdminDemoDeskController } from "./admin-demo.controller";
 import { AdminConsoleController } from "./admin-console.controller";
@@ -54,6 +55,7 @@ import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
       inject: [PrismaService],
     },
     { provide: SIGNUP_ABUSE, useFactory: () => SignupAbuse.fromEnv() },
+    { provide: GOOGLE_AUTH, useFactory: () => GoogleAuth.fromEnv() },
   ],
 })
 export class AppModule {}

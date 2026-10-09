@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { compare } from "bcryptjs";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Response } from "express";
@@ -23,6 +23,8 @@ import type { PrismaService } from "../src/prisma.service";
 import { authorizeProductRequest, permissionFor } from "../src/product-auth";
 import { signDeskSession } from "../src/signed-session";
 import { SignupAbuse, isDeniedDomain, parseDenyDomains, type SignupAbuseOptions } from "../src/signup-abuse";
+import { GOOGLE_STATE_TTL_MS, GoogleAuth, googleConfig, readGoogleState, signGoogleState } from "../src/google-auth";
+import { createHash } from "crypto";
 import type { WhatsAppService } from "../src/whatsapp";
 
 const envKeys = ["PRODUCT_MODE", "NODE_ENV"] as const;
@@ -393,6 +395,173 @@ describe("signup abuse", () => {
   });
 });
 
+describe("google sign-in", () => {
+  const config = { clientId: "client-1.apps.googleusercontent.com", clientSecret: "g-secret", redirectUri: "https://app.getsabbaq.com/auth/google/callback" };
+  const secret = "s".repeat(32);
+  const clock = Date.parse("2026-10-09T09:00:00Z");
+
+  function idToken(claims: Record<string, unknown>) {
+    const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+    return `${part({ alg: "RS256" })}.${part(claims)}.sig`;
+  }
+
+  function google(claims: (nonce: string) => Record<string, unknown>, reply: { ok?: boolean } = {}) {
+    const exchanges: URLSearchParams[] = [];
+    let nonce = "";
+    const auth = new GoogleAuth({
+      config,
+      secret,
+      now: () => clock,
+      fetch: async (_url, init) => {
+        const body = new URLSearchParams(String(init.body));
+        exchanges.push(body);
+        return { ok: reply.ok ?? true, status: reply.ok === false ? 400 : 200, json: async () => ({ id_token: idToken(claims(nonce)) }) };
+      },
+    });
+    const begin = () => {
+      const started = auth.start();
+      const url = new URL(started.url);
+      nonce = url.searchParams.get("nonce") ?? "";
+      return { ...started, query: url.searchParams };
+    };
+    return { auth, exchanges, begin };
+  }
+
+  const verified = (email: string, sub = "google-sub-1") => (nonce: string) => ({
+    iss: "https://accounts.google.com",
+    aud: config.clientId,
+    exp: clock / 1000 + 3600,
+    iat: clock / 1000,
+    nonce,
+    sub,
+    email,
+    email_verified: true,
+  });
+
+  it("starts a PKCE code flow and needs both the client id and secret", () => {
+    const { begin } = google(verified("a@broker.ae"));
+    const started = begin();
+    expect(started.url.startsWith("https://accounts.google.com/o/oauth2/v2/auth?")).toBe(true);
+    expect(started.query.get("client_id")).toBe(config.clientId);
+    expect(started.query.get("redirect_uri")).toBe(config.redirectUri);
+    expect(started.query.get("response_type")).toBe("code");
+    expect(started.query.get("code_challenge_method")).toBe("S256");
+    expect(started.query.get("scope")).toBe("openid email profile");
+    expect(started.state.startsWith("g1.")).toBe(true);
+    expect(started.url).not.toContain("g-secret");
+    expect(googleConfig({ GOOGLE_CLIENT_ID: "id" })).toBeNull();
+    expect(googleConfig({ GOOGLE_CLIENT_SECRET: "s" })).toBeNull();
+    expect(googleConfig({ GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s", APP_ORIGIN: "https://app.getsabbaq.com/" })?.redirectUri).toBe(
+      "https://app.getsabbaq.com/auth/google/callback",
+    );
+    expect(new GoogleAuth({ config: null, secret }).enabled).toBe(false);
+  });
+
+  it("rejects a state mismatch, a forged or expired state blob, and never swaps the code", async () => {
+    const { auth, exchanges, begin } = google(verified("a@broker.ae"));
+    const first = begin();
+    const second = begin();
+    const state = first.query.get("state");
+    for (const attempt of [
+      { code: "c", state: second.query.get("state"), stateBlob: first.state },
+      { code: "c", state: "", stateBlob: first.state },
+      { code: "c", state, stateBlob: undefined },
+      { code: "c", state, stateBlob: `${first.state.slice(0, -2)}00` },
+      { code: "c", state, stateBlob: signGoogleState({ state: String(state), verifier: "v", nonce: "n", exp: clock - 1 }, secret) },
+      { code: "c", state, stateBlob: signGoogleState({ state: String(state), verifier: "v", nonce: "n", exp: clock + 1000 }, "other-secret".repeat(3)) },
+    ]) {
+      expect(code(await rejection(auth.finish(attempt)))).toBe("google_state");
+    }
+    expect(exchanges).toHaveLength(0);
+    expect(readGoogleState(first.state, secret, clock + GOOGLE_STATE_TTL_MS + 1)).toBeNull();
+  });
+
+  it("swaps the code with the PKCE verifier and checks issuer, audience, expiry, and nonce", async () => {
+    const good = google(verified("a@broker.ae"));
+    const started = good.begin();
+    const identity = await good.auth.finish({ code: "auth-code", state: started.query.get("state"), stateBlob: started.state });
+    expect(identity).toEqual({ sub: "google-sub-1", email: "a@broker.ae", emailVerified: true });
+    const sent = good.exchanges[0];
+    expect(sent?.get("code")).toBe("auth-code");
+    expect(sent?.get("client_secret")).toBe("g-secret");
+    expect(sent?.get("grant_type")).toBe("authorization_code");
+    const verifier = readGoogleState(started.state, secret, clock)?.verifier ?? "";
+    expect(sent?.get("code_verifier")).toBe(verifier);
+    expect(createHash("sha256").update(verifier).digest("base64url")).toBe(started.query.get("code_challenge"));
+
+    for (const bad of [
+      (nonce: string) => ({ ...verified("a@broker.ae")(nonce), iss: "https://evil.example" }),
+      (nonce: string) => ({ ...verified("a@broker.ae")(nonce), aud: "someone-else" }),
+      (nonce: string) => ({ ...verified("a@broker.ae")(nonce), exp: clock / 1000 - 3600 }),
+      () => ({ ...verified("a@broker.ae")("other-nonce") }),
+      (nonce: string) => ({ ...verified("a@broker.ae")(nonce), sub: "" }),
+    ]) {
+      const flow = google(bad);
+      const run = flow.begin();
+      expect(code(await rejection(flow.auth.finish({ code: "c", state: run.query.get("state"), stateBlob: run.state })))).toBe("google_failed");
+    }
+    const refused = google(verified("a@broker.ae"), { ok: false });
+    const run = refused.begin();
+    expect(code(await rejection(refused.auth.finish({ code: "c", state: run.query.get("state"), stateBlob: run.state })))).toBe("google_failed");
+  });
+
+  it("creates a new Google email verified, with a password nobody knows", async () => {
+    const db = memory();
+    const { service } = authOf(db);
+    service.now = () => new Date(clock);
+    const claims = await service.googleSignIn({ sub: "g-new", email: "New@Broker.ae", emailVerified: true });
+    expect(claims).toEqual({ workspaceId: "", role: "owner", email: "new@broker.ae", superadmin: false, sessionVersion: 0, membershipId: null });
+    const row = db.users[0];
+    expect(row?.emailVerifiedAt).toEqual(new Date(clock));
+    expect(row?.googleSub).toBe("g-new");
+    expect(String(row?.passwordHash)).toMatch(/^\$2[aby]\$/);
+    expect(await service.googleSignIn({ sub: "g-new", email: "new@broker.ae", emailVerified: true })).toEqual(claims);
+    expect(db.users).toHaveLength(1);
+  });
+
+  it("links a verified local login, but never an unverified one or a different Google account", async () => {
+    const db = memory();
+    const { service } = authOf(db);
+    db.users.push(user({ id: "u-ok", email: "ok@broker.ae", emailVerifiedAt: new Date(clock), passwordHash: "keep" }));
+    db.users.push(user({ id: "u-wait", email: "wait@broker.ae", emailVerifiedAt: null }));
+    db.users.push(user({ id: "u-root", email: "root@getsabbaq.com", emailVerifiedAt: new Date(clock), superadmin: true }));
+    await service.googleSignIn({ sub: "g-ok", email: "ok@broker.ae", emailVerified: true });
+    expect(db.users[0]?.googleSub).toBe("g-ok");
+    expect(db.users[0]?.passwordHash).toBe("keep");
+
+    expect(code(await rejection(service.googleSignIn({ sub: "g-wait", email: "wait@broker.ae", emailVerified: true })))).toBe("email_unverified");
+    expect(db.users[1]?.googleSub).toBeUndefined();
+    expect(code(await rejection(service.googleSignIn({ sub: "g-other", email: "ok@broker.ae", emailVerified: true })))).toBe("google_failed");
+    expect(code(await rejection(service.googleSignIn({ sub: "g-root", email: "root@getsabbaq.com", emailVerified: true })))).toBe("google_failed");
+    expect(code(await rejection(service.googleSignIn({ sub: "g-x", email: "x@broker.ae", emailVerified: false })))).toBe("google_unverified");
+    expect(db.users).toHaveLength(3);
+  });
+
+  it("guards the routes with product mode, Turnstile, the deny list, and hides them when unset", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const db = memory();
+    const { service } = authOf(db);
+    const flow = google(verified("x@mailinator.com"));
+    const abuse = new SignupAbuse({ secret: "t", fetch: async (_url, init) => ({ ok: true, json: async () => ({ success: new URLSearchParams(String(init.body)).get("response") === "human" }) }) });
+    const store = new MemoryFixedWindowStore();
+    const controller = new DeskController({} as DeskService, {} as WhatsAppService, service, undefined, store, undefined, undefined, undefined, abuse, flow.auth);
+    const res = { setHeader: () => undefined } as unknown as Response;
+    expect(code(await rejection(controller.startGoogle({ turnstileToken: "bot" }, "192.0.2.30", undefined, res)))).toBe("captcha_failed");
+    const started = await controller.startGoogle({ turnstileToken: "human" }, "192.0.2.30", undefined, res);
+    const state = new URL(started.url).searchParams.get("state");
+    const denied = await rejection(controller.finishGoogle({ code: "c", state, stateBlob: started.state }, "192.0.2.30", undefined, res));
+    expect(code(denied)).toBe("google_failed");
+    expect(db.users).toHaveLength(0);
+
+    const off = new DeskController({} as DeskService, {} as WhatsAppService, service, undefined, store, undefined, undefined, undefined, abuse, new GoogleAuth({ config: null, secret }));
+    expect(await rejection(off.startGoogle({ turnstileToken: "human" }, "192.0.2.31", undefined, res))).toBeInstanceOf(NotFoundException);
+    expect(permissionFor("POST", "/v1/auth/google/start")).toBe("auth");
+    expect(permissionFor("POST", "/v1/auth/google/callback")).toBe("auth");
+    delete process.env.PRODUCT_MODE;
+    expect(await rejection(controller.startGoogle({ turnstileToken: "human" }, "192.0.2.32", undefined, res))).toBeInstanceOf(NotFoundException);
+  });
+});
+
 describe("routes", () => {
   it("maps signup, verify, and resend as public auth and POST /workspaces as session-only", () => {
     expect(permissionFor("POST", "/v1/auth/signup")).toBe("auth");
@@ -591,8 +760,11 @@ function memory() {
   const tokens: Array<Record<string, unknown> & { id: string; email: string; tokenHash: string; usedAt: Date | null }> = [];
   const memberships: Array<{ id: string; userId: string; workspaceId: string; role: string }> = [];
   let seq = 0;
-  const find = (where: { email?: string; id?: string }) =>
-    users.find((row) => (where.email !== undefined ? row.email === where.email : row.id === where.id));
+  const find = (where: { email?: string; id?: string; googleSub?: string }) =>
+    users.find((row) => {
+      if (where.googleSub !== undefined) return (row as UserRow & { googleSub?: string | null }).googleSub === where.googleSub;
+      return where.email !== undefined ? row.email === where.email : row.id === where.id;
+    });
   const shaped = (row: UserRow | undefined, include?: { memberships?: unknown }) => {
     if (!row) return null;
     if (!include?.memberships) return row;
@@ -606,10 +778,13 @@ function memory() {
     tokens,
     memberships,
     user: {
-      findUnique: async ({ where, include }: { where: { email?: string; id?: string }; include?: { memberships?: unknown } }) =>
+      findUnique: async ({ where, include }: { where: { email?: string; id?: string; googleSub?: string }; include?: { memberships?: unknown } }) =>
         shaped(find(where), include),
       create: async ({ data }: { data: Record<string, unknown> }) => {
         if (users.some((row) => row.email === data.email)) throw Object.assign(new Error("dup"), { code: "P2002", meta: { target: ["email"] } });
+        if (data.googleSub && users.some((row) => row.googleSub === data.googleSub)) {
+          throw Object.assign(new Error("dup"), { code: "P2002", meta: { target: ["googleSub"] } });
+        }
         const row = user({ id: `user-${++seq}`, email: String(data.email), ...data });
         users.push(row);
         return row;

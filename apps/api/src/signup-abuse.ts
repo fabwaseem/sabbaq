@@ -149,13 +149,15 @@ export class SignupAbuse {
   }
 
   /** Throws a 400 `captcha_failed` unless Cloudflare accepts the token for this action. */
-  async assertHuman(token: unknown, action: TurnstileAction, ip?: string): Promise<void> {
+  async assertHuman(token: unknown, action: TurnstileAction | readonly TurnstileAction[], ip?: string): Promise<void> {
     if (!(await this.verify(token, action, ip))) {
       throw accountError("captcha_failed", "Complete the human check and try again.");
     }
   }
 
-  async verify(token: unknown, action: TurnstileAction, ip?: string): Promise<boolean> {
+  async verify(token: unknown, allowed: TurnstileAction | readonly TurnstileAction[], ip?: string): Promise<boolean> {
+    const actions: readonly string[] = typeof allowed === "string" ? [allowed] : allowed;
+    const action = actions.join("|");
     if (!this.secret) {
       if (!this.failClosed) return true;
       if (!this.warned) {
@@ -186,7 +188,7 @@ export class SignupAbuse {
       return false;
     }
     if (result.success !== true) return false;
-    if (typeof result.action === "string" && result.action && result.action !== action) return false;
+    if (typeof result.action === "string" && result.action && !actions.includes(result.action)) return false;
     if (this.hostnames.size > 0) {
       const host = typeof result.hostname === "string" ? result.hostname.toLowerCase() : "";
       if (!this.hostnames.has(host)) return false;

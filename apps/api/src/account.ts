@@ -29,7 +29,10 @@ export type AccountErrorCode =
   | "slug_taken"
   | "terms_required"
   | "workspace_limit"
-  | "captcha_failed";
+  | "captcha_failed"
+  | "google_failed"
+  | "google_state"
+  | "google_unverified";
 
 export function accountError(code: AccountErrorCode, message: string): BadRequestException {
   return new BadRequestException({ message, code });

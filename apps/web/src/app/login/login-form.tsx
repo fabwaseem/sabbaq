@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { authErrorCode } from "@/lib/account";
+import { authErrorCode, type AuthErrorCode } from "@/lib/account";
+import { GoogleSignIn, OrDivider } from "@/components/google-button";
 import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { usePrefs } from "@/components/preferences";
@@ -12,14 +13,24 @@ import { StackedMark } from "@/components/logo";
 import { useProductMode } from "@/components/product-mode";
 import { btnPrimary, inputClass, labelClass } from "@/components/ui";
 
-export function LoginForm({ brokerageName, notice }: { brokerageName: string; notice?: "enter-expired" }) {
+export function LoginForm({
+  brokerageName,
+  notice,
+  google = false,
+  initialError = null,
+}: {
+  brokerageName: string;
+  notice?: "enter-expired";
+  google?: boolean;
+  initialError?: AuthErrorCode | null;
+}) {
   const router = useRouter();
   const { locale } = usePrefs();
   const productMode = useProductMode();
   const t = copy(locale);
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError ? t.authErrors[initialError] : "");
   const [busy, setBusy] = useState(false);
 
   async function submit(event: React.FormEvent) {
@@ -69,9 +80,15 @@ export function LoginForm({ brokerageName, notice }: { brokerageName: string; no
               {t.enterExpired}
             </p>
           ) : null}
+          {productMode && google ? (
+            <>
+              <GoogleSignIn className="mt-6" />
+              <OrDivider />
+            </>
+          ) : null}
           {productMode ? (
             <>
-              <label className={cn(labelClass, "mt-6")} htmlFor="email">
+              <label className={cn(labelClass, google ? "mt-0" : "mt-6")} htmlFor="email">
                 Email
               </label>
               <input id="email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} className={cn(inputClass, "mt-2")} />

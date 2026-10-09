@@ -15,6 +15,7 @@ import {
   verifyMail,
   type OutboundMail,
 } from "./mailer";
+import type { GoogleIdentity } from "./google-auth";
 import { MEMBERSHIP_SELECT, defaultMembership, type MembershipRow } from "./membership";
 import type { SessionUser } from "./product-auth";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
@@ -51,6 +52,8 @@ interface UserRow {
   createdAt?: Date;
   passwordHash?: string;
 }
+
+type GoogleUserRow = UserRow & { emailVerifiedAt: Date | null; googleSub: string | null };
 
 @Injectable()
 export class AuthService {
@@ -375,6 +378,65 @@ export class AuthService {
       const marked = await this.markUsed(row.id);
       if (!marked) throw accountError("invalid_token", "This link is invalid or expired");
       return await this.sessionFor(user.email);
+    });
+  }
+
+  /**
+   * Google sign-in. A linked subject signs in; a verified local login gets linked; an
+   * unverified local login is refused so a Google account cannot claim a squatted row;
+   * a new address gets a verified login with a password nobody knows.
+   */
+  async googleSignIn(identity: GoogleIdentity) {
+    if (!identity.emailVerified) throw accountError("google_unverified", "Google has not verified this email address");
+    const email = normalizeEmail(identity.email);
+    if (!emailShapeOk(email)) throw accountError("google_failed", "Google sign-in failed. Try again.");
+    const unusable = await hash(randomBytes(32).toString("base64url"), 10);
+    return withSystemScope(async () => {
+      const linked = (await this.prisma.user.findUnique({ where: { googleSub: identity.sub } })) as GoogleUserRow | null;
+      if (linked) {
+        if (linked.superadmin) throw accountError("google_failed", "Use your password for this account");
+        if (linked.emailVerifiedAt === null) throw accountError("email_unverified", "Confirm your email first");
+        return await this.sessionFor(linked.email);
+      }
+      const existing = (await this.prisma.user.findUnique({ where: { email } })) as GoogleUserRow | null;
+      if (existing) {
+        if (existing.superadmin) throw accountError("google_failed", "Use your password for this account");
+        if (existing.emailVerifiedAt === null) {
+          throw accountError("email_unverified", "Finish the link we emailed you, then sign in with Google");
+        }
+        if (existing.googleSub && existing.googleSub !== identity.sub) {
+          throw accountError("google_failed", "This login is linked to a different Google account");
+        }
+        if (!existing.googleSub) {
+          try {
+            await this.prisma.user.update({ where: { id: existing.id }, data: { googleSub: identity.sub } });
+          } catch (error) {
+            if (isUniqueViolation(error, "googleSub")) throw accountError("google_failed", "Google sign-in failed. Try again.");
+            throw error;
+          }
+        }
+        return await this.sessionFor(existing.email);
+      }
+      try {
+        await this.prisma.user.create({
+          data: {
+            email,
+            passwordHash: unusable,
+            role: "owner",
+            superadmin: false,
+            sessionVersion: 0,
+            workspaceId: null,
+            emailVerifiedAt: this.now(),
+            googleSub: identity.sub,
+          },
+        });
+      } catch (error) {
+        if (isUniqueViolation(error, "email") || isUniqueViolation(error, "googleSub")) {
+          throw accountError("google_failed", "Google sign-in failed. Try again.");
+        }
+        throw error;
+      }
+      return await this.sessionFor(email);
     });
   }
 

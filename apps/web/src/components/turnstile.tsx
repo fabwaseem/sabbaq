@@ -37,7 +37,7 @@ function loadTurnstile(): Promise<TurnstileApi> {
   return loading;
 }
 
-export type TurnstileAction = "signup" | "magic" | "forgot" | "resend";
+export type TurnstileAction = "signup" | "magic" | "forgot" | "resend" | "google";
 
 /**
  * Cloudflare Turnstile. With no site key the widget is absent and `token` is

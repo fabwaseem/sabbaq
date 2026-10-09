@@ -8,6 +8,7 @@ const OPEN_TREES = [
   "/signup",
   "/verify",
   "/magic",
+  "/auth/google",
   "/api/login",
   "/api/forgot",
   "/api/reset",

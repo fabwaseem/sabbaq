@@ -7,13 +7,14 @@ import { AuthPanel } from "@/components/auth-panel";
 import { usePrefs } from "@/components/preferences";
 import { PrefsToggle } from "@/components/prefs-toggle";
 import { useTurnstile } from "@/components/turnstile";
+import { GoogleButton, OrDivider } from "@/components/google-button";
 import { btnPrimary, inputClass, labelClass } from "@/components/ui";
 import { authErrorCode } from "@/lib/account";
 import { copy } from "@/lib/i18n";
 import { rememberSignup } from "@/lib/signup-memory";
 import { cn } from "@/lib/utils";
 
-export function SignupForm({ requestedLocale }: { requestedLocale: "en" | "ar" | null }) {
+export function SignupForm({ requestedLocale, google = false }: { requestedLocale: "en" | "ar" | null; google?: boolean }) {
   const router = useRouter();
   const { locale, setLocale } = usePrefs();
   const t = copy(locale);
@@ -63,7 +64,13 @@ export function SignupForm({ requestedLocale }: { requestedLocale: "en" | "ar" |
   return (
     <AuthPanel title={t.signupTitle} lede={t.signupLede} corner={<PrefsToggle />}>
       <form onSubmit={(event) => void submit(event)} noValidate>
-        <label className={cn(labelClass, "mt-4")} htmlFor="email">
+        {google ? (
+          <>
+            <GoogleButton human={human} className="mt-4" />
+            <OrDivider />
+          </>
+        ) : null}
+        <label className={cn(labelClass, google ? "mt-0" : "mt-4")} htmlFor="email">
           {t.email}
         </label>
         <input

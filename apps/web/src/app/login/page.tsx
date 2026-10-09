@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { brokerageName, brokerageTitle } from "@/lib/brand";
+import { googleEnabled, loginErrorCode } from "@/lib/google";
 import { LoginForm } from "./login-form";
 
 export const dynamic = "force-dynamic";
@@ -17,5 +18,6 @@ export default async function LoginPage({
   const name = await brokerageName();
   const params = await searchParams;
   const notice = params.notice === "enter-expired" ? "enter-expired" : undefined;
-  return <LoginForm brokerageName={name} notice={notice} />;
+  const error = loginErrorCode(Array.isArray(params.error) ? params.error[0] : params.error);
+  return <LoginForm brokerageName={name} notice={notice} google={googleEnabled()} initialError={error} />;
 }
