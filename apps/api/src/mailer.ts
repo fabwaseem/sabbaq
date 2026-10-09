@@ -30,6 +30,24 @@ export function resetMail(input: { link: string }): { subject: string; text: str
   };
 }
 
+export function verifyMail(input: { link: string; locale: "en" | "ar" }): { subject: string; text: string } {
+  if (input.locale === "ar") {
+    return {
+      subject: "أكّد بريدك الإلكتروني في سبّاق",
+      text: `أكّد بريدك الإلكتروني لفتح حسابك في سبّاق:\n${input.link}\n\nيعمل هذا الرابط مرة واحدة وتنتهي صلاحيته خلال 24 ساعة. إن لم تنشئ حساباً، تجاهل هذه الرسالة.`,
+    };
+  }
+  return {
+    subject: "Confirm your email for Sabbaq",
+    text: `Confirm your email to open your Sabbaq account: ${input.link}\n\nThis link works once and expires in 24 hours. If you didn't sign up, you can ignore this email.`,
+  };
+}
+
+/** Links go out only by email in production. Elsewhere the API may hand the link back for local testing. */
+export function mayRevealLink(env: { NODE_ENV?: string } = process.env): boolean {
+  return env.NODE_ENV !== "production";
+}
+
 export function mailConfigured(env: { RESEND_API_KEY?: string; EMAIL_FROM?: string } = process.env): boolean {
   return Boolean((env.RESEND_API_KEY ?? "").trim() && (env.EMAIL_FROM ?? "").trim());
 }

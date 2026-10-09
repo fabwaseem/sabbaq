@@ -88,6 +88,8 @@ import { normalizePhone, toWhatsappNumber } from "./phone";
 import { PrismaService } from "./prisma.service";
 import { isWaMessageUnique } from "./webhook-inbox";
 import { WhatsAppService, WhatsappPermanentError, WhatsappUnauthorizedError, redactTokens } from "./whatsapp";
+import { normalizeSlug } from "./admin-console";
+import { isUniqueViolation } from "./prisma-errors";
 import { MEMBERSHIP_SELECT, defaultMembership, type MembershipRow } from "./membership";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
 
@@ -2204,10 +2206,17 @@ export class DeskService implements OnModuleInit {
     }));
   }
 
-  async createWorkspace(input: { name: string; slug: string; brandName: string }) {
+  /**
+   * `owner` makes the creator's membership and the legal stamps part of the same insert,
+   * so a self-serve workspace never exists without its owner.
+   */
+  async createWorkspace(
+    input: { name: string; slug: string; brandName: string },
+    owner?: { userId: string; termsVersion: string; dpaVersion: string; acceptedAt: Date },
+  ) {
     const name = input.name.trim();
     const brandName = input.brandName.trim() || name;
-    const slug = input.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "");
+    const slug = normalizeSlug(input.slug);
     if (!name || !slug) throw new ForbiddenException("A workspace needs a name and a slug");
     if (!hasWorkspaceModel(this.prisma)) throw new ForbiddenException("Workspaces are not available");
     const data = {
@@ -2234,6 +2243,15 @@ export class DeskService implements OnModuleInit {
       simulatorEnabled: false,
       agentHint: true,
       complaintKeywords: DEFAULT_COMPLAINT_KEYWORDS,
+      ...(owner
+        ? {
+            termsAcceptedAt: owner.acceptedAt,
+            termsVersion: owner.termsVersion,
+            dpaAcceptedAt: owner.acceptedAt,
+            dpaVersion: owner.dpaVersion,
+            memberships: { create: { userId: owner.userId, role: "owner" } },
+          }
+        : {}),
     };
     try {
       return await withSystemScope(async () => await this.prisma.workspace.create({
@@ -2290,6 +2308,8 @@ export class DeskService implements OnModuleInit {
       ok = false;
     }
     if (!user || !ok) return null;
+    // Null means a signup that never clicked its link. Legacy rows without the column pass.
+    const emailVerified = user.superadmin || user.emailVerifiedAt !== null;
     const member = defaultMembership(user);
     if (user.superadmin) {
       return {
@@ -2299,6 +2319,7 @@ export class DeskService implements OnModuleInit {
         superadmin: true,
         sessionVersion: user.sessionVersion ?? 0,
         membershipId: null,
+        emailVerified,
       };
     }
     return {
@@ -2308,6 +2329,7 @@ export class DeskService implements OnModuleInit {
       superadmin: false,
       sessionVersion: user.sessionVersion ?? 0,
       membershipId: member?.id ?? null,
+      emailVerified,
     };
   }
 
@@ -2337,6 +2359,7 @@ export class DeskService implements OnModuleInit {
         role: "owner",
         superadmin: true,
         sessionVersion: 0,
+        emailVerifiedAt: new Date(),
         workspaceId: productMode() ? null : DEMO_WORKSPACE_ID,
       },
     });
@@ -2696,16 +2719,7 @@ export function isMissingRow(error: unknown): boolean {
   return code === "P2025" || code === "P2003";
 }
 
-/** Prisma P2002 on a unique index that includes the named field. */
-export function isUniqueViolation(error: unknown, field: string): boolean {
-  if (!error || typeof error !== "object") return false;
-  const row = error as { code?: unknown; meta?: { target?: unknown } };
-  if (row.code !== "P2002") return false;
-  const target = row.meta?.target;
-  if (Array.isArray(target)) return target.some((item) => item === field);
-  if (typeof target === "string") return target.includes(field);
-  return false;
-}
+export { isUniqueViolation };
 
 const QUALIFICATION_KEYS = [
   "intent",

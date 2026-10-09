@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { productMode } from "@sabbaq/core";
+import { secureRequest } from "@/lib/enter";
 import { passwordOk, sessionToken, signSession } from "@/lib/session";
 
 export async function POST(request: Request) {
@@ -34,13 +35,16 @@ export async function POST(request: Request) {
     body: JSON.stringify({ email, password: body.password ?? "" }),
   });
   if (!upstream.ok) {
-    const payload = (await upstream.json().catch(() => ({}))) as { message?: string };
+    const payload = (await upstream.json().catch(() => ({}))) as { message?: string; code?: string };
     const status = upstream.status === 429 ? 429 : 401;
     const headers = new Headers();
     const retryAfter = upstream.headers.get("retry-after");
     if (status === 429 && retryAfter) headers.set("Retry-After", retryAfter);
     return NextResponse.json(
-      { error: payload.message || (status === 429 ? "Too many sign-in attempts. Try again shortly." : "Wrong password") },
+      {
+        error: payload.message || (status === 429 ? "Too many sign-in attempts. Try again shortly." : "Wrong password"),
+        ...(payload.code === "email_unverified" ? { code: payload.code } : {}),
+      },
       { status, headers },
     );
   }
@@ -66,6 +70,7 @@ export async function POST(request: Request) {
     {
       httpOnly: true,
       sameSite: "lax",
+      secure: secureRequest(request.url, request.headers.get("x-forwarded-proto")),
       path: "/",
       maxAge: 60 * 60 * 24 * 14,
     },

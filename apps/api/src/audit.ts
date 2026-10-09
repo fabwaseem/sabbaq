@@ -8,6 +8,7 @@ export const AUDIT_ACTIONS = [
   "webhook.retry",
   "impersonate.start",
   "impersonate.exit",
+  "legal.accept",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

@@ -53,7 +53,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { data: session, error: sessionError } = usePoll<DeskSession>("/api/desk/session", 30000);
   const noWorkspace = missingProductWorkspace(session);
   const sessionPending = product && !session && !sessionError;
-  const parked = product && (!session || noWorkspace);
+  const parked = product && (!session || noWorkspace || session.needsWorkspace === true);
   const holdPage = holdDeskPage({ product, pathname: path, session, sessionPending });
   const { data: settings } = usePoll<DeskSettings>(parked ? null : "/api/desk/settings", 4000);
   const { data: leads } = usePoll<ConversationSummary[]>(parked ? null : "/api/desk/conversations", 2500);
@@ -79,6 +79,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.title = name ? `${name} · ${section} — Sabbaq` : "Sabbaq";
   }, [name, section]);
+
+  useEffect(() => {
+    if (product && session?.needsWorkspace) router.replace("/welcome");
+  }, [product, session?.needsWorkspace, router]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -346,6 +350,7 @@ interface DeskSession {
   email?: string;
   workspaceId?: string;
   impersonating?: boolean;
+  needsWorkspace?: boolean;
 }
 
 function sectionLabel(path: string, tab: string | null, t: ReturnType<typeof copy>): string {

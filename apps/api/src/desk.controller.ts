@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Delete,
   ForbiddenException,
@@ -22,6 +23,15 @@ import {
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { parseCloudWebhook, productMode } from "@sabbaq/core";
+import {
+  ACCOUNT_LIMITS,
+  DPA_VERSION,
+  TERMS_VERSION,
+  accountLocale,
+  normalizeEmail,
+  parseNewWorkspace,
+  parseSignup,
+} from "./account";
 import { AuditLog } from "./audit";
 import { AuthService } from "./auth.service";
 import { DeskService } from "./desk.service";
@@ -452,7 +462,11 @@ export class DeskController {
     const admin = superadmin === "1";
     const viewing = productMode() && admin && impersonating === "1";
     if (productMode() && !workspaceId?.trim()) {
-      if (!admin) throw new UnauthorizedException("Workspace required");
+      // A verified signup with no workspace yet. The dashboard sends them to create one.
+      if (!admin) {
+        if (!email?.trim()) throw new UnauthorizedException("Sign in required");
+        return { ...sessionBody("", false, role, email), needsWorkspace: true };
+      }
       return sessionBody("", true, role, email);
     }
     return sessionBody(workspaceId || "demo", admin, role, email, viewing);
@@ -520,7 +534,12 @@ export class DeskController {
       await this.loginLimits.record(ip, email);
       throw new UnauthorizedException("Wrong password");
     }
-    return user;
+    const { emailVerified, ...session } = user as typeof user & { emailVerified?: boolean };
+    // Only reachable with the right password, so it does not reveal the account.
+    if (emailVerified === false) {
+      throw new UnauthorizedException({ message: "Confirm your email first", code: "email_unverified" });
+    }
+    return session;
   }
 
   /** Demo-mode shared password. The dashboard calls this before checking the password. */
@@ -591,6 +610,112 @@ export class DeskController {
       },
     ]);
     return this.authService().acceptInvite({ token: body.token ?? "", password: body.password ?? "" });
+  }
+
+  /** Creates an unverified login and mails a verify link. Never says whether the email exists. */
+  @Post("auth/signup")
+  async signup(
+    @Body() body: unknown,
+    @Headers("x-forwarded-for") forwarded?: string,
+    @Req() req?: Request,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    this.assertProduct();
+    const input = parseSignup(body);
+    await this.rejectWhenLimited(res, [
+      { key: `signup:ip:${clientIp(forwarded, req?.ip)}`, limit: PUBLIC_LIMITS.signupIp, windowMs: PUBLIC_LIMITS.authWindowMs },
+      { key: `signup:email:${input.email}`, limit: PUBLIC_LIMITS.signupEmail, windowMs: PUBLIC_LIMITS.authWindowMs },
+    ]);
+    return this.authService().signup(input);
+  }
+
+  /** Returns session claims; the dashboard signs the cookie. */
+  @Post("auth/verify")
+  async verifyEmail(
+    @Body() body: { token?: unknown },
+    @Headers("x-forwarded-for") forwarded?: string,
+    @Req() req?: Request,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    this.assertProduct();
+    await this.rejectWhenLimited(res, [
+      { key: `verify:ip:${clientIp(forwarded, req?.ip)}`, limit: PUBLIC_LIMITS.verifyIp, windowMs: PUBLIC_LIMITS.authWindowMs },
+    ]);
+    return this.authService().verifyEmail(typeof body?.token === "string" ? body.token : "");
+  }
+
+  @Post("auth/verify/resend")
+  async resendVerify(
+    @Body() body: { email?: unknown; locale?: unknown },
+    @Headers("x-forwarded-for") forwarded?: string,
+    @Req() req?: Request,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    this.assertProduct();
+    const email = normalizeEmail(body?.email);
+    const checks: LimitCheck[] = [
+      { key: `verify-resend:ip:${clientIp(forwarded, req?.ip)}`, limit: PUBLIC_LIMITS.forgotIp, windowMs: PUBLIC_LIMITS.authWindowMs },
+    ];
+    if (email.includes("@")) {
+      checks.push({ key: `verify-resend:email:${email}`, limit: PUBLIC_LIMITS.forgotEmail, windowMs: PUBLIC_LIMITS.authWindowMs });
+    }
+    await this.rejectWhenLimited(res, checks);
+    return this.authService().resendVerify({ email, locale: accountLocale(body?.locale) });
+  }
+
+  /** Self-serve create. Verified email only; the creator becomes owner and the session moves there. */
+  @Post("workspaces")
+  async createOwnWorkspace(
+    @Body() body: unknown,
+    @Headers("x-desk-email") email?: string,
+    @Headers("x-superadmin") superadmin?: string,
+    @Headers("x-forwarded-for") forwarded?: string,
+    @Req() req?: Request,
+  ) {
+    this.assertProduct();
+    if (!email?.trim()) throw new UnauthorizedException("Sign in required");
+    if (superadmin === "1") throw new ForbiddenException("Create workspaces from the admin app");
+    const input = parseNewWorkspace(body);
+    const account = await this.authService().accountFor(email);
+    if (!account) throw new UnauthorizedException("Sign in required");
+    if (account.superadmin) throw new ForbiddenException("Create workspaces from the admin app");
+    if (!account.emailVerified) throw new ForbiddenException({ message: "Confirm your email first", code: "email_unverified" });
+    if (account.ownedWorkspaces >= ACCOUNT_LIMITS.ownedWorkspaces) {
+      throw new ForbiddenException({ message: "You already own the most workspaces a trial allows", code: "workspace_limit" });
+    }
+    const acceptedAt = new Date();
+    let workspace: { id: string; slug: string; name: string; brandName: string };
+    try {
+      workspace = await this.desk.createWorkspace(input, {
+        userId: account.id,
+        termsVersion: TERMS_VERSION,
+        dpaVersion: DPA_VERSION,
+        acceptedAt,
+      });
+    } catch (error) {
+      if (error instanceof ConflictException) throw new ConflictException({ message: "That address is taken", code: "slug_taken" });
+      throw error;
+    }
+    if (this.audit) {
+      try {
+        await this.audit.record({
+          actorEmail: account.email,
+          action: "legal.accept",
+          workspaceId: workspace.id,
+          targetId: account.id,
+          ip: clientIp(forwarded, req?.ip),
+          meta: { termsVersion: TERMS_VERSION, dpaVersion: DPA_VERSION },
+        });
+      } catch (error) {
+        // The workspace row already carries the stamps. A lost audit row must not strand the owner.
+        this.log.error(`legal.accept audit failed for workspace ${workspace.id}: ${error instanceof Error ? error.message : "error"}`);
+      }
+    }
+    const session = await this.authService().openWorkspace({ userId: account.id, workspaceId: workspace.id });
+    return {
+      workspace: { id: workspace.id, slug: workspace.slug, brandName: workspace.brandName || workspace.name },
+      session,
+    };
   }
 
   @Post("auth/revoke")

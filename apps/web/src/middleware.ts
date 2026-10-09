@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { productMode, resolveSessionSecret } from "@sabbaq/core";
-import { isOpenAppPath } from "./lib/open-paths";
+import { isOpenAppPath, workspaceLessAllows } from "./lib/open-paths";
 import { dashboardSecurityHeaders } from "./lib/security-headers";
 
 function withSecurityHeaders(response: NextResponse): NextResponse {
@@ -15,7 +15,17 @@ export async function middleware(request: NextRequest) {
   }
   const expected = await token();
   const got = request.cookies.get("awwal_session")?.value;
-  if ((!productMode() && got === expected) || (await signedSession(got))) return withSecurityHeaders(NextResponse.next());
+  if (!productMode() && got === expected) return withSecurityHeaders(NextResponse.next());
+  const claims = await signedSession(got);
+  if (claims) {
+    if (productMode() && needsWorkspace(claims) && !workspaceLessAllows(pathname)) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/welcome";
+      url.search = "";
+      return withSecurityHeaders(NextResponse.redirect(url));
+    }
+    return withSecurityHeaders(NextResponse.next());
+  }
   if (pathname.startsWith("/api/")) {
     return withSecurityHeaders(NextResponse.json({ error: "Sign in required" }, { status: 401 }));
   }
@@ -24,20 +34,30 @@ export async function middleware(request: NextRequest) {
   return withSecurityHeaders(NextResponse.redirect(url));
 }
 
-async function signedSession(tokenValue: string | undefined): Promise<boolean> {
-  if (!tokenValue?.startsWith("v1.")) return false;
+interface EdgeClaims {
+  exp?: number;
+  superadmin?: boolean;
+  workspaceId?: string;
+}
+
+function needsWorkspace(claims: EdgeClaims): boolean {
+  return claims.superadmin !== true && !(typeof claims.workspaceId === "string" && claims.workspaceId.trim());
+}
+
+async function signedSession(tokenValue: string | undefined): Promise<EdgeClaims | null> {
+  if (!tokenValue?.startsWith("v1.")) return null;
   const [, body, sig] = tokenValue.split(".");
-  if (!body || !sig) return false;
+  if (!body || !sig) return null;
   const expected = await hmac(body);
-  if (expected.length !== sig.length) return false;
+  if (expected.length !== sig.length) return null;
   let diff = 0;
   for (let i = 0; i < expected.length; i += 1) diff |= expected.charCodeAt(i) ^ sig.charCodeAt(i);
-  if (diff !== 0) return false;
+  if (diff !== 0) return null;
   try {
-    const json = JSON.parse(atob(body.replace(/-/g, "+").replace(/_/g, "/"))) as { exp?: number };
-    return typeof json.exp === "number" && json.exp > Date.now();
+    const json = JSON.parse(atob(body.replace(/-/g, "+").replace(/_/g, "/"))) as EdgeClaims;
+    return typeof json.exp === "number" && json.exp > Date.now() ? json : null;
   } catch {
-    return false;
+    return null;
   }
 }
 

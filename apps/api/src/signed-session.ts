@@ -56,8 +56,8 @@ export function readDeskSession(token: string | undefined, secret: string, now =
     if (typeof parsed.exp !== "number" || parsed.exp < now) return null;
     if (typeof parsed.email !== "string" || !parsed.email) return null;
     const superadmin = parsed.superadmin === true;
+    // Empty workspace is a real state: a superadmin, or a verified signup before its first workspace.
     const workspaceId = typeof parsed.workspaceId === "string" ? parsed.workspaceId : "";
-    if (!superadmin && !workspaceId) return null;
     const membershipId = cleanMembershipId(parsed.membershipId);
     return {
       workspaceId,

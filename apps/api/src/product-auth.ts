@@ -50,11 +50,16 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
       path === "/auth/reset" ||
       path === "/auth/accept" ||
       path === "/auth/demo-attempt" ||
-      path === "/auth/impersonate")
+      path === "/auth/impersonate" ||
+      path === "/auth/signup" ||
+      path === "/auth/verify" ||
+      path === "/auth/verify/resend")
   ) {
     return "auth";
   }
   if (verb === "GET" && path === "/session") return "session";
+  // Signed in, workspace optional: a verified signup creates its first workspace here.
+  if (verb === "POST" && path === "/workspaces") return "session";
   if (verb === "POST" && (path === "/auth/revoke" || path === "/auth/impersonate/exit")) return "session";
   // Workspace admin moved to the admin app (/admin/console, admin key only). No session reaches these.
   if (path === "/admin/workspaces" || path === "/admin/users" || path === "/admin/invites") return "deny";

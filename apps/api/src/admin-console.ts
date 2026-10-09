@@ -32,7 +32,12 @@ function cleanLine(value: unknown): string {
 
 /** Same normalisation as DeskService.createWorkspace, so the length check matches what is stored. */
 export function normalizeSlug(value: string): string {
-  return value.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
 export function isEmail(value: string): boolean {

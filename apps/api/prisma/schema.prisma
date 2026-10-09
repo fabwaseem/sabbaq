@@ -61,6 +61,11 @@ model Workspace {
   complaintKeywords    Json?
   vipBudgetAed         Int?
   questionSteps        Json?
+  /// Stamped by the server at self-serve create. The client never sends the version.
+  termsAcceptedAt      DateTime?
+  termsVersion         String?
+  dpaAcceptedAt        DateTime?
+  dpaVersion           String?
   faqs                 Json?
   greetingEn           String?
   greetingAr           String?
@@ -139,12 +144,16 @@ model AuthToken {
   userId      String?
   workspaceId String?
   role        String?
-  /// "invite" | "reset"
-  kind        String
-  tokenHash   String    @unique
-  expiresAt   DateTime
-  usedAt      DateTime?
-  createdAt   DateTime  @default(now())
+  /// "invite" | "reset" | "impersonate" | "verify"
+  kind         String
+  tokenHash    String    @unique
+  /// "en" | "ar". Picks the mail body; never shown back to the client.
+  locale       String?
+  /// Verify only: bcrypt hash chosen at the signup that issued this link. Applied on verify.
+  passwordHash String?
+  expiresAt    DateTime
+  usedAt       DateTime?
+  createdAt    DateTime  @default(now())
 
   @@index([email, kind])
 }

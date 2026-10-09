@@ -188,6 +188,34 @@ describe("workspace isolation", () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it("writes the owner membership and legal stamps in the same workspace insert", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const acceptedAt = new Date("2026-10-09T10:00:00Z");
+    const row = (await desk.createWorkspace(
+      { name: "Palm Homes", slug: " Palm--Homes ", brandName: "" },
+      { userId: "user-9", termsVersion: "t-1", dpaVersion: "d-1", acceptedAt },
+    )) as unknown as Record<string, unknown>;
+    expect(row).toMatchObject({
+      slug: "palm-homes",
+      brandName: "Palm Homes",
+      shadowMode: true,
+      timezone: "Asia/Dubai",
+      languages: ["en", "ar"],
+      managerPhone: "",
+      areas: [],
+      termsAcceptedAt: acceptedAt,
+      termsVersion: "t-1",
+      dpaAcceptedAt: acceptedAt,
+      dpaVersion: "d-1",
+      memberships: { create: { userId: "user-9", role: "owner" } },
+    });
+    const plain = (await desk.createWorkspace({ name: "Admin Made", slug: "admin-made", brandName: "" })) as unknown as Record<string, unknown>;
+    expect(plain.memberships).toBeUndefined();
+    expect(plain.termsVersion).toBeUndefined();
+  });
+
   it("refuses to go live or leave shadow mode with no areas", async () => {
     const db = tenantDb();
     const desk = deskOf(db);

@@ -2,8 +2,10 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { hash } from "bcryptjs";
 import { createHash, randomBytes } from "crypto";
 import { PrismaService } from "./prisma.service";
-import { appOrigin, deliverAuthMail, inviteMail, redactEmail, resetMail, type OutboundMail } from "./mailer";
-import { MEMBERSHIP_SELECT, type MembershipRow } from "./membership";
+import { VERIFY_TTL_MS, accountError, emailShapeOk, type AccountLocale, type SignupInput } from "./account";
+import { isUniqueViolation } from "./prisma-errors";
+import { appOrigin, deliverAuthMail, inviteMail, mayRevealLink, redactEmail, resetMail, verifyMail, type OutboundMail } from "./mailer";
+import { MEMBERSHIP_SELECT, defaultMembership, type MembershipRow } from "./membership";
 import type { SessionUser } from "./product-auth";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
 
@@ -245,6 +247,156 @@ export class AuthService {
     return emailed ? { emailed: true as const } : { emailed: false as const, link: input.link };
   }
 
+  /**
+   * Same `{ ok: true }` for a new, unverified, or verified email, so signup is not an account oracle.
+   * The hash runs on every path so timing does not tell them apart either.
+   */
+  async signup(input: SignupInput): Promise<{ ok: true; link?: string }> {
+    const passwordHash = await hash(input.password, 10);
+    return withSystemScope(async () => await this.signupUnscoped(input, passwordHash));
+  }
+
+  private async signupUnscoped(input: SignupInput, passwordHash: string): Promise<{ ok: true; link?: string }> {
+    const existing = await this.prisma.user.findUnique({ where: { email: input.email } });
+    if (existing && (existing.superadmin || existing.emailVerifiedAt !== null)) return { ok: true };
+    let userId = existing?.id;
+    if (!userId) {
+      try {
+        const created = await this.prisma.user.create({
+          data: {
+            email: input.email,
+            passwordHash,
+            role: "owner",
+            superadmin: false,
+            sessionVersion: 0,
+            workspaceId: null,
+            emailVerifiedAt: null,
+          },
+        });
+        userId = created.id;
+      } catch (error) {
+        if (isUniqueViolation(error, "email")) return { ok: true };
+        throw error;
+      }
+    }
+    return this.issueVerify({ email: input.email, userId, locale: input.locale, passwordHash });
+  }
+
+  /** Always `{ ok: true }`. Only an unverified login gets a new link, and it keeps the stored password. */
+  async resendVerify(input: { email: string; locale: AccountLocale }): Promise<{ ok: true; link?: string }> {
+    return withSystemScope(async () => {
+      const email = normalizeEmail(input.email);
+      if (!emailShapeOk(email)) return { ok: true as const };
+      const user = await this.prisma.user.findUnique({ where: { email } });
+      if (!user || user.superadmin || user.emailVerifiedAt !== null) return { ok: true as const };
+      return await this.issueVerify({ email, userId: user.id, locale: input.locale, passwordHash: null });
+    });
+  }
+
+  /**
+   * Marks the address verified and returns the claims for a session.
+   * Each signup link carries its own password, so the inbox owner's own link sets their password.
+   * A link for an address that is already verified signs in but never changes the password.
+   */
+  async verifyEmail(token: string) {
+    return withSystemScope(async () => await this.verifyEmailUnscoped(token));
+  }
+
+  private async verifyEmailUnscoped(token: string) {
+    const row = (await this.takeToken(token, "verify")) as (TokenRow & { passwordHash?: string | null }) | null;
+    if (!row) throw accountError("invalid_token", "This link is invalid or expired");
+    const user = await this.prisma.user.findUnique({ where: { email: row.email } });
+    if (!user || user.superadmin) throw accountError("invalid_token", "This link is invalid or expired");
+    const marked = await this.markUsed(row.id);
+    if (!marked) throw accountError("invalid_token", "This link is invalid or expired");
+    if (user.emailVerifiedAt === null) {
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          emailVerifiedAt: this.now(),
+          ...(row.passwordHash ? { passwordHash: row.passwordHash } : {}),
+          sessionVersion: (user.sessionVersion ?? 0) + 1,
+        },
+      });
+    }
+    return this.sessionFor(user.email);
+  }
+
+  /** For `POST /workspaces`. Null when the session's email no longer has a login. */
+  async accountFor(email: string) {
+    return withSystemScope(async () => {
+      const user = (await this.prisma.user.findUnique({
+        where: { email: normalizeEmail(email) },
+        include: { memberships: { select: MEMBERSHIP_SELECT } },
+      })) as (UserRow & { emailVerifiedAt?: Date | null; memberships?: MembershipRow[] }) | null;
+      if (!user) return null;
+      return {
+        id: user.id,
+        email: user.email,
+        superadmin: user.superadmin,
+        emailVerified: user.emailVerifiedAt !== null,
+        ownedWorkspaces: (user.memberships ?? []).filter((row) => row.role === "owner").length,
+      };
+    });
+  }
+
+  /** Makes a workspace the one the next session opens, and returns claims for that session. */
+  async openWorkspace(input: { userId: string; workspaceId: string }) {
+    return withSystemScope(async () => {
+      const user = (await this.prisma.user.findUnique({
+        where: { id: input.userId },
+        include: { memberships: { select: MEMBERSHIP_SELECT } },
+      })) as (UserRow & { memberships?: MembershipRow[] }) | null;
+      const member = user?.memberships?.find((row) => row.workspaceId === input.workspaceId);
+      if (!user || !member) throw new NotFoundException("Workspace not found");
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          lastWorkspaceId: member.workspaceId,
+          // Legacy columns stay filled for readers that have not moved to Membership yet.
+          ...(user.workspaceId ? {} : { workspaceId: member.workspaceId, role: member.role }),
+        },
+      });
+      return await this.sessionFor(user.email);
+    });
+  }
+
+  /** Claims the dashboard signs into `awwal_session`. Runs under the caller's system scope. */
+  private async sessionFor(email: string) {
+    const user = (await this.prisma.user.findUnique({
+      where: { email },
+      include: { memberships: { select: MEMBERSHIP_SELECT, orderBy: { createdAt: "asc" } } },
+    })) as (UserRow & { lastWorkspaceId?: string | null; memberships?: MembershipRow[] }) | null;
+    if (!user) throw accountError("invalid_token", "This link is invalid or expired");
+    const member = defaultMembership(user);
+    return {
+      workspaceId: member?.workspaceId ?? "",
+      role: member?.role ?? user.role,
+      email: user.email,
+      superadmin: false as const,
+      sessionVersion: user.sessionVersion ?? 0,
+      membershipId: member?.id ?? null,
+    };
+  }
+
+  private async issueVerify(input: { email: string; userId: string; locale: AccountLocale; passwordHash: string | null }) {
+    const token = this.newToken();
+    await this.prisma.authToken.create({
+      data: {
+        email: input.email,
+        userId: input.userId,
+        kind: "verify",
+        tokenHash: hashAuthToken(token),
+        locale: input.locale,
+        passwordHash: input.passwordHash,
+        expiresAt: new Date(this.now().getTime() + VERIFY_TTL_MS),
+      },
+    });
+    const link = `${this.origin()}/verify/${token}`;
+    const sent = await this.sendLink({ to: input.email, link, mail: verifyMail({ link, locale: input.locale }) });
+    return sent.emailed || !mayRevealLink() ? { ok: true as const } : { ok: true as const, link };
+  }
+
   /** One-time code for the admin app's "Open". Only a stored superadmin may mint one. */
   async mintImpersonation(input: { actorEmail: string; workspaceId: string }) {
     return withSystemScope(async () => await this.mintImpersonationUnscoped(input));
@@ -301,7 +453,7 @@ export class AuthService {
     };
   }
 
-  private async takeToken(raw: string, kind: "invite" | "reset" | "impersonate"): Promise<TokenRow | null> {
+  private async takeToken(raw: string, kind: "invite" | "reset" | "impersonate" | "verify"): Promise<TokenRow | null> {
     const token = raw.trim();
     if (!token) return null;
     const row = (await this.prisma.authToken.findUnique({ where: { tokenHash: hashAuthToken(token) } })) as TokenRow | null;
