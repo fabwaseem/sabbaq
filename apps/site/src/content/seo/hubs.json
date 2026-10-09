@@ -1,0 +1,40 @@
+{
+  "faq": {
+    "en": {
+      "status": "published",
+      "title": "Questions about WhatsApp leads for Dubai brokerages",
+      "description": "Short answers on reply time, WhatsApp pricing, Arabic, hand-off and what Sabbaq does. Outside figures name their source. Demo numbers stay labelled as demos.",
+      "h1": "Questions Dubai brokerages ask about WhatsApp leads",
+      "lede": "Each answer is written so it can be quoted on its own. A figure from outside Sabbaq names the source. A figure from the demo is labelled as a demo."
+    },
+    "ar": {
+      "status": "draft",
+      "title": "أسئلة عن استفسارات واتساب لوكالات العقارات في دبي",
+      "description": "إجابات قصيرة عن زمن الرد، وتسعير واتساب، والعربية، والإحالة إلى الوكيل، وما يفعله سبّاق. الأرقام الخارجية تذكر مصدرها، وأرقام العرض تبقى موصوفة كعرض.",
+      "h1": "أسئلة تطرحها وكالات دبي عن استفسارات واتساب",
+      "lede": "كل إجابة مكتوبة لتُقتبس وحدها. الرقم من خارج سبّاق يذكر مصدره. والرقم من العرض يُوصَف كعرض."
+    },
+    "groups": [
+      { "id": "speed", "en": "Speed and the cost of a missed lead", "ar": "السرعة وتكلفة الاستفسار الفائت" },
+      { "id": "meta", "en": "WhatsApp and Meta", "ar": "واتساب وMeta" },
+      { "id": "trust", "en": "Trust and control", "ar": "الثقة والضبط" },
+      { "id": "how", "en": "How the desk works", "ar": "كيف يعمل المكتب" }
+    ]
+  },
+  "compare": {
+    "en": {
+      "status": "draft",
+      "title": "Sabbaq compared with other ways to answer WhatsApp leads",
+      "description": "Fair comparisons with a night-shift hire, a chatbot builder, a CRM auto-reply, team inboxes, a custom build, and personal WhatsApp. Each page says when the other option is the better choice.",
+      "h1": "Other ways to answer a WhatsApp lead",
+      "lede": "Each comparison says who each option suits, and when the other choice is the better one. Competitor prices that are not on the vendor's own page are left as \"check with the vendor\"."
+    },
+    "ar": {
+      "status": "draft",
+      "title": "سبّاق مقارنة بطرق أخرى للرد على استفسارات واتساب",
+      "description": "مقارنات عادلة مع موظف مناوبة، وأداة بناء روبوت، ورد تلقائي من نظام العملاء، وصناديق الوارد، وبناء خاص، وواتساب الشخصي. كل صفحة تقول متى يكون الخيار الآخر أنسب.",
+      "h1": "طرق أخرى للرد على استفسار واتساب",
+      "lede": "كل مقارنة تقول لمن يناسب كل خيار، ومتى يكون الخيار الآخر أنسب. أسعار المنافسين التي ليست في صفحة المزوّد تُترك بصيغة «اسألوا المزوّد»."
+    }
+  }
+}

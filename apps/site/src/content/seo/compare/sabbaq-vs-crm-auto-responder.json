@@ -1,0 +1,235 @@
+{
+  "kind": "compare",
+  "id": "C3",
+  "slug": "sabbaq-vs-crm-auto-responder",
+  "group": "compare",
+  "related": [
+    "reply-time-property-finder-bayut-leads",
+    "route-property-leads-by-area-language",
+    "does-meta-charge-for-ai-replies-whatsapp"
+  ],
+  "lastChecked": "2026-10-08",
+  "verify": [
+    "Do not name a CRM or a portal, and do not describe its auto-reply, until that product's own help page is cited."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "Sabbaq vs a CRM auto-responder",
+    "description": "An auto-responder sends one fixed acknowledgement. Sabbaq answers, asks a few questions, and routes the lead. Keep the CRM. The auto-reply is the piece that does not qualify anyone.",
+    "h1": "Sabbaq vs a CRM auto-responder: is an instant \"thanks, an agent will call you\" enough?",
+    "answer": "An auto-responder is enough when volume is low and an agent calls back within minutes anyway. It is not enough when the buyer asked a question and will talk to whoever answers it. Sabbaq replies with the next question and a hand-off. It does not replace your CRM.",
+    "sections": [
+      {
+        "h2": "What an acknowledgement does not do",
+        "paragraphs": [
+          "A fixed \"thanks, an agent will call you\" tells the buyer they were received. It does not answer the listing question, ask budget or timing, match language, or choose an agent. Both messages are still Meta service messages if they are sent inside the 24-hour window, so the polite template is not free just because it is short."
+        ]
+      },
+      {
+        "h2": "Working beside the CRM",
+        "paragraphs": [
+          "On the pilot, leads are logged in Google Sheets. Sabbaq is the first minutes on WhatsApp. Your CRM can stay the system you already run. This page does not describe a two-way CRM sync, because that is not what the pilot includes."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Meta WhatsApp pricing",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/"
+      },
+      {
+        "label": "Meta: third-party AI replies are service messages",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/non-template-messages"
+      }
+    ],
+    "table": {
+      "caption": "Acknowledgement or an answer",
+      "columns": [
+        "",
+        "Sabbaq",
+        "CRM auto-responder"
+      ],
+      "rows": [
+        {
+          "label": "What the buyer receives",
+          "cells": [
+            "A reply and a short qualification",
+            "One fixed template"
+          ]
+        },
+        {
+          "label": "Answers a listing question",
+          "cells": [
+            "From your CSV, within the guardrails",
+            "No, unless you wrote that into the template"
+          ]
+        },
+        {
+          "label": "Asks qualifying questions",
+          "cells": [
+            "Yes",
+            "No"
+          ]
+        },
+        {
+          "label": "Matches the buyer's language",
+          "cells": [
+            "Arabic or English, following the buyer",
+            "Only the language of the template"
+          ]
+        },
+        {
+          "label": "Routes to an agent",
+          "cells": [
+            "By area and language, then round-robin",
+            "No"
+          ]
+        },
+        {
+          "label": "Viewing slots",
+          "cells": [
+            "Offered. The agent confirms",
+            "No"
+          ]
+        },
+        {
+          "label": "Measures time to a human pickup",
+          "cells": [
+            "SLA alarm at 5:00",
+            "Varies. Check with the vendor"
+          ]
+        },
+        {
+          "label": "Sits beside the CRM",
+          "cells": [
+            "Sheets on the pilot. The CRM stays yours",
+            "It is the CRM's own feature"
+          ]
+        },
+        {
+          "label": "Meta message cost",
+          "cells": [
+            "A delivered reply is a service message",
+            "A delivered template is a service message too"
+          ]
+        }
+      ]
+    },
+    "fair": {
+      "h2": "When an auto-responder is enough",
+      "paragraphs": [
+        "Use the fixed acknowledgement if lead volume is low and an agent really does call back within minutes, including at night. If that call is the weak point, the acknowledgement tells the buyer to wait, which is the delay you were trying to close."
+      ]
+    }
+  },
+  "ar": {
+    "status": "draft",
+    "title": "سبّاق مقابل رد تلقائي من نظام إدارة العملاء",
+    "description": "الرد التلقائي يرسل إقراراً ثابتاً واحداً. سبّاق يجيب ويطرح بضعة أسئلة ويوجّه العميل. أبقوا نظامكم. الرد التلقائي هو الجزء الذي لا يؤهّل أحداً.",
+    "h1": "سبّاق مقابل رد تلقائي من نظام إدارة العملاء: هل يكفي «شكراً، سيتصل بكم وكيل»؟",
+    "answer": "يكفي الرد التلقائي إذا كان الحجم قليلاً والوكيل يتصل فعلاً خلال دقائق. ولا يكفي إذا سأل المشتري سؤالاً وسيتحدث مع من يجيبه. سبّاق يرد بالسؤال التالي وبالإحالة. وهو لا يستبدل نظام إدارة العملاء.",
+    "sections": [
+      {
+        "h2": "ماذا لا يفعل الإقرار",
+        "paragraphs": [
+          "جملة ثابتة مثل «شكراً، سيتصل بكم وكيل» تخبر المشتري أن رسالته وصلت. ولا تجيب عن سؤال العقار، ولا تسأل عن الميزانية أو الموعد، ولا تطابق اللغة، ولا تختار وكيلاً. والرسالتان كلتاهما رسائل خدمة لدى <bdi dir=\"ltr\">Meta</bdi> إذا أُرسلتا داخل نافذة الأربع وعشرين ساعة، فالقالب المهذب ليس مجانياً لمجرد أنه قصير."
+        ]
+      },
+      {
+        "h2": "العمل إلى جانب النظام",
+        "paragraphs": [
+          "في التجربة تُسجَّل العملاء في <bdi dir=\"ltr\">Google</bdi> <bdi dir=\"ltr\">Sheets.</bdi> سبّاق هو الدقائق الأولى على واتساب. ويبقى نظامكم هو النظام الذي تديرونه. لا تصف هذه الصفحة مزامنة في الاتجاهين، لأن التجربة لا تشمل ذلك."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "تسعير واتساب من <bdi dir=\"ltr\">Meta</bdi>",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/"
+      },
+      {
+        "label": "<bdi dir=\"ltr\">Meta:</bdi> ردود الذكاء الاصطناعي من طرف ثالث رسائل خدمة",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/non-template-messages"
+      }
+    ],
+    "table": {
+      "caption": "إقرار أم جواب",
+      "columns": [
+        "",
+        "سبّاق",
+        "رد تلقائي من النظام"
+      ],
+      "rows": [
+        {
+          "label": "ماذا يصل المشتري",
+          "cells": [
+            "رد وتأهيل قصير",
+            "قالب ثابت واحد"
+          ]
+        },
+        {
+          "label": "يجيب عن سؤال العقار",
+          "cells": [
+            "من ملف <bdi dir=\"ltr\">CSV</bdi>، ضمن الضوابط",
+            "لا، إلا إذا كتبتم ذلك في القالب"
+          ]
+        },
+        {
+          "label": "يسأل أسئلة التأهيل",
+          "cells": [
+            "نعم",
+            "لا"
+          ]
+        },
+        {
+          "label": "يطابق لغة المشتري",
+          "cells": [
+            "العربية أو الإنجليزية، حسب المشتري",
+            "لغة القالب فقط"
+          ]
+        },
+        {
+          "label": "يوجّه إلى وكيل",
+          "cells": [
+            "حسب المنطقة واللغة، ثم التناوب",
+            "لا"
+          ]
+        },
+        {
+          "label": "مواعيد المعاينة",
+          "cells": [
+            "تُقترح. والوكيل يؤكد",
+            "لا"
+          ]
+        },
+        {
+          "label": "يقيس زمن استلام شخص",
+          "cells": [
+            "تنبيه مهلة عند <bdi dir=\"ltr\">5:00</bdi>",
+            "يختلف. اسألوا المزوّد"
+          ]
+        },
+        {
+          "label": "إلى جانب نظام العملاء",
+          "cells": [
+            "جداول في التجربة. والنظام يبقى لكم",
+            "هي ميزة النظام نفسه"
+          ]
+        },
+        {
+          "label": "تكلفة رسالة <bdi dir=\"ltr\">Meta</bdi>",
+          "cells": [
+            "الرد المُسلَّم رسالة خدمة",
+            "القالب المُسلَّم رسالة خدمة أيضاً"
+          ]
+        }
+      ]
+    },
+    "fair": {
+      "h2": "متى يكفي الرد التلقائي",
+      "paragraphs": [
+        "استخدموا الإقرار الثابت إذا كان حجم الاستفسارات قليلاً والوكيل يتصل فعلاً خلال دقائق، حتى في الليل. إذا كانت تلك المكالمة هي نقطة الضعف، فالإقرار يطلب من المشتري أن ينتظر، وهو التأخير الذي أردتم إغلاقه."
+      ]
+    }
+  }
+}

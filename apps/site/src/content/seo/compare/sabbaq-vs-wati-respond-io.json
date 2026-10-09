@@ -1,0 +1,315 @@
+{
+  "kind": "compare",
+  "id": "C4",
+  "slug": "sabbaq-vs-wati-respond-io",
+  "group": "compare",
+  "related": [
+    "whatsapp-business-api-cost-uae",
+    "ai-whatsapp-lead-desk-cost-dubai",
+    "who-owns-whatsapp-number-lead-data"
+  ],
+  "lastChecked": "2026-10-08",
+  "verify": [
+    "On the day this page is published, open https://www.wati.io/pricing and https://respond.io/pricing and quote the plan name, billing period and currency exactly. A search summary has mentioned Wati from USD 59 a month and respond.io from USD 159 a month billed annually. Do not print those figures until the vendor pages confirm them.",
+    "Every feature cell for Wati and respond.io needs their own docs, or it stays 'check with the vendor'.",
+    "Do not imply either platform marks up Meta fees until their pricing page says so."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "Sabbaq vs Wati and respond.io",
+    "description": "Wati and respond.io are shared inboxes you configure, for many industries. Sabbaq is a narrow lead desk for a Dubai brokerage, with qualification, routing and guardrails included. Check their pricing pages for current plans.",
+    "h1": "Sabbaq vs Wati and respond.io: a team inbox, or a done-for-you lead desk for brokerages?",
+    "answer": "Wati and respond.io are flexible team inboxes. They suit a company that will configure broadcasts, channels and workflows itself. Sabbaq is a narrower service for a Dubai brokerage: the real-estate qualification, the routing and the guardrails are the product, not a project you assemble. Neither choice removes Meta's own message fees.",
+    "sections": [
+      {
+        "h2": "What an inbox platform is for",
+        "paragraphs": [
+          "A team inbox is a shared place for WhatsApp, often with broadcasts, other channels and integrations, sold to many industries. That flexibility is the point. Real-estate qualification, area-and-language routing, and a lead-leak report are things you configure, if the product allows them. Check each vendor's current docs. This page does not assert those features either way."
+        ]
+      },
+      {
+        "h2": "Pricing",
+        "paragraphs": [
+          "Wati and respond.io publish their prices on their own sites. This page does not quote a starting price, a plan name or a seat fee.",
+          "Sabbaq's published price is AED 990 for 30 days, then plans from AED 2,990 a month plus AED 3,500 setup, excluding VAT. Meta bills the brokerage directly, with no Sabbaq markup."
+        ]
+      },
+      {
+        "h2": "Ownership",
+        "paragraphs": [
+          "With Sabbaq the WhatsApp Business account stays in your Meta portfolio and you can export leads. Ask Wati and respond.io, in their own terms, where the number sits and whether they add anything on top of Meta's rate. This page does not claim that they do."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Wati pricing (check the live page)",
+        "href": "https://www.wati.io/pricing"
+      },
+      {
+        "label": "respond.io pricing (check the live page)",
+        "href": "https://respond.io/pricing"
+      },
+      {
+        "label": "Meta WhatsApp pricing",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/"
+      }
+    ],
+    "table": {
+      "caption": "Inbox platform or a brokerage desk",
+      "columns": [
+        "",
+        "Sabbaq",
+        "Wati / respond.io"
+      ],
+      "rows": [
+        {
+          "label": "Starting price",
+          "cells": [
+            "AED 990 for 30 days, then from AED 2,990 a month",
+            "Check the vendor's pricing page"
+          ]
+        },
+        {
+          "label": "What you pay for",
+          "cells": [
+            "A brokerage tier, plus setup",
+            "Check the vendor. Often a seat or a plan"
+          ]
+        },
+        {
+          "label": "Shared inbox",
+          "cells": [
+            "Yes",
+            "Yes. That is the core of these products"
+          ]
+        },
+        {
+          "label": "AI replies",
+          "cells": [
+            "Included for the lead desk",
+            "Check with the vendor"
+          ]
+        },
+        {
+          "label": "Real-estate qualification included",
+          "cells": [
+            "Yes",
+            "Check with the vendor"
+          ]
+        },
+        {
+          "label": "Routing by area and language",
+          "cells": [
+            "Yes",
+            "Check with the vendor"
+          ]
+        },
+        {
+          "label": "Guardrails in code",
+          "cells": [
+            "Price, legal advice, mortgage advice, viewing confirmation",
+            "Check with the vendor"
+          ]
+        },
+        {
+          "label": "SLA alarm",
+          "cells": [
+            "At 5:00",
+            "Check with the vendor"
+          ]
+        },
+        {
+          "label": "Lead Leak Report",
+          "cells": [
+            "On the pilot",
+            "Check with the vendor"
+          ]
+        },
+        {
+          "label": "Arabic, right to left",
+          "cells": [
+            "Yes, for the buyer and the inbox",
+            "Check with the vendor"
+          ]
+        },
+        {
+          "label": "Setup done with you",
+          "cells": [
+            "Included in the pilot",
+            "Check with the vendor"
+          ]
+        },
+        {
+          "label": "Meta fee markup",
+          "cells": [
+            "None. Meta bills you",
+            "Check with the vendor. This page does not claim a markup"
+          ]
+        },
+        {
+          "label": "Broadcasts and other channels",
+          "cells": [
+            "Not the product",
+            "Often yes. That is a reason to pick them"
+          ]
+        }
+      ]
+    },
+    "fair": {
+      "h2": "When an inbox platform is the better choice",
+      "paragraphs": [
+        "Pick Wati, respond.io, or a product like them if you need marketing broadcasts, several channels, or an in-house team that will configure the inbox for more than property leads. Sabbaq will not be the better tool for that. It is a lead desk for a brokerage."
+      ]
+    }
+  },
+  "ar": {
+    "status": "draft",
+    "title": "سبّاق مقابل Wati وrespond.io",
+    "description": "Wati وrespond.io صناديق وارد مشتركة تهيّئونها، لقطاعات كثيرة. سبّاق مكتب استقبال ضيق لوكالة في دبي، والتأهيل والتوجيه والضوابط مشمولة. راجعوا صفحات أسعارهم للباقات الحالية.",
+    "h1": "سبّاق مقابل <bdi dir=\"ltr\">Wati</bdi> و<bdi dir=\"ltr\">respond.io:</bdi> صندوق وارد للفريق، أم مكتب استقبال جاهز للوكالات؟",
+    "answer": "<bdi dir=\"ltr\">Wati</bdi> و<bdi dir=\"ltr\">respond.io</bdi> صناديق وارد مرنة للفريق. تناسب شركة ستهيئ بنفسها الرسائل الجماعية والقنوات ومسارات العمل. سبّاق خدمة أضيق لوكالة في دبي: تأهيل العقار والتوجيه والضوابط هي المنتج، لا مشروعاً تركّبونه. ولا يلغي أي الخيارين رسوم رسائل <bdi dir=\"ltr\">Meta.</bdi>",
+    "sections": [
+      {
+        "h2": "لمن تُبنى منصة الصندوق",
+        "paragraphs": [
+          "صندوق الوارد المشترك مكان واحد لواتساب، وغالباً مع رسائل جماعية وقنوات أخرى وربط، ويُباع لقطاعات كثيرة. المرونة هي المقصود. تأهيل العقار، والتوجيه حسب المنطقة واللغة، وتقرير التسرب، أمور تهيّئونها إذا سمح المنتج. راجعوا وثائق كل مزوّد. هذه الصفحة لا تثبت تلك الميزات ولا تنفيها."
+        ]
+      },
+      {
+        "h2": "الأسعار",
+        "paragraphs": [
+          "تنشر <bdi dir=\"ltr\">Wati</bdi> و<bdi dir=\"ltr\">respond.io</bdi> أسعارهما على موقعيهما. لا تذكر هذه الصفحة سعراً ابتدائياً أو اسم باقة أو رسم مقعد.",
+          "السعر المنشور لسبّاق <bdi dir=\"ltr\">990</bdi> درهماً لثلاثين يوماً، ثم باقات من <bdi dir=\"ltr\">2990</bdi> درهماً شهرياً إضافة إلى <bdi dir=\"ltr\">3500</bdi> درهم للإعداد، من دون الضريبة. وتفوتر <bdi dir=\"ltr\">Meta</bdi> الوكالة مباشرة ومن دون هامش."
+        ]
+      },
+      {
+        "h2": "الملكية",
+        "paragraphs": [
+          "مع سبّاق يبقى حساب واتساب للأعمال في محفظتكم لدى <bdi dir=\"ltr\">Meta</bdi> ويمكنكم تصدير العملاء. اسألوا <bdi dir=\"ltr\">Wati</bdi> و<bdi dir=\"ltr\">respond.io</bdi>، في شروطهم، أين يقع الرقم وهل يضيفون شيئاً فوق سعر <bdi dir=\"ltr\">Meta.</bdi> هذه الصفحة لا تدّعي أنهم يفعلون."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "أسعار <bdi dir=\"ltr\">Wati</bdi> (راجعوا الصفحة الحية)",
+        "href": "https://www.wati.io/pricing"
+      },
+      {
+        "label": "أسعار <bdi dir=\"ltr\">respond.io</bdi> (راجعوا الصفحة الحية)",
+        "href": "https://respond.io/pricing"
+      },
+      {
+        "label": "تسعير واتساب من <bdi dir=\"ltr\">Meta</bdi>",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/"
+      }
+    ],
+    "table": {
+      "caption": "منصة صندوق أم مكتب وساطة",
+      "columns": [
+        "",
+        "سبّاق",
+        "<bdi dir=\"ltr\">Wati</bdi> / <bdi dir=\"ltr\">respond.io</bdi>"
+      ],
+      "rows": [
+        {
+          "label": "السعر الابتدائي",
+          "cells": [
+            "<bdi dir=\"ltr\">990</bdi> درهماً لثلاثين يوماً، ثم من <bdi dir=\"ltr\">2990</bdi> درهماً شهرياً",
+            "راجعوا صفحة أسعار المزوّد"
+          ]
+        },
+        {
+          "label": "على ماذا تدفعون",
+          "cells": [
+            "باقة وكالة، إضافة إلى الإعداد",
+            "اسألوا المزوّد. غالباً مقعد أو باقة"
+          ]
+        },
+        {
+          "label": "صندوق وارد مشترك",
+          "cells": [
+            "نعم",
+            "نعم. هذا جوهر هذه المنتجات"
+          ]
+        },
+        {
+          "label": "ردود بالذكاء الاصطناعي",
+          "cells": [
+            "مشمولة لمكتب الاستقبال",
+            "اسألوا المزوّد"
+          ]
+        },
+        {
+          "label": "تأهيل عقاري مشمول",
+          "cells": [
+            "نعم",
+            "اسألوا المزوّد"
+          ]
+        },
+        {
+          "label": "التوجيه حسب المنطقة واللغة",
+          "cells": [
+            "نعم",
+            "اسألوا المزوّد"
+          ]
+        },
+        {
+          "label": "ضوابط في النظام",
+          "cells": [
+            "السعر، والاستشارة القانونية، والتمويل، وتأكيد المعاينة",
+            "اسألوا المزوّد"
+          ]
+        },
+        {
+          "label": "تنبيه المهلة",
+          "cells": [
+            "عند <bdi dir=\"ltr\">5:00</bdi>",
+            "اسألوا المزوّد"
+          ]
+        },
+        {
+          "label": "تقرير تسرب العملاء",
+          "cells": [
+            "في التجربة",
+            "اسألوا المزوّد"
+          ]
+        },
+        {
+          "label": "العربية من اليمين إلى اليسار",
+          "cells": [
+            "نعم، للمشتري وللصندوق",
+            "اسألوا المزوّد"
+          ]
+        },
+        {
+          "label": "إعداد معكم",
+          "cells": [
+            "مشمول في التجربة",
+            "اسألوا المزوّد"
+          ]
+        },
+        {
+          "label": "هامش على رسوم <bdi dir=\"ltr\">Meta</bdi>",
+          "cells": [
+            "لا يوجد. <bdi dir=\"ltr\">Meta</bdi> تفوتركم",
+            "اسألوا المزوّد. هذه الصفحة لا تدّعي هامشاً"
+          ]
+        },
+        {
+          "label": "رسائل جماعية وقنوات أخرى",
+          "cells": [
+            "ليست المنتج",
+            "غالباً نعم. وهذا سبب لاختيارهم"
+          ]
+        }
+      ]
+    },
+    "fair": {
+      "h2": "متى تكون منصة الصندوق الخيار الأنسب",
+      "paragraphs": [
+        "اختاروا <bdi dir=\"ltr\">Wati</bdi> أو <bdi dir=\"ltr\">respond.io</bdi> أو منتجاً مثلهما إذا احتجتم رسائل جماعية تسويقية، أو عدة قنوات، أو فريقاً داخلياً يهيئ الصندوق لأكثر من استفسارات العقار. لن يكون سبّاق الأداة الأنسب لذلك. هو مكتب استقبال لوكالة."
+      ]
+    }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "kind": "faq",
+  "id": "F10",
+  "slug": "ai-assistant-wrong-answer-guardrails",
+  "group": "trust",
+  "related": [
+    "what-is-shadow-mode-ai-whatsapp",
+    "do-buyers-know-its-an-ai-assistant",
+    "is-ai-whatsapp-assistant-legal-dubai-rera"
+  ],
+  "compare": "sabbaq-vs-whatsapp-chatbot-builders",
+  "verify": [],
+  "en": {
+    "status": "published",
+    "title": "What if an AI assistant tells a buyer something wrong?",
+    "description": "Limit what it can say. Sabbaq answers from the agency's listing data, and code blocks price negotiation, legal or mortgage advice, and viewing confirmations without an agent.",
+    "h1": "What if an AI assistant tells a buyer something wrong?",
+    "answer": "Limit what it's allowed to say. Sabbaq answers only from the agency's own listing data, and hard rules in code stop it from negotiating price, giving legal or mortgage advice, or confirming a viewing without an agent. It hands over the moment the buyer asks. During shadow mode an agent approves every reply first.",
+    "sections": [
+      {
+        "h2": "The rules are in code",
+        "paragraphs": [
+          "The blocked paths are not a line in a prompt. The product classifies a message that asks for a discount or a last price, for legal advice, for mortgage advice, or for a viewing to be confirmed, and it refuses those. The same path hands the chat to a person when the buyer asks for one.",
+          "The assistant says it is an assistant. It does not pretend to be a named agent."
+        ]
+      },
+      {
+        "h2": "Listing answers come from your file",
+        "paragraphs": [
+          "The pilot includes basic listing-aware answers from the brokerage's own CSV. If the sheet does not contain a fact, the assistant is not supposed to invent one. An agent still confirms the viewing and any price conversation."
+        ]
+      },
+      {
+        "h2": "Shadow mode is the first week",
+        "paragraphs": [
+          "For the first 7 days of the pilot, an agent approves each draft before it is sent. That is the time to see a wrong phrase while it is still a draft."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Sabbaq demo video (fictional brokerage)",
+        "href": "https://youtu.be/4TG__7X-3-k"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "ماذا لو أعطى المساعد الذكي المشتري معلومة خاطئة؟",
+    "description": "ضيّقوا ما يُسمح له بقوله. يجيب سبّاق من بيانات عقارات الوكالة، ويمنع النظام التفاوض على السعر والاستشارة القانونية أو التمويلية وتأكيد المعاينة من دون وكيل.",
+    "h1": "ماذا لو أعطى المساعد الذكي المشتري معلومة خاطئة؟",
+    "answer": "ضيّقوا ما يُسمح له بقوله. يجيب سبّاق فقط من بيانات عقارات الوكالة، وقواعد ثابتة في النظام تمنعه من التفاوض على السعر، أو تقديم استشارة قانونية أو تمويلية، أو تأكيد معاينة من دون وكيل. يحوّل المحادثة لحظة يطلب المشتري ذلك. وفي وضع الظل يعتمد الوكيل كل رد قبل إرساله.",
+    "sections": [
+      {
+        "h2": "القواعد في النظام",
+        "paragraphs": [
+          "المسارات الممنوعة ليست سطراً في تعليمات. يصنّف المنتج الرسالة التي تطلب خصماً أو آخر سعر، أو استشارة قانونية، أو استشارة تمويل، أو تأكيد معاينة، ويرفضها. والمسار نفسه يحوّل المحادثة إلى شخص عندما يطلب المشتري ذلك.",
+          "يقول المساعد إنه مساعد. ولا يتظاهر بأنه وكيل باسمه."
+        ]
+      },
+      {
+        "h2": "إجابات العقار من ملفكم",
+        "paragraphs": [
+          "تشمل التجربة إجابات أساسية عن العقار من ملف <bdi dir=\"ltr\">CSV</bdi> الخاص بالوكالة. إذا لم يحتوِ الجدول على المعلومة، فليس للمساعد أن يخترعها. والوكيل هو من يؤكد المعاينة وأي حديث عن السعر."
+        ]
+      },
+      {
+        "h2": "وضع الظل هو الأسبوع الأول",
+        "paragraphs": [
+          "في الأيام السبعة الأولى من التجربة، يعتمد الوكيل كل مسودة قبل إرسالها. هذا هو الوقت الذي تُرى فيه العبارة الخطأ وهي ما زالت مسودة."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "فيديو عرض سبّاق (وكالة افتراضية)",
+        "href": "https://youtu.be/4TG__7X-3-k"
+      }
+    ]
+  }
+}

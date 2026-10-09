@@ -1,0 +1,78 @@
+{
+  "kind": "faq",
+  "id": "F14",
+  "slug": "whatsapp-api-number-ban-risk",
+  "group": "meta",
+  "related": [
+    "whatsapp-business-api-cost-uae",
+    "does-meta-charge-for-ai-replies-whatsapp",
+    "does-whatsapp-allow-ai-chatbots-business"
+  ],
+  "compare": "sabbaq-vs-wati-respond-io",
+  "lastChecked": "2026-10-08",
+  "verify": [
+    "Read Meta's current wording on quality rating, messaging limits and enforcement, and link that wording. Never write that there is no risk of a restriction."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "Will using the WhatsApp Business API get our number banned?",
+    "description": "Restrictions usually follow bulk messages to people who did not ask for them, plus blocks and reports. A desk that only replies to buyers who wrote first avoids most of that pattern. There is still no such thing as no risk.",
+    "h1": "Will using the WhatsApp Business API get our number banned?",
+    "answer": "Bans usually follow bulk messages to people who didn't ask for them, plus blocks and reports. A lead desk that only replies to buyers who messaged you first, on Meta's official Cloud API, avoids most of that pattern. Keep marketing templates for opted-in leads only, and watch your number's quality rating every week. Nothing here says there is no risk.",
+    "sections": [
+      {
+        "h2": "What Sabbaq sends",
+        "paragraphs": [
+          "The assistant replies to an inbound enquiry. It is not a tool for blasting a list. Marketing templates, when you use them, are for people who opted in. The pilot terms say Meta's fees are billed by Meta to your account."
+        ]
+      },
+      {
+        "h2": "Read Meta's own enforcement pages",
+        "paragraphs": [
+          "Meta publishes a quality rating and messaging limits for business numbers. This page does not paraphrase the penalty steps. The current rules are on Meta's messaging-limits page and the WhatsApp Business Messaging Policy."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Meta messaging limits",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/messaging-limits/"
+      },
+      {
+        "label": "WhatsApp Business Messaging Policy",
+        "href": "https://www.whatsapp.com/legal/business-policy/"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "هل يؤدي استخدام WhatsApp Business API إلى حظر رقمنا؟",
+    "description": "عادةً ما تأتي القيود بعد رسائل جماعية لمن لم يطلبوها، ومع الحظر والبلاغات. مكتب يرد فقط على من راسل أولاً يتجنب أكثر هذا النمط. ولا يوجد شيء اسمه انعدام الخطر.",
+    "h1": "هل يؤدي استخدام <bdi dir=\"ltr\">WhatsApp</bdi> <bdi dir=\"ltr\">Business</bdi> <bdi dir=\"ltr\">API</bdi> إلى حظر رقمنا؟",
+    "answer": "عادةً ما يأتي الحظر بعد رسائل جماعية إلى أناس لم يطلبوها، إضافة إلى الحظر والبلاغات. مكتب استقبال يرد فقط على المشترين الذين راسلوكم أولاً، عبر واجهة <bdi dir=\"ltr\">Meta</bdi> الرسمية، يتجنب أكثر هذا النمط. أبقوا قوالب التسويق لمن وافق على استلامها، وراجعوا تقييم جودة الرقم كل أسبوع. لا شيء هنا يقول إن الخطر معدوم.",
+    "sections": [
+      {
+        "h2": "ماذا يرسل سبّاق",
+        "paragraphs": [
+          "يرد المساعد على استفسار وارد. وهو ليس أداة لإرسال قائمة دفعة واحدة. قوالب التسويق، إن استخدمتموها، لمن وافق. وتنص التجربة على أن <bdi dir=\"ltr\">Meta</bdi> تفوتر رسومها على حسابكم."
+        ]
+      },
+      {
+        "h2": "اقرأوا صفحات التنفيذ لدى <bdi dir=\"ltr\">Meta</bdi>",
+        "paragraphs": [
+          "تنشر <bdi dir=\"ltr\">Meta</bdi> تقييم جودة وحدود رسائل لأرقام الأعمال. هذه الصفحة لا تعيد صياغة خطوات العقوبة. القواعد الحالية في صفحة حدود الرسائل وسياسة مراسلة واتساب للأعمال."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "حدود الرسائل لدى <bdi dir=\"ltr\">Meta</bdi>",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/messaging-limits/"
+      },
+      {
+        "label": "سياسة مراسلة واتساب للأعمال",
+        "href": "https://www.whatsapp.com/legal/business-policy/"
+      }
+    ]
+  }
+}

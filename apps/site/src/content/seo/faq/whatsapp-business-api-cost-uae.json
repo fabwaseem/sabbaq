@@ -1,0 +1,80 @@
+{
+  "kind": "faq",
+  "id": "F3",
+  "slug": "whatsapp-business-api-cost-uae",
+  "group": "meta",
+  "related": [
+    "does-meta-charge-for-ai-replies-whatsapp",
+    "whatsapp-api-number-ban-risk",
+    "ai-whatsapp-lead-desk-cost-dubai"
+  ],
+  "compare": "sabbaq-vs-wati-respond-io",
+  "lastChecked": "2026-10-07",
+  "verify": [
+    "Re-check Meta's rate card on the day of publishing. Confirm whether Meta's public calculator still showed service messages at USD 0 in October 2026 before mentioning that. Do not quote BSP or platform fees."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "How much does the WhatsApp Business API cost in the UAE in 2026?",
+    "description": "Since 1 October 2026, Meta charges for every business reply inside the 24-hour window. A reply to a UAE number is about AED 0.0576.",
+    "h1": "How much does the WhatsApp Business API cost in the UAE in 2026?",
+    "answer": "Since 1 October 2026, Meta charges for every reply a business sends inside the 24-hour window. To a UAE number that's USD 0.0157, about AED 0.0576, per delivered reply. Each business number gets 1,000 free service messages a month. Messages from customers stay free. Marketing templates to UAE numbers cost AED 0.2115 each.",
+    "sections": [
+      {
+        "h2": "The rate follows the recipient's country",
+        "paragraphs": [
+          "Meta's published card, effective 1 October 2026, prices service and utility messages to UAE numbers at USD 0.0157 (about AED 0.0576) and marketing templates at USD 0.0576 (about AED 0.2115). The same card lists other countries differently, including the UK at USD 0.022, India at USD 0.0014, Saudi Arabia at USD 0.0107 and Pakistan at USD 0.015 for the service rate cited with that card.",
+          "If no payment method is on the WhatsApp Business account, delivery of charged messages stops after the free 1,000. That is Meta's billing rule, described in Meta's pricing documentation."
+        ]
+      },
+      {
+        "h2": "Sabbaq does not add a markup",
+        "paragraphs": [
+          "On a Sabbaq pilot, Meta's WhatsApp fees are billed by Meta to the brokerage's own account, at cost, with no markup. Sabbaq's own fee is separate: AED 990 for 30 days, then plans from AED 2,990 a month plus AED 3,500 setup, excluding VAT."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Meta WhatsApp pricing",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/"
+      },
+      {
+        "label": "Meta pricing for non-template messages",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/non-template-messages"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "كم تكلفة WhatsApp Business API في الإمارات في 2026؟",
+    "description": "منذ 1 أكتوبر 2026 تحتسب Meta رسماً على كل رد ترسله الشركة داخل نافذة 24 ساعة. الرد إلى رقم إماراتي نحو 0.0576 درهم.",
+    "h1": "كم تكلفة <bdi dir=\"ltr\">WhatsApp</bdi> <bdi dir=\"ltr\">Business</bdi> <bdi dir=\"ltr\">API</bdi> في الإمارات في <bdi dir=\"ltr\">2026</bdi>؟",
+    "answer": "منذ <bdi dir=\"ltr\">1</bdi> أكتوبر <bdi dir=\"ltr\">2026</bdi> تحتسب <bdi dir=\"ltr\">Meta</bdi> رسماً على كل رد ترسله الشركة داخل نافذة الأربع وعشرين ساعة. إلى رقم إماراتي يكون السعر <bdi dir=\"ltr\">0.0157</bdi> دولاراً، أي نحو <bdi dir=\"ltr\">0.0576</bdi> درهم، لكل رد يُسلَّم. يحصل كل رقم أعمال على <bdi dir=\"ltr\">1000</bdi> رسالة خدمة مجانية في الشهر. رسائل العملاء تبقى مجانية. قوالب التسويق إلى أرقام الإمارات تكلف <bdi dir=\"ltr\">0.2115</bdi> درهم للرسالة.",
+    "sections": [
+      {
+        "h2": "السعر يتبع بلد المستلم",
+        "paragraphs": [
+          "بطاقة <bdi dir=\"ltr\">Meta</bdi> السارية من <bdi dir=\"ltr\">1</bdi> أكتوبر <bdi dir=\"ltr\">2026</bdi> تسعّر رسائل الخدمة والمعاملات إلى أرقام الإمارات بـ <bdi dir=\"ltr\">0.0157</bdi> دولار (نحو <bdi dir=\"ltr\">0.0576</bdi> درهم) وقوالب التسويق بـ <bdi dir=\"ltr\">0.0576</bdi> دولار (نحو <bdi dir=\"ltr\">0.2115</bdi> درهم). بلدان أخرى على البطاقة مختلفة، ومنها المملكة المتحدة <bdi dir=\"ltr\">0.022</bdi> دولار، والهند <bdi dir=\"ltr\">0.0014</bdi>، والسعودية <bdi dir=\"ltr\">0.0107</bdi>، وباكستان <bdi dir=\"ltr\">0.015</bdi> لسعر الخدمة المذكور مع تلك البطاقة.",
+          "إذا لم تكن هناك وسيلة دفع على حساب واتساب للأعمال، يتوقف تسليم الرسائل المدفوعة بعد الألف المجانية. هذه قاعدة فوترة <bdi dir=\"ltr\">Meta</bdi> كما تصفها وثائق التسعير."
+        ]
+      },
+      {
+        "h2": "سبّاق لا يضيف هامشاً",
+        "paragraphs": [
+          "في تجربة سبّاق، تفوتر <bdi dir=\"ltr\">Meta</bdi> رسوم واتساب مباشرة على حساب الوكالة بسعر التكلفة ومن دون هامش. رسوم سبّاق منفصلة: <bdi dir=\"ltr\">990</bdi> درهماً لثلاثين يوماً، ثم باقات تبدأ من <bdi dir=\"ltr\">2990</bdi> درهماً شهرياً إضافة إلى <bdi dir=\"ltr\">3500</bdi> درهم للإعداد، من دون ضريبة القيمة المضافة."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "تسعير واتساب من <bdi dir=\"ltr\">Meta</bdi>",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/"
+      },
+      {
+        "label": "تسعير <bdi dir=\"ltr\">Meta</bdi> للرسائل غير القوالب",
+        "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/non-template-messages"
+      }
+    ]
+  }
+}

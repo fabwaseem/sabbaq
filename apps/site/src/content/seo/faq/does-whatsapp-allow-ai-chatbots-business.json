@@ -1,0 +1,86 @@
+{
+  "kind": "faq",
+  "id": "F7",
+  "slug": "does-whatsapp-allow-ai-chatbots-business",
+  "group": "meta",
+  "related": [
+    "does-meta-charge-for-ai-replies-whatsapp",
+    "is-ai-whatsapp-assistant-legal-dubai-rera",
+    "whatsapp-api-number-ban-risk"
+  ],
+  "compare": "sabbaq-vs-whatsapp-chatbot-builders",
+  "lastChecked": "2026-10-08",
+  "verify": [
+    "Confirm the exact wording and effective date in Meta's WhatsApp Business Solution Terms and Business Messaging Policy, and prefer those primary links over TechCrunch and respond.io."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "Does WhatsApp allow AI chatbots for businesses?",
+    "description": "Secondary reports say Meta bars general-purpose AI assistants, and allows AI for a defined workflow such as sales or bookings. Read Meta's own terms before you rely on that.",
+    "h1": "Does WhatsApp allow AI chatbots for businesses?",
+    "answer": "Yes, for a defined business purpose, according to secondary reports of Meta's terms. Those reports say Meta changed its WhatsApp Business terms to bar general-purpose AI assistants, and allows AI that supports a specific workflow such as sales, support or bookings. A brokerage lead desk that only answers property enquiries is the shape those reports describe. Keep the assistant scoped to your listings and hand-offs, and read Meta's own terms before you rely on this.",
+    "sections": [
+      {
+        "h2": "What the secondary reports say",
+        "paragraphs": [
+          "TechCrunch reported on 18 October 2025 that WhatsApp changed its terms to bar general-purpose chatbots. respond.io's explainer draws the same line: a general assistant is out, a workflow for a real business is in. This page has not re-quoted Meta's legal text. Until that text is checked line by line, treat the articles as the source, not as Sabbaq's reading of the contract."
+        ]
+      },
+      {
+        "h2": "How Sabbaq stays inside a property workflow",
+        "paragraphs": [
+          "Sabbaq answers portal enquiries, asks a short qualification (buy or rent, budget, area, bedrooms, timing, cash or mortgage), and hands the lead to an agent. It does not negotiate price, give legal or mortgage advice, or confirm a viewing on its own."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "TechCrunch, 18 October 2025",
+        "href": "https://techcrunch.com/2025/10/18/whatssapp-changes-its-terms-to-bar-general-purpose-chatbots-from-its-platform/"
+      },
+      {
+        "label": "respond.io explainer",
+        "href": "https://respond.io/blog/whatsapp-general-purpose-chatbots-ban"
+      },
+      {
+        "label": "WhatsApp Business Solution Terms (read the current text)",
+        "href": "https://www.whatsapp.com/legal/business-solution-terms"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "هل يسمح واتساب للشركات باستخدام روبوتات الدردشة الذكية؟",
+    "description": "تقول تقارير ثانوية إن Meta تمنع المساعدات العامة، وتسمح بذكاء اصطناعي لعمل محدد كالبيع أو الحجز. اقرأوا شروط Meta قبل الاعتماد على ذلك.",
+    "h1": "هل يسمح واتساب للشركات باستخدام روبوتات الدردشة الذكية؟",
+    "answer": "نعم، لغرض تجاري محدد، بحسب تقارير ثانوية عن شروط <bdi dir=\"ltr\">Meta.</bdi> تقول تلك التقارير إن <bdi dir=\"ltr\">Meta</bdi> غيّرت شروط واتساب للأعمال لتمنع مساعدات الذكاء الاصطناعي العامة، وتسمح بذكاء اصطناعي يخدم عملاً محدداً كالبيع أو الدعم أو الحجوزات. مكتب استقبال استفسارات عقارية يرد على استفسارات العقار هو الشكل الذي تصفه تلك التقارير. أبقوا المساعد ضمن عقاراتكم والإحالة إلى الوكيل، واقرأوا شروط <bdi dir=\"ltr\">Meta</bdi> قبل الاعتماد على هذا.",
+    "sections": [
+      {
+        "h2": "ماذا تقول التقارير الثانوية",
+        "paragraphs": [
+          "ذكرت <bdi dir=\"ltr\">TechCrunch</bdi> في <bdi dir=\"ltr\">18</bdi> أكتوبر <bdi dir=\"ltr\">2025</bdi> أن واتساب غيّر شروطه لمنع روبوتات الدردشة العامة. شرح <bdi dir=\"ltr\">respond.io</bdi> يرسم الحد نفسه: المساعد العام خارج النطاق، وعمل محدد لشركة حقيقية داخله. هذه الصفحة لا تعيد اقتباس النص القانوني لـ <bdi dir=\"ltr\">Meta.</bdi> إلى أن يُراجع ذلك النص سطراً بسطر، اعتبروا المقالات هي المصدر، لا قراءة سبّاق للعقد."
+        ]
+      },
+      {
+        "h2": "كيف يبقى سبّاق داخل عمل عقاري",
+        "paragraphs": [
+          "يرد سبّاق على استفسارات البوابات، ويطرح تأهيلاً قصيراً (شراء أم إيجار، الميزانية، المنطقة، الغرف، الموعد، نقداً أم تمويل)، ثم يحيل العميل إلى وكيل. لا يتفاوض على السعر، ولا يقدم استشارة قانونية أو تمويلية، ولا يؤكد معاينة بنفسه."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "<bdi dir=\"ltr\">TechCrunch</bdi>، <bdi dir=\"ltr\">18</bdi> أكتوبر <bdi dir=\"ltr\">2025</bdi>",
+        "href": "https://techcrunch.com/2025/10/18/whatssapp-changes-its-terms-to-bar-general-purpose-chatbots-from-its-platform/"
+      },
+      {
+        "label": "شرح <bdi dir=\"ltr\">respond.io</bdi>",
+        "href": "https://respond.io/blog/whatsapp-general-purpose-chatbots-ban"
+      },
+      {
+        "label": "شروط حلول واتساب للأعمال (اقرأوا النص الحالي)",
+        "href": "https://www.whatsapp.com/legal/business-solution-terms"
+      }
+    ]
+  }
+}

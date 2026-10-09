@@ -1,0 +1,59 @@
+{
+  "kind": "faq",
+  "id": "F13",
+  "slug": "agents-personal-whatsapp-vs-shared-number",
+  "group": "how",
+  "related": [
+    "route-property-leads-by-area-language",
+    "who-owns-whatsapp-number-lead-data",
+    "do-buyers-know-its-an-ai-assistant"
+  ],
+  "compare": "personal-whatsapp-vs-shared-lead-desk",
+  "verify": [
+    "Confirm Meta's current rules and limits for WhatsApp Business app coexistence before describing coexistence on this page."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "Do agents have to give up their own WhatsApp to use a lead desk?",
+    "description": "No. Leads arrive on the brokerage number, the assistant qualifies them, and the lead goes to an agent with the conversation. Agents keep their phones.",
+    "h1": "Do agents have to give up their own WhatsApp to use a lead desk?",
+    "answer": "No. Leads arrive on the brokerage's number, the assistant replies and qualifies, then the lead goes to an agent with the full conversation. Agents keep their phones. The difference is that the brokerage keeps every lead and its history, including when an agent leaves, and the manager can see who answered and how fast.",
+    "sections": [
+      {
+        "h2": "What changes for the agent",
+        "paragraphs": [
+          "The buyer is not dropped onto a personal WhatsApp with no record. The agent receives the lead with the qualification summary. The shared inbox is what the manager works from.",
+          "This page does not describe Meta's coexistence rules for keeping the WhatsApp Business app on the same number. Those limits need a check in Meta's developer docs before they are stated."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Sabbaq demo video (fictional brokerage)",
+        "href": "https://youtu.be/4TG__7X-3-k"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "هل يجب على الوكلاء التخلي عن واتساب الشخصي لاستخدام مكتب استقبال الاستفسارات؟",
+    "description": "لا. تصل الاستفسارات إلى رقم الوكالة، ويؤهّلها المساعد، ثم تذهب إلى الوكيل مع المحادثة. يحتفظ الوكلاء بهواتفهم.",
+    "h1": "هل يجب على الوكلاء التخلي عن واتساب الشخصي لاستخدام مكتب استقبال الاستفسارات؟",
+    "answer": "لا. تصل الاستفسارات إلى رقم الوكالة، ويرد المساعد ويؤهّل، ثم يذهب العميل إلى وكيل مع المحادثة كاملة. يحتفظ الوكلاء بهواتفهم. الفرق أن الوكالة تحتفظ بكل عميل وسجله، حتى إذا غادر وكيل، ويرى المدير من رد وكم استغرق.",
+    "sections": [
+      {
+        "h2": "ماذا يتغير للوكيل",
+        "paragraphs": [
+          "لا يُرمى المشتري على واتساب شخصي بلا سجل. يستلم الوكيل العميل مع ملخص التأهيل. وصندوق الوارد المشترك هو ما يعمل منه المدير.",
+          "لا تصف هذه الصفحة قواعد <bdi dir=\"ltr\">Meta</bdi> لإبقاء تطبيق واتساب للأعمال على الرقم نفسه. تلك الحدود تحتاج مراجعة في وثائق <bdi dir=\"ltr\">Meta</bdi> قبل ذكرها."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "فيديو عرض سبّاق (وكالة افتراضية)",
+        "href": "https://youtu.be/4TG__7X-3-k"
+      }
+    ]
+  }
+}

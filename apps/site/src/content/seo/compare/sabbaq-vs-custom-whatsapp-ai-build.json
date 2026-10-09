@@ -1,0 +1,253 @@
+{
+  "kind": "compare",
+  "id": "C5",
+  "slug": "sabbaq-vs-custom-whatsapp-ai-build",
+  "group": "compare",
+  "related": [
+    "ai-whatsapp-lead-desk-cost-dubai",
+    "ai-assistant-wrong-answer-guardrails",
+    "who-owns-whatsapp-number-lead-data"
+  ],
+  "lastChecked": "2026-10-08",
+  "verify": [
+    "Do not add a second development-shop quote. The only build cost on this page is the vendor-written case study."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "Sabbaq vs a custom WhatsApp AI build",
+    "description": "A published Dubai case study put a custom build at AED 22,000 up front and AED 3,400 a month, plus Meta's fees. Sabbaq's pilot is AED 990 for 30 days. A custom build wins when the workflow is unusual and you have a team to maintain it.",
+    "h1": "Sabbaq vs a custom WhatsApp AI build: what a Dubai brokerage pays either way",
+    "answer": "A custom build is the better choice when the workflow is unusual, the integrations are deep, and a technical team will keep it current. Sabbaq is the better choice when you want the lead desk that is already built: a pilot at AED 990 for 30 days, then plans from AED 2,990 a month. The custom figure below is one vendor's case study, not a market rate.",
+    "sections": [
+      {
+        "h2": "The published example",
+        "paragraphs": [
+          "A vendor-written case study of one 32-agent Dubai brokerage described a custom WhatsApp lead-response stack at AED 22,000 up front plus AED 3,400 a month, plus Meta's fees. The same write-up reported a median first reply moving from 78 minutes to 3 minutes 47 seconds. Both the price and the outcome are vendor-reported. They are not Sabbaq's customers."
+        ]
+      },
+      {
+        "h2": "Time to a live reply",
+        "paragraphs": [
+          "A custom project takes as long as the build takes. A Sabbaq pilot is 30 days on one number: days 1 to 7 in shadow mode, days 8 to 30 live. Setup is included in the AED 990."
+        ]
+      },
+      {
+        "h2": "Who maintains it",
+        "paragraphs": [
+          "Meta's pricing changed on 1 October 2026. Whoever owns a custom stack has to follow rule changes, model changes and staff changes. With Sabbaq that sits with the product. In both cases the WhatsApp number and the lead export should stay with the brokerage. Confirm that in writing with any vendor, including a development shop."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Vendor-written case study of one 32-agent Dubai brokerage",
+        "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
+      }
+    ],
+    "table": {
+      "caption": "Custom build or the pilot",
+      "columns": [
+        "",
+        "Sabbaq",
+        "Custom build in the case study"
+      ],
+      "rows": [
+        {
+          "label": "Up-front cost",
+          "cells": [
+            "Setup is included in the AED 990 pilot. Later setup is AED 3,500 if you continue",
+            "AED 22,000 in that vendor-written study"
+          ]
+        },
+        {
+          "label": "Monthly cost",
+          "cells": [
+            "From AED 2,990 after the pilot",
+            "AED 3,400 a month in that study"
+          ]
+        },
+        {
+          "label": "Meta fees",
+          "cells": [
+            "Billed by Meta, no markup",
+            "Billed by Meta, in that study as well"
+          ]
+        },
+        {
+          "label": "Time to a live reply",
+          "cells": [
+            "Shadow mode for 7 days, then live",
+            "However long the project takes"
+          ]
+        },
+        {
+          "label": "Reporting",
+          "cells": [
+            "Lead Leak Report on the pilot",
+            "Whatever the project included"
+          ]
+        },
+        {
+          "label": "Guardrails",
+          "cells": [
+            "In code: price, legal, mortgage, viewing confirmation",
+            "Depends on the build"
+          ]
+        },
+        {
+          "label": "Maintenance",
+          "cells": [
+            "On Sabbaq",
+            "On you, or on a retainer"
+          ]
+        },
+        {
+          "label": "Number and data",
+          "cells": [
+            "Your Meta account. Export any time",
+            "Should be yours. Confirm it in the contract"
+          ]
+        },
+        {
+          "label": "Exit",
+          "cells": [
+            "No lock-in on the pilot. After that, 3 months then monthly with 30 days' notice",
+            "Whatever the contract says"
+          ]
+        },
+        {
+          "label": "How far you can customise",
+          "cells": [
+            "The lead desk as it ships",
+            "Further. That is the reason to build"
+          ]
+        }
+      ]
+    },
+    "fair": {
+      "h2": "When a custom build is the better choice",
+      "paragraphs": [
+        "Build it if the workflow is unusual, you need deep integrations a lead desk does not ship, or a multi-brand group has a technical team to maintain Meta's rule changes. For a brokerage that wants the first reply, the qualification and the hand-off, the published pilot is the smaller start."
+      ]
+    }
+  },
+  "ar": {
+    "status": "draft",
+    "title": "سبّاق مقابل بناء خاص لواتساب بالذكاء الاصطناعي",
+    "description": "وضعت دراسة حالة منشورة في دبي بناءً خاصاً عند 22000 درهم مقدماً و3400 درهم شهرياً، إضافة إلى رسوم Meta. تجربة سبّاق 990 درهماً لثلاثين يوماً. البناء الخاص أنسب إذا كان العمل غير معتاد ولديكم فريق يصونه.",
+    "h1": "سبّاق مقابل بناء خاص لواتساب بالذكاء الاصطناعي: ماذا تدفع وكالة في دبي في الحالين",
+    "answer": "البناء الخاص أنسب إذا كان مسار العمل غير معتاد، والربط عميقاً، وفريق تقني سيبقيه محدثاً. سبّاق أنسب إذا أردتم مكتب الاستقبال المبني أصلاً: تجربة بـ <bdi dir=\"ltr\">990</bdi> درهماً لثلاثين يوماً، ثم باقات من <bdi dir=\"ltr\">2990</bdi> درهماً شهرياً. الرقم الخاص أدناه من دراسة حالة لمزوّد واحد، وليس سعر السوق.",
+    "sections": [
+      {
+        "h2": "المثال المنشور",
+        "paragraphs": [
+          "وصفت دراسة حالة كتبها مزوّد الخدمة، عن وكالة واحدة في دبي تضم <bdi dir=\"ltr\">32</bdi> وكيلاً، نظاماً خاصاً للرد عبر واتساب بـ <bdi dir=\"ltr\">22000</bdi> درهم مقدماً و<bdi dir=\"ltr\">3400</bdi> درهم شهرياً، إضافة إلى رسوم <bdi dir=\"ltr\">Meta.</bdi> وذكرت الدراسة نفسها أن متوسط أول رد انتقل من <bdi dir=\"ltr\">78</bdi> دقيقة إلى <bdi dir=\"ltr\">3</bdi> دقائق و<bdi dir=\"ltr\">47</bdi> ثانية. السعر والنتيجة كلاهما كما ذكرهما المزوّد. وليسا عملاء سبّاق."
+        ]
+      },
+      {
+        "h2": "الزمن حتى رد فعلي",
+        "paragraphs": [
+          "المشروع الخاص يأخذ ما يأخذه البناء. تجربة سبّاق <bdi dir=\"ltr\">30</bdi> يوماً على رقم واحد: الأيام من <bdi dir=\"ltr\">1</bdi> إلى <bdi dir=\"ltr\">7</bdi> وضع ظل، والأيام من <bdi dir=\"ltr\">8</bdi> إلى <bdi dir=\"ltr\">30</bdi> تشغيل. والإعداد مشمول في الـ <bdi dir=\"ltr\">990</bdi> درهماً."
+        ]
+      },
+      {
+        "h2": "من يصون النظام",
+        "paragraphs": [
+          "تغيّر تسعير <bdi dir=\"ltr\">Meta</bdi> في <bdi dir=\"ltr\">1</bdi> أكتوبر <bdi dir=\"ltr\">2026.</bdi> من يملك نظاماً خاصاً عليه أن يتابع تغيّر القواعد والنماذج والموظفين. مع سبّاق يقع ذلك على المنتج. وفي الحالين ينبغي أن يبقى رقم واتساب وتصدير العملاء مع الوكالة. أكّدوا ذلك كتابة مع أي مزوّد، بما في ذلك ورشة التطوير."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "دراسة حالة كتبها مزوّد الخدمة عن وكالة واحدة تضم <bdi dir=\"ltr\">32</bdi> وكيلاً",
+        "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
+      }
+    ],
+    "table": {
+      "caption": "بناء خاص أم التجربة",
+      "columns": [
+        "",
+        "سبّاق",
+        "البناء الخاص في الدراسة"
+      ],
+      "rows": [
+        {
+          "label": "التكلفة المقدمة",
+          "cells": [
+            "الإعداد مشمول في تجربة <bdi dir=\"ltr\">990</bdi> درهماً. والإعداد لاحقاً <bdi dir=\"ltr\">3500</bdi> درهم إذا استمررتم",
+            "<bdi dir=\"ltr\">22000</bdi> درهم في تلك الدراسة"
+          ]
+        },
+        {
+          "label": "التكلفة الشهرية",
+          "cells": [
+            "من <bdi dir=\"ltr\">2990</bdi> درهماً بعد التجربة",
+            "<bdi dir=\"ltr\">3400</bdi> درهم شهرياً في تلك الدراسة"
+          ]
+        },
+        {
+          "label": "رسوم <bdi dir=\"ltr\">Meta</bdi>",
+          "cells": [
+            "تفوترها <bdi dir=\"ltr\">Meta</bdi>، بلا هامش",
+            "تفوترها <bdi dir=\"ltr\">Meta</bdi>، في تلك الدراسة أيضاً"
+          ]
+        },
+        {
+          "label": "الزمن حتى رد فعلي",
+          "cells": [
+            "وضع ظل <bdi dir=\"ltr\">7</bdi> أيام، ثم تشغيل",
+            "ما يستغرقه المشروع"
+          ]
+        },
+        {
+          "label": "التقارير",
+          "cells": [
+            "تقرير تسرب العملاء في التجربة",
+            "ما شمله المشروع"
+          ]
+        },
+        {
+          "label": "الضوابط",
+          "cells": [
+            "في النظام: السعر، والقانون، والتمويل، وتأكيد المعاينة",
+            "تعتمد على البناء"
+          ]
+        },
+        {
+          "label": "الصيانة",
+          "cells": [
+            "على سبّاق",
+            "عليكم، أو على عقد صيانة"
+          ]
+        },
+        {
+          "label": "الرقم والبيانات",
+          "cells": [
+            "حسابكم لدى <bdi dir=\"ltr\">Meta.</bdi> التصدير في أي وقت",
+            "ينبغي أن تكون لكم. أكّدوها في العقد"
+          ]
+        },
+        {
+          "label": "الخروج",
+          "cells": [
+            "بلا قفل في التجربة. بعدها <bdi dir=\"ltr\">3</bdi> أشهر ثم شهرياً بإشعار <bdi dir=\"ltr\">30</bdi> يوماً",
+            "ما يقوله العقد"
+          ]
+        },
+        {
+          "label": "عمق التخصيص",
+          "cells": [
+            "مكتب الاستقبال كما يُشحن",
+            "أبعد. وهذا سبب البناء"
+          ]
+        }
+      ]
+    },
+    "fair": {
+      "h2": "متى يكون البناء الخاص الخيار الأنسب",
+      "paragraphs": [
+        "ابنوه إذا كان مسار العمل غير معتاد، أو احتجتم ربطاً عميقاً لا يأتي به مكتب الاستقبال، أو كانت مجموعة بعدة علامات ولديها فريق تقني لمتابعة تغيّر قواعد <bdi dir=\"ltr\">Meta.</bdi> وللوكالة التي تريد الرد الأول والتأهيل والإحالة، التجربة المنشورة بداية أصغر."
+      ]
+    }
+  }
+}

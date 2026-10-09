@@ -1,0 +1,72 @@
+{
+  "kind": "faq",
+  "id": "F2",
+  "slug": "cost-of-unanswered-property-leads-dubai",
+  "group": "speed",
+  "related": [
+    "reply-time-property-finder-bayut-leads",
+    "measure-lead-response-time",
+    "ai-whatsapp-lead-desk-cost-dubai"
+  ],
+  "compare": "personal-whatsapp-vs-shared-lead-desk",
+  "lastChecked": "2026-10-09",
+  "verify": [
+    "Do not quote a portal lead price. The vendor case study's AED 35–90 per enquiry stays off this page. Property Finder and Bayut prices stay off unless they are on the portal's own rate card."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "What does an unanswered property lead cost a Dubai brokerage?",
+    "description": "Count the leads that never get a reply. This page does not quote a portal lead price.",
+    "h1": "What does an unanswered property lead cost a Dubai brokerage?",
+    "answer": "Multiply your monthly portal leads by the share that gets no reply. That is the lead spend you already paid, before any lost commission. At 300 leads a month, as an example, and 19% unanswered, that's 57 leads. This page does not quote a portal lead price.",
+    "sections": [
+      {
+        "h2": "Use your own numbers",
+        "paragraphs": [
+          "The formula is monthly portal leads, times the share with no reply, times the cost of each enquiry. Use your own cost. The 19% unanswered share comes from one vendor-written case study, not from Sabbaq's customers. There are no Sabbaq customer results to quote.",
+          "300 leads in a month is an example input so the count is easy to follow. It is also the conversation allowance on the Sabbaq pilot, not a claim about a typical brokerage."
+        ]
+      },
+      {
+        "h2": "A demo figure stays a demo figure",
+        "paragraphs": [
+          "A Sabbaq demo with the fictional brokerage Palm Crest Properties logged an illustrative leak figure. If you see AED 17,640, that is a demo with made-up inputs, logged by the app. It is not a customer result, and it is not a portal lead price."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Vendor-written case study: 19% of leads unanswered",
+        "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "كم يكلّف الاستفسار العقاري الذي لا يُرد عليه وكالةً في دبي؟",
+    "description": "احسبوا الاستفسارات التي لا يصلها رد. هذه الصفحة لا تذكر سعر استفسار البوابة.",
+    "h1": "كم يكلّف الاستفسار العقاري الذي لا يُرد عليه وكالةً في دبي؟",
+    "answer": "اضربوا عدد استفساراتكم الشهرية من البوابات في نسبة ما بقي بلا رد. هذا هو الإنفاق الذي دفعتموه قبل أي عمولة فائتة. عند <bdi dir=\"ltr\">300</bdi> استفسار في الشهر، كمثال، ومع <bdi dir=\"ltr\">19%</bdi> بلا رد، يكون الناتج <bdi dir=\"ltr\">57</bdi> استفساراً. هذه الصفحة لا تذكر سعر استفسار البوابة.",
+    "sections": [
+      {
+        "h2": "استخدموا أرقامكم",
+        "paragraphs": [
+          "المعادلة هي استفسارات الشهر، مضروبة في نسبة بلا رد، مضروبة في تكلفة الاستفسار. استخدموا تكلفتكم. نسبة <bdi dir=\"ltr\">19%</bdi> بلا رد من دراسة حالة واحدة كتبها مزوّد الخدمة، وليست من عملاء سبّاق. لا توجد نتائج عملاء لسبّاق تُقتبس.",
+          "ثلاثمئة استفسار في الشهر مثال لتوضيح العدد. وهو أيضاً حد محادثات تجربة سبّاق، وليس وصفاً لوكالة نموذجية."
+        ]
+      },
+      {
+        "h2": "رقم العرض التوضيحي يبقى توضيحاً",
+        "paragraphs": [
+          "سجّل عرض سبّاق، مع الوكالة الافتراضية بالم كريست، رقماً توضيحياً للتسرب. إذا ظهر <bdi dir=\"ltr\">17640</bdi> درهماً فهو عرض بمدخلات مصطنعة سجّله التطبيق، وليس نتيجة عميل، وليس سعر استفسار بوابة."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "دراسة حالة كتبها مزوّد الخدمة: <bdi dir=\"ltr\">19%</bdi> من الاستفسارات بلا رد",
+        "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
+      }
+    ]
+  }
+}

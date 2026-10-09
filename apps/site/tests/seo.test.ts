@@ -1,0 +1,226 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { allDocuments, hubCopy, pathFor, publishedIn, publishedLocales, relatedFaqs, renderedBlob } from "@/content/seo";
+import sitemap from "@/app/sitemap";
+import { Nav } from "@/components/Nav";
+import { Footer } from "@/components/Footer";
+import { brand } from "@/lib/brand-facts";
+import { getCopy } from "@/lib/copy";
+import { llmsText } from "@/lib/llms";
+import { AI_CRAWLERS, homeGraph, languageSwitchHref, pageMetadata, robotsPolicy } from "@/lib/seo";
+import { decideIndexing, PRODUCTION_SITE_URL } from "../site.config";
+
+const WRITER_NOTES = [
+  /\bdo not use\b/i,
+  /\balways give\b/i,
+  /\bgive it the\b/i,
+  /\btreat it as\b/i,
+  /\bnote:/i,
+  /\btodo\b/i,
+  /\bsay ["“«]/i,
+  /قولوا/,
+  /اذكروا/,
+  /لا تستخدموا/,
+  /\bre-read\b/i,
+  /أعيدوا قراءتها/,
+  /\bopen wati\b/i,
+  /افتحوا صفحة/,
+  /\bdo not print\b/i,
+  /\bdo not quote\b/i,
+  /\bdo not name\b/i,
+  /\bdo not publish\b/i,
+  /\bdo not imply\b/i,
+  /\bdo not offer\b/i,
+  /\bdo not state\b/i,
+  /\bdo not present\b/i,
+  /\bdo not add\b/i,
+];
+
+const PUBLISHED = ["F1", "F4", "F5", "F8", "F9", "F10", "F18"];
+
+describe("page status", () => {
+  it("publishes only the cleared English FAQs with no open checks", () => {
+    const published = allDocuments()
+      .filter((doc) => doc.en.status === "published")
+      .map((doc) => doc.id)
+      .sort();
+    expect(published).toEqual([...PUBLISHED].sort());
+    for (const doc of allDocuments()) {
+      if (PUBLISHED.includes(doc.id)) expect(doc.verify).toEqual([]);
+    }
+  });
+
+  it("keeps Arabic, the legal page, the pricing page and the measurement page in draft", () => {
+    for (const doc of allDocuments()) expect(doc.ar.status).toBe("draft");
+    for (const id of ["F6", "F15", "F17"]) {
+      expect(allDocuments().find((doc) => doc.id === id)?.en.status).toBe("draft");
+    }
+    expect(hubCopy("faq", "ar").status).toBe("draft");
+    expect(hubCopy("compare", "en").status).toBe("draft");
+    expect(hubCopy("compare", "ar").status).toBe("draft");
+    const cost = renderedBlob(allDocuments().find((doc) => doc.id === "F2")!, "en").toLowerCase();
+    expect(cost).not.toContain("35");
+    expect(cost).not.toContain("portal lead price of");
+    const channel = renderedBlob(allDocuments().find((doc) => doc.id === "F18")!, "en");
+    expect(channel).not.toContain("9,785");
+    expect(channel).not.toContain("9785");
+    expect(channel).not.toContain("32,294");
+    expect(channel).not.toContain("32294");
+  });
+
+  it("does not render verification markers or the unapproved legal sentence", () => {
+    for (const doc of allDocuments()) {
+      for (const locale of ["en", "ar"] as const) {
+        const blob = renderedBlob(doc, locale).toLowerCase();
+        expect(blob).not.toContain("[verify]");
+        expect(blob).not.toContain("not aware of a ban");
+        expect(blob).not.toContain("we're not aware");
+        expect(blob).not.toContain("we’re not aware");
+      }
+    }
+  });
+
+  it("links each published FAQ to three other viewable FAQs", () => {
+    for (const doc of publishedIn("faq", "en")) {
+      const related = relatedFaqs(doc, "en");
+      expect(related).toHaveLength(3);
+      expect(related.every((item) => item.en.status === "published")).toBe(true);
+    }
+  });
+});
+
+describe("indexing files", () => {
+  it("stays closed until the indexing flag is on, then names the AI crawlers and the sitemap", () => {
+    expect(robotsPolicy(false, "https://example.test")).toEqual({
+      rules: { userAgent: "*", disallow: "/" },
+    });
+    const open = robotsPolicy(true, "https://example.test");
+    expect(open.sitemap).toBe("https://example.test/sitemap.xml");
+    const rules = Array.isArray(open.rules) ? open.rules : [open.rules];
+    expect(rules.map((rule) => rule.userAgent)).toEqual(["*", ...AI_CRAWLERS]);
+    expect(rules.every((rule) => rule.allow === "/")).toBe(true);
+  });
+
+  it("leaves draft URLs out of the sitemap and keeps hreflang on the published ones", () => {
+    const entries = sitemap();
+    const urls = entries.map((entry) => entry.url);
+    expect(urls.some((url) => url.endsWith("/en/faq/does-meta-charge-for-ai-replies-whatsapp"))).toBe(true);
+    expect(urls.some((url) => url.endsWith("/en/faq/reply-time-property-finder-bayut-leads"))).toBe(true);
+    expect(urls.some((url) => url.includes("/ar/faq/"))).toBe(false);
+    expect(urls.some((url) => url.includes("cost-of-unanswered-property-leads"))).toBe(false);
+    expect(urls.some((url) => url.includes("/compare/"))).toBe(false);
+    const published = entries.find((entry) => entry.url.endsWith("/en/faq/what-is-shadow-mode-ai-whatsapp"));
+    const languages = published?.alternates?.languages ?? {};
+    expect(languages.en).toEqual(expect.stringContaining("/en/faq/what-is-shadow-mode-ai-whatsapp"));
+    expect(languages["x-default"]).toEqual(expect.stringContaining("/en/faq/what-is-shadow-mode-ai-whatsapp"));
+    expect(languages).not.toHaveProperty("ar");
+    const home = entries.find((entry) => entry.url.endsWith("/en"));
+    expect(home?.alternates?.languages).toMatchObject({
+      en: expect.stringMatching(/\/en$/),
+      ar: expect.stringMatching(/\/ar$/),
+      "x-default": expect.stringMatching(/\/en$/),
+    });
+  });
+
+  it("omits the Arabic alternate on an English-only page and sends the language switch home", () => {
+    const doc = allDocuments().find((item) => item.slug === "what-is-shadow-mode-ai-whatsapp");
+    expect(doc).toBeTruthy();
+    const locales = publishedLocales(doc!);
+    expect(locales).toEqual(["en"]);
+    const meta = pageMetadata({
+      locale: "en",
+      path: pathFor(doc!),
+      title: doc!.en.title,
+      description: doc!.en.description,
+      index: true,
+      locales,
+    });
+    expect(meta.alternates?.languages).toEqual({
+      en: `/en${pathFor(doc!)}`,
+      "x-default": `/en${pathFor(doc!)}`,
+    });
+    expect(meta.alternates?.canonical).toBe(`/en${pathFor(doc!)}`);
+    expect(meta.openGraph?.alternateLocale).toBeUndefined();
+    const href = languageSwitchHref("en", pathFor(doc!), locales.includes("ar"));
+    expect(href).toBe("/ar");
+    const html = renderToStaticMarkup(
+      createElement(Nav, { locale: "en", copy: getCopy("en"), suffix: pathFor(doc!), langHref: href }),
+    );
+    expect(html).toContain('href="/ar"');
+    expect(html).not.toContain(`href="/ar${pathFor(doc!)}"`);
+    expect(html).toContain('href="/en#request"');
+    expect(html).toContain('href="/en#problem"');
+    const foot = renderToStaticMarkup(
+      createElement(Footer, { locale: "en", copy: getCopy("en"), suffix: pathFor(doc!), langHref: href }),
+    );
+    expect(foot).toContain('href="/ar"');
+    expect(foot).not.toContain(`href="/ar${pathFor(doc!)}"`);
+    expect(foot).toContain('href="/en#request"');
+    const home = renderToStaticMarkup(createElement(Nav, { locale: "en", copy: getCopy("en") }));
+    expect(home).toContain('href="#request"');
+    expect(home).not.toContain('href="/en#request"');
+  });
+
+  it("keeps writer instructions out of rendered copy", () => {
+    for (const doc of allDocuments()) {
+      for (const locale of ["en", "ar"] as const) {
+        const blob = renderedBlob(doc, locale);
+        for (const pattern of WRITER_NOTES) {
+          expect(blob, `${doc.id} ${locale} ${pattern}`).not.toMatch(pattern);
+        }
+      }
+    }
+    for (const kind of ["faq", "compare"] as const) {
+      for (const locale of ["en", "ar"] as const) {
+        const hub = hubCopy(kind, locale);
+        const blob = [hub.title, hub.description, hub.h1, hub.lede].join("\n");
+        for (const pattern of WRITER_NOTES) {
+          expect(blob, `${kind} ${locale} ${pattern}`).not.toMatch(pattern);
+        }
+      }
+    }
+  });
+
+  it("builds llms.txt from the shared brand facts and published pages only", () => {
+    const text = llmsText("https://example.test");
+    expect(text).toContain(brand.nameAr);
+    expect(text).toContain(brand.description);
+    expect(text).toContain(brand.audience);
+    expect(text).toContain(brand.location);
+    expect(text).toContain("/en/faq/does-meta-charge-for-ai-replies-whatsapp");
+    expect(text).not.toContain("is-ai-whatsapp-assistant-legal");
+    expect(text).not.toContain("[VERIFY]");
+    const org = homeGraph("https://example.test").find((node) => node["@type"] === "Organization");
+    expect(org?.name).toBe(brand.name);
+    expect(org?.alternateName).toBe(brand.nameAr);
+    expect(org?.sameAs).toEqual([
+      "https://www.linkedin.com/company/getsabbaq/",
+      "https://www.instagram.com/getsabbaq/",
+      "https://www.youtube.com/@getsabbaq",
+      "https://www.tiktok.com/@getsabbaq",
+      "https://www.facebook.com/getsabbaq",
+    ]);
+    expect(org?.sameAs).toEqual([...brand.sameAs]);
+  });
+
+  it("indexes the production origin and stays closed on every other host", () => {
+    const preview = "https://site.preview.sslip.io";
+    expect(decideIndexing(PRODUCTION_SITE_URL)).toBe(true);
+    expect(decideIndexing(`${PRODUCTION_SITE_URL}/`)).toBe(true);
+    expect(decideIndexing(preview)).toBe(false);
+    expect(decideIndexing("http://localhost:3000")).toBe(false);
+    expect(decideIndexing("https://www.getsabbaq.com")).toBe(false);
+    expect(decideIndexing(PRODUCTION_SITE_URL, "false")).toBe(false);
+    expect(decideIndexing(preview, "true")).toBe(false);
+
+    const production = robotsPolicy(decideIndexing(PRODUCTION_SITE_URL), PRODUCTION_SITE_URL);
+    expect(production.sitemap).toBe(`${PRODUCTION_SITE_URL}/sitemap.xml`);
+    const openRules = Array.isArray(production.rules) ? production.rules : [production.rules];
+    expect(openRules[0]).toEqual({ userAgent: "*", allow: "/" });
+
+    const closed = robotsPolicy(decideIndexing(preview), preview);
+    expect(closed).toEqual({ rules: { userAgent: "*", disallow: "/" } });
+    expect(closed).not.toHaveProperty("sitemap");
+  });
+});

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { homeGraph, jsonLd } from "@/lib/seo";
 import { apiOriginFrom, siteSecurityHeaders } from "@/lib/security-headers";
 
 function headers(apiOrigin = "") {
@@ -23,6 +24,20 @@ describe("marketing site security headers", () => {
     expect(csp).toContain("https://api.getsabbaq.com");
     expect(csp).toContain("'unsafe-inline'");
     expect(set.has("Content-Security-Policy-Report-Only")).toBe(false);
+  });
+
+  it("lets the inline JSON-LD script through the existing policy", () => {
+    const csp = headers().get("Content-Security-Policy") ?? "";
+    expect(csp).toContain("script-src 'self' 'unsafe-inline'");
+    expect(csp).not.toContain("linkedin.com");
+    expect(csp).not.toContain("instagram.com");
+    expect(csp).not.toContain("tiktok.com");
+    const payload = jsonLd([...homeGraph("https://getsabbaq.com"), { note: "</script>" }]);
+    expect(payload).not.toContain("<");
+    expect(payload).toContain("\\u003c");
+    expect(payload).toContain("linkedin.com/company/getsabbaq");
+    expect(payload).toContain("facebook.com/getsabbaq");
+    expect(csp).not.toContain("facebook.com");
   });
 
   it("reads only the origin from the API URL", () => {

@@ -1,0 +1,69 @@
+{
+  "kind": "faq",
+  "id": "F11",
+  "slug": "do-buyers-know-its-an-ai-assistant",
+  "group": "trust",
+  "related": [
+    "is-ai-whatsapp-assistant-legal-dubai-rera",
+    "what-is-shadow-mode-ai-whatsapp",
+    "ai-assistant-wrong-answer-guardrails"
+  ],
+  "compare": "sabbaq-vs-whatsapp-chatbot-builders",
+  "verify": [
+    "Do not state that UAE law requires, or does not require, telling a consumer they are talking to an AI, until a sourced legal text says so."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "Will buyers know they're talking to an AI assistant?",
+    "description": "They should, and with Sabbaq they do. It introduces itself as the agency's assistant, does not pretend to be a person, and passes the chat to a named agent when the buyer asks.",
+    "h1": "Will buyers know they're talking to an AI assistant?",
+    "answer": "They should, and with Sabbaq they do. It introduces itself as the agency's assistant, never pretends to be a person, and passes the chat to a named agent whenever the buyer asks. Messages go out in the agency's name, not Sabbaq's, so the buyer's relationship stays with the brokerage.",
+    "sections": [
+      {
+        "h2": "What the product says",
+        "paragraphs": [
+          "The assistant identifies itself as an assistant and hands over on request. Pretending to be a person is on the list of things it is not allowed to do. The WhatsApp message the buyer sees is sent as the brokerage."
+        ]
+      },
+      {
+        "h2": "What this page does not claim",
+        "paragraphs": [
+          "This page does not say whether UAE law requires a disclosure. That is a question for a lawyer, with a source. The product behaviour above is what Sabbaq does, separate from any legal duty."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Sabbaq demo video (fictional brokerage)",
+        "href": "https://youtu.be/4TG__7X-3-k"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "هل يعرف المشتري أنه يتحدث مع مساعد ذكي؟",
+    "description": "ينبغي أن يعرف، ومع سبّاق يعرف. يعرّف المساعد بنفسه كمساعد للوكالة، ولا يتظاهر بأنه شخص، ويحوّل المحادثة إلى وكيل باسمه عندما يطلب المشتري ذلك.",
+    "h1": "هل يعرف المشتري أنه يتحدث مع مساعد ذكي؟",
+    "answer": "ينبغي أن يعرف، ومع سبّاق يعرف. يعرّف بنفسه أنه مساعد الوكالة، ولا يتظاهر بأنه شخص، ويحوّل المحادثة إلى وكيل باسمه كلما طلب المشتري ذلك. تخرج الرسائل باسم الوكالة لا باسم سبّاق، فتبقى علاقة المشتري مع الوكالة.",
+    "sections": [
+      {
+        "h2": "ماذا يقول المنتج",
+        "paragraphs": [
+          "يعرّف المساعد بنفسه أنه مساعد ويحوّل المحادثة عند الطلب. التظاهر بأنه شخص ضمن ما لا يُسمح به. الرسالة التي يراها المشتري على واتساب تُرسل باسم الوكالة."
+        ]
+      },
+      {
+        "h2": "ما لا تدّعيه هذه الصفحة",
+        "paragraphs": [
+          "لا تقول هذه الصفحة إن قانون الإمارات يوجب الإفصاح أو لا يوجبه. هذا سؤال لمحامٍ ومعه مصدر. سلوك المنتج أعلاه هو ما يفعله سبّاق، بمعزل عن أي واجب قانوني."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "فيديو عرض سبّاق (وكالة افتراضية)",
+        "href": "https://youtu.be/4TG__7X-3-k"
+      }
+    ]
+  }
+}

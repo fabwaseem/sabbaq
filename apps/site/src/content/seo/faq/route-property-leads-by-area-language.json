@@ -1,0 +1,69 @@
+{
+  "kind": "faq",
+  "id": "F8",
+  "slug": "route-property-leads-by-area-language",
+  "group": "how",
+  "related": [
+    "ai-assistant-reply-buyers-arabic",
+    "ai-assistant-wrong-answer-guardrails",
+    "agents-personal-whatsapp-vs-shared-number"
+  ],
+  "compare": "personal-whatsapp-vs-shared-lead-desk",
+  "verify": [],
+  "en": {
+    "status": "published",
+    "title": "How do you route property leads to agents by area and language?",
+    "description": "Match area and language together first, then area, then language, then round-robin. The agent gets the buyer's answers. A manager sees who has not picked up.",
+    "h1": "How do you route property leads to agents by area and language?",
+    "answer": "Match on both first: an Arabic enquiry about Dubai Marina goes to an Arabic-speaking agent who covers the Marina. If nobody matches both, match on area, then on language, then round-robin, so the work stays fair. The agent gets the buyer's answers attached and confirms the viewing. The manager sees who hasn't picked up.",
+    "sections": [
+      {
+        "h2": "The order in the product",
+        "paragraphs": [
+          "The routing in Sabbaq checks a listing's named agent first, when the listing has one. After that it tries agents who cover both the area and the language, then the area only, then the language only, then a round-robin across the roster. A fallback agent can be set for when nobody else is free.",
+          "Qualification answers, buy or rent, budget, area, bedrooms, timing, and cash or mortgage, travel with the hand-off. If nobody picks the lead up within 5:00, the SLA alarm fires."
+        ]
+      },
+      {
+        "h2": "Areas you set, not every area in Dubai",
+        "paragraphs": [
+          "The desk routes the areas and languages you put on each agent. The demo workspace ships with five: JVC, Dubai Marina, Downtown, Business Bay and Dubai Hills. This page does not claim coverage of every community in Dubai."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Sabbaq demo video (fictional brokerage)",
+        "href": "https://youtu.be/4TG__7X-3-k"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "كيف توزّع الاستفسارات العقارية على الوكلاء حسب المنطقة واللغة؟",
+    "description": "طابقوا المنطقة واللغة معاً أولاً، ثم المنطقة، ثم اللغة، ثم التوزيع بالتناوب. تصل إجابات المشتري إلى الوكيل. ويرى المدير من لم يستلم.",
+    "h1": "كيف توزّع الاستفسارات العقارية على الوكلاء حسب المنطقة واللغة؟",
+    "answer": "طابقوا الاثنين أولاً: استفسار بالعربية عن دبي مارينا يذهب إلى وكيل يتحدث العربية ويغطي المارينا. إذا لم يتطابق أحد في الاثنين، فطابقوا المنطقة، ثم اللغة، ثم وزّعوا بالتناوب حتى يبقى العمل عادلاً. تصل إجابات المشتري مع الإحالة، ويؤكد الوكيل المعاينة. ويرى المدير من لم يستلم.",
+    "sections": [
+      {
+        "h2": "الترتيب في المنتج",
+        "paragraphs": [
+          "يتحقق التوجيه في سبّاق أولاً من الوكيل المرتبط بالعقار، إذا كان العقار يحدد وكيلاً. ثم يجرّب الوكلاء الذين يغطون المنطقة واللغة معاً، ثم المنطقة فقط، ثم اللغة فقط، ثم التناوب على القائمة. يمكن تعيين وكيل احتياطي إذا لم يتفرغ أحد.",
+          "تنتقل إجابات التأهيل مع الإحالة: شراء أم إيجار، الميزانية، المنطقة، الغرف، الموعد، والنقد أو التمويل. إذا لم يستلم أحد العميل خلال <bdi dir=\"ltr\">5:00</bdi> ينطلق تنبيه المهلة."
+        ]
+      },
+      {
+        "h2": "المناطق التي تعيّنونها، لا كل مناطق دبي",
+        "paragraphs": [
+          "يوزّع المكتب المناطق واللغات التي تضعونها لكل وكيل. تأتي مساحة العرض بخمس مناطق: قرية جميرا، ودبي مارينا، ووسط المدينة، والخليج التجاري، ودبي هيلز. لا تدّعي هذه الصفحة تغطية كل مناطق دبي."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "فيديو عرض سبّاق (وكالة افتراضية)",
+        "href": "https://youtu.be/4TG__7X-3-k"
+      }
+    ]
+  }
+}

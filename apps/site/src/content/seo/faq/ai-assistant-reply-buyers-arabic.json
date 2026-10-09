@@ -1,0 +1,72 @@
+{
+  "kind": "faq",
+  "id": "F5",
+  "slug": "ai-assistant-reply-buyers-arabic",
+  "group": "how",
+  "related": [
+    "route-property-leads-by-area-language",
+    "do-buyers-know-its-an-ai-assistant",
+    "whatsapp-property-enquiries-dubai"
+  ],
+  "compare": "sabbaq-vs-whatsapp-chatbot-builders",
+  "lastChecked": "2026-10-09",
+  "verify": [],
+  "en": {
+    "status": "published",
+    "title": "Can an AI assistant reply to property buyers in Arabic?",
+    "description": "Yes. In the Sabbaq demo, the first Arabic reply went out in 1.24 seconds, logged by the app, on a fictional brokerage.",
+    "h1": "Can an AI assistant reply to property buyers in Arabic?",
+    "answer": "Yes. A good assistant replies in the language the buyer writes in and switches when the buyer does. In our demo, Sabbaq's first Arabic reply went out in 1.24 seconds, logged by the app, then asked about budget, timeline and financing in Arabic. The manager's inbox also runs fully right to left.",
+    "sections": [
+      {
+        "h2": "The 1.24 seconds is a demo log",
+        "paragraphs": [
+          "Palm Crest Properties is a fictional brokerage. The 1.24 second Arabic reply, and a 0.98 second English reply in the same demo, were logged by the app on a WhatsApp simulator. Those times are from the demo. They are not customer results.",
+          "Once a Sabbaq pilot is live, the public site states a typical reply in about 1–2 seconds. The pilot guarantee is a median first reply under five minutes during the live phase, or the AED 990 back."
+        ]
+      },
+      {
+        "h2": "What the product does with Arabic",
+        "paragraphs": [
+          "The assistant follows the language the buyer writes in. Voice notes are transcribed. The inbox used by the brokerage is laid out right to left for Arabic. Customer-facing messages go out in the brokerage's name, not as Sabbaq.",
+          "This page does not name a dialect. The Arabic on this website is still waiting on a native-speaker review."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Sabbaq demo video (fictional brokerage)",
+        "href": "https://youtu.be/4TG__7X-3-k"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "هل يستطيع مساعد ذكي الرد على المشترين بالعربية؟",
+    "description": "نعم. في عرض سبّاق، خرج أول رد بالعربية خلال 1.24 ثانية، وسجّله التطبيق، على وكالة افتراضية.",
+    "h1": "هل يستطيع مساعد ذكي الرد على المشترين بالعربية؟",
+    "answer": "نعم. المساعد الجيد يرد بلغة المشتري وينتقل معها إذا غيّر المشتري اللغة. في عرضنا، خرج أول رد عربي من سبّاق خلال <bdi dir=\"ltr\">1.24</bdi> ثانية، وسجّله التطبيق، ثم سأل عن الميزانية والموعد والتمويل بالعربية. صندوق الوارد لدى المدير يعمل أيضاً من اليمين إلى اليسار.",
+    "sections": [
+      {
+        "h2": "الثانية و<bdi dir=\"ltr\">24</bdi> جزءاً من سجل العرض",
+        "paragraphs": [
+          "بالم كريست العقارية وكالة افتراضية. رد العربية في <bdi dir=\"ltr\">1.24</bdi> ثانية، ورد الإنجليزية في <bdi dir=\"ltr\">0.98</bdi> ثانية في العرض نفسه، سجّلهما التطبيق على محاكي واتساب. هذه الأوقات من العرض. ليست نتائج عملاء.",
+          "بعد تشغيل التجربة فعلياً، يذكر الموقع رداً معتاداً خلال ثانية إلى ثانيتين تقريباً. ضمان التجربة هو متوسط أول رد أقل من خمس دقائق في مرحلة التشغيل، أو إعادة <bdi dir=\"ltr\">990</bdi> درهماً."
+        ]
+      },
+      {
+        "h2": "ماذا يفعل المنتج بالعربية",
+        "paragraphs": [
+          "يتبع المساعد لغة رسالة المشتري. الرسائل الصوتية تُفرَّغ نصاً. صندوق الوارد يُعرض من اليمين إلى اليسار للعربية. الرسائل التي يراها المشتري تخرج باسم الوكالة، لا باسم سبّاق.",
+          "هذه الصفحة لا تسمّي لهجة. النص العربي في هذا الموقع ما زال بانتظار مراجعة متحدث أصلي."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "فيديو عرض سبّاق (وكالة افتراضية)",
+        "href": "https://youtu.be/4TG__7X-3-k"
+      }
+    ]
+  }
+}

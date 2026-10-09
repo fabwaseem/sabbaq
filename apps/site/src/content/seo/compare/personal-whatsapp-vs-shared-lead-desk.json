@@ -1,0 +1,225 @@
+{
+  "kind": "compare",
+  "id": "C6",
+  "slug": "personal-whatsapp-vs-shared-lead-desk",
+  "group": "compare",
+  "related": [
+    "agents-personal-whatsapp-vs-shared-number",
+    "measure-lead-response-time",
+    "cost-of-unanswered-property-leads-dubai"
+  ],
+  "lastChecked": "2026-10-08",
+  "verify": [
+    "The offer sheet says portal leads often land on an agent's personal WhatsApp. It does not cite a study. Keep the wording as 'often', and do not invent a share of agencies."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "Agents' personal WhatsApp vs a shared lead desk",
+    "description": "Personal WhatsApp often means the lead history sits on one phone. A shared desk keeps the conversation, the reply time and the hand-off with the brokerage, including after an agent leaves.",
+    "h1": "Agents' personal WhatsApp vs a shared lead desk: what happens to your portal leads today?",
+    "answer": "Personal WhatsApp is a reasonable setup when the team is small, every agent answers within minutes, and the manager already measures it. A shared lead desk is the better fit when leads arrive after hours, in two languages, or leave with an agent. The 78-minute figure below is one brokerage, not the market.",
+    "sections": [
+      {
+        "h2": "How portal leads are often handled",
+        "paragraphs": [
+          "Enquiries from Property Finder, Bayut and Dubizzle often land on an agent's personal WhatsApp. That wording is how the work is commonly described. It is not a counted share of Dubai agencies, and this page does not invent one."
+        ]
+      },
+      {
+        "h2": "What the manager cannot see",
+        "paragraphs": [
+          "On a personal phone, the first-reply time, the leads that never got an answer, and the history that leaves with an agent are hard to see. One vendor-written case study of a 32-agent Dubai brokerage reported a 78-minute median first reply and 19% of leads never answered. That is one brokerage, not a market average."
+        ]
+      },
+      {
+        "h2": "What a shared number changes",
+        "paragraphs": [
+          "The lead arrives on the brokerage number. The assistant replies and qualifies. An agent gets the conversation and the summary, matched by area and language where it can. If nobody picks it up within 5:00, the SLA alarm fires. If an agent leaves, the history stays with the brokerage."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Vendor-written case study: 78 minutes and 19% unanswered, one brokerage",
+        "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
+      }
+    ],
+    "table": {
+      "caption": "One phone or a shared desk",
+      "columns": [
+        "",
+        "Shared lead desk (Sabbaq)",
+        "Agent's personal WhatsApp"
+      ],
+      "rows": [
+        {
+          "label": "Who keeps the history",
+          "cells": [
+            "The brokerage. Export any time",
+            "The phone, unless you copy it out"
+          ]
+        },
+        {
+          "label": "Reply times the manager can see",
+          "cells": [
+            "Yes, including the SLA timer",
+            "Only if someone logs them"
+          ]
+        },
+        {
+          "label": "First reply at night",
+          "cells": [
+            "About 1–2 seconds once live",
+            "Whoever is awake"
+          ]
+        },
+        {
+          "label": "Language match",
+          "cells": [
+            "Routed by language",
+            "Whoever received the chat"
+          ]
+        },
+        {
+          "label": "Alarm for an unanswered lead",
+          "cells": [
+            "At 5:00",
+            "No, unless you built one"
+          ]
+        },
+        {
+          "label": "Fair distribution",
+          "cells": [
+            "Round-robin after area and language",
+            "Whoever the portal notified"
+          ]
+        },
+        {
+          "label": "When an agent leaves",
+          "cells": [
+            "The history stays",
+            "The history may leave with them"
+          ]
+        },
+        {
+          "label": "Cost",
+          "cells": [
+            "Pilot AED 990 for 30 days, then from AED 2,990 a month, plus Meta",
+            "The phones you already pay for, plus the leads you do not see"
+          ]
+        }
+      ]
+    },
+    "fair": {
+      "h2": "When personal WhatsApp is fine",
+      "paragraphs": [
+        "Stay as you are if the team is small, every agent answers within minutes, including at night, and the manager already measures median reply time and the unanswered share. A shared desk earns its place when that measurement is missing."
+      ]
+    }
+  },
+  "ar": {
+    "status": "draft",
+    "title": "واتساب الوكيل الشخصي مقابل مكتب استقبال مشترك",
+    "description": "واتساب الشخصي غالباً ما يعني أن سجل العميل على هاتف واحد. المكتب المشترك يبقي المحادثة وزمن الرد والإحالة مع الوكالة، حتى بعد مغادرة وكيل.",
+    "h1": "واتساب الوكيل الشخصي مقابل مكتب استقبال مشترك: ماذا يحدث لاستفسارات البوابات اليوم؟",
+    "answer": "واتساب الشخصي ترتيب معقول إذا كان الفريق صغيراً، وكل وكيل يرد خلال دقائق، والمدير يقيس ذلك أصلاً. مكتب الاستقبال المشترك أنسب إذا وصلت الاستفسارات بعد الدوام، أو بلغتين، أو غادرت مع وكيل. رقم الـ <bdi dir=\"ltr\">78</bdi> دقيقة أدناه لوكالة واحدة، لا للسوق.",
+    "sections": [
+      {
+        "h2": "كيف تُعالَج استفسارات البوابات غالباً",
+        "paragraphs": [
+          "غالباً ما تصل استفسارات <bdi dir=\"ltr\">Property</bdi> <bdi dir=\"ltr\">Finder</bdi> و<bdi dir=\"ltr\">Bayut</bdi> و<bdi dir=\"ltr\">Dubizzle</bdi> إلى واتساب الوكيل الشخصي. هذه صياغة لكيف يُوصف العمل عادة. وليست نسبة معدودة من وكالات دبي، وهذه الصفحة لا تخترع نسبة."
+        ]
+      },
+      {
+        "h2": "ما لا يراه المدير",
+        "paragraphs": [
+          "على هاتف شخصي يصعب رؤية زمن الرد الأول، والاستفسارات التي بلا رد، والسجل الذي يغادر مع الوكيل. ذكرت دراسة حالة كتبها مزوّد الخدمة عن وكالة واحدة في دبي تضم <bdi dir=\"ltr\">32</bdi> وكيلاً متوسط أول رد قدره <bdi dir=\"ltr\">78</bdi> دقيقة و<bdi dir=\"ltr\">19%</bdi> بلا أي رد. هذه وكالة واحدة، لا متوسط سوق."
+        ]
+      },
+      {
+        "h2": "ماذا يغيّر الرقم المشترك",
+        "paragraphs": [
+          "يصل العميل إلى رقم الوكالة. ويرد المساعد ويؤهّل. ويستلم وكيل المحادثة والملخص، بالمطابقة على المنطقة واللغة حيث أمكن. وإذا لم يستلم أحد خلال <bdi dir=\"ltr\">5:00</bdi> ينطلق تنبيه المهلة. وإذا غادر وكيل يبقى السجل مع الوكالة."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "دراسة حالة كتبها مزوّد الخدمة: <bdi dir=\"ltr\">78</bdi> دقيقة و<bdi dir=\"ltr\">19%</bdi> بلا رد، وكالة واحدة",
+        "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
+      }
+    ],
+    "table": {
+      "caption": "هاتف واحد أم مكتب مشترك",
+      "columns": [
+        "",
+        "مكتب مشترك (سبّاق)",
+        "واتساب الوكيل الشخصي"
+      ],
+      "rows": [
+        {
+          "label": "من يحتفظ بالسجل",
+          "cells": [
+            "الوكالة. التصدير في أي وقت",
+            "الهاتف، إلا إذا نُسخ"
+          ]
+        },
+        {
+          "label": "أزمان رد يراها المدير",
+          "cells": [
+            "نعم، ومنها مؤقت المهلة",
+            "فقط إذا سجّلها أحد"
+          ]
+        },
+        {
+          "label": "الرد الأول ليلاً",
+          "cells": [
+            "نحو ثانية إلى ثانيتين بعد التشغيل",
+            "من كان مستيقظاً"
+          ]
+        },
+        {
+          "label": "مطابقة اللغة",
+          "cells": [
+            "توجيه حسب اللغة",
+            "من وصلت إليه المحادثة"
+          ]
+        },
+        {
+          "label": "تنبيه لاستفسار بلا رد",
+          "cells": [
+            "عند <bdi dir=\"ltr\">5:00</bdi>",
+            "لا، إلا إذا بنيتموه"
+          ]
+        },
+        {
+          "label": "توزيع عادل",
+          "cells": [
+            "تناوب بعد المنطقة واللغة",
+            "من أبلغته البوابة"
+          ]
+        },
+        {
+          "label": "عندما يغادر وكيل",
+          "cells": [
+            "يبقى السجل",
+            "قد يغادر السجل معه"
+          ]
+        },
+        {
+          "label": "التكلفة",
+          "cells": [
+            "التجربة <bdi dir=\"ltr\">990</bdi> درهماً لثلاثين يوماً، ثم من <bdi dir=\"ltr\">2990</bdi> شهرياً، إضافة إلى <bdi dir=\"ltr\">Meta</bdi>",
+            "الهواتف التي تدفعونها، إضافة إلى العملاء الذين لا ترونهم"
+          ]
+        }
+      ]
+    },
+    "fair": {
+      "h2": "متى يكفي واتساب الشخصي",
+      "paragraphs": [
+        "ابقوا كما أنتم إذا كان الفريق صغيراً، وكل وكيل يرد خلال دقائق بما في ذلك الليل، والمدير يقيس أصلاً متوسط الرد ونسبة بلا رد. المكتب المشترك يستحق مكانه عندما يكون هذا القياس غائباً."
+      ]
+    }
+  }
+}

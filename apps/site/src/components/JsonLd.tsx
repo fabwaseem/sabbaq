@@ -1,11 +1,5 @@
-export function JsonLd({ url }: { url: string }) {
-  const data = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: "Sabbaq",
-    alternateName: "سبّاق",
-    url,
-    logo: new URL("/icon-512.png", url).toString(),
-  };
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />;
+import { jsonLd } from "@/lib/seo";
+
+export function JsonLd({ graph }: { graph: Record<string, unknown>[] }) {
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(graph) }} />;
 }

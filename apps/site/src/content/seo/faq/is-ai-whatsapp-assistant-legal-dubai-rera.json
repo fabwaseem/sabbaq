@@ -1,0 +1,105 @@
+{
+  "kind": "faq",
+  "id": "F6",
+  "slug": "is-ai-whatsapp-assistant-legal-dubai-rera",
+  "group": "trust",
+  "related": [
+    "does-whatsapp-allow-ai-chatbots-business",
+    "ai-assistant-wrong-answer-guardrails",
+    "do-buyers-know-its-an-ai-assistant"
+  ],
+  "compare": "sabbaq-vs-whatsapp-chatbot-builders",
+  "lastChecked": "2026-10-08",
+  "verify": [
+    "A UAE lawyer still needs to review this page before it is published.",
+    "Check dubailand.gov.ae (RERA) and the Trakheesi advertising rules for any circular on AI or automated replies in brokerage messages.",
+    "Confirm whether Federal Decree-Law No. 45 of 2021 applies, or whether DIFC or ADGM rules apply instead, and add the official text URL only after that check.",
+    "Read Meta's own WhatsApp Business Solution Terms before relying on secondary articles about business-specific AI."
+  ],
+  "en": {
+    "status": "draft",
+    "title": "Is it legal to use an AI assistant on a Dubai brokerage's WhatsApp?",
+    "description": "Ask RERA or your lawyer. Sabbaq only pre-qualifies, introduces itself as the agency's assistant, and leaves price discussions and viewing confirmations to an agent. This is not legal advice.",
+    "h1": "Is it legal to use an AI assistant on a Dubai brokerage's WhatsApp?",
+    "answer": "Ask RERA or your lawyer before you rely on an assistant for first enquiries. Sabbaq is built to pre-qualify only. It introduces itself as the agency's assistant, and it sends price discussions and viewing confirmations to an agent. This is not legal advice.",
+    "sections": [
+      {
+        "h2": "This is not legal advice",
+        "paragraphs": [
+          "Nothing on this page says Sabbaq is compliant with RERA, the Dubai Land Department, or any data-protection law. The pilot agreement is still waiting on a UAE lawyer's review. Ask your own lawyer before you turn a live assistant on."
+        ]
+      },
+      {
+        "h2": "How Sabbaq is built",
+        "paragraphs": [
+          "Guardrails are written in code, not left as a prompt. The assistant does not negotiate price, does not give legal or mortgage advice, and does not confirm a viewing without an agent. It says it is an assistant and hands the chat over when the buyer asks.",
+          "Messages go out on the brokerage's number and in the brokerage's name."
+        ]
+      },
+      {
+        "h2": "Where to read the rules yourself",
+        "paragraphs": [
+          "RERA sits under the Dubai Land Department. Start at dubailand.gov.ae. For personal data, the UAE law often named in this context is Federal Decree-Law No. 45 of 2021. Whether that law, or the DIFC or ADGM rules, applies to your brokerage is a question for a lawyer. This page does not link an official text until that URL has been checked.",
+          "Secondary reports, including a TechCrunch article on 18 October 2025, describe Meta barring general-purpose AI assistants on WhatsApp while allowing AI for a defined business workflow. Read Meta's own terms before you rely on that description."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "Dubai Land Department",
+        "href": "https://dubailand.gov.ae/"
+      },
+      {
+        "label": "TechCrunch, 18 October 2025, on WhatsApp's general-purpose chatbot terms",
+        "href": "https://techcrunch.com/2025/10/18/whatssapp-changes-its-terms-to-bar-general-purpose-chatbots-from-its-platform/"
+      },
+      {
+        "label": "respond.io explainer of the same terms change",
+        "href": "https://respond.io/blog/whatsapp-general-purpose-chatbots-ban"
+      }
+    ]
+  },
+  "ar": {
+    "status": "draft",
+    "title": "هل يجوز استخدام مساعد ذكي على واتساب وكالة عقارية في دبي؟",
+    "description": "اسألوا مؤسسة التنظيم العقاري أو محاميكم. سبّاق يؤهّل فقط، ويعرّف بنفسه كمساعد للوكالة، ويترك نقاش السعر وتأكيد المعاينة للوكيل. هذا ليس استشارة قانونية.",
+    "h1": "هل يجوز استخدام مساعد ذكي على واتساب وكالة عقارية في دبي؟",
+    "answer": "اسألوا مؤسسة التنظيم العقاري أو محاميكم قبل أن تعتمدوا على مساعد في الرد الأول. سبّاق مبني للتأهيل الأولي فقط. يعرّف بنفسه أنه مساعد الوكالة، ويحوّل نقاش السعر وتأكيد المعاينة إلى وكيل. هذا ليس استشارة قانونية.",
+    "sections": [
+      {
+        "h2": "هذه ليست استشارة قانونية",
+        "paragraphs": [
+          "لا تقول هذه الصفحة إن سبّاق متوافق مع مؤسسة التنظيم العقاري أو دائرة الأراضي والأملاك أو أي قانون لحماية البيانات. اتفاقية التجربة ما زالت بانتظار مراجعة محامٍ في الإمارات. اسألوا محاميكم قبل تشغيل المساعد فعلياً."
+        ]
+      },
+      {
+        "h2": "كيف بُني سبّاق",
+        "paragraphs": [
+          "الضوابط مكتوبة في النظام، وليست مجرد تعليمات. لا يتفاوض المساعد على السعر، ولا يقدم استشارة قانونية أو تمويلية، ولا يؤكد معاينة من دون وكيل. يقول إنه مساعد ويحوّل المحادثة عندما يطلب المشتري ذلك.",
+          "تخرج الرسائل من رقم الوكالة وباسمها."
+        ]
+      },
+      {
+        "h2": "أين تقرأون القواعد بأنفسكم",
+        "paragraphs": [
+          "مؤسسة التنظيم العقاري تتبع دائرة الأراضي والأملاك في دبي. ابدأوا من موقع الدائرة. قانون البيانات الشخصية الذي يُذكر غالباً هنا هو المرسوم بقانون اتحادي رقم <bdi dir=\"ltr\">45</bdi> لسنة <bdi dir=\"ltr\">2021.</bdi> هل ينطبق هذا القانون، أم قواعد مركز دبي المالي العالمي أو سوق أبوظبي العالمي، فهذا سؤال لمحاميكم. لا نضع رابط النص الرسمي قبل التحقق منه.",
+          "تقارير ثانوية، ومنها مقال <bdi dir=\"ltr\">TechCrunch</bdi> في <bdi dir=\"ltr\">18</bdi> أكتوبر <bdi dir=\"ltr\">2025</bdi>، تصف منع <bdi dir=\"ltr\">Meta</bdi> للمساعدات العامة على واتساب مع السماح بذكاء اصطناعي لعمل محدد. اقرأوا شروط <bdi dir=\"ltr\">Meta</bdi> نفسها قبل الاعتماد على هذا الوصف."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "label": "دائرة الأراضي والأملاك في دبي",
+        "href": "https://dubailand.gov.ae/"
+      },
+      {
+        "label": "<bdi dir=\"ltr\">TechCrunch</bdi>، <bdi dir=\"ltr\">18</bdi> أكتوبر <bdi dir=\"ltr\">2025</bdi>، عن شروط روبوتات واتساب العامة",
+        "href": "https://techcrunch.com/2025/10/18/whatssapp-changes-its-terms-to-bar-general-purpose-chatbots-from-its-platform/"
+      },
+      {
+        "label": "شرح <bdi dir=\"ltr\">respond.io</bdi> للتغيير نفسه",
+        "href": "https://respond.io/blog/whatsapp-general-purpose-chatbots-ban"
+      }
+    ]
+  }
+}
