@@ -1,4 +1,4 @@
-const OPEN_EXACT = new Set(["/enter", "/signup", "/api/signup", "/api/verify", "/api/verify-resend"]);
+const OPEN_EXACT = new Set(["/enter", "/api/signup", "/api/verify", "/api/verify-resend", "/api/magic", "/api/magic-accept"]);
 
 const OPEN_TREES = [
   "/login",
@@ -7,6 +7,7 @@ const OPEN_TREES = [
   "/reset",
   "/signup",
   "/verify",
+  "/magic",
   "/api/login",
   "/api/forgot",
   "/api/reset",

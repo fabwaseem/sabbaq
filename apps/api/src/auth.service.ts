@@ -2,9 +2,19 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { hash } from "bcryptjs";
 import { createHash, randomBytes } from "crypto";
 import { PrismaService } from "./prisma.service";
-import { VERIFY_TTL_MS, accountError, emailShapeOk, type AccountLocale, type SignupInput } from "./account";
+import { MAGIC_TTL_MS, VERIFY_TTL_MS, accountError, emailShapeOk, type AccountLocale, type SignupInput } from "./account";
 import { isUniqueViolation } from "./prisma-errors";
-import { appOrigin, deliverAuthMail, inviteMail, mayRevealLink, redactEmail, resetMail, verifyMail, type OutboundMail } from "./mailer";
+import {
+  appOrigin,
+  deliverAuthMail,
+  inviteMail,
+  magicMail,
+  mayRevealLink,
+  redactEmail,
+  resetMail,
+  verifyMail,
+  type OutboundMail,
+} from "./mailer";
 import { MEMBERSHIP_SELECT, defaultMembership, type MembershipRow } from "./membership";
 import type { SessionUser } from "./product-auth";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
@@ -21,6 +31,7 @@ export function hashAuthToken(token: string): string {
 interface TokenRow {
   id: string;
   email: string;
+  userId?: string | null;
   workspaceId: string | null;
   role: string | null;
   kind: string;
@@ -322,6 +333,51 @@ export class AuthService {
     return this.sessionFor(user.email);
   }
 
+  /**
+   * Always `{ ok: true }`. A verified login gets a 15-minute sign-in link; an unverified one gets
+   * a verify link instead. Superadmins sign in with a password only.
+   */
+  async requestMagic(input: { email: string; locale: AccountLocale }): Promise<{ ok: true; link?: string }> {
+    return withSystemScope(async () => {
+      const email = normalizeEmail(input.email);
+      if (!emailShapeOk(email)) return { ok: true as const };
+      const user = await this.prisma.user.findUnique({ where: { email } });
+      if (!user || user.superadmin) return { ok: true as const };
+      if (user.emailVerifiedAt === null) {
+        return await this.issueVerify({ email, userId: user.id, locale: input.locale, passwordHash: null });
+      }
+      const token = this.newToken();
+      await this.prisma.authToken.create({
+        data: {
+          email,
+          userId: user.id,
+          kind: "magic",
+          tokenHash: hashAuthToken(token),
+          locale: input.locale,
+          expiresAt: new Date(this.now().getTime() + MAGIC_TTL_MS),
+        },
+      });
+      const link = `${this.origin()}/magic/${token}`;
+      const sent = await this.sendLink({ to: email, link, mail: magicMail({ link, locale: input.locale }) });
+      return sent.emailed || !mayRevealLink() ? { ok: true as const } : { ok: true as const, link };
+    });
+  }
+
+  /** Single use. Signs in without touching the password or other sessions. */
+  async acceptMagic(token: string) {
+    return withSystemScope(async () => {
+      const row = await this.takeToken(token, "magic");
+      if (!row) throw accountError("invalid_token", "This link is invalid or expired");
+      const user = await this.prisma.user.findUnique({ where: { email: row.email } });
+      if (!user || user.superadmin || user.emailVerifiedAt === null || (row.userId && row.userId !== user.id)) {
+        throw accountError("invalid_token", "This link is invalid or expired");
+      }
+      const marked = await this.markUsed(row.id);
+      if (!marked) throw accountError("invalid_token", "This link is invalid or expired");
+      return await this.sessionFor(user.email);
+    });
+  }
+
   /** For `POST /workspaces`. Null when the session's email no longer has a login. */
   async accountFor(email: string) {
     return withSystemScope(async () => {
@@ -453,7 +509,7 @@ export class AuthService {
     };
   }
 
-  private async takeToken(raw: string, kind: "invite" | "reset" | "impersonate" | "verify"): Promise<TokenRow | null> {
+  private async takeToken(raw: string, kind: "invite" | "reset" | "impersonate" | "verify" | "magic"): Promise<TokenRow | null> {
     const token = raw.trim();
     if (!token) return null;
     const row = (await this.prisma.authToken.findUnique({ where: { tokenHash: hashAuthToken(token) } })) as TokenRow | null;

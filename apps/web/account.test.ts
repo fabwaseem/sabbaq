@@ -52,7 +52,18 @@ test("the slug preview matches the API rule", () => {
 });
 
 test("signup pages are open, create-workspace is not", () => {
-  for (const path of ["/signup", "/signup/check-email", "/verify/abc", "/api/signup", "/api/verify", "/api/verify-resend"]) {
+  for (const path of [
+    "/signup",
+    "/signup/check-email",
+    "/verify/abc",
+    "/magic",
+    "/magic/abc",
+    "/api/signup",
+    "/api/verify",
+    "/api/verify-resend",
+    "/api/magic",
+    "/api/magic-accept",
+  ]) {
     assert.equal(isOpenAppPath(path), true, path);
   }
   for (const path of ["/welcome", "/api/workspaces", "/signupx", "/verifyx", "/"]) {

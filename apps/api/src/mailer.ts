@@ -43,6 +43,19 @@ export function verifyMail(input: { link: string; locale: "en" | "ar" }): { subj
   };
 }
 
+export function magicMail(input: { link: string; locale: "en" | "ar" }): { subject: string; text: string } {
+  if (input.locale === "ar") {
+    return {
+      subject: "رابط الدخول إلى سبّاق",
+      text: `ادخل إلى سبّاق دون كلمة مرور:\n${input.link}\n\nيعمل هذا الرابط مرة واحدة وتنتهي صلاحيته خلال 15 دقيقة. إن لم تطلبه، تجاهل هذه الرسالة ولن يتغيّر شيء.`,
+    };
+  }
+  return {
+    subject: "Your Sabbaq sign-in link",
+    text: `Sign in to Sabbaq without a password: ${input.link}\n\nThis link works once and expires in 15 minutes. If you didn't ask for it, ignore this email and nothing changes.`,
+  };
+}
+
 /** Links go out only by email in production. Elsewhere the API may hand the link back for local testing. */
 export function mayRevealLink(env: { NODE_ENV?: string } = process.env): boolean {
   return env.NODE_ENV !== "production";

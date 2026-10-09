@@ -1,9 +1,12 @@
 import { BadRequestException, ConflictException, ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { compare } from "bcryptjs";
 import { afterEach, describe, expect, it } from "vitest";
+import type { Response } from "express";
+import { MemoryFixedWindowStore, PUBLIC_LIMITS, TooManyRequestsException } from "../src/rate-limit";
 import {
   ACCOUNT_LIMITS,
   DPA_VERSION,
+  MAGIC_TTL_MS,
   TERMS_VERSION,
   VERIFY_TTL_MS,
   emailShapeOk,
@@ -170,6 +173,104 @@ describe("signup and verify", () => {
     expect(db.tokens).toHaveLength(before + 1);
     await service.verifyEmail(linkToken(resent));
     expect(await compare("palm-pass-1", String(db.users.find((row) => row.email === "wait@broker.ae")?.passwordHash))).toBe(true);
+  });
+});
+
+describe("magic link", () => {
+  it("signs a verified user in once inside 15 minutes and leaves the password alone", async () => {
+    const db = memory();
+    db.users.push(user({ id: "u-1", email: "owner@broker.ae", emailVerifiedAt: new Date(), passwordHash: "kept", sessionVersion: 3 }));
+    db.memberships.push({ id: "mb_1", userId: "u-1", workspaceId: "ws-1", role: "owner" });
+    const { service, mail } = authOf(db);
+    let clock = Date.parse("2026-10-09T09:00:00Z");
+    service.now = () => new Date(clock);
+    const sent = await service.requestMagic({ email: " Owner@Broker.ae ", locale: "ar" });
+    const token = sent.link?.split("/magic/")[1] ?? "";
+    expect(db.tokens.at(-1)).toMatchObject({ kind: "magic", locale: "ar", tokenHash: hashAuthToken(token) });
+    expect(db.tokens.at(-1)?.expiresAt).toEqual(new Date(clock + MAGIC_TTL_MS));
+    expect(mail.at(-1)?.subject).toMatch(/[\u0600-\u06FF]/);
+    clock += MAGIC_TTL_MS - 1;
+    expect(await service.acceptMagic(token)).toEqual({
+      workspaceId: "ws-1",
+      role: "owner",
+      email: "owner@broker.ae",
+      superadmin: false,
+      sessionVersion: 3,
+      membershipId: "mb_1",
+    });
+    expect(db.users[0]).toMatchObject({ passwordHash: "kept", sessionVersion: 3 });
+    expect(code(await rejection(service.acceptMagic(token)))).toBe("invalid_token");
+  });
+
+  it("refuses an expired link", async () => {
+    const db = memory();
+    db.users.push(user({ id: "u-1", email: "owner@broker.ae", emailVerifiedAt: new Date() }));
+    const { service } = authOf(db);
+    const start = Date.parse("2026-10-09T09:00:00Z");
+    service.now = () => new Date(start);
+    const token = (await service.requestMagic({ email: "owner@broker.ae", locale: "en" })).link?.split("/magic/")[1] ?? "";
+    service.now = () => new Date(start + MAGIC_TTL_MS);
+    expect(code(await rejection(service.acceptMagic(token)))).toBe("invalid_token");
+  });
+
+  it("sends an unverified email a verify link, never a session", async () => {
+    const db = memory();
+    db.users.push(user({ id: "u-1", email: "wait@broker.ae", emailVerifiedAt: null }));
+    const { service } = authOf(db);
+    const sent = await service.requestMagic({ email: "wait@broker.ae", locale: "en" });
+    expect(sent.link).toContain("/verify/");
+    expect(db.tokens.map((row) => row.kind)).toEqual(["verify"]);
+    expect(code(await rejection(service.acceptMagic(sent.link?.split("/verify/")[1] ?? "")))).toBe("invalid_token");
+  });
+
+  it("does not sign in an address that lost its verification after the link went out", async () => {
+    const db = memory();
+    db.users.push(user({ id: "u-1", email: "owner@broker.ae", emailVerifiedAt: new Date() }));
+    const { service } = authOf(db);
+    const token = (await service.requestMagic({ email: "owner@broker.ae", locale: "en" })).link?.split("/magic/")[1] ?? "";
+    db.users[0]!.emailVerifiedAt = null;
+    expect(code(await rejection(service.acceptMagic(token)))).toBe("invalid_token");
+  });
+
+  it("answers an unknown email, a superadmin, and junk the same and mails nobody", async () => {
+    process.env.NODE_ENV = "production";
+    const db = memory();
+    db.users.push(user({ id: "root", email: "root@getsabbaq.com", superadmin: true, emailVerifiedAt: new Date() }));
+    db.users.push(user({ id: "u-1", email: "owner@broker.ae", emailVerifiedAt: new Date() }));
+    const { service, mail } = authOf(db);
+    const known = await service.requestMagic({ email: "owner@broker.ae", locale: "en" });
+    for (const email of ["nobody@broker.ae", "root@getsabbaq.com", "not an email", ""]) {
+      expect(await service.requestMagic({ email, locale: "en" })).toEqual(known);
+    }
+    expect(mail.map((row) => row.to)).toEqual(["owner@broker.ae"]);
+  });
+
+  it("rate-limits like forgot-password: five per email, twenty per IP, with Retry-After", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const db = memory();
+    const { service } = authOf(db);
+    const controller = new DeskController({} as DeskService, {} as WhatsAppService, service, undefined, new MemoryFixedWindowStore());
+    const headers: Record<string, string> = {};
+    const res = { setHeader: (name: string, value: string) => (headers[name] = value) } as unknown as Response;
+    for (let i = 0; i < PUBLIC_LIMITS.magicEmail; i++) {
+      await controller.requestMagic({ email: "a@broker.ae" }, `198.51.100.${i}`, undefined, res);
+    }
+    const limited = await rejection(controller.requestMagic({ email: "A@Broker.ae" }, "198.51.100.99", undefined, res));
+    expect(limited).toBeInstanceOf(TooManyRequestsException);
+    expect(Number(headers["Retry-After"])).toBeGreaterThan(0);
+    for (let i = 0; i < PUBLIC_LIMITS.magicIp; i++) {
+      await controller.requestMagic({ email: `p${i}@broker.ae` }, "203.0.113.1", undefined, res);
+    }
+    expect(await rejection(controller.requestMagic({ email: "last@broker.ae" }, "203.0.113.1", undefined, res))).toBeInstanceOf(
+      TooManyRequestsException,
+    );
+    expect(PUBLIC_LIMITS.magicIp).toBe(PUBLIC_LIMITS.forgotIp);
+    expect(PUBLIC_LIMITS.magicEmail).toBe(PUBLIC_LIMITS.forgotEmail);
+  });
+
+  it("maps both routes as public auth", () => {
+    expect(permissionFor("POST", "/v1/auth/magic")).toBe("auth");
+    expect(permissionFor("POST", "/v1/auth/magic/accept")).toBe("auth");
   });
 });
 

@@ -53,7 +53,9 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
       path === "/auth/impersonate" ||
       path === "/auth/signup" ||
       path === "/auth/verify" ||
-      path === "/auth/verify/resend")
+      path === "/auth/verify/resend" ||
+      path === "/auth/magic" ||
+      path === "/auth/magic/accept")
   ) {
     return "auth";
   }

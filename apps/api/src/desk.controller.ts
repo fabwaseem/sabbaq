@@ -663,6 +663,41 @@ export class DeskController {
     return this.authService().resendVerify({ email, locale: accountLocale(body?.locale) });
   }
 
+  /** Same shape and limits as forgot-password. Always `{ ok: true }`. */
+  @Post("auth/magic")
+  async requestMagic(
+    @Body() body: { email?: unknown; locale?: unknown },
+    @Headers("x-forwarded-for") forwarded?: string,
+    @Req() req?: Request,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    this.assertProduct();
+    const email = normalizeEmail(body?.email);
+    const checks: LimitCheck[] = [
+      { key: `magic:ip:${clientIp(forwarded, req?.ip)}`, limit: PUBLIC_LIMITS.magicIp, windowMs: PUBLIC_LIMITS.authWindowMs },
+    ];
+    if (email.includes("@")) {
+      checks.push({ key: `magic:email:${email}`, limit: PUBLIC_LIMITS.magicEmail, windowMs: PUBLIC_LIMITS.authWindowMs });
+    }
+    await this.rejectWhenLimited(res, checks);
+    return this.authService().requestMagic({ email, locale: accountLocale(body?.locale) });
+  }
+
+  /** Returns session claims; the dashboard signs the cookie. */
+  @Post("auth/magic/accept")
+  async acceptMagic(
+    @Body() body: { token?: unknown },
+    @Headers("x-forwarded-for") forwarded?: string,
+    @Req() req?: Request,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    this.assertProduct();
+    await this.rejectWhenLimited(res, [
+      { key: `magic-accept:ip:${clientIp(forwarded, req?.ip)}`, limit: PUBLIC_LIMITS.verifyIp, windowMs: PUBLIC_LIMITS.authWindowMs },
+    ]);
+    return this.authService().acceptMagic(typeof body?.token === "string" ? body.token : "");
+  }
+
   /** Self-serve create. Verified email only; the creator becomes owner and the session moves there. */
   @Post("workspaces")
   async createOwnWorkspace(

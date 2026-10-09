@@ -95,10 +95,13 @@ export function LoginForm({ brokerageName, notice }: { brokerageName: string; no
           </button>
           {productMode ? (
             <>
-              <p className="mt-4 text-center text-sm">
+              <p className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-center text-sm">
                 <a href="/forgot" className="text-text-muted hover:text-text">
                   Forgot password?
                 </a>
+                <Link href="/magic" className="text-text-muted hover:text-text">
+                  {t.magicLink}
+                </Link>
               </p>
               <p className="mt-2 text-center text-sm">
                 <Link href={`/signup?locale=${locale}`} className="font-medium text-text hover:underline">
