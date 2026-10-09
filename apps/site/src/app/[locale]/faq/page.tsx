@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { HubPage } from "@/components/HubPage";
-import { hubCopy, isViewable } from "@/content/seo";
+import { hubCopy, isViewable, publishedLocales } from "@/content/seo";
 import { isLocale } from "@/lib/config";
 import { indexable, pageMetadata } from "@/lib/seo";
 
@@ -16,6 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     title: hub.title,
     description: hub.description,
     index: indexable(hub.status === "published"),
+    locales: publishedLocales({ en: hubCopy("faq", "en"), ar: hubCopy("faq", "ar") }),
   });
 }
 

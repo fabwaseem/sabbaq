@@ -6,7 +6,7 @@ import type { SeoKind } from "@/content/seo/types";
 import { getCopy } from "@/lib/copy";
 import type { Locale } from "@/lib/config";
 import { site } from "@/lib/config";
-import { breadcrumbNode, faqNode, organizationNode, webPageNode, websiteNode } from "@/lib/seo";
+import { breadcrumbNode, faqNode, languageSwitchHref, organizationNode, webPageNode, websiteNode } from "@/lib/seo";
 
 const LABELS = {
   en: { home: "Home", faq: "FAQ", compare: "Compare", empty: "Published answers will be listed here." },
@@ -20,6 +20,8 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
   const groups = kind === "faq" ? hubGroups() : [];
   const siteCopy = getCopy(locale);
   const path = kind === "faq" ? "/faq" : "/compare";
+  const other: Locale = locale === "en" ? "ar" : "en";
+  const langHref = languageSwitchHref(locale, path, hubCopy(kind, other).status === "published");
   const crumbs = [
     { name: ui.home, path: "" },
     { name: kind === "faq" ? ui.faq : ui.compare, path },
@@ -47,7 +49,7 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
     );
   }
   return (
-    <Shell locale={locale} copy={siteCopy} suffix={path} legal>
+    <Shell locale={locale} copy={siteCopy} suffix={path} langHref={langHref} legal>
       <JsonLd graph={graph} />
       <main id="content" className="wrap doc">
         <nav className="crumbs" aria-label={locale === "ar" ? "مسار التنقل" : "Breadcrumb"}>

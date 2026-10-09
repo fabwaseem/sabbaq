@@ -1,10 +1,41 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { allDocuments, hubCopy, publishedIn, relatedFaqs, renderedBlob } from "@/content/seo";
+import { allDocuments, hubCopy, pathFor, publishedIn, publishedLocales, relatedFaqs, renderedBlob } from "@/content/seo";
 import sitemap from "@/app/sitemap";
+import { Nav } from "@/components/Nav";
+import { Footer } from "@/components/Footer";
 import { brand } from "@/lib/brand-facts";
+import { getCopy } from "@/lib/copy";
 import { llmsText } from "@/lib/llms";
-import { AI_CRAWLERS, homeGraph, robotsPolicy } from "@/lib/seo";
+import { AI_CRAWLERS, homeGraph, languageSwitchHref, pageMetadata, robotsPolicy } from "@/lib/seo";
 import { decideIndexing, PRODUCTION_SITE_URL } from "../site.config";
+
+const WRITER_NOTES = [
+  /\bdo not use\b/i,
+  /\balways give\b/i,
+  /\bgive it the\b/i,
+  /\btreat it as\b/i,
+  /\bnote:/i,
+  /\btodo\b/i,
+  /\bsay ["“«]/i,
+  /قولوا/,
+  /اذكروا/,
+  /لا تستخدموا/,
+  /\bre-read\b/i,
+  /أعيدوا قراءتها/,
+  /\bopen wati\b/i,
+  /افتحوا صفحة/,
+  /\bdo not print\b/i,
+  /\bdo not quote\b/i,
+  /\bdo not name\b/i,
+  /\bdo not publish\b/i,
+  /\bdo not imply\b/i,
+  /\bdo not offer\b/i,
+  /\bdo not state\b/i,
+  /\bdo not present\b/i,
+  /\bdo not add\b/i,
+];
 
 const PUBLISHED = ["F1", "F4", "F5", "F8", "F9", "F10", "F18"];
 
@@ -80,11 +111,75 @@ describe("indexing files", () => {
     expect(urls.some((url) => url.includes("cost-of-unanswered-property-leads"))).toBe(false);
     expect(urls.some((url) => url.includes("/compare/"))).toBe(false);
     const published = entries.find((entry) => entry.url.endsWith("/en/faq/what-is-shadow-mode-ai-whatsapp"));
-    expect(published?.alternates?.languages).toMatchObject({
-      en: expect.stringContaining("/en/faq/what-is-shadow-mode-ai-whatsapp"),
-      ar: expect.stringContaining("/ar/faq/what-is-shadow-mode-ai-whatsapp"),
-      "x-default": expect.stringContaining("/en/faq/what-is-shadow-mode-ai-whatsapp"),
+    const languages = published?.alternates?.languages ?? {};
+    expect(languages.en).toEqual(expect.stringContaining("/en/faq/what-is-shadow-mode-ai-whatsapp"));
+    expect(languages["x-default"]).toEqual(expect.stringContaining("/en/faq/what-is-shadow-mode-ai-whatsapp"));
+    expect(languages).not.toHaveProperty("ar");
+    const home = entries.find((entry) => entry.url.endsWith("/en"));
+    expect(home?.alternates?.languages).toMatchObject({
+      en: expect.stringMatching(/\/en$/),
+      ar: expect.stringMatching(/\/ar$/),
+      "x-default": expect.stringMatching(/\/en$/),
     });
+  });
+
+  it("omits the Arabic alternate on an English-only page and sends the language switch home", () => {
+    const doc = allDocuments().find((item) => item.slug === "what-is-shadow-mode-ai-whatsapp");
+    expect(doc).toBeTruthy();
+    const locales = publishedLocales(doc!);
+    expect(locales).toEqual(["en"]);
+    const meta = pageMetadata({
+      locale: "en",
+      path: pathFor(doc!),
+      title: doc!.en.title,
+      description: doc!.en.description,
+      index: true,
+      locales,
+    });
+    expect(meta.alternates?.languages).toEqual({
+      en: `/en${pathFor(doc!)}`,
+      "x-default": `/en${pathFor(doc!)}`,
+    });
+    expect(meta.alternates?.canonical).toBe(`/en${pathFor(doc!)}`);
+    expect(meta.openGraph?.alternateLocale).toBeUndefined();
+    const href = languageSwitchHref("en", pathFor(doc!), locales.includes("ar"));
+    expect(href).toBe("/ar");
+    const html = renderToStaticMarkup(
+      createElement(Nav, { locale: "en", copy: getCopy("en"), suffix: pathFor(doc!), langHref: href }),
+    );
+    expect(html).toContain('href="/ar"');
+    expect(html).not.toContain(`href="/ar${pathFor(doc!)}"`);
+    expect(html).toContain('href="/en#request"');
+    expect(html).toContain('href="/en#problem"');
+    const foot = renderToStaticMarkup(
+      createElement(Footer, { locale: "en", copy: getCopy("en"), suffix: pathFor(doc!), langHref: href }),
+    );
+    expect(foot).toContain('href="/ar"');
+    expect(foot).not.toContain(`href="/ar${pathFor(doc!)}"`);
+    expect(foot).toContain('href="/en#request"');
+    const home = renderToStaticMarkup(createElement(Nav, { locale: "en", copy: getCopy("en") }));
+    expect(home).toContain('href="#request"');
+    expect(home).not.toContain('href="/en#request"');
+  });
+
+  it("keeps writer instructions out of rendered copy", () => {
+    for (const doc of allDocuments()) {
+      for (const locale of ["en", "ar"] as const) {
+        const blob = renderedBlob(doc, locale);
+        for (const pattern of WRITER_NOTES) {
+          expect(blob, `${doc.id} ${locale} ${pattern}`).not.toMatch(pattern);
+        }
+      }
+    }
+    for (const kind of ["faq", "compare"] as const) {
+      for (const locale of ["en", "ar"] as const) {
+        const hub = hubCopy(kind, locale);
+        const blob = [hub.title, hub.description, hub.h1, hub.lede].join("\n");
+        for (const pattern of WRITER_NOTES) {
+          expect(blob, `${kind} ${locale} ${pattern}`).not.toMatch(pattern);
+        }
+      }
+    }
   });
 
   it("builds llms.txt from the shared brand facts and published pages only", () => {

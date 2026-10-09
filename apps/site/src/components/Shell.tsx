@@ -9,12 +9,14 @@ export function Shell({
   locale,
   copy,
   suffix = "",
+  langHref,
   children,
   legal = false,
 }: {
   locale: Locale;
   copy: Dict;
   suffix?: string;
+  langHref?: string;
   children: ReactNode;
   legal?: boolean;
 }) {
@@ -27,9 +29,9 @@ export function Shell({
       </a>
       {missing.length ? <PlaceholderBanner locale={locale} copy={copy} missing={missing} /> : null}
       <div className={legal ? "page legal" : "page"}>
-        <Nav locale={locale} copy={copy} suffix={suffix} />
+        <Nav locale={locale} copy={copy} suffix={suffix} langHref={langHref} />
         {children}
-        <Footer locale={locale} copy={copy} suffix={suffix} />
+        <Footer locale={locale} copy={copy} suffix={suffix} langHref={langHref} />
       </div>
     </>
   );

@@ -39,6 +39,10 @@ export function publishedIn(kind: SeoKind, locale: Locale): SeoDocument[] {
   return documents.filter((doc) => doc.kind === kind && doc[locale].status === "published");
 }
 
+export function publishedLocales(page: { en: { status: PageStatus }; ar: { status: PageStatus } }): Locale[] {
+  return (["en", "ar"] as const).filter((locale) => page[locale].status === "published");
+}
+
 export function pathFor(doc: SeoDocument): string {
   return `/${doc.kind === "faq" ? "faq" : "compare"}/${doc.slug}`;
 }

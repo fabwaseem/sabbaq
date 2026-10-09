@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DocPage } from "@/components/DocPage";
-import { bySlug, comparisons, isViewable } from "@/content/seo";
+import { bySlug, comparisons, isViewable, publishedLocales } from "@/content/seo";
 import { isLocale } from "@/lib/config";
 import { indexable, pageMetadata } from "@/lib/seo";
 
@@ -26,6 +26,7 @@ export async function generateMetadata({
     title: doc[locale].title,
     description: doc[locale].description,
     index: indexable(doc[locale].status === "published"),
+    locales: publishedLocales(doc),
   });
 }
 

@@ -6,12 +6,23 @@ import { site } from "@/lib/config";
 import { waLink } from "@/lib/wa";
 import { text, type Dict } from "@/lib/types";
 
-export function Footer({ locale, copy, suffix = "" }: { locale: Locale; copy: Dict; suffix?: string }) {
+export function Footer({
+  locale,
+  copy,
+  suffix = "",
+  langHref,
+}: {
+  locale: Locale;
+  copy: Dict;
+  suffix?: string;
+  langHref?: string;
+}) {
   const foot = copy.foot as Dict;
   const l1 = foot.l1 as string[];
   const l2 = foot.l2 as string[];
   const product = ["#how", "#demo", "#pilot", "#request"];
   const other = locale === "en" ? "ar" : "en";
+  const section = (hash: string) => (suffix ? `/${locale}${hash}` : hash);
   const wa = waLink(site.whatsappNumber);
   const privacy = legalHref(locale, site.privacyUrl);
   const terms = legalHref(locale, site.termsUrl);
@@ -34,7 +45,7 @@ export function Footer({ locale, copy, suffix = "" }: { locale: Locale; copy: Di
           <ul>
             {l1.map((label, i) => (
               <li key={product[i]}>
-                <a href={product[i]}>
+                <a href={section(product[i])}>
                   <Rich html={label} />
                 </a>
               </li>
@@ -56,7 +67,7 @@ export function Footer({ locale, copy, suffix = "" }: { locale: Locale; copy: Di
               <a href={terms}>{l2[2]}</a>
             </li>
             <li>
-              <a href={`/${other}${suffix}`} hrefLang={other}>
+              <a href={langHref ?? `/${other}${suffix}`} hrefLang={other}>
                 {l2[3]}
               </a>
             </li>

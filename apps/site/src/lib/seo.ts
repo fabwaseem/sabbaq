@@ -23,6 +23,27 @@ export function robotsPolicy(indexing: boolean, siteUrl: string): MetadataRoute.
 }
 
 const OG = { en: "/og-image.png", ar: "/og-image-ar.png" } as const;
+const OG_LOCALE = { en: "en_AE", ar: "ar_AE" } as const;
+
+export function normalizePath(path: string): string {
+  if (path === "" || path === "/") return "";
+  return path.startsWith("/") ? path : `/${path}`;
+}
+
+/** hreflang entries for locales that are actually published. x-default is English when it exists. */
+export function alternateLanguages(path: string, locales: readonly Locale[]): Record<string, string> {
+  const languages: Record<string, string> = {};
+  for (const locale of locales) languages[locale] = `/${locale}${path}`;
+  if (locales.includes("en")) languages["x-default"] = `/en${path}`;
+  else if (locales.length) languages["x-default"] = `/${locales[0]}${path}`;
+  return languages;
+}
+
+/** Language switch. A missing counterpart goes to that locale's home page, which is published. */
+export function languageSwitchHref(locale: Locale, path: string, counterpartPublished: boolean): string {
+  const other: Locale = locale === "en" ? "ar" : "en";
+  return counterpartPublished ? `/${other}${path}` : `/${other}`;
+}
 
 export function pageMetadata(input: {
   locale: Locale;
@@ -30,14 +51,14 @@ export function pageMetadata(input: {
   title: string;
   description: string;
   index: boolean;
+  /** Locales that have a published page at this path. Defaults to both, for home and legal pages. */
+  locales?: readonly Locale[];
 }): Metadata {
-  const path = input.path === "" || input.path === "/" ? "" : input.path.startsWith("/") ? input.path : `/${input.path}`;
+  const path = normalizePath(input.path);
   const canonical = `/${input.locale}${path}`;
-  const languages = {
-    en: `/en${path}`,
-    ar: `/ar${path}`,
-    "x-default": `/en${path}`,
-  };
+  const locales = input.locales ?? (["en", "ar"] as const);
+  const languages = alternateLanguages(path, locales);
+  const other: Locale = input.locale === "ar" ? "en" : "ar";
   const image = OG[input.locale];
   return {
     title: input.title,
@@ -47,8 +68,8 @@ export function pageMetadata(input: {
     openGraph: {
       type: "website",
       siteName: brand.name,
-      locale: input.locale === "ar" ? "ar_AE" : "en_AE",
-      alternateLocale: input.locale === "ar" ? ["en_AE"] : ["ar_AE"],
+      locale: OG_LOCALE[input.locale],
+      ...(locales.includes(other) ? { alternateLocale: [OG_LOCALE[other]] } : {}),
       url: canonical,
       title: input.title,
       description: input.description,

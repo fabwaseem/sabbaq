@@ -14,7 +14,7 @@ import type { SeoDocument } from "@/content/seo/types";
 import { getCopy } from "@/lib/copy";
 import type { Locale } from "@/lib/config";
 import { site } from "@/lib/config";
-import { breadcrumbNode, faqNode, organizationNode, webPageNode, websiteNode } from "@/lib/seo";
+import { breadcrumbNode, faqNode, languageSwitchHref, organizationNode, webPageNode, websiteNode } from "@/lib/seo";
 
 const UI = {
   en: {
@@ -49,6 +49,8 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
   const copy = doc[locale];
   const ui = UI[locale];
   const siteCopy = getCopy(locale);
+  const other: Locale = locale === "en" ? "ar" : "en";
+  const langHref = languageSwitchHref(locale, pathFor(doc), doc[other].status === "published");
   const hub = hubCopy(doc.kind, locale);
   const hubVisible = isViewable(hub.status);
   const crumbs = [
@@ -82,7 +84,7 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
     );
   }
   return (
-    <Shell locale={locale} copy={siteCopy} suffix={pathFor(doc)} legal>
+    <Shell locale={locale} copy={siteCopy} suffix={pathFor(doc)} langHref={langHref} legal>
       <JsonLd graph={graph} />
       <main id="content" className="wrap doc">
         <nav className="crumbs" aria-label={locale === "ar" ? "مسار التنقل" : "Breadcrumb"}>
