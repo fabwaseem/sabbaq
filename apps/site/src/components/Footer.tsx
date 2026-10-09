@@ -30,6 +30,7 @@ export function Footer({
   const ga = publicAnalytics().gaId;
   const privacy = legalHref(locale, site.privacyUrl);
   const terms = legalHref(locale, site.termsUrl);
+  const refund = legalHref(locale, site.refundUrl);
   return (
     <footer className="foot">
       <div className="wrap top">
@@ -82,6 +83,9 @@ export function Footer({
             ) : null}
             <li>
               <a href={terms}>{l2[2]}</a>
+            </li>
+            <li>
+              <a href={refund}>{locale === "ar" ? "سياسة الاسترداد" : "Refund policy"}</a>
             </li>
             <li>
               <a href={langHref ?? `/${other}${suffix}`} hrefLang={other}>

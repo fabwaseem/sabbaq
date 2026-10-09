@@ -3,6 +3,10 @@
 const rawWhatsapp = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || process.env.NEXT_PUBLIC_WHATSAPP || "";
 
 export const PRODUCTION_SITE_URL = "https://getsabbaq.com";
+/** The product app, where the self-serve trial signup lives. */
+export const DEFAULT_APP_URL = "https://app.getsabbaq.com";
+/** Guarantee claims and billing questions. */
+export const DEFAULT_BILLING_EMAIL = "billing@getsabbaq.com";
 
 /** Host the cookieless Umami tracker is allowed to run on. */
 export const UMAMI_DOMAIN = "getsabbaq.com";
@@ -34,6 +38,9 @@ export const siteConfig = {
   termsUrl: process.env.NEXT_PUBLIC_TERMS_URL || "/terms",
   replyKeywordAr: process.env.NEXT_PUBLIC_REPLY_KEYWORD_AR || "TRIAL",
   apiUrl: process.env.NEXT_PUBLIC_API_URL || null,
+  appUrl: process.env.NEXT_PUBLIC_APP_URL || DEFAULT_APP_URL,
+  refundUrl: process.env.NEXT_PUBLIC_REFUND_URL || "/refund",
+  billingEmail: process.env.NEXT_PUBLIC_BILLING_EMAIL || DEFAULT_BILLING_EMAIL,
   // Read at build time from the resolved site URL. Draft pages stay hidden unless CONTENT_PREVIEW=true.
   allowIndexing: decideIndexing(siteUrl),
   contentPreview: process.env.CONTENT_PREVIEW === "true",
