@@ -91,6 +91,8 @@ model WhatsAppTemplate {
   language    String
   category    String
   status      String
+  /// Last submit failure. Null after a successful create or a status sync.
+  error       String?
   updatedAt   DateTime  @updatedAt
 
   @@unique([workspaceId, name, language])
@@ -249,6 +251,7 @@ model Conversation {
   assignedAgentId String?
   assignedAgent   Agent?      @relation(fields: [assignedAgentId], references: [id])
   firstInboundAt  DateTime?
+  lastInboundAt   DateTime?
   firstReplyAt    DateTime?
   handedOffAt     DateTime?
   agentAckAt      DateTime?

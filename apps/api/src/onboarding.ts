@@ -409,7 +409,7 @@ export class OnboardingService {
       if (!template.name || !template.language) continue;
       await this.prisma.whatsAppTemplate.upsert({
         where: { workspaceId_name_language: { workspaceId: id, name: template.name, language: template.language } },
-        update: { status: template.status || "UNKNOWN", category: template.category || "UTILITY" },
+        update: { status: template.status || "UNKNOWN", category: template.category || "UTILITY", error: null },
         create: {
           workspaceId: id,
           name: template.name,
@@ -428,12 +428,35 @@ export class OnboardingService {
     const row = await this.prisma.whatsAppConnection.findUnique({ where: { workspaceId: id } });
     if (!ctx || !row) throw new BadRequestException("Connect WhatsApp before submitting templates");
     for (const template of DEFAULT_TEMPLATES) {
-      const status = await this.whatsapp.createMessageTemplate(row.wabaId, ctx.accessToken, template);
-      await this.prisma.whatsAppTemplate.upsert({
-        where: { workspaceId_name_language: { workspaceId: id, name: template.name, language: template.language } },
-        update: { status, category: template.category },
-        create: { workspaceId: id, name: template.name, language: template.language, category: template.category, status },
-      });
+      try {
+        const status = await this.whatsapp.createMessageTemplate(row.wabaId, ctx.accessToken, template);
+        await this.prisma.whatsAppTemplate.upsert({
+          where: { workspaceId_name_language: { workspaceId: id, name: template.name, language: template.language } },
+          update: { status, category: template.category, error: null },
+          create: {
+            workspaceId: id,
+            name: template.name,
+            language: template.language,
+            category: template.category,
+            status,
+            error: null,
+          },
+        });
+      } catch (error) {
+        const message = redactTokens(error instanceof Error ? error.message : "Template was rejected") ?? "Template was rejected";
+        await this.prisma.whatsAppTemplate.upsert({
+          where: { workspaceId_name_language: { workspaceId: id, name: template.name, language: template.language } },
+          update: { status: "ERROR", category: template.category, error: message },
+          create: {
+            workspaceId: id,
+            name: template.name,
+            language: template.language,
+            category: template.category,
+            status: "ERROR",
+            error: message,
+          },
+        });
+      }
     }
     return this.listTemplates(id);
   }

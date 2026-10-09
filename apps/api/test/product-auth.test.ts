@@ -311,6 +311,7 @@ describe("role enforcement per endpoint", () => {
     ["POST", "/v1/conversations/lead-1/reply", "manager", true],
     ["POST", "/v1/conversations/lead-1/approve", "manager", true],
     ["POST", "/v1/conversations/lead-1/agent", "manager", true],
+    ["POST", "/v1/conversations/lead-1/handoff", "manager", true],
     ["GET", "/v1/settings", "manager", true],
     ["PUT", "/v1/settings", "manager", true],
     ["GET", "/v1/agents", "manager", true],

@@ -138,6 +138,8 @@ export interface DeskState {
   } | null;
   handoffReason: HandoffReason | null;
   handoffSent: boolean;
+  /** An agent has the thread. The assistant stays silent until this is cleared. */
+  humanHeld?: boolean;
   agentId: string | null;
   agentName: string | null;
   routeReason: string | null;
@@ -194,6 +196,7 @@ export function emptyState(language: Language = "en"): DeskState {
     viewing: null,
     handoffReason: null,
     handoffSent: false,
+    humanHeld: false,
     agentId: null,
     agentName: null,
     routeReason: null,

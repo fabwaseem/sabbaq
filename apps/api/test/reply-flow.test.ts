@@ -1,3 +1,4 @@
+import { BadRequestException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_OPT_OUT_EN, SEED_AGENTS, SEED_LISTINGS } from "@sabbaq/core";
 import { DeskService } from "../src/desk.service";
@@ -285,7 +286,7 @@ describe("reply flow", () => {
     expect(agentCard?.status).toBe("sent");
     expect(agentCard?.meta).toMatchObject({ source: "template" });
     expect(sends.filter((send) => send.to === "+971551120001" && send.kind === "text")).toHaveLength(1);
-    expect(sends.some((send) => send.kind === "template" && send.text === "lead_assigned_v1")).toBe(true);
+    expect(sends.some((send) => send.kind === "template" && send.text === "lead_assigned_v2")).toBe(true);
 
     await db.conversation.update({
       where: { id: String(result?.id) },
@@ -310,6 +311,12 @@ describe("reply flow", () => {
     const stored = await desk.getConversation(String(result?.id));
     expect(stored.slaAlertedAt).toBeTruthy();
     expect(stored.messages.some((message) => message.audience === "manager" && message.body.includes("SLA alert"))).toBe(true);
+    expect(stored.assignedAgent?.name ?? stored.state.agentName).toBe("Layla Hassan");
+    expect(sends.filter((send) => send.kind === "template")).toEqual([
+      expect.objectContaining({ to: "+971500000001", text: "lead_assigned_v2", kind: "template" }),
+    ]);
+    expect(sends.some((send) => send.to === "+971500000002")).toBe(false);
+    expect(stored.messages.some((message) => String(message.body).includes("New lead"))).toBe(false);
   });
 
   it("hands off an Arabic request for the agent", async () => {
@@ -611,6 +618,90 @@ describe("reply flow", () => {
       waMessageId: "wamid.once",
     });
     expect(sends).toBe(1);
+  });
+
+  it("refuses free-form sends at 23:59 and 24:01 and templates the lead's real details", async () => {
+    delete process.env.GEMINI_API_KEY;
+    const db = flowDb();
+    const sends: Array<{ to: string; text: string; kind: string; params?: string[] }> = [];
+    const desk = deskOf(db, new GeminiService(), {
+      sendOutbound: async (_ctx, to, outbound) => {
+        sends.push({ to: String(to), text: outbound.text, kind: "text" });
+        return `wa-${sends.length}`;
+      },
+      sendTemplate: async (_ctx, to, name, _language, params) => {
+        sends.push({ to: String(to), text: name, kind: "template", params });
+        return `tpl-${sends.length}`;
+      },
+    });
+    const opened = await desk.ingest({
+      phone: "+971551120088",
+      text: "I want to talk to an agent about JVC",
+      channel: "whatsapp",
+      profileName: "Amina Al Farsi",
+    });
+    const assignment = sends.find((send) => send.kind === "template" && send.text === "lead_assigned_v2");
+    expect(assignment?.params?.join(" ")).toContain("Amina Al Farsi");
+    expect(assignment?.params?.join(" ")).toContain("/leads/");
+    expect(assignment?.params?.join(" ")).not.toMatch(/\{\{|\[name\]|\[link\]|\[Listing/i);
+    expect(sends.some((send) => send.kind === "text" && send.to !== "+971551120088")).toBe(false);
+
+    const textBefore = sends.filter((send) => send.kind === "text").length;
+    await db.conversation.update({
+      where: { id: String(opened?.id) },
+      data: { lastInboundAt: new Date(Date.now() - (23 * 60 + 59) * 60_000) },
+    });
+    await expect(desk.agentReply(String(opened?.id), "I will call you shortly")).rejects.toBeInstanceOf(BadRequestException);
+    expect(sends.filter((send) => send.kind === "text")).toHaveLength(textBefore);
+
+    await db.conversation.update({
+      where: { id: String(opened?.id) },
+      data: { lastInboundAt: new Date(Date.now() - (24 * 60 + 1) * 60_000) },
+    });
+    await expect(desk.agentReply(String(opened?.id), "Still free-form")).rejects.toThrow(/window closed, template only/i);
+    const templatesBefore = sends.filter((send) => send.kind === "template").length;
+    await expect(desk.agentReply(String(opened?.id), "Please follow-up tomorrow")).rejects.toThrow(/window closed, template only/i);
+    await expect(desk.agentReply(String(opened?.id), "متابعة على العقار")).rejects.toThrow(/window closed, template only/i);
+    expect(sends.filter((send) => send.kind === "template")).toHaveLength(templatesBefore);
+    expect(sends.some((send) => send.text === "lead_followup_v2")).toBe(false);
+    const refused = await desk.getConversation(String(opened?.id));
+    expect(refused.agentAckAt ?? null).toBeNull();
+    expect(refused.messages.some((message) => String(message.body).includes("Please follow-up tomorrow"))).toBe(false);
+    const follow = await desk.sendFollowUp(String(opened?.id), "viewing_reminder");
+    expect(follow.status).toBe("sent");
+    const reminder = sends.find((send) => send.text === "viewing_reminder_v1");
+    expect(reminder?.params?.[0]).toBe("Amina Al Farsi");
+    expect(reminder?.params?.join(" ")).not.toMatch(/\{\{|\[name\]|\[Listing/i);
+    expect(follow.body).toContain("Amina Al Farsi");
+    expect(follow.body).not.toContain("{{");
+  });
+
+  it("stops the assistant after takeover and sends nothing to an opted-out lead", async () => {
+    delete process.env.GEMINI_API_KEY;
+    const db = flowDb();
+    const desk = deskOf(db, new GeminiService());
+    const opened = await desk.ingest({ phone: "+971551120089", text: "Hi", channel: "simulator" });
+    const taken = await desk.setHumanHandoff(String(opened?.id), "take");
+    expect(taken?.state.humanHeld).toBe(true);
+    expect(taken?.handedOffAt).toBeTruthy();
+    const before = (taken?.messages ?? []).filter((message) => message.audience === "lead" && message.direction === "out").length;
+    expect((taken?.messages ?? []).some((message) => String(message.body).includes("has this chat now"))).toBe(true);
+    const again = await desk.setHumanHandoff(String(opened?.id), "take");
+    expect(again?.state.humanHeld).toBe(true);
+    expect((again?.messages ?? []).filter((message) => String(message.body).includes("has this chat now"))).toHaveLength(1);
+    const later = await desk.ingest({ phone: "+971551120089", text: "What is the price?", channel: "simulator" });
+    const after = (later?.messages ?? []).filter((message) => message.audience === "lead" && message.direction === "out").length;
+    expect(after).toBe(before);
+    const returned = await desk.setHumanHandoff(String(opened?.id), "return");
+    expect(returned?.state.humanHeld).toBe(false);
+
+    const stopped = await desk.ingest({ phone: "+971551120090", text: "STOP", channel: "simulator" });
+    const outs = (stopped?.messages ?? []).filter((message) => message.audience === "lead" && message.direction === "out").length;
+    const held = await desk.setHumanHandoff(String(stopped?.id), "take");
+    expect(held?.state.humanHeld).toBe(true);
+    expect(held?.state.optedOut).toBe(true);
+    expect((held?.messages ?? []).filter((message) => message.audience === "lead" && message.direction === "out")).toHaveLength(outs);
+    expect((held?.messages ?? []).some((message) => String(message.body).includes("took over"))).toBe(true);
   });
 });
 

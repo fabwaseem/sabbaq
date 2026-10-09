@@ -14,9 +14,24 @@ export const META_ERROR = {
   AUTH: 190,
   RATE_LIMIT: 130_429,
   OUTSIDE_WINDOW: 131_047,
+  HEALTHY_ECOSYSTEM: 131_049,
   UNDELIVERABLE: 131_026,
   TEMPLATE_NOT_FOUND: 132_001,
+  TEMPLATE_PAUSED: 132_015,
+  TEMPLATE_DISABLED: 132_016,
 } as const;
+
+/** These codes are final. The client must not retry them. */
+export function terminalMetaCode(code: number | undefined): boolean {
+  return (
+    code === META_ERROR.OUTSIDE_WINDOW ||
+    code === META_ERROR.HEALTHY_ECOSYSTEM ||
+    code === META_ERROR.UNDELIVERABLE ||
+    code === META_ERROR.TEMPLATE_NOT_FOUND ||
+    code === META_ERROR.TEMPLATE_PAUSED ||
+    code === META_ERROR.TEMPLATE_DISABLED
+  );
+}
 
 export const COEXISTENCE_FIELDS = [
   "messages",
@@ -344,8 +359,9 @@ export class WhatsAppService {
   async createMessageTemplate(
     wabaId: string,
     accessToken: string,
-    template: { name: string; language: string; category: string; body: string },
+    template: { name: string; language: string; category: string; body: string; example?: string[] },
   ): Promise<string> {
+    const example = template.example?.filter((value) => value.trim());
     const res = await fetch(`${this.base()}/${wabaId}/message_templates`, {
       method: "POST",
       headers: {
@@ -356,7 +372,13 @@ export class WhatsAppService {
         name: template.name,
         language: template.language,
         category: template.category,
-        components: [{ type: "BODY", text: template.body }],
+        components: [
+          {
+            type: "BODY",
+            text: template.body,
+            ...(example && example.length > 0 ? { example: { body_text: [example] } } : {}),
+          },
+        ],
       }),
       signal: AbortSignal.timeout(20_000),
     });
@@ -450,12 +472,8 @@ export class WhatsAppService {
     const message = redactTokens(body?.error?.message) ?? `WhatsApp API ${status}`;
     const details = redactTokens(body?.error?.error_data?.details);
     if (code === META_ERROR.AUTH || status === 401) return new WhatsappUnauthorizedError(ctx.brokerageId);
-    if (
-      code === META_ERROR.OUTSIDE_WINDOW ||
-      code === META_ERROR.UNDELIVERABLE ||
-      code === META_ERROR.TEMPLATE_NOT_FOUND
-    ) {
-      return new WhatsappPermanentError(code, message, details);
+    if (terminalMetaCode(code)) {
+      return new WhatsappPermanentError(code!, message, details);
     }
     if (status >= 400 && status < 500 && status !== 429) {
       return new WhatsappPermanentError(code ?? status, message, details);

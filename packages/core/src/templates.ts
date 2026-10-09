@@ -6,11 +6,203 @@ export function templateForOutbound(audience: string, body: string): "lead_assig
   return null;
 }
 
-export const DEFAULT_TEMPLATES: Array<{ name: string; language: "en" | "ar"; category: "UTILITY"; body: string }> = [
+export type TemplateRole = "assignment" | "sla" | "nudge" | "viewing_confirmed" | "follow_up" | "viewing_reminder";
+
+/** Prefer the variable template, then the approved static one. */
+export function closedWindowTemplates(role: TemplateRole): string[] {
+  switch (role) {
+    case "assignment":
+      return ["lead_assigned_v2", "lead_assigned_v1"];
+    case "sla":
+    case "nudge":
+      return ["sla_alert_v2", "sla_alert_v1"];
+    case "viewing_confirmed":
+      return ["viewing_confirmed_v2", "viewing_confirmed_v1"];
+    case "follow_up":
+      return ["lead_followup_v2"];
+    case "viewing_reminder":
+      return ["viewing_reminder_v1"];
+  }
+}
+
+/**
+ * What a closed-window send is allowed to become.
+ * Free-form lead text has no role and must not call Meta.
+ */
+export function roleForClosedWindow(audience: string, body: string): TemplateRole | null {
+  if (audience === "agent") return "assignment";
+  if (audience === "manager") return "sla";
+  if (/viewing is confirmed|تم تأكيد المعاينة/i.test(body)) return "viewing_confirmed";
+  if (/viewing reminder|تذكير بالمعاينة/i.test(body)) return "viewing_reminder";
+  if (/\b(follow[- ]?up|nudge)\b|متابعة/i.test(body)) return "follow_up";
+  return null;
+}
+
+export interface TemplateDetails {
+  leadName: string;
+  area: string;
+  budget: string;
+  listing: string;
+  agentName: string;
+  leadLink: string;
+  language: "en" | "ar";
+}
+
+/** Real values only. A missing fact is an honest phrase, never a bracket or {{n}}. */
+export function templateParams(name: string, details: TemplateDetails): string[] {
+  const leadName = realDetail(details.leadName, details.language);
+  const area = realDetail(details.area, details.language);
+  const budget = realDetail(details.budget, details.language);
+  const listing = realDetail(details.listing, details.language);
+  const agentName = realDetail(details.agentName, details.language);
+  const leadLink = realDetail(details.leadLink, details.language);
+  switch (name) {
+    case "lead_assigned_v2":
+    case "sla_alert_v2":
+      return [leadName, area, budget, leadLink];
+    case "viewing_confirmed_v2":
+      return [leadName, agentName, listing];
+    case "lead_followup_v2":
+      return [leadName, agentName, listing, area, budget];
+    case "viewing_reminder_v1":
+      return [leadName, agentName, listing];
+    default:
+      return [];
+  }
+}
+
+export function templateBody(name: string, language: "en" | "ar"): string | null {
+  return DEFAULT_TEMPLATES.find((row) => row.name === name && row.language === language)?.body ?? null;
+}
+
+export function fillTemplate(body: string, params: string[]): string {
+  return params.reduce((text, value, index) => text.split(`{{${index + 1}}}`).join(value), body);
+}
+
+/** Meta body limit. Error 2388299 also rejects a variable at either end, a gap or reorder, or two variables with nothing but space between them. */
+const TEMPLATE_BODY_LIMIT = 1024;
+
+/**
+ * Why a utility body would be rejected. Empty means it satisfies the rules.
+ * Checked for every DEFAULT_TEMPLATES row so a later edit cannot regress.
+ */
+export function templateFormatIssues(template: UtilityTemplate): string[] {
+  const issues: string[] = [];
+  const body = template.body.trim();
+  if (!body) issues.push("empty body");
+  if (template.body.length > TEMPLATE_BODY_LIMIT) {
+    issues.push(`body is ${template.body.length} characters, limit is ${TEMPLATE_BODY_LIMIT}`);
+  }
+  if (/^\{\{\d+\}\}/.test(body)) issues.push("starts with a variable");
+  if (/\{\{\d+\}\}$/.test(body)) issues.push("ends with a variable");
+  if (/\}\}\s*\{\{/.test(body)) issues.push("adjacent variables");
+  const numbers = [...body.matchAll(/\{\{(\d+)\}\}/g)].map((match) => Number(match[1]));
+  if (numbers.some((value, index) => value !== index + 1)) issues.push("variables are not numbered 1..n in order");
+  const words = body
+    .replace(/\{\{\d+\}\}/g, " ")
+    .split(/\s+/)
+    .filter((word) => word && !/^[.,:;!?،]+$/.test(word));
+  if (numbers.length > 0 && words.length < numbers.length * 2) {
+    issues.push("not enough fixed text for the number of variables");
+  }
+  if ((template.example?.length ?? 0) !== numbers.length) issues.push("example count does not match variables");
+  return issues;
+}
+
+export function realDetail(value: string | null | undefined, language: "en" | "ar"): string {
+  const trimmed = (value ?? "").replace(/[\r\n\t]+/g, " ").trim();
+  if (!trimmed || trimmed === "—" || /\{\{/.test(trimmed) || /\[[^\]]+\]/.test(trimmed)) {
+    return language === "ar" ? "لم يُذكر" : "Not shared yet";
+  }
+  return trimmed;
+}
+
+export interface UtilityTemplate {
+  name: string;
+  language: "en" | "ar";
+  category: "UTILITY";
+  body: string;
+  /** Sample values Meta requires when the body has variables. Not sent to a lead. */
+  example?: string[];
+}
+
+const SAMPLE_LINK = "https://app.getsabbaq.com/leads/example";
+
+export const DEFAULT_TEMPLATES: UtilityTemplate[] = [
   { name: "lead_assigned_v1", language: "en", category: "UTILITY", body: "A new lead is waiting in the desk." },
   { name: "lead_assigned_v1", language: "ar", category: "UTILITY", body: "هناك عميل جديد بانتظارك في المكتب." },
   { name: "sla_alert_v1", language: "en", category: "UTILITY", body: "A lead is waiting past the response time." },
   { name: "sla_alert_v1", language: "ar", category: "UTILITY", body: "هناك عميل تجاوز وقت الرد." },
   { name: "viewing_confirmed_v1", language: "en", category: "UTILITY", body: "Your viewing is confirmed. The chat has the time." },
   { name: "viewing_confirmed_v1", language: "ar", category: "UTILITY", body: "تم تأكيد المعاينة. تفاصيل الموعد في المحادثة." },
+  {
+    name: "lead_assigned_v2",
+    language: "en",
+    category: "UTILITY",
+    body: "A new lead, {{1}}, is waiting in the desk. Area: {{2}}. Budget: {{3}}. Open the lead {{4}} now.",
+    example: ["Amina Al Farsi", "JVC", "AED 1500000", SAMPLE_LINK],
+  },
+  {
+    name: "lead_assigned_v2",
+    language: "ar",
+    category: "UTILITY",
+    body: "عميل جديد {{1}} بانتظارك في المكتب. المنطقة {{2}}. الميزانية {{3}}. افتح ملف العميل {{4}} الآن.",
+    example: ["Amina Al Farsi", "JVC", "AED 1500000", SAMPLE_LINK],
+  },
+  {
+    name: "sla_alert_v2",
+    language: "en",
+    category: "UTILITY",
+    body: "The lead {{1}} is still waiting past the response time. Area {{2}}. Budget {{3}}. Open the lead {{4}} now.",
+    example: ["Amina Al Farsi", "JVC", "AED 1500000", SAMPLE_LINK],
+  },
+  {
+    name: "sla_alert_v2",
+    language: "ar",
+    category: "UTILITY",
+    body: "العميل {{1}} ما زال بانتظار الرد. المنطقة {{2}}. الميزانية {{3}}. افتح ملف العميل {{4}} الآن.",
+    example: ["Amina Al Farsi", "JVC", "AED 1500000", SAMPLE_LINK],
+  },
+  {
+    name: "viewing_confirmed_v2",
+    language: "en",
+    category: "UTILITY",
+    body: "Hello {{1}}, your viewing is confirmed. Agent {{2}} has the details for {{3}} today.",
+    example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower"],
+  },
+  {
+    name: "viewing_confirmed_v2",
+    language: "ar",
+    category: "UTILITY",
+    body: "مرحباً {{1}}، تم تأكيد المعاينة. الوكيل {{2}} عنده تفاصيل {{3}} اليوم.",
+    example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower"],
+  },
+  {
+    name: "lead_followup_v2",
+    language: "en",
+    category: "UTILITY",
+    body: "Hello {{1}}, your agent {{2}} can continue with the listing {{3}}. The area is {{4}}. The budget is {{5}} today.",
+    example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower", "JVC", "AED 1500000"],
+  },
+  {
+    name: "lead_followup_v2",
+    language: "ar",
+    category: "UTILITY",
+    body: "مرحباً {{1}}، يستطيع الوكيل {{2}} أن يكمل معك بخصوص العقار {{3}}. المنطقة هي {{4}}. الميزانية هي {{5}} اليوم.",
+    example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower", "JVC", "AED 1500000"],
+  },
+  {
+    name: "viewing_reminder_v1",
+    language: "en",
+    category: "UTILITY",
+    body: "Hello {{1}}, this is a reminder for your viewing with {{2}}. Listing {{3}} today.",
+    example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower"],
+  },
+  {
+    name: "viewing_reminder_v1",
+    language: "ar",
+    category: "UTILITY",
+    body: "مرحباً {{1}}، هذا تذكير بالمعاينة مع {{2}}. العقار {{3}} اليوم.",
+    example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower"],
+  },
 ];
