@@ -49,7 +49,7 @@ export function WelcomeForm() {
         setError(t.authErrors[authErrorCode(response.status, payload)]);
         return;
       }
-      router.replace("/");
+      router.replace("/onboarding/profile");
       router.refresh();
     } catch {
       setError(t.authErrors.generic);

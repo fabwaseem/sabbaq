@@ -280,6 +280,38 @@ export class DeskController {
     return this.desk.updateSettings(body, workspaceId);
   }
 
+  @Get("onboarding")
+  onboarding(@Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.onboardingState(workspaceId);
+  }
+
+  @Put("onboarding")
+  setOnboardingStep(@Body() body: { currentStep?: unknown } | undefined, @Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.setOnboardingStep(workspaceId, body?.currentStep);
+  }
+
+  @Post("onboarding/:step/complete")
+  completeOnboardingStep(@Param("step") step: string, @Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.completeOnboardingStep(workspaceId, step);
+  }
+
+  /** Owner only: a skip changes what the assistant is allowed to answer. */
+  @Post("onboarding/:step/skip")
+  skipOnboardingStep(
+    @Param("step") step: string,
+    @Body() body: { confirm?: unknown } | undefined,
+    @Headers("x-workspace-id") workspaceId?: string,
+    @Headers("x-desk-role") role?: string,
+    @Headers("x-superadmin") superadmin?: string,
+  ) {
+    this.assertProduct();
+    if (superadmin !== "1" && role !== "owner") throw new ForbiddenException("Only the owner can skip a step");
+    return this.desk.skipOnboardingStep(workspaceId, step, { confirm: body?.confirm === true });
+  }
+
   @Get("agents")
   agents(@Headers("x-workspace-id") workspaceId?: string) {
     return this.desk.listAgents(workspaceId);

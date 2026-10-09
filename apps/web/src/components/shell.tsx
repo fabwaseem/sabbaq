@@ -8,6 +8,7 @@ import {
   Flag,
   Inbox as InboxIcon,
   LineChart,
+  ListChecks,
   Receipt,
   MessageCircle,
   Moon,
@@ -188,6 +189,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </nav>
               <div className="sb-label mb-1.5 ms-2.5 mt-[18px]">{t.workspace}</div>
               <nav className="flex flex-col gap-0.5">
+                {product && showSettings ? (
+                  <NavLink
+                    href="/onboarding"
+                    id="onboarding"
+                    label={t.onboarding.sectionLabel}
+                    icon={ListChecks}
+                    count={0}
+                    live={false}
+                    on={path.startsWith("/onboarding")}
+                  />
+                ) : null}
                 {showSettings ? (
                   <NavLink href="/settings" id="settings" label={t.settings} icon={Settings} count={0} live={false} on={path.startsWith("/settings")} />
                 ) : null}
@@ -380,6 +392,7 @@ function sectionLabel(path: string, tab: string | null, t: ReturnType<typeof cop
   if (path.startsWith("/settings")) return t.sectionSettings;
   if (path.startsWith("/pilot")) return t.sectionPilot;
   if (path.startsWith("/users")) return t.people;
+  if (path.startsWith("/onboarding")) return t.onboarding.sectionLabel;
   if (tab === "booked") return t.viewings;
   return t.sectionLeads;
 }

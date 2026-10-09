@@ -82,6 +82,9 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   if (verb === "POST" && /^\/conversations\/[^/]+\/(reply|approve|agent)$/.test(path)) return "reply";
   // Read-only for anyone who works the inbox: SLA, shadow flag, brand name, and the agent roster.
   if (verb === "GET" && (path === "/settings" || path === "/agents")) return "inbox";
+  if (verb === "GET" && path === "/onboarding") return "inbox";
+  if (verb === "PUT" && path === "/onboarding") return "settings";
+  if (verb === "POST" && /^\/onboarding\/[^/]+\/(complete|skip)$/.test(path)) return "settings";
   if (path === "/conversations" || path.startsWith("/conversations/")) return "inbox";
   if (
     path === "/settings" ||

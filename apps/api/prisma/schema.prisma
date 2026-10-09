@@ -83,6 +83,22 @@ model Workspace {
   users                User[]
   memberships          Membership[]
   templates            WhatsAppTemplate[]
+  onboarding           OnboardingState?
+}
+
+/// Which wizard step the workspace is on. Draft values live on Workspace, Agent, and Listing.
+model OnboardingState {
+  workspaceId String    @id
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// "profile" | "team" | "listings" | "knowledge" | "whatsapp" | "billing" | "golive"
+  currentStep String    @default("profile")
+  completed   String[]  @default([])
+  /// Explicit skips only. A required step is never stored here.
+  skipped     String[]  @default([])
+  /// Created lazily for a workspace that predates the wizard: show the checklist, not a forced wizard.
+  review      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 }
 
 model WhatsAppTemplate {

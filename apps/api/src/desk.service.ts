@@ -92,6 +92,7 @@ import { normalizeSlug } from "./admin-console";
 import { isUniqueViolation } from "./prisma-errors";
 import { MEMBERSHIP_SELECT, defaultMembership, type MembershipRow } from "./membership";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
+import { OnboardingStates } from "./onboarding-state";
 
 export { normalizePhone };
 
@@ -125,13 +126,32 @@ interface Inbound {
 export class DeskService implements OnModuleInit {
   private readonly log = new Logger(DeskService.name);
   private readonly locks = new Map<string, Promise<unknown>>();
+  private readonly progress: OnboardingStates;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly whatsapp: WhatsAppService,
     private readonly llm: LlmService,
     private readonly onboarding: OnboardingService,
-  ) {}
+  ) {
+    this.progress = new OnboardingStates(prisma);
+  }
+
+  onboardingState(workspaceId?: string | null) {
+    return this.progress.view(this.requiredWorkspace(workspaceId));
+  }
+
+  setOnboardingStep(workspaceId: string | null | undefined, step: unknown) {
+    return this.progress.setCurrent(this.requiredWorkspace(workspaceId), step);
+  }
+
+  completeOnboardingStep(workspaceId: string | null | undefined, step: unknown) {
+    return this.progress.complete(this.requiredWorkspace(workspaceId), step);
+  }
+
+  skipOnboardingStep(workspaceId: string | null | undefined, step: unknown, options: { confirm?: boolean } = {}) {
+    return this.progress.skip(this.requiredWorkspace(workspaceId), step, options);
+  }
 
   async onModuleInit() {
     if (productMode()) {
@@ -2250,6 +2270,7 @@ export class DeskService implements OnModuleInit {
             dpaAcceptedAt: owner.acceptedAt,
             dpaVersion: owner.dpaVersion,
             memberships: { create: { userId: owner.userId, role: "owner" } },
+            onboarding: { create: { currentStep: "profile" } },
           }
         : {}),
     };

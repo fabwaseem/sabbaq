@@ -56,7 +56,7 @@ function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: s
   }
 
   return (
-    <div className="mt-4 flex flex-col gap-2 rounded-lg border border-border bg-bg p-4">
+    <div id="whatsapp" className="mt-4 flex scroll-mt-4 flex-col gap-2 rounded-lg border border-border bg-bg p-4">
       <h2 className="text-xl font-semibold">{t.connectTitle}</h2>
       <p className="text-sm text-text-muted">{t.connectHelp}</p>
       {!configPoll.data?.available ? <p className="text-sm">{t.signupMissing}</p> : null}
@@ -375,7 +375,7 @@ export function SettingsForm() {
             </div>
           ))}
         </div>
-        <div className="flex flex-col gap-2 text-sm">
+        <div id="faqs" className="flex scroll-mt-4 flex-col gap-2 text-sm">
           {(faqs ?? []).map((faq) => (
             <div key={faq.label} className="rounded-md border border-border p-2">
               <div className="flex items-center justify-between gap-2">
@@ -557,7 +557,7 @@ export function SettingsForm() {
             </button>
           </div>
         ) : null}
-        <h2 className="mt-6 text-2xl font-semibold">{t.listings}</h2>
+        <h2 id="listings" className="mt-6 scroll-mt-4 text-2xl font-semibold">{t.listings}</h2>
         <p className="text-sm text-text-muted">
           {listingsPoll.data?.length ?? 0} · ref, title, community, building, purpose, bedrooms, bathrooms, sizeSqft, priceAed, furnishing, description.
         </p>
