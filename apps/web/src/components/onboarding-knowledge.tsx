@@ -9,6 +9,7 @@ import { FAQ_EXAMPLES, MAX_DO_NOT_SAY, MAX_DO_NOT_SAY_LENGTH, errorField, errorR
 import type { Settings } from "@/lib/types";
 import { usePoll } from "@/lib/use-poll";
 import { cn } from "@/lib/utils";
+import { KnowledgeSources } from "./onboarding-knowledge-sources";
 import type { FieldError, StepFormHandle } from "./onboarding-profile";
 import { deskJson } from "./onboarding-request";
 import { btnSecondary, inputClass, labelClass } from "./ui";
@@ -255,6 +256,8 @@ export const KnowledgeStep = forwardRef<StepFormHandle, { t: Copy; external: Fie
           </button>
         ) : null}
       </section>
+
+      <KnowledgeSources t={t} />
 
       <section className="rounded-lg border border-border bg-surface p-5" aria-labelledby="tone-title">
         <h2 id="tone-title" className="text-[15px] font-semibold">

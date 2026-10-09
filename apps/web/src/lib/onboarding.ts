@@ -45,9 +45,50 @@ export const ONBOARDING_ERROR_CODES = [
   "step_unavailable",
   "golive_blocked",
   "billing_required",
+  "file_required",
+  "unsupported_file",
+  "too_many_pages",
+  "too_many_scanned_pages",
+  "no_text_found",
+  "unreadable_file",
+  "encrypted_file",
+  "duplicate_file",
+  "uploads_unavailable",
+  "upload_failed",
+  "invalid_title",
+  "text_required",
+  "text_too_long",
+  "faq_source",
+  "no_payment_plan",
   "forbidden",
   "generic",
 ] as const;
+
+export const KNOWLEDGE_FILE_MAX_MB = 20;
+export const KNOWLEDGE_FILE_TYPES = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** Checked again by the API from the bytes. This only saves a slow upload of the wrong file. */
+export function knowledgeFileProblem(file: { name: string; size: number }): "unsupported_file" | "file_too_large" | null {
+  if (!/\.(pdf|docx)$/i.test(file.name)) return "unsupported_file";
+  if (file.size > KNOWLEDGE_FILE_MAX_MB * 1024 * 1024) return "file_too_large";
+  return null;
+}
+
+/** Sources still being read, so the list keeps refreshing until they settle. */
+export function sourcesBusy(sources: { status: string }[]): boolean {
+  return sources.some((source) => source.status === "queued" || source.status === "syncing");
+}
+
+/** Ingest errors are stored as codes or short sentences ("No text found"). Unknown ones fall back to `generic`. */
+export function sourceFailureKey<K extends string>(error: string | null | undefined, known: readonly K[]): K | "generic" {
+  const key = (error ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return (known as readonly string[]).includes(key) ? (key as K) : "generic";
+}
+
+/** A knowledge `plan_limit` names the cap that was hit; agents keep their own message. */
+export function knowledgeLimitField(field: string | null | undefined): "sources" | "chunks" | "filePages" | null {
+  return field === "sources" || field === "chunks" || field === "filePages" ? field : null;
+}
 
 export type OnboardingErrorCode = (typeof ONBOARDING_ERROR_CODES)[number];
 

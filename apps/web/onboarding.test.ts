@@ -27,7 +27,41 @@ import {
   stepEditHref,
   stepHref,
   wizardStep,
+  knowledgeFileProblem,
+  knowledgeLimitField,
+  sourceFailureKey,
+  sourcesBusy,
 } from "./src/lib/onboarding.ts";
+
+test("knowledge files are checked by name and size before the upload starts", () => {
+  assert.equal(knowledgeFileProblem({ name: "Brochure.PDF", size: 1024 }), null);
+  assert.equal(knowledgeFileProblem({ name: "fees.docx", size: 20 * 1024 * 1024 }), null);
+  assert.equal(knowledgeFileProblem({ name: "fees.doc", size: 10 }), "unsupported_file");
+  assert.equal(knowledgeFileProblem({ name: "photo.png", size: 10 }), "unsupported_file");
+  assert.equal(knowledgeFileProblem({ name: "big.pdf", size: 20 * 1024 * 1024 + 1 }), "file_too_large");
+});
+
+test("upload and note error codes keep their meaning instead of becoming generic", () => {
+  for (const code of ["unsupported_file", "too_many_pages", "no_text_found", "duplicate_file", "uploads_unavailable", "text_too_long"]) {
+    assert.equal(onboardingErrorCode(400, { code }), code);
+  }
+  assert.equal(onboardingErrorCode(402, { code: "plan_limit", field: "filePages" }), "plan_limit");
+  assert.equal(knowledgeLimitField("filePages"), "filePages");
+  assert.equal(knowledgeLimitField("sources"), "sources");
+  assert.equal(knowledgeLimitField("agents"), null);
+  assert.equal(knowledgeLimitField(null), null);
+});
+
+test("source failures map stored codes and sentences, unknown ones fall back", () => {
+  const known = ["no_text_found", "plan_limit", "object_missing"] as const;
+  assert.equal(sourceFailureKey("No text found", known), "no_text_found");
+  assert.equal(sourceFailureKey("plan_limit", known), "plan_limit");
+  assert.equal(sourceFailureKey("OpenAI 500: upstream", known), "generic");
+  assert.equal(sourceFailureKey(null, known), "generic");
+  assert.equal(sourcesBusy([{ status: "ready" }, { status: "error" }]), false);
+  assert.equal(sourcesBusy([{ status: "ready" }, { status: "syncing" }]), true);
+  assert.equal(sourcesBusy([{ status: "queued" }]), true);
+});
 
 test("only the seven wizard ids become routes", () => {
   assert.equal(WIZARD_STEPS.length, 7);

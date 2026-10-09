@@ -208,6 +208,14 @@ export class DeskService implements OnModuleInit {
     return this.knowledgeOrThrow().remove(this.requiredWorkspace(workspaceId), id);
   }
 
+  uploadKnowledgeFile(workspaceId: string | null | undefined, input: { buffer: unknown; name?: unknown }) {
+    return this.knowledgeOrThrow().createFile(this.requiredWorkspace(workspaceId), input);
+  }
+
+  confirmKnowledgePlan(workspaceId: string | null | undefined, id: string) {
+    return this.knowledgeOrThrow().confirmPaymentPlan(this.requiredWorkspace(workspaceId), id);
+  }
+
   onboardingState(workspaceId?: string | null) {
     return this.progress.view(this.requiredWorkspace(workspaceId));
   }

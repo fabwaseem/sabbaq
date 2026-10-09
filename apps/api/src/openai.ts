@@ -33,7 +33,10 @@ type ChatClient = {
           model: string;
           temperature: number;
           max_completion_tokens: number;
-          messages: Array<{ role: "user"; content: string }>;
+          messages: Array<{
+            role: "user";
+            content: string | Array<{ type: "text"; text: string } | { type: "file"; file: { filename: string; file_data: string } }>;
+          }>;
           response_format?: {
             type: "json_schema";
             json_schema: {
@@ -74,6 +77,8 @@ type ChatClient = {
 
 const EMBED_CONCURRENCY = 2;
 const EMBED_TIMEOUT_MS = 30_000;
+const SCANNED_TIMEOUT_MS = 120_000;
+const SCANNED_MAX_TOKENS = 8_000;
 
 type CallFailure = { ok: false; reason: Exclude<LlmFailureReason, "safety-rejected">; elapsedMs: number };
 type CallSuccess = { ok: true; text: string; inputTokens: number; outputTokens: number; elapsedMs: number };
@@ -351,6 +356,47 @@ export class OpenAIService {
       text: knowledgeAnswerFromModel(result.text),
       usage: this.usage("reply", this.config.openaiReplyModel, result.inputTokens, result.outputTokens, "ok"),
     };
+  }
+
+  /**
+   * Text of a scanned PDF (no text layer), read by the reply model from the file itself.
+   * Throws `EmbeddingError` so the ingest job can tell a retry from a permanent failure.
+   */
+  async readScannedPdf(buffer: Buffer, filename: string): Promise<{ text: string; inputTokens: number; outputTokens: number; usd: number; model: string }> {
+    if (!this.injected && !this.configured) throw new EmbeddingError("No text found", false);
+    const model = this.config.openaiReplyModel;
+    try {
+      const response = await this.client().chat.completions.create(
+        {
+          model,
+          temperature: 0,
+          max_completion_tokens: SCANNED_MAX_TOKENS,
+          messages: [
+            {
+              role: "user",
+              content: [
+                { type: "file", file: { filename: filename.replace(/[^\w.-]+/g, "_").slice(0, 80) || "document.pdf", file_data: `data:application/pdf;base64,${buffer.toString("base64")}` } },
+                {
+                  type: "text",
+                  text: "Transcribe all readable text from this document, page by page, in its original language. Keep numbers, percentages, and names exactly as printed. Return only the text. If nothing is readable, return NONE.",
+                },
+              ],
+            },
+          ],
+        },
+        { signal: AbortSignal.timeout(SCANNED_TIMEOUT_MS) },
+      );
+      const raw = response.choices?.[0]?.message?.content?.trim() ?? "";
+      const inputTokens = response.usage?.prompt_tokens ?? 0;
+      const outputTokens = response.usage?.completion_tokens ?? 0;
+      this.noteTokens(inputTokens, outputTokens);
+      return { text: /^none\.?$/i.test(raw) ? "" : raw, inputTokens, outputTokens, usd: openaiCostUsd(inputTokens, outputTokens), model };
+    } catch (error) {
+      if (error instanceof EmbeddingError) throw error;
+      const status = error instanceof APIError ? error.status : undefined;
+      const permanent = status === 400 || status === 401 || status === 403 || status === 404 || status === 413;
+      throw new EmbeddingError(permanent ? "No text found" : `vision_${failureReason(error)}`, !permanent);
+    }
   }
 
   private async embedSlot(): Promise<void> {

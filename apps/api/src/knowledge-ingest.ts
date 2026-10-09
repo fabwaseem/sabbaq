@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "crypto";
-import { BadRequestException, Logger, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import {
   EMBEDDING_DIMS,
@@ -12,10 +12,24 @@ import {
   embeddingCostUsd,
   faqKnowledgeText,
   productMode,
+  searchText,
   type FaqEntry,
   type KnowledgeKind,
   type KnowledgeStatus,
 } from "@sabbaq/core";
+import {
+  FILE_MIME,
+  FileReadError,
+  MAX_FILE_PAGES,
+  SCANNED_PAGE_CAP,
+  assertUpload,
+  detectFileType,
+  extractFile,
+  fileTitle,
+  paymentPlanLines,
+  tooManyPages,
+} from "./knowledge-files";
+import { ObjectStoreError, knowledgeObjectKey, type ObjectStore } from "./object-store";
 import { knowledgeCaps, knowledgeLimit } from "./plan-limits";
 import type { PrismaService } from "./prisma.service";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
@@ -32,6 +46,35 @@ export class EmbeddingError extends Error {
 
 export interface Embedder {
   embed(texts: string[]): Promise<{ vectors: number[][]; inputTokens: number }>;
+}
+
+/** Reads a scanned PDF. Absent when no vision-capable key is configured. */
+export interface ScannedReader {
+  readScannedPdf(buffer: Buffer, filename: string): Promise<{ text: string; inputTokens: number; outputTokens: number; usd: number; model: string }>;
+}
+
+export interface IngestOptions {
+  store?: ObjectStore | null;
+  scanned?: ScannedReader | null;
+}
+
+interface FileConfig {
+  key: string;
+  fileName: string;
+  mimeType: string;
+  bytes: number;
+  pages: number;
+  sha256: string;
+  scanned: boolean;
+  paymentPlanDraft?: { lines: string[] } | null;
+  paymentPlanConfirmed?: boolean;
+}
+
+interface IngestInput {
+  title: string;
+  /** What the content hash covers. Text for notes and FAQs, the file hash for uploads. */
+  basis: string;
+  load: () => Promise<{ text: string; unconfirmed: string[] }>;
 }
 
 /** Raw SQL for the vector column, which Prisma cannot read or write. Every statement binds the workspace. */
@@ -132,6 +175,9 @@ export interface KnowledgeSourceView {
   updatedAt: string;
   chunks: number;
   text?: string;
+  file?: { name: string; pages: number; bytes: number; scanned: boolean };
+  /** Figures the owner must confirm before retrieval may use them. */
+  paymentPlan?: { lines: string[]; confirmed: boolean } | null;
 }
 
 /**
@@ -142,12 +188,113 @@ export class KnowledgeIngest {
   private readonly log = new Logger(KnowledgeIngest.name);
   private sender: IngestSender | null = null;
 
+  private readonly store: ObjectStore | null;
+  private readonly scanned: ScannedReader | null;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly embedder: Embedder,
     private readonly vectors: VectorStore = new PgVectorStore(prisma),
     private readonly now: () => Date = () => new Date(),
-  ) {}
+    options: IngestOptions = {},
+  ) {
+    this.store = options.store ?? null;
+    this.scanned = options.scanned ?? null;
+  }
+
+  get uploadsEnabled(): boolean {
+    return this.store !== null;
+  }
+
+  /**
+   * PDF or DOCX, checked by its bytes. The page count, the plan's page cap, and a duplicate check
+   * run before anything is stored. A scanned PDF without a vision key fails here with "No text found".
+   */
+  async createFile(workspaceId: string, input: { buffer: unknown; name?: unknown }): Promise<KnowledgeSourceView> {
+    const store = this.store;
+    if (!store) throw new ServiceUnavailableException({ code: "uploads_unavailable", field: null, message: "File uploads are not configured" });
+    const { buffer, type } = assertUpload(input.buffer);
+    let extracted;
+    try {
+      extracted = await extractFile(buffer, type);
+    } catch (error) {
+      const code = error instanceof FileReadError ? error.code : "unreadable_file";
+      throw new BadRequestException({
+        code,
+        field: "file",
+        message: code === "encrypted_file" ? "Remove the password from the PDF and upload it again" : "The file could not be read",
+      });
+    }
+    if (extracted.pages > MAX_FILE_PAGES) throw tooManyPages(extracted.pages);
+    if (extracted.scanned) {
+      if (!this.scanned) throw new BadRequestException({ code: "no_text_found", field: "file", message: "No text found" });
+      if (extracted.pages > SCANNED_PAGE_CAP) {
+        throw new BadRequestException({ code: "too_many_scanned_pages", field: "file", limit: SCANNED_PAGE_CAP, message: `Scanned files are limited to ${SCANNED_PAGE_CAP} pages` });
+      }
+    }
+    const digest = createHash("sha256").update(buffer).digest("hex");
+    const title = fileTitle(input.name);
+    const source = await withWorkspace(workspaceId, async () => {
+      const files = await this.prisma.knowledgeSource.findMany({ where: { workspaceId, kind: "file" }, select: { id: true, config: true } });
+      if (files.some((row) => fileConfig(row.config)?.sha256 === digest)) {
+        throw new ConflictException({ code: "duplicate_file", field: "file", message: "This file is already uploaded" });
+      }
+      const caps = knowledgeCaps();
+      if (caps) {
+        const count = await this.prisma.knowledgeSource.count({ where: { workspaceId } });
+        if (count >= caps.sources) throw knowledgeLimit("sources", caps.sources);
+        const used = files.reduce((sum, row) => sum + (fileConfig(row.config)?.pages ?? 0), 0);
+        if (used + extracted.pages > caps.filePages) throw knowledgeLimit("filePages", caps.filePages);
+      }
+      const id = randomUUID();
+      const config: FileConfig = {
+        key: knowledgeObjectKey(workspaceId, id),
+        fileName: (typeof input.name === "string" ? input.name : title).slice(0, 200),
+        mimeType: FILE_MIME[type],
+        bytes: buffer.length,
+        pages: extracted.pages,
+        sha256: digest,
+        scanned: extracted.scanned,
+      };
+      return await this.prisma.knowledgeSource.create({
+        data: { id, workspaceId, kind: "file", title, status: "queued", config: config as unknown as Prisma.InputJsonObject },
+      });
+    });
+    const key = (source.config as unknown as FileConfig).key;
+    try {
+      await store.put(key, buffer, FILE_MIME[type]);
+    } catch (error) {
+      this.log.warn(`Upload for source ${source.id} was not stored: ${message(error)}`);
+      await withWorkspace(workspaceId, async () => await this.prisma.knowledgeSource.delete({ where: { id: source.id } })).catch(() => undefined);
+      throw new ServiceUnavailableException({ code: "upload_failed", field: "file", message: "The file could not be stored. Try again." });
+    }
+    await this.request(source.id, workspaceId);
+    return view(source, 0);
+  }
+
+  /** The owner confirms the payment-plan figures; the file is re-indexed without the unconfirmed flag. */
+  async confirmPaymentPlan(workspaceId: string, id: string): Promise<KnowledgeSourceView> {
+    const source = await withWorkspace(workspaceId, async () => {
+      const current = await this.prisma.knowledgeSource.findFirst({ where: { id, workspaceId, kind: "file" } });
+      const config = current ? fileConfig(current.config) : null;
+      if (!current || !config) throw new NotFoundException("File not found");
+      if (!config.paymentPlanDraft?.lines.length) {
+        throw new BadRequestException({ code: "no_payment_plan", field: null, message: "This file has no payment plan to confirm" });
+      }
+      return await this.prisma.knowledgeSource.update({
+        where: { id },
+        data: {
+          config: { ...config, paymentPlanConfirmed: true } as unknown as Prisma.InputJsonObject,
+          status: "queued",
+          attempts: 0,
+          nextAttemptAt: null,
+          error: null,
+        },
+      });
+    });
+    await this.request(source.id, workspaceId);
+    return view(source, 0);
+  }
 
   /** Set by the job runner once pg-boss is up. Until then the sweep picks queued sources up. */
   attach(sender: IngestSender | null) {
@@ -207,14 +354,19 @@ export class KnowledgeIngest {
   }
 
   async remove(workspaceId: string, id: string): Promise<{ ok: true }> {
-    await withWorkspace(workspaceId, async () => {
-      const current = await this.prisma.knowledgeSource.findFirst({ where: { id, workspaceId }, select: { id: true, kind: true } });
+    const removed = await withWorkspace(workspaceId, async () => {
+      const current = await this.prisma.knowledgeSource.findFirst({ where: { id, workspaceId }, select: { id: true, kind: true, config: true } });
       if (!current) throw new NotFoundException("Source not found");
       if (current.kind === "faq") {
         throw new BadRequestException({ code: "faq_source", field: null, message: "Edit the FAQ list instead of deleting its source" });
       }
       await this.prisma.knowledgeSource.delete({ where: { id } });
+      return current;
     });
+    const key = removed.kind === "file" ? fileConfig(removed.config)?.key : undefined;
+    if (key && this.store) {
+      await this.store.delete(key).catch((error: unknown) => this.log.warn(`Stored file for source ${id} was not deleted: ${message(error)}`));
+    }
     return { ok: true };
   }
 
@@ -296,13 +448,13 @@ export class KnowledgeIngest {
   private async run(sourceId: string, workspaceId: string): Promise<IngestOutcome> {
     const source = (await this.prisma.knowledgeSource.findFirst({ where: { id: sourceId, workspaceId } })) as SourceRow | null;
     if (!source) return { status: "missing" };
-    let input: { title: string; text: string };
+    let input: IngestInput;
     try {
       input = await this.inputFor(source);
     } catch (error) {
       return this.fail(source, error);
     }
-    const hash = sha256([source.kind, input.title, input.text, EMBEDDING_MODEL, EMBEDDING_DIMS].join("\u0000"));
+    const hash = sha256([source.kind, input.title, input.basis, EMBEDDING_MODEL, EMBEDDING_DIMS].join("\u0000"));
     if (source.contentHash === hash) {
       if (source.status !== "ready") {
         await this.prisma.knowledgeSource.update({ where: { id: source.id }, data: { status: "ready", error: null, attempts: 0, nextAttemptAt: null } });
@@ -318,7 +470,8 @@ export class KnowledgeIngest {
     });
     if (claimed.count === 0) return { status: "skipped", reason: "busy" };
     try {
-      const result = await this.index(source, input, hash);
+      const loaded = await input.load();
+      const result = await this.index(source, { title: input.title, ...loaded }, hash);
       await this.prisma.knowledgeSource.update({
         where: { id: source.id },
         data: { status: "ready", error: null, contentHash: hash, syncedAt: this.now(), attempts: 0, nextAttemptAt: null },
@@ -329,21 +482,96 @@ export class KnowledgeIngest {
     }
   }
 
-  private async inputFor(source: SourceRow): Promise<{ title: string; text: string }> {
+  private async inputFor(source: SourceRow): Promise<IngestInput> {
+    const plain = (text: string): IngestInput => ({ title: source.title, basis: text, load: async () => ({ text, unconfirmed: [] }) });
     if (source.kind === "faq") {
       const workspace = await this.prisma.workspace.findUnique({ where: { id: source.workspaceId }, select: { faqs: true } });
-      return { title: source.title, text: faqKnowledgeText(Array.isArray(workspace?.faqs) ? (workspace.faqs as unknown as FaqEntry[]) : []) };
+      return plain(faqKnowledgeText(Array.isArray(workspace?.faqs) ? (workspace.faqs as unknown as FaqEntry[]) : []));
     }
     if (source.kind === "note") {
       const text = (source.config as { text?: unknown } | null)?.text;
       if (typeof text !== "string" || !text.trim()) throw new IngestError("No text found", false);
-      return { title: source.title, text };
+      return plain(text);
+    }
+    if (source.kind === "file") {
+      const config = fileConfig(source.config);
+      if (!config) throw new IngestError("unreadable_file", false);
+      return {
+        title: source.title,
+        basis: `${config.sha256}:${config.paymentPlanConfirmed ? "confirmed" : "draft"}`,
+        load: async () => await this.loadFile(source, config),
+      };
     }
     throw new IngestError("unsupported_kind", false);
   }
 
-  private async index(source: SourceRow, input: { title: string; text: string }, hash: string): Promise<{ chunks: number; embedded: number }> {
+  /** Downloads and extracts an upload. Payment-plan lines stay unconfirmed until the owner confirms them. */
+  private async loadFile(source: SourceRow, config: FileConfig): Promise<{ text: string; unconfirmed: string[] }> {
+    const store = this.store;
+    if (!store) throw new IngestError("uploads_unavailable", true);
+    let buffer: Buffer;
+    try {
+      buffer = await store.get(config.key);
+    } catch (error) {
+      if (error instanceof ObjectStoreError) throw new IngestError(error.code, error.retryable);
+      throw error;
+    }
+    const type = detectFileType(buffer);
+    if (!type) throw new IngestError("unsupported_file", false);
+    let extracted;
+    try {
+      extracted = await extractFile(buffer, type);
+    } catch (error) {
+      throw new IngestError(error instanceof FileReadError ? error.code : "unreadable_file", false);
+    }
+    if (extracted.pages > MAX_FILE_PAGES) throw new IngestError("too_many_pages", false);
+    let text = extracted.pageTexts.filter(Boolean).join("\n\n");
+    if (extracted.scanned) {
+      if (!this.scanned || extracted.pages > SCANNED_PAGE_CAP) throw new IngestError("No text found", false);
+      const read = await this.scanned.readScannedPdf(buffer, config.fileName);
+      await this.recordVisionCost(source, read);
+      text = read.text.replace(/\r\n?/g, "\n").trim();
+    }
+    if (!text.trim()) throw new IngestError("No text found", false);
+    const lines = paymentPlanLines(text);
+    const draft = lines.length ? { lines } : null;
+    if (JSON.stringify(draft) !== JSON.stringify(config.paymentPlanDraft ?? null)) {
+      const confirmed = draft ? Boolean(config.paymentPlanConfirmed) && sameLines(config.paymentPlanDraft?.lines, lines) : false;
+      await this.prisma.knowledgeSource.update({
+        where: { id: source.id },
+        data: { config: { ...config, paymentPlanDraft: draft, paymentPlanConfirmed: confirmed } as unknown as Prisma.InputJsonObject },
+      });
+      config = { ...config, paymentPlanDraft: draft, paymentPlanConfirmed: confirmed };
+    }
+    return { text, unconfirmed: config.paymentPlanConfirmed ? [] : lines };
+  }
+
+  private async recordVisionCost(source: SourceRow, read: { inputTokens: number; outputTokens: number; usd: number; model: string }) {
+    try {
+      await this.prisma.costEvent.create({
+        data: {
+          workspaceId: source.workspaceId,
+          conversationId: null,
+          kind: "llm",
+          model: read.model,
+          inputTokens: read.inputTokens,
+          outputTokens: read.outputTokens,
+          usd: read.usd,
+          detail: "knowledge:vision",
+        },
+      });
+    } catch (error) {
+      this.log.warn(`Vision cost was not recorded for source ${source.id}: ${message(error)}`);
+    }
+  }
+
+  private async index(
+    source: SourceRow,
+    input: { title: string; text: string; unconfirmed: string[] },
+    hash: string,
+  ): Promise<{ chunks: number; embedded: number }> {
     const drafts = chunkKnowledge(input.text);
+    const unconfirmed = unconfirmedMarkers(input.unconfirmed, drafts);
     if (drafts.length === 0 && source.kind !== "faq") throw new IngestError("No text found", false);
     const caps = knowledgeCaps();
     if (caps) {
@@ -395,7 +623,12 @@ export class KnowledgeIngest {
         textNorm: draft.textNorm,
         contentHash: hashes[index]!,
         tokenCount: draft.tokenCount,
-        meta: { sourceId: source.id, title: input.title, language } as Prisma.InputJsonObject,
+        meta: {
+          sourceId: source.id,
+          title: input.title,
+          language,
+          ...(unconfirmed.some((line) => draft.textNorm.includes(line)) ? { unconfirmed: true } : {}),
+        } as Prisma.InputJsonObject,
       }));
       if (rows.length) await tx.knowledgeChunk.createMany({ data: rows });
       await this.vectors.write(tx, source.workspaceId, rows.map((row) => ({ id: row.id, vector: cached.get(row.contentHash)! })));
@@ -468,6 +701,7 @@ function view(
   chunks: number,
 ): KnowledgeSourceView {
   const text = source.kind === "note" ? (source.config as { text?: unknown } | null)?.text : undefined;
+  const file = source.kind === "file" ? fileConfig(source.config) : null;
   return {
     id: source.id,
     kind: source.kind as KnowledgeKind,
@@ -478,7 +712,50 @@ function view(
     updatedAt: source.updatedAt.toISOString(),
     chunks,
     ...(typeof text === "string" ? { text } : {}),
+    ...(file
+      ? {
+          file: { name: file.fileName, pages: file.pages, bytes: file.bytes, scanned: file.scanned },
+          paymentPlan: file.paymentPlanDraft?.lines.length ? { lines: file.paymentPlanDraft.lines, confirmed: Boolean(file.paymentPlanConfirmed) } : null,
+        }
+      : {}),
   };
+}
+
+function fileConfig(config: unknown): FileConfig | null {
+  if (!config || typeof config !== "object" || Array.isArray(config)) return null;
+  const row = config as Partial<FileConfig>;
+  if (typeof row.key !== "string" || typeof row.sha256 !== "string") return null;
+  const lines = Array.isArray(row.paymentPlanDraft?.lines) ? row.paymentPlanDraft.lines.filter((line): line is string => typeof line === "string") : [];
+  return {
+    key: row.key,
+    fileName: typeof row.fileName === "string" ? row.fileName : "document",
+    mimeType: typeof row.mimeType === "string" ? row.mimeType : FILE_MIME.pdf,
+    bytes: typeof row.bytes === "number" ? row.bytes : 0,
+    pages: typeof row.pages === "number" ? row.pages : 0,
+    sha256: row.sha256,
+    scanned: row.scanned === true,
+    paymentPlanDraft: lines.length ? { lines } : null,
+    paymentPlanConfirmed: row.paymentPlanConfirmed === true,
+  };
+}
+
+function sameLines(a: readonly string[] | undefined, b: readonly string[]): boolean {
+  return Boolean(a) && a!.length === b.length && a!.every((line, index) => line === b[index]);
+}
+
+/**
+ * Search-form markers for unconfirmed payment-plan lines. A line the chunker split
+ * still marks its chunk through the line's opening words.
+ */
+function unconfirmedMarkers(lines: readonly string[], drafts: ReadonlyArray<{ textNorm: string }>): string[] {
+  const markers: string[] = [];
+  for (const line of lines) {
+    const folded = searchText(line);
+    if (!folded) continue;
+    if (drafts.some((draft) => draft.textNorm.includes(folded))) markers.push(folded);
+    else markers.push(folded.slice(0, 30));
+  }
+  return markers;
 }
 
 function message(error: unknown): string {

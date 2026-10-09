@@ -36,6 +36,11 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
   // Listing files may be 5 MB. Routes check their own smaller caps after parsing.
   app.useBodyParser("json", { limit: "6mb" });
+  // Knowledge uploads arrive as raw bytes. The service checks the 20 MB cap and the file's magic bytes.
+  app.useBodyParser("raw", {
+    limit: "21mb",
+    type: ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/octet-stream"],
+  });
   app.setGlobalPrefix("v1");
   app.use(securityHeadersMiddleware);
   // Restricts only POST /v1/public/demo-request. Every other route keeps global CORS.

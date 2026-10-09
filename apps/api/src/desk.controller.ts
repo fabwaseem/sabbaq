@@ -463,6 +463,19 @@ export class DeskController {
     return this.desk.updateKnowledgeNote(workspaceId, id, body ?? {});
   }
 
+  /** Raw PDF or DOCX bytes as the body; the name travels in the query string. */
+  @Post("knowledge/files")
+  uploadKnowledgeFile(@Req() req: Request, @Query("name") name?: string, @Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.uploadKnowledgeFile(workspaceId, { buffer: req.body, name });
+  }
+
+  @Post("knowledge/:id/confirm-plan")
+  confirmKnowledgePlan(@Param("id") id: string, @Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.confirmKnowledgePlan(workspaceId, id);
+  }
+
   @Delete("knowledge/:id")
   removeKnowledgeSource(@Param("id") id: string, @Headers("x-workspace-id") workspaceId?: string) {
     this.assertProduct();
