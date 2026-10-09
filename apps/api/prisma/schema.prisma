@@ -110,6 +110,18 @@ model User {
   @@index([workspaceId])
 }
 
+/// One signed-in browser. Logout writes the cookie's sid here. Other devices keep their own sid.
+/// expiresAt matches the cookie, and a scheduler deletes the row after that. No foreign key:
+/// removing a user must not wait on this table. Cookies with no sid are not rows, and stay valid until they expire.
+model RevokedSession {
+  sid       String   @id
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
 /// Hashed invite (7 days) and password-reset (1 hour) tokens. The raw token is never stored.
 model AuthToken {
   id          String    @id @default(cuid())

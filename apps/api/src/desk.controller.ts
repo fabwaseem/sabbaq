@@ -21,7 +21,7 @@ import {
 } from "@nestjs/common";
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { parseCloudWebhook, productMode } from "@sabbaq/core";
+import { parseCloudWebhook, productMode, resolveSessionSecret } from "@sabbaq/core";
 import { AuthService } from "./auth.service";
 import { DeskService } from "./desk.service";
 import { clientIp, LoginRateLimiter } from "./login-limit";
@@ -561,6 +561,12 @@ export class DeskController {
       },
     ]);
     return this.authService().acceptInvite({ token: body.token ?? "", password: body.password ?? "" });
+  }
+
+  @Post("auth/logout")
+  logout(@Headers("x-desk-session") token?: string) {
+    this.assertProduct();
+    return this.authService().logoutSession(token, resolveSessionSecret(process.env));
   }
 
   @Post("auth/revoke")

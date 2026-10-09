@@ -40,6 +40,26 @@ test("product sessions round-trip and invite pages stay public", () => {
   assert.equal(claims?.superadmin, true);
   assert.equal(claims?.workspaceId, "");
   assert.equal(claims?.sessionVersion, 2);
+  assert.equal(typeof claims?.sid, "string");
+  assert.ok(claims?.sid);
+  const reused = signSession({
+    workspaceId: "",
+    role: "owner",
+    email: "root@example.com",
+    superadmin: true,
+    sessionVersion: 2,
+    sid: claims?.sid,
+  });
+  assert.equal(readSession(reused)?.sid, claims?.sid);
+  const legacy = signSession({
+    workspaceId: "ws-1",
+    role: "owner",
+    email: "owner@example.com",
+    superadmin: false,
+    sid: null,
+  });
+  assert.equal(readSession(legacy)?.sid, undefined);
+  assert.equal(readSession(legacy)?.email, "owner@example.com");
   assert.equal(isOpenAppPath("/invite/abc"), true);
   assert.equal(isOpenAppPath("/reset/abc"), true);
   assert.equal(isOpenAppPath("/forgot"), true);

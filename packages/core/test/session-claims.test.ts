@@ -21,4 +21,13 @@ describe("workspace switch", () => {
       sessionVersion: 3,
     });
   });
+
+  it("keeps the session id when a superadmin switches workspace", () => {
+    expect(switchWorkspaceClaims({ ...admin, sessionVersion: 3, sid: "sid-a" }, "north")).toEqual({
+      ...admin,
+      workspaceId: "north",
+      sessionVersion: 3,
+      sid: "sid-a",
+    });
+  });
 });

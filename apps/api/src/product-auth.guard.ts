@@ -13,6 +13,7 @@ export class ProductAuthGuard implements CanActivate {
     await authorizeProductRequest(req, {
       secret: resolveSessionSecret(process.env),
       loadUser: (email) => this.auth.loadUser(email),
+      sessionRevoked: (sid) => this.auth.sessionRevoked(sid),
     });
     return true;
   }
