@@ -23,8 +23,9 @@ export function productMode(env: Env = currentEnv()): boolean {
 }
 
 /**
- * In-process SLA and token-health timer. Unset or blank keeps today's timer.
- * Only an explicit off value stops it.
+ * Whether this API process publishes the SLA and token-health pg-boss schedule.
+ * Unset or blank keeps it on. Only an explicit off value stops it.
+ * Extra replicas set this false. They still process queued jobs.
  */
 export function schedulerEnabled(env: Env = currentEnv()): boolean {
   const raw = env.SCHEDULER_ENABLED;

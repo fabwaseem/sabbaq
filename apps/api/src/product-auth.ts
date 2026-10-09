@@ -53,6 +53,8 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   if (verb === "GET" && path === "/session") return "session";
   if (verb === "POST" && path === "/auth/revoke") return "session";
   if ((verb === "GET" || verb === "POST") && path === "/admin/workspaces") return "workspaces";
+  if (verb === "GET" && path === "/admin/superadmin/webhook-events") return "workspaces";
+  if (verb === "POST" && /^\/admin\/superadmin\/webhook-events\/[^/]+\/retry$/.test(path)) return "workspaces";
   if (verb === "POST" && (path === "/admin/users" || path === "/admin/invites" || path === "/admin/sla-check")) return "workspaces";
   if (verb === "GET" && path === "/costs") return "billing";
   if (path === "/whatsapp/signup" || path === "/whatsapp/disconnect" || path === "/whatsapp/system-token") return "whatsapp";

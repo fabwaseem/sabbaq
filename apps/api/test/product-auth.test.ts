@@ -177,6 +177,8 @@ describe("header spoofing", () => {
       ["GET", "/v1/session"],
       ["GET", "/v1/admin/workspaces"],
       ["POST", "/v1/admin/workspaces"],
+      ["GET", "/v1/admin/superadmin/webhook-events"],
+      ["POST", "/v1/admin/superadmin/webhook-events/evt_1/retry"],
     ] as const) {
       const req = request(method, path, { "x-desk-session": tokenFor(root, { workspaceId: "" }) });
       await authorizeProductRequest(req, { secret, loadUser: users([root]), now: 1 });
@@ -257,6 +259,10 @@ describe("role enforcement per endpoint", () => {
     ["POST", "/v1/users/user-2/reset", "owner", true],
     ["GET", "/v1/admin/workspaces", "owner", false],
     ["GET", "/v1/admin/workspaces", "superadmin", true],
+    ["GET", "/v1/admin/superadmin/webhook-events", "owner", false],
+    ["GET", "/v1/admin/superadmin/webhook-events", "superadmin", true],
+    ["POST", "/v1/admin/superadmin/webhook-events/evt_1/retry", "manager", false],
+    ["POST", "/v1/admin/superadmin/webhook-events/evt_1/retry", "superadmin", true],
     ["POST", "/v1/admin/workspaces", "owner", false],
     ["POST", "/v1/admin/workspaces", "superadmin", true],
     ["POST", "/v1/admin/users", "owner", false],

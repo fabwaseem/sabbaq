@@ -14,8 +14,9 @@ import { OpenAIService } from "./openai";
 import { CryptoService } from "./crypto.service";
 import { OnboardingService } from "./onboarding";
 import { PrismaService } from "./prisma.service";
-import { SlaScheduler } from "./sla.scheduler";
 import { WhatsAppService } from "./whatsapp";
+import { PrismaWebhookStore, WebhookInbox } from "./webhook-inbox";
+import { WebhookJobs } from "./webhook-jobs";
 import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
 
 @Module({
@@ -30,7 +31,12 @@ import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
     LlmService,
     DeskService,
     AuthService,
-    SlaScheduler,
+    {
+      provide: WebhookInbox,
+      useFactory: (prisma: PrismaService, desk: DeskService) => new WebhookInbox(new PrismaWebhookStore(prisma), desk),
+      inject: [PrismaService, DeskService],
+    },
+    WebhookJobs,
     { provide: APP_GUARD, useClass: DeskGuard },
     { provide: APP_GUARD, useClass: ProductAuthGuard },
     { provide: APP_INTERCEPTOR, useClass: WorkspaceScopeInterceptor },

@@ -3,8 +3,19 @@
 import { useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import { useProductMode } from "@/components/product-mode";
-import { btnPrimary, inputClass, labelClass } from "@/components/ui";
+import { btnPrimary, btnSecondary, btnSm, inputClass, labelClass } from "@/components/ui";
 import { cn } from "@/lib/utils";
+
+interface DeadLetter {
+  id: string;
+  workspaceId: string | null;
+  status: string;
+  attempts: number;
+  lastError: string | null;
+  receivedAt: string;
+  processedAt: string | null;
+  nextAttemptAt: string;
+}
 
 interface WorkspaceRow {
   id: string;
@@ -29,6 +40,8 @@ export default function AdminPage() {
   const [ownerWorkspace, setOwnerWorkspace] = useState(product ? "" : "demo");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteWorkspace, setInviteWorkspace] = useState("");
+  const [deadTick, setDeadTick] = useState(0);
+  const dead = usePoll<{ events: DeadLetter[] }>(`/api/desk/admin/superadmin/webhook-events?tick=${deadTick}`, 15000);
 
   async function create(event: React.FormEvent) {
     event.preventDefault();
@@ -210,6 +223,46 @@ export default function AdminPage() {
       </form>
       )}
       {product && notice ? <p className="mt-4 max-w-xl text-sm">{notice}</p> : null}
+      <section className="mt-10 max-w-3xl">
+        <h2 className="text-2xl font-semibold">Webhook inbox</h2>
+        <p className="mt-1 text-sm text-text-muted">Failed and dead WhatsApp deliveries. Payload bodies stay in the database.</p>
+        {dead.error ? <p className="mt-3 text-sm text-danger">{dead.error}</p> : null}
+        {(dead.data?.events.length ?? 0) === 0 && !dead.error ? <p className="mt-3 text-sm text-text-muted">No failed events.</p> : null}
+        <ul className="mt-3 flex flex-col gap-2">
+          {(dead.data?.events ?? []).map((row) => (
+            <li key={row.id} className="rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-mono text-[13px]">{row.id}</div>
+                  <div className="text-text-muted">
+                    {row.status} · {row.attempts} attempts · {row.workspaceId ?? "no workspace"}
+                  </div>
+                  {row.lastError ? <div className="mt-1 break-words text-danger">{row.lastError}</div> : null}
+                  <div className="mt-1 text-text-muted">
+                    received {row.receivedAt} · next {row.nextAttemptAt}
+                    {row.processedAt ? ` · processed ${row.processedAt}` : ""}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={cn(btnSecondary, btnSm)}
+                  onClick={() => {
+                    setNotice("");
+                    void deskSend(`/api/desk/admin/superadmin/webhook-events/${row.id}/retry`, "POST")
+                      .then(() => {
+                        setNotice("Webhook event queued again.");
+                        setDeadTick((value) => value + 1);
+                      })
+                      .catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Could not retry"));
+                  }}
+                >
+                  Retry
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

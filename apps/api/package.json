@@ -14,14 +14,15 @@
     "seed": "ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts"
   },
   "dependencies": {
-    "@sabbaq/core": "workspace:*",
     "@nestjs/common": "^11.1.6",
     "@nestjs/core": "^11.1.6",
     "@nestjs/platform-express": "^11.1.6",
     "@prisma/client": "6.19.3",
+    "@sabbaq/core": "workspace:*",
     "bcryptjs": "^3.0.3",
     "libphonenumber-js": "^1.13.14",
     "openai": "^7.30.0",
+    "pg-boss": "12.37.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "undici": "^7.30.0"
