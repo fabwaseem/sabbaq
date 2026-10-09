@@ -4,7 +4,7 @@ import { dashboardSecurityHeaders } from "./src/lib/security-headers";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  transpilePackages: ["@awwal/core"],
+  transpilePackages: ["@sabbaq/core"],
   async headers() {
     return [{ source: "/:path*", headers: dashboardSecurityHeaders() }];
   },

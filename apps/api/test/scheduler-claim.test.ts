@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { emptyState } from "@awwal/core";
+import { emptyState } from "@sabbaq/core";
 import { CryptoService } from "../src/crypto.service";
 import { DeskService } from "../src/desk.service";
 import { GeminiService } from "../src/gemini";

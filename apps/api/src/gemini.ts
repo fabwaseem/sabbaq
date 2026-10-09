@@ -12,7 +12,7 @@ import {
   type Listing,
   type Outbound,
   type Qualification,
-} from "@awwal/core";
+} from "@sabbaq/core";
 import { loadConfig } from "./config";
 import { LLM_CIRCUIT_OPEN_MS, LlmCircuit } from "./llm-circuit";
 import { extractPrompt, replyPrompt, sanitizePatch } from "./llm-prompt";

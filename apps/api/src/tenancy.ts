@@ -15,7 +15,7 @@ import {
   type ReportRecipient,
   type ViewingSlot,
   type WorkspaceArea,
-} from "@awwal/core";
+} from "@sabbaq/core";
 
 export const DEMO_WORKSPACE_ID = "demo";
 

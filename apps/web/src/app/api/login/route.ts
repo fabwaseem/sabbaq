@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { productMode } from "@awwal/core";
+import { productMode } from "@sabbaq/core";
 import { passwordOk, sessionToken, signSession } from "@/lib/session";
 
 export async function POST(request: Request) {

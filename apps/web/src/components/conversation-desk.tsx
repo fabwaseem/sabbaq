@@ -1,6 +1,6 @@
 "use client";
 
-import { paragraphDirection } from "@awwal/core/bidi";
+import { paragraphDirection } from "@sabbaq/core/bidi";
 import { Phone, Send } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";

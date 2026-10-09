@@ -1,5 +1,5 @@
 import { Prisma, PrismaClient } from "@prisma/client";
-import { DEMO_AREAS, DEMO_BUSINESS_HOURS, DEMO_SLOT_RULES, SEED_AGENTS, SEED_LISTINGS, SEED_MANAGER, demoSeedEnabled } from "@awwal/core";
+import { DEMO_AREAS, DEMO_BUSINESS_HOURS, DEMO_SLOT_RULES, SEED_AGENTS, SEED_LISTINGS, SEED_MANAGER, demoSeedEnabled } from "@sabbaq/core";
 
 const prisma = new PrismaClient();
 

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { switchWorkspaceClaims } from "@awwal/core";
+import { switchWorkspaceClaims } from "@sabbaq/core";
 import { readSession, signSession } from "@/lib/session";
 
 export async function POST(request: Request) {

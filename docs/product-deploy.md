@@ -90,7 +90,7 @@ From a checkout, with `DATABASE_URL` pointing at the empty product database:
 
 ```bash
 pnpm install
-pnpm --filter @awwal/core build
+pnpm --filter @sabbaq/core build
 pnpm db:migrate
 ```
 

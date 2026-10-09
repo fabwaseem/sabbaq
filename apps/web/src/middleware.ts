@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { productMode, resolveSessionSecret } from "@awwal/core";
+import { productMode, resolveSessionSecret } from "@sabbaq/core";
 import { isOpenAppPath } from "./lib/open-paths";
 import { dashboardSecurityHeaders } from "./lib/security-headers";
 

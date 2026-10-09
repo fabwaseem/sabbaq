@@ -21,7 +21,7 @@ import {
 } from "@nestjs/common";
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { parseCloudWebhook, productMode } from "@awwal/core";
+import { parseCloudWebhook, productMode } from "@sabbaq/core";
 import { AuthService } from "./auth.service";
 import { DeskService } from "./desk.service";
 import { clientIp, LoginRateLimiter } from "./login-limit";

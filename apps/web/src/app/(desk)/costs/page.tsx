@@ -1,6 +1,6 @@
 "use client";
 
-import { canPerform } from "@awwal/core";
+import { canPerform } from "@sabbaq/core";
 import { CostsBoard } from "@/components/costs-board";
 import { useProductMode } from "@/components/product-mode";
 import { usePoll } from "@/lib/use-poll";

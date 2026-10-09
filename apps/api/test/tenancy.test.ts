@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_COMPLAINT_KEYWORDS, DEFAULT_OPT_IN_EN, DEFAULT_OPT_OUT_EN, DEMO_AREAS, emptyState } from "@awwal/core";
+import { DEFAULT_COMPLAINT_KEYWORDS, DEFAULT_OPT_IN_EN, DEFAULT_OPT_OUT_EN, DEMO_AREAS, emptyState } from "@sabbaq/core";
 import { AuthService } from "../src/auth.service";
 import { CryptoService } from "../src/crypto.service";
 import { DeskController } from "../src/desk.controller";

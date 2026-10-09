@@ -1,5 +1,5 @@
 import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
-import { canPerform, productMode, type DeskAction } from "@awwal/core";
+import { canPerform, productMode, type DeskAction } from "@sabbaq/core";
 import { readDeskSession, type DeskSessionClaims } from "./signed-session";
 import { secretsEqual } from "./admin-demo";
 import { isAdminDemoDeskPath, isHealthPath, isPublicDemoPath, requestPath } from "./desk.guard";

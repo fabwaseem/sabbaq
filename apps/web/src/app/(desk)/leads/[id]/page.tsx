@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { paragraphDirection } from "@awwal/core/bidi";
+import { paragraphDirection } from "@sabbaq/core/bidi";
 import { ConversationDesk } from "@/components/conversation-desk";
 
 export default function LeadPage() {

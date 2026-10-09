@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { productMode } from "@awwal/core";
+import { productMode } from "@sabbaq/core";
 import { readSession } from "@/lib/session";
 
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {

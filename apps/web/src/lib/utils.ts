@@ -1,5 +1,5 @@
-import { formatBudgetRange } from "@awwal/core";
-import { leadStatusLabel } from "@awwal/core/labels";
+import { formatBudgetRange } from "@sabbaq/core";
+import { leadStatusLabel } from "@sabbaq/core/labels";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { formatReplyTime } from "@/lib/sla";

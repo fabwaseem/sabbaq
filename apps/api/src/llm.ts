@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import type { AgentGender, Outbound, Qualification } from "@awwal/core";
+import type { AgentGender, Outbound, Qualification } from "@sabbaq/core";
 import { GeminiService } from "./gemini";
 import type { LlmUsage } from "./llm-types";
 import { OpenAIService } from "./openai";

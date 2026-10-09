@@ -1,4 +1,4 @@
-import type { AgentGender, Qualification } from "@awwal/core";
+import type { AgentGender, Qualification } from "@sabbaq/core";
 
 export const REPLY_MAX_TOKENS = 300;
 export const EXTRACT_MAX_TOKENS = 160;

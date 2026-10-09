@@ -10,7 +10,7 @@ import {
   type AgentGender,
   type Outbound,
   type Qualification,
-} from "@awwal/core";
+} from "@sabbaq/core";
 import OpenAI, { APIConnectionTimeoutError, APIError, APIUserAbortError, toFile } from "openai";
 import { loadConfig } from "./config";
 import { LlmCircuit } from "./llm-circuit";

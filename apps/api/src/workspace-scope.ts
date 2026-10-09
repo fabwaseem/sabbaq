@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "async_hooks";
 import { NotFoundException, UnauthorizedException } from "@nestjs/common";
-import { productMode } from "@awwal/core";
+import { productMode } from "@sabbaq/core";
 
 /**
  * Product-mode tenancy guard for Prisma.
