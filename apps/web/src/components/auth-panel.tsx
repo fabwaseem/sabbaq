@@ -1,8 +1,19 @@
 import { StackedMark } from "./logo";
 
-export function AuthPanel({ title, lede, children }: { title: string; lede: string; children: React.ReactNode }) {
+export function AuthPanel({
+  title,
+  lede,
+  corner,
+  children,
+}: {
+  title: string;
+  lede: string;
+  corner?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
-    <main className="grid min-h-screen place-items-center bg-bg px-4 py-10 text-text">
+    <main className="relative grid min-h-screen place-items-center bg-bg px-4 py-10 text-text">
+      {corner}
       <div className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-surface shadow-lg">
         <div className="flex flex-col items-center px-8 pb-2 pt-10 text-center">
           <StackedMark />

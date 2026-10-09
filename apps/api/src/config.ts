@@ -1,3 +1,5 @@
+import { BILLING_INTERVALS, PAID_PLANS, type BillingInterval, type PaidPlan } from "@sabbaq/core";
+
 export interface AppConfig {
   port: number;
   databaseUrl: string;
@@ -72,6 +74,49 @@ function envMs(name: string, fallback: number): number {
   const value = Number(raw);
   if (!Number.isFinite(value) || value <= 0) return fallback;
   return value;
+}
+
+export interface PaddleConfig {
+  /** `BILLING_CHECKOUT_ENABLED=true`. Off until the seller account and legal pages are approved. */
+  checkoutEnabled: boolean;
+  environment: "sandbox" | "production";
+  apiBase: string;
+  apiKey: string;
+  clientToken: string;
+  webhookSecret: string;
+  prices: Record<PaidPlan, Record<BillingInterval, string>>;
+  overagePrice: string;
+}
+
+/** Price ids come from env only. Sandbox and live ids are different strings; neither is committed. */
+export function paddleConfig(env: NodeJS.ProcessEnv = process.env): PaddleConfig {
+  const environment = (env.PADDLE_ENV ?? "").trim().toLowerCase() === "production" ? "production" : "sandbox";
+  const read = (name: string) => (env[name] ?? "").trim();
+  return {
+    checkoutEnabled: read("BILLING_CHECKOUT_ENABLED") === "true",
+    environment,
+    apiBase: environment === "production" ? "https://api.paddle.com" : "https://sandbox-api.paddle.com",
+    apiKey: read("PADDLE_API_KEY"),
+    clientToken: read("PADDLE_CLIENT_TOKEN"),
+    webhookSecret: read("PADDLE_WEBHOOK_SECRET"),
+    prices: {
+      starter: { month: read("PADDLE_PRICE_STARTER_MONTH"), year: read("PADDLE_PRICE_STARTER_YEAR") },
+      growth: { month: read("PADDLE_PRICE_GROWTH_MONTH"), year: read("PADDLE_PRICE_GROWTH_YEAR") },
+      scale: { month: read("PADDLE_PRICE_SCALE_MONTH"), year: read("PADDLE_PRICE_SCALE_YEAR") },
+    },
+    overagePrice: read("PADDLE_PRICE_OVERAGE"),
+  };
+}
+
+/** Which plan and interval a Paddle price id belongs to, or null for an id we did not configure. */
+export function planForPrice(priceId: string, config = paddleConfig()): { plan: PaidPlan; interval: BillingInterval } | null {
+  if (!priceId) return null;
+  for (const plan of PAID_PLANS) {
+    for (const interval of BILLING_INTERVALS) {
+      if (config.prices[plan][interval] === priceId) return { plan, interval };
+    }
+  }
+  return null;
 }
 
 /** Unset, zero, or invalid disables the cap. */

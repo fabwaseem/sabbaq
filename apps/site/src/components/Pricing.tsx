@@ -4,7 +4,7 @@ import { Rich } from "./Rich";
 import { Shell } from "./Shell";
 import { TrackedLink } from "./TrackedLink";
 import { getCopy } from "@/lib/copy";
-import { site, type Locale } from "@/lib/config";
+import { legalHref, signupHref, site, type Locale } from "@/lib/config";
 import { META_PRICING_URL, PLAN_PRICE, pricingCopy, type PricingPlan } from "@/lib/plans";
 import { pricingGraph } from "@/lib/seo";
 
@@ -21,8 +21,8 @@ export function Pricing({ locale }: { locale: Locale }) {
   const page = pricingCopy(locale);
   const copy = getCopy(locale);
   const booking = site.bookingUrl;
-  const trialHref = `/${locale}#request`;
-  const demoHref = booking ?? trialHref;
+  const trialHref = signupHref(locale);
+  const demoHref = booking ?? `/${locale}#request`;
   const demoExternal = Boolean(booking);
   return (
     <Shell locale={locale} copy={copy} suffix="/pricing" navBand>
@@ -159,6 +159,9 @@ export function Pricing({ locale }: { locale: Locale }) {
                 <h2 id="guarantee-h">{page.guaranteeH}</h2>
                 <p>
                   <Rich html={page.guarantee} />
+                </p>
+                <p>
+                  <a href={legalHref(locale, site.refundUrl)}>{locale === "ar" ? "سياسة الاسترداد" : "Refund policy"}</a>
                 </p>
               </div>
             </div>

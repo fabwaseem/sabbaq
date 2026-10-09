@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { productMode } from "@sabbaq/core";
+import { secureRequest } from "@/lib/enter";
 import { passwordOk, sessionToken, signSession } from "@/lib/session";
+import { forwardedFor } from "@/lib/session-cookie";
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { password?: string; email?: string };
@@ -22,25 +24,28 @@ export async function POST(request: Request) {
     });
     return response;
   }
-  const forwarded = request.headers.get("x-forwarded-for");
-  const ip = forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  const ip = forwardedFor(request) || "unknown";
   const upstream = await fetch(`${process.env.API_URL || "http://127.0.0.1:3001"}/v1/auth/login`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       "x-desk-key": process.env.DESK_INTERNAL_KEY || "dev-internal",
+      "cf-connecting-ip": ip,
       "x-forwarded-for": ip,
     },
     body: JSON.stringify({ email, password: body.password ?? "" }),
   });
   if (!upstream.ok) {
-    const payload = (await upstream.json().catch(() => ({}))) as { message?: string };
+    const payload = (await upstream.json().catch(() => ({}))) as { message?: string; code?: string };
     const status = upstream.status === 429 ? 429 : 401;
     const headers = new Headers();
     const retryAfter = upstream.headers.get("retry-after");
     if (status === 429 && retryAfter) headers.set("Retry-After", retryAfter);
     return NextResponse.json(
-      { error: payload.message || (status === 429 ? "Too many sign-in attempts. Try again shortly." : "Wrong password") },
+      {
+        error: payload.message || (status === 429 ? "Too many sign-in attempts. Try again shortly." : "Wrong password"),
+        ...(payload.code === "email_unverified" ? { code: payload.code } : {}),
+      },
       { status, headers },
     );
   }
@@ -50,6 +55,7 @@ export async function POST(request: Request) {
     email: string;
     superadmin: boolean;
     sessionVersion?: number;
+    membershipId?: string | null;
   };
   const response = NextResponse.json({ ok: true });
   response.cookies.set(
@@ -60,10 +66,12 @@ export async function POST(request: Request) {
       email: user.email,
       superadmin: user.superadmin,
       sessionVersion: user.sessionVersion ?? 0,
+      membershipId: user.superadmin ? null : user.membershipId,
     }),
     {
       httpOnly: true,
       sameSite: "lax",
+      secure: secureRequest(request.url, request.headers.get("x-forwarded-proto")),
       path: "/",
       maxAge: 60 * 60 * 24 * 14,
     },
@@ -73,14 +81,14 @@ export async function POST(request: Request) {
 
 /** Asks the API to count this IP. If the API is down, the demo password still works. */
 async function blockDemoPassword(request: Request): Promise<NextResponse | null> {
-  const forwarded = request.headers.get("x-forwarded-for");
-  const ip = forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  const ip = forwardedFor(request) || "unknown";
   try {
     const upstream = await fetch(`${process.env.API_URL || "http://127.0.0.1:3001"}/v1/auth/demo-attempt`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
         "x-desk-key": process.env.DESK_INTERNAL_KEY || "dev-internal",
+        "cf-connecting-ip": ip,
         "x-forwarded-for": ip,
       },
       body: "{}",

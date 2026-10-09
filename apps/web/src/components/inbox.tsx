@@ -7,7 +7,9 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { usePoll } from "@/lib/use-poll";
 import type { ConversationSummary, Qualification } from "@/lib/types";
+import { canPerform, type OnboardingView } from "@sabbaq/core";
 import { needParts, sourceLabel, TextParts } from "@/lib/display";
+import { inboxEmpty, stepHref } from "@/lib/onboarding";
 import { copy } from "@/lib/i18n";
 import { formatReplyTime, slaOf, slaRank, tickSla } from "@/lib/sla";
 import { cn } from "@/lib/utils";
@@ -91,6 +93,12 @@ export function Inbox() {
     return true;
   });
 
+  const fresh = product && data !== null && rows.length === 0;
+  const session = usePoll<{ superadmin: boolean; role?: string; workspaceId?: string }>(fresh ? "/api/desk/session" : null, 30000);
+  const canEdit = Boolean(session.data?.workspaceId) && canPerform(session.data ?? {}, "settings");
+  const setup = usePoll<OnboardingView>(fresh && canEdit ? "/api/desk/onboarding" : null, 30000);
+  const empty = inboxEmpty({ total: rows.length, shown: filtered.length, view: setup.data });
+
   const counts = {
     all: ticking.length,
     needs: ticking.filter(({ lead }) => !lead.agent || (lead.status === "handed_off" && !lead.agentAckAt)).length,
@@ -160,16 +168,22 @@ export function Inbox() {
         </div>
         {!data && !error ? <LoadingRows label={t.loading} /> : null}
         {error ? <p className="p-6 text-sm text-danger">{t.failed}</p> : null}
-        {data && filtered.length === 0 ? (
+        {data && empty ? (
           <div className="flex flex-col items-center gap-2.5 px-6 py-10 text-center">
             <Seal />
-            <h3 className="text-base font-semibold">{rows.length === 0 ? t.emptyTitle : t.noLeads}</h3>
-            <p className="max-w-xs text-[13.5px] text-text-muted">{t.emptyBody}</p>
-            {product ? null : (
+            <h3 className="text-base font-semibold">{empty.kind === "filtered" ? t.filteredTitle : product ? t.freshTitle : t.emptyTitle}</h3>
+            <p className="max-w-sm text-[13.5px] text-text-muted">
+              {empty.kind === "filtered" ? t.filteredBody : !product ? t.emptyBody : empty.setup ? t.freshSetupBody : t.freshLiveBody}
+            </p>
+            {!product && empty.kind === "fresh" ? (
               <Link href="/simulator" className={cn(btnSecondary, "mt-1")}>
                 {t.openSimulator}
               </Link>
-            )}
+            ) : product && empty.kind === "fresh" && empty.setup ? (
+              <Link href={stepHref(empty.setup)} className={cn(btnSecondary, "mt-1")}>
+                {t.freshSetupAction}
+              </Link>
+            ) : null}
           </div>
         ) : null}
         {filtered.length > 0 ? (

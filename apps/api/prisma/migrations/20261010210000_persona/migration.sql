@@ -1,0 +1,2 @@
+ALTER TABLE "Workspace" ADD COLUMN "tone" TEXT,
+ADD COLUMN "doNotSay" TEXT[] DEFAULT ARRAY[]::TEXT[];

@@ -37,6 +37,14 @@ const TENANT_MODELS = new Set([
   "User",
   "AuthToken",
   "Message",
+  "OnboardingState",
+  "AnalyticsEvent",
+  "KnowledgeSource",
+  "KnowledgeDocument",
+  "KnowledgeChunk",
+  "BillingCharge",
+  "UsageNotice",
+  "MailLog",
   "ConsentEvent",
 ]);
 
@@ -214,10 +222,52 @@ async function scopeTenant(
     return input.query(next);
   }
   if (CREATE_OPS.has(input.operation)) {
+    await assertCreateOwner(input, args.data, workspaceId);
     return input.query({ ...args, data: forceWorkspaceId(args.data, workspaceId) });
   }
   if (UNIQUE_OPS.has(input.operation)) return scopeUnique(input, args, workspaceId);
   throw new UnauthorizedException("Workspace required");
+}
+
+/**
+ * Older models get the signed workspace written over whatever the caller sent. Knowledge rows feed
+ * retrieval, so a create naming another workspace is refused instead of silently moved.
+ */
+const STRICT_CREATE = new Set(["KnowledgeSource", "KnowledgeDocument", "KnowledgeChunk", "BillingCharge", "UsageNotice", "MailLog"]);
+
+/** Child rows whose parent carries its own `workspaceId`. A create must not hang a row off another workspace's parent. */
+const PARENT_OF: Record<string, { model: string; key: string; relation: string }> = {
+  KnowledgeDocument: { model: "KnowledgeSource", key: "sourceId", relation: "source" },
+  KnowledgeChunk: { model: "KnowledgeDocument", key: "documentId", relation: "document" },
+};
+
+function parentId(row: Record<string, unknown>, parent: { key: string; relation: string }): unknown {
+  if (row[parent.key] !== undefined) return row[parent.key];
+  const relation = recordOf(row[parent.relation]);
+  if (!relation) return undefined;
+  if (relation.create !== undefined || relation.connectOrCreate !== undefined) return null;
+  return recordOf(relation.connect)?.id ?? null;
+}
+
+async function assertCreateOwner(
+  input: { model: string; read: ScopedRead },
+  data: QueryArgs["data"],
+  workspaceId: string,
+): Promise<void> {
+  const rows = (Array.isArray(data) ? data : [data]).map(recordOf).filter((row): row is Record<string, unknown> => Boolean(row));
+  if (STRICT_CREATE.has(input.model) && rows.some((row) => typeof row.workspaceId === "string" && row.workspaceId !== workspaceId)) {
+    throw new NotFoundException("Not found");
+  }
+  const parent = PARENT_OF[input.model];
+  if (!parent) return;
+  const found = rows.map((row) => parentId(row, parent));
+  // A nested create or a parent we cannot read is refused rather than trusted.
+  if (found.some((id) => id !== undefined && typeof id !== "string")) throw new NotFoundException("Not found");
+  const ids = [...new Set(found.filter((id): id is string => typeof id === "string"))];
+  for (const id of ids) {
+    const owner = await input.read(parent.model, "findFirst", { where: { id, workspaceId }, select: { id: true } });
+    if (!owner) throw new NotFoundException("Not found");
+  }
 }
 
 async function scopeUnique(

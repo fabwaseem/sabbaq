@@ -6,9 +6,12 @@ import {
   attachWawBeforeIsolate,
   finishModelReply,
   keepsConfiguredNames,
+  knowledgeAnswerFromModel,
+  knowledgeAnswerPrompt,
   replyIsSafe,
   transcribeCostUsd,
   type AgentGender,
+  type KnowledgeHit,
   type Listing,
   type Outbound,
   type Qualification,
@@ -16,7 +19,7 @@ import {
 import { loadConfig } from "./config";
 import { geminiUsable } from "./llm-gate";
 import { LLM_CIRCUIT_OPEN_MS, LlmCircuit } from "./llm-circuit";
-import { extractPrompt, replyPrompt, sanitizePatch } from "./llm-prompt";
+import { extractPrompt, replyPrompt, sanitizePatch, type PersonaPrompt } from "./llm-prompt";
 import { llmFailureLine, llmOutcome, type LlmFailureReason, type LlmUsage } from "./llm-types";
 
 export type { LlmUsage } from "./llm-types";
@@ -121,6 +124,27 @@ export class GeminiService {
     };
   }
 
+  async answerFromKnowledge(
+    question: string,
+    hits: ReadonlyArray<Pick<KnowledgeHit, "title" | "text">>,
+    language: "en" | "ar",
+    timeoutMs = this.config.geminiReplyTimeoutMs,
+  ): Promise<{ text: string | null; usage: LlmUsage | null }> {
+    if (!this.configured || hits.length === 0 || !question.trim()) return { text: null, usage: null };
+    if (this.circuit.blocking() || timeoutMs <= 0) return { text: null, usage: null };
+    const prompt = knowledgeAnswerPrompt(question, hits, language);
+    const result = await this.generate(this.config.geminiReplyModel, [{ text: prompt }], false, timeoutMs);
+    if (!result.ok) {
+      this.note(this.config.geminiReplyModel, result);
+      return { text: null, usage: this.failed("reply", this.config.geminiReplyModel, result) };
+    }
+    this.circuit.success();
+    return {
+      text: knowledgeAnswerFromModel(result.text),
+      usage: this.usage("reply", this.config.geminiReplyModel, result.inputTokens, result.outputTokens, 0, "ok"),
+    };
+  }
+
   async polish(
     outbound: Outbound,
     language: "en" | "ar",
@@ -128,11 +152,12 @@ export class GeminiService {
     timeoutMs = this.config.geminiReplyTimeoutMs,
     agentGender: AgentGender | null = null,
     protectedNames: string[] = [],
+    persona: PersonaPrompt | null = null,
   ): Promise<{ text: string; usage: LlmUsage | null }> {
     if (outbound.verbatim) return { text: outbound.text, usage: null };
     if (!this.configured) return { text: outbound.text, usage: null };
     if (this.circuit.blocking() || timeoutMs <= 0) return { text: outbound.text, usage: null };
-    const prompt = replyPrompt(outbound.text, language, agentGender);
+    const prompt = replyPrompt(outbound.text, language, agentGender, persona);
     const deadline = this.circuit.now() + timeoutMs;
     const primary = await this.generate(this.config.geminiReplyModel, [{ text: prompt }], false, timeoutMs);
     const chosen = primary.ok

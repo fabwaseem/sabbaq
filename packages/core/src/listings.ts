@@ -13,6 +13,22 @@ export interface RankedListing {
 
 const REF_LIKE = /\b[a-z]{2,6}(?:-[a-z0-9]+){2,}\b/;
 
+/**
+ * A listing the assistant may describe. A row without permit data (undefined) is allowed;
+ * a missing or expired permit is not. `today` is YYYY-MM-DD.
+ */
+export function permitValid(
+  listing: Pick<Listing, "permitNumber" | "permitExpiresOn">,
+  today = new Date().toISOString().slice(0, 10),
+): boolean {
+  if (listing.permitNumber === undefined) return true;
+  if (!listing.permitNumber?.trim()) return false;
+  if (!listing.permitExpiresOn) return true;
+  const expiry = new Date(listing.permitExpiresOn);
+  if (Number.isNaN(expiry.getTime())) return false;
+  return expiry.toISOString().slice(0, 10) >= today;
+}
+
 export function findMentioned(text: string, listings: Listing[]): Listing[] {
   const n = normalize(text);
   const byRef = listings.filter((listing) => n.includes(normalize(listing.ref)));

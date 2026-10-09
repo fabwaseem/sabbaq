@@ -74,6 +74,7 @@ describe("login rate limit", () => {
 
   it("reads the client from the first forwarded hop", () => {
     expect(clientIp(" 203.0.113.5 , 10.0.0.4 ", "127.0.0.1")).toBe("203.0.113.5");
+    expect(clientIp("203.0.113.5", "127.0.0.1", " 198.51.100.9 ")).toBe("198.51.100.9");
     expect(clientIp(undefined, "127.0.0.1")).toBe("127.0.0.1");
   });
 

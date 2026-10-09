@@ -1,6 +1,18 @@
 import { randomUUID } from "crypto";
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit, UnauthorizedException } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleInit,
+  Optional,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from "@nestjs/common";
+import { Prisma, type User } from "@prisma/client";
 import {
   SEED_AGENTS,
   SEED_LISTINGS,
@@ -25,6 +37,10 @@ import {
   selectOutcomeLeads,
   planAgentImport,
   planListingImport,
+  failingChecks,
+  classifyListingFeed,
+  validateListingInput,
+  type ListingCsvRow,
   emptyState,
   handleAgentAction,
   handleTurn,
@@ -50,6 +66,18 @@ import {
   matchFaq,
   normalizeQuestionSteps,
   normalizeReportRecipients,
+  MAX_CLOSED_DATES,
+  checkBusinessHours,
+  isCalendarDate,
+  normalizeLicence,
+  parseClosedDates,
+  parseLanguages,
+  parseSpecialities,
+  isTone,
+  parseDoNotSay,
+  MAX_DO_NOT_SAY,
+  MAX_DO_NOT_SAY_LENGTH,
+  type Tone,
   type FaqEntry,
   type QuestionStep,
   type LeadExportPayload,
@@ -59,6 +87,23 @@ import {
   echoTimestamp,
   fabricatedLinkIssues,
   serviceWindowIsOpen,
+  templateForOutbound,
+  EMBEDDING_MODEL,
+  asksQuestion,
+  checkWithAgentReply,
+  classifyGuardrail,
+  detectLanguage,
+  doNotSayHits,
+  embeddingCostUsd,
+  faqAnswer,
+  faqLabelOfChunk,
+  groundingIssues,
+  isHardOffTopic,
+  knowledgeCitations,
+  permitValid,
+  relevantHits,
+  resolveReplyLanguage,
+  runLeadTool,
   closedWindowTemplates,
   disclosureLine,
   fillTemplate,
@@ -92,8 +137,6 @@ import {
   type StateSyncEvent,
 } from "@sabbaq/core";
 import { compare, hash } from "bcryptjs";
-import { appOrigin } from "./mailer";
-
 /** Real bcrypt hash so a missing account still spends a compare. Not a login. */
 const DUMMY_PASSWORD_HASH = "$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi";
 import { allowedAmounts, clipGeminiTimeout, type LlmUsage } from "./gemini";
@@ -115,21 +158,34 @@ import {
 import { CryptoService } from "./crypto.service";
 import { leadExportBody, postLeadExport } from "./lead-export";
 import { checkedAddress, SafeUrlError } from "./safe-url";
-import { fetchListingCsv } from "./listing-csv-url";
+import { fetchListingCsv, ListingFetchError } from "./listing-csv-url";
+import { listingData } from "./listing-data";
 import { LISTING_IMPORT_TX } from "./listing-tx";
+import { KnowledgeIngest } from "./knowledge-ingest";
+import { KnowledgeSearch, runKnowledgeTool } from "./knowledge-search";
 import { LlmService } from "./llm";
-import { OnboardingService } from "./onboarding";
+import { LifecycleMail, type LifecycleKind } from "./lifecycle-mail";
+import { appOrigin, deliverAuthMail, mailConfigured, mailLocale, tokenExpiryMail } from "./mailer";
+import { BillingService } from "./billing";
+import type { PaddleEvent } from "./paddle-webhook";
+import { OnboardingService, primaryConnection } from "./onboarding";
 import { normalizePhone, toWhatsappNumber } from "./phone";
 import { PrismaService } from "./prisma.service";
 import { isWaMessageUnique } from "./webhook-inbox";
 import { WhatsAppService, WhatsappPermanentError, WhatsappUnauthorizedError, redactTokens } from "./whatsapp";
+import { normalizeSlug } from "./admin-console";
+import { isUniqueViolation } from "./prisma-errors";
+import { MEMBERSHIP_SELECT, defaultMembership, type MembershipRow } from "./membership";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
+import { OnboardingStates } from "./onboarding-state";
+import { agentCap, planLimit } from "./plan-limits";
 
 export { normalizePhone };
 
 type Channel = "simulator" | "whatsapp";
 
 const OPTED_OUT_MESSAGE = "This lead opted out. No further messages will be sent until they reply START.";
+const USAGE_PASS_INTERVAL_MS = 60 * 60 * 1000;
 const WINDOW_CLOSED_MESSAGE = "Window closed, template only";
 
 /** One scheduler tick across API instances. pg_try_advisory_xact_lock(int, int). */
@@ -153,12 +209,21 @@ interface Inbound {
   mimeType?: string;
   mediaId?: string;
   workspaceId?: string | null;
+  /** The workspace number the message arrived on. */
+  phoneNumberId?: string;
 }
 
 @Injectable()
 export class DeskService implements OnModuleInit {
   private readonly log = new Logger(DeskService.name);
+  private readonly testSendAt = new Map<string, number>();
   private readonly locks = new Map<string, Promise<unknown>>();
+  private readonly progress: OnboardingStates;
+  private readonly billing: BillingService;
+  private readonly lifecycle: LifecycleMail;
+  /** Usage notices, lifecycle mail, and overage run hourly; the scheduler ticks every 15s. */
+  private lastUsagePassAt = 0;
+  private feedsRunning = false;
   private viewingReminderScheduler: ((conversationId: string, startsAt: string, at: Date) => Promise<void>) | null = null;
 
   constructor(
@@ -166,7 +231,165 @@ export class DeskService implements OnModuleInit {
     private readonly whatsapp: WhatsAppService,
     private readonly llm: LlmService,
     private readonly onboarding: OnboardingService,
-  ) {}
+    @Optional() private readonly knowledge?: KnowledgeIngest,
+    @Optional() private readonly knowledgeSearch?: KnowledgeSearch,
+  ) {
+    this.progress = new OnboardingStates(prisma);
+    this.billing = new BillingService(prisma);
+    this.lifecycle = new LifecycleMail(prisma);
+  }
+
+  /** Fire and forget from a request: the hourly sweep retries what this misses. */
+  sendLifecycleMail(workspaceId: string, kind: LifecycleKind): void {
+    if (!productMode()) return;
+    void this.lifecycle.send(workspaceId, kind).catch((error: unknown) => {
+      this.log.warn(`Lifecycle mail ${kind} failed for workspace ${workspaceId}: ${error instanceof Error ? error.message.slice(0, 200) : "error"}`);
+    });
+  }
+
+  billingState(workspaceId?: string | null) {
+    return this.billing.summary(this.requiredWorkspace(workspaceId));
+  }
+
+  /** Starts the 14-day shadow trial and closes the wizard's billing step. */
+  async startTrial(workspaceId?: string | null) {
+    const id = this.requiredWorkspace(workspaceId);
+    const billing = await this.billing.startTrial(id);
+    const onboarding = await this.progress.complete(id, "billing");
+    return { ...billing, onboarding };
+  }
+
+  billingCheckout(workspaceId: string | null | undefined, body: { plan?: unknown; interval?: unknown }, callerEmail?: string | null) {
+    return this.billing.checkout(this.requiredWorkspace(workspaceId), body ?? {}, callerEmail);
+  }
+
+  applyPaddleEvent(event: PaddleEvent) {
+    return this.billing.applyPaddleEvent(event);
+  }
+
+  billingPortal(workspaceId: string | null | undefined) {
+    return this.billing.portal(this.requiredWorkspace(workspaceId));
+  }
+
+  /** Admin console only. The caller has already checked the admin key. */
+  get guarantee(): Pick<BillingService, "guaranteeReport" | "guaranteeRefunds" | "recordGuaranteeRefund"> {
+    return this.billing;
+  }
+
+  async runBillingJobs(
+    now = new Date(),
+  ): Promise<{ trialsExpired: number; usageNotices: number; lifecycleMails: number; overageCharged: number }> {
+    const outcome = { trialsExpired: 0, usageNotices: 0, lifecycleMails: 0, overageCharged: 0 };
+    if (!productMode()) return outcome;
+    try {
+      outcome.trialsExpired = await this.billing.expireTrials(now);
+      if (outcome.trialsExpired) this.log.log(`Ended ${outcome.trialsExpired} shadow trial(s)`);
+    } catch (error) {
+      this.log.warn(`Trial expiry pass failed: ${error instanceof Error ? error.message.slice(0, 200) : "error"}`);
+    }
+    try {
+      const forced = await this.billing.enforceDunning(now);
+      if (forced) this.log.log(`Forced shadow on ${forced} past-due workspace(s)`);
+    } catch (error) {
+      this.log.warn(`Dunning pass failed: ${error instanceof Error ? error.message.slice(0, 200) : "error"}`);
+    }
+    if (now.getTime() - this.lastUsagePassAt < USAGE_PASS_INTERVAL_MS) return outcome;
+    this.lastUsagePassAt = now.getTime();
+    try {
+      outcome.usageNotices = await this.billing.runUsageNotices(now);
+    } catch (error) {
+      this.log.warn(`Usage notice pass failed: ${error instanceof Error ? error.message.slice(0, 200) : "error"}`);
+    }
+    try {
+      outcome.lifecycleMails = await this.lifecycle.run(now);
+    } catch (error) {
+      this.log.warn(`Lifecycle mail pass failed: ${error instanceof Error ? error.message.slice(0, 200) : "error"}`);
+    }
+    try {
+      outcome.overageCharged = (await this.billing.runOverageCharges(now)).charged;
+    } catch (error) {
+      this.log.warn(`Overage pass failed: ${error instanceof Error ? error.message.slice(0, 200) : "error"}`);
+    }
+    return outcome;
+  }
+
+  private knowledgeOrThrow(): KnowledgeIngest {
+    if (!this.knowledge) throw new ServiceUnavailableException("Knowledge is not available");
+    return this.knowledge;
+  }
+
+  knowledgeSources(workspaceId?: string | null) {
+    return this.knowledgeOrThrow().list(this.requiredWorkspace(workspaceId));
+  }
+
+  createKnowledgeNote(workspaceId: string | null | undefined, input: { title?: unknown; text?: unknown }) {
+    return this.knowledgeOrThrow().createNote(this.requiredWorkspace(workspaceId), input);
+  }
+
+  updateKnowledgeNote(workspaceId: string | null | undefined, id: string, input: { title?: unknown; text?: unknown }) {
+    return this.knowledgeOrThrow().updateNote(this.requiredWorkspace(workspaceId), id, input);
+  }
+
+  removeKnowledgeSource(workspaceId: string | null | undefined, id: string) {
+    return this.knowledgeOrThrow().remove(this.requiredWorkspace(workspaceId), id);
+  }
+
+  uploadKnowledgeFile(workspaceId: string | null | undefined, input: { buffer: unknown; name?: unknown }) {
+    return this.knowledgeOrThrow().createFile(this.requiredWorkspace(workspaceId), input);
+  }
+
+  confirmKnowledgePlan(workspaceId: string | null | undefined, id: string) {
+    return this.knowledgeOrThrow().confirmPaymentPlan(this.requiredWorkspace(workspaceId), id);
+  }
+
+  saveKnowledgeWebsite(workspaceId: string | null | undefined, input: { url?: unknown }) {
+    return this.knowledgeOrThrow().saveWebsite(this.requiredWorkspace(workspaceId), input);
+  }
+
+  onboardingState(workspaceId?: string | null) {
+    return this.progress.view(this.requiredWorkspace(workspaceId));
+  }
+
+  setOnboardingStep(workspaceId: string | null | undefined, step: unknown) {
+    return this.progress.setCurrent(this.requiredWorkspace(workspaceId), step);
+  }
+
+  async viewedOnboardingStep(workspaceId: string | null | undefined, step: unknown) {
+    await this.progress.viewed(this.requiredWorkspace(workspaceId), step);
+    return { ok: true };
+  }
+
+  async completeOnboardingStep(workspaceId: string | null | undefined, step: unknown) {
+    const id = this.requiredWorkspace(workspaceId);
+    const view = await this.progress.complete(id, step);
+    if (step === "golive") this.sendLifecycleMail(id, "golive");
+    return view;
+  }
+
+  skipOnboardingStep(workspaceId: string | null | undefined, step: unknown, options: { confirm?: boolean } = {}) {
+    return this.progress.skip(this.requiredWorkspace(workspaceId), step, options);
+  }
+
+  goLiveState(workspaceId?: string | null) {
+    return this.progress.goLive(this.requiredWorkspace(workspaceId));
+  }
+
+  /**
+   * Product workspaces leave shadow only when the live checklist passes. Billing is checked
+   * last so a 403 `billing_required` means every other row is already fixed.
+   */
+  private async assertCanGoLive(workspaceId: string) {
+    const report = await this.progress.goLive(workspaceId);
+    const missing = failingChecks(report, "live");
+    const others = missing.filter((check) => check !== "billing");
+    if (missing.length) await this.progress.trackLiveBlocked(workspaceId, missing);
+    if (others.length) {
+      throw new BadRequestException({ code: "golive_blocked", field: "shadowMode", message: "Finish the checklist before replying without approval", missing: others });
+    }
+    if (missing.includes("billing")) {
+      throw new ForbiddenException({ code: "billing_required", field: "shadowMode", message: "Choose a plan before replying without approval", missing });
+    }
+  }
 
   /** pg-boss registers this once the queue is up. A down queue leaves the scheduler tick to send the reminder. */
   setViewingReminderScheduler(schedule: (conversationId: string, startsAt: string, at: Date) => Promise<void>): void {
@@ -348,7 +571,7 @@ export class DeskService implements OnModuleInit {
   }
 
   completeSignup(
-    input: { code: string; phoneNumberId: string; wabaId: string; businessId?: string },
+    input: { code: string; phoneNumberId: string; wabaId: string; businessId?: string; label?: string },
     workspaceId?: string | null,
   ) {
     return this.onboarding.complete(input, this.requestWorkspace(workspaceId));
@@ -366,12 +589,119 @@ export class DeskService implements OnModuleInit {
     return this.onboarding.submitDefaultTemplates(this.requestWorkspace(workspaceId));
   }
 
-  setSystemUserToken(workspaceId: string | null | undefined, token: string) {
-    return this.onboarding.setSystemUserToken(this.requestWorkspace(workspaceId), token);
+  setSystemUserToken(workspaceId: string | null | undefined, token: string, phoneNumberId?: string) {
+    return this.onboarding.setSystemUserToken(this.requestWorkspace(workspaceId), token, phoneNumberId);
   }
 
-  disconnectWhatsapp(workspaceId?: string | null) {
-    return this.onboarding.disconnect(this.requestWorkspace(workspaceId));
+  disconnectWhatsapp(workspaceId?: string | null, phoneNumberId?: string) {
+    return this.onboarding.disconnect(this.requestWorkspace(workspaceId), phoneNumberId);
+  }
+
+  /**
+   * Sends one message from a connected number to the manager's own mobile.
+   * Free-form text when the manager wrote in during the last 24 hours, otherwise the approved
+   * follow-up template. The thread is marked isTest so it never counts as a lead.
+   */
+  async sendWhatsappTest(workspaceId: string | null | undefined, body: { phoneNumberId?: unknown } = {}) {
+    const settings = await this.getSettings(this.requestWorkspace(workspaceId));
+    const phone = settings.managerPhone?.trim() ? normalizePhone(settings.managerPhone) : "";
+    if (!phone) {
+      throw new BadRequestException({ code: "manager_phone_required", field: "managerPhone", message: "Add your mobile number in Settings first" });
+    }
+    const requested = typeof body?.phoneNumberId === "string" ? body.phoneNumberId.trim() : "";
+    const { numbers } = await this.onboarding.status(settings.id);
+    const number = requested ? numbers.find((row) => row.phoneNumberId === requested) : numbers[0];
+    if (!number?.phoneNumberId) {
+      if (requested) throw new NotFoundException({ code: "number_unknown", message: "That number is not on this workspace" });
+      throw new BadRequestException({ code: "whatsapp_required", message: "Connect WhatsApp first" });
+    }
+    if (number.tokenStatus === "invalid" || number.tokenStatus === "expired") {
+      throw new ConflictException({ code: "token_invalid", message: "Reconnect WhatsApp before sending a test" });
+    }
+    const ctx = await this.onboarding.context(settings.id, number.phoneNumberId);
+    if (!ctx || ctx.phoneNumberId !== number.phoneNumberId) {
+      throw new BadRequestException({ code: "whatsapp_required", message: "Connect WhatsApp first" });
+    }
+
+    const conversation = await this.testThread(settings, phone, number.phoneNumberId);
+    const windowOpen = serviceWindowIsOpen(await this.lastLeadInbound(conversation.id));
+    const language = conversation.language === "ar" ? "ar" : "en";
+    const brand = settings.brokerageName || settings.name;
+    const text =
+      language === "ar"
+        ? `رسالة تجريبية من ${brand}. واتساب متصل ويعمل.`
+        : `Test message from ${brand}. WhatsApp is connected and sending.`;
+    let via: "text" | "template" = "text";
+    let waMessageId: string;
+    const lastTest = this.testSendAt.get(settings.id) ?? 0;
+    if (Date.now() - lastTest < TEST_SEND_GAP_MS) {
+      throw new HttpException({ code: "test_too_soon", message: "Wait a few seconds before sending another test" }, 429);
+    }
+    try {
+      if (windowOpen) {
+        this.testSendAt.set(settings.id, Date.now());
+        waMessageId = await this.whatsapp.sendOutbound(ctx, phone, { text });
+      } else {
+        if (!(await this.onboarding.approvedTemplate(settings.id, "lead_followup_v1", language))) {
+          throw new ConflictException({
+            code: "test_needs_window",
+            message: "Send any WhatsApp message to your business number first, then try again",
+          });
+        }
+        via = "template";
+        this.testSendAt.set(settings.id, Date.now());
+        const params = language === "ar" ? [settings.managerName || brand, "رسالة تجريبية"] : [settings.managerName || brand, "this test message"];
+        waMessageId = await this.whatsapp.sendTemplate(ctx, phone, "lead_followup_v1", language, params);
+      }
+    } catch (error) {
+      if (error instanceof ConflictException) throw error;
+      if (error instanceof WhatsappUnauthorizedError) {
+        await this.noteTokenInvalid(settings.id, number.phoneNumberId);
+        throw new ConflictException({ code: "token_invalid", message: "Reconnect WhatsApp before sending a test" });
+      }
+      const reason = sendFailureReason(error);
+      this.log.warn(`Test send failed for workspace ${settings.id}: ${reason}`);
+      throw new ServiceUnavailableException({ code: "test_failed", message: `Meta did not accept the test: ${reason}` });
+    }
+    await this.prisma.message.create({
+      data: {
+        conversationId: conversation.id,
+        audience: "lead",
+        phone,
+        direction: "out",
+        body: via === "text" ? text : "lead_followup_v1",
+        kind: via === "text" ? "text" : "template",
+        status: "sent",
+        waMessageId,
+        meta: { source: "test_send" } as Prisma.InputJsonValue,
+      },
+    });
+    return { sent: true, via, isTest: true, conversationId: conversation.id, phoneNumberId: number.phoneNumberId };
+  }
+
+  private async testThread(settings: ResolvedWorkspace, phone: string, phoneNumberId: string) {
+    const existing = await this.findByPhone(settings, phone);
+    if (existing) {
+      if (existing.isTest && existing.phoneNumberId === phoneNumberId) return existing;
+      return this.prisma.conversation.update({ where: { id: existing.id }, data: { isTest: true, phoneNumberId } });
+    }
+    try {
+      return await this.prisma.conversation.create({
+        data: {
+          workspaceId: settings.id,
+          leadPhone: phone,
+          channel: "whatsapp",
+          state: emptyState() as unknown as Prisma.InputJsonValue,
+          status: "new",
+          isTest: true,
+          phoneNumberId,
+        },
+      });
+    } catch (error) {
+      const raced = isUniqueViolation(error, "leadPhone") ? await this.findByPhone(settings, phone) : null;
+      if (!raced) throw error;
+      return this.prisma.conversation.update({ where: { id: raced.id }, data: { isTest: true, phoneNumberId } });
+    }
   }
 
   acceptsWebhookPhone(phoneNumberId: string) {
@@ -403,7 +733,10 @@ export class DeskService implements OnModuleInit {
     if (typeof patch.slaMinutes === "number" && patch.slaMinutes >= 0.1 && patch.slaMinutes <= 24 * 60) {
       data.slaMinutes = patch.slaMinutes;
     }
-    if (typeof patch.shadowMode === "boolean") data.shadowMode = patch.shadowMode;
+    // A forced shadow is shown as on. Echoing it back must not overwrite the owner's own choice.
+    if (typeof patch.shadowMode === "boolean" && !(workspace.shadowForced && patch.shadowMode === workspace.shadowMode)) {
+      data.shadowMode = patch.shadowMode;
+    }
     if (typeof patch.managerName === "string") data.managerName = patch.managerName.trim();
     if (typeof patch.managerPhone === "string") data.managerPhone = normalizePhone(patch.managerPhone);
     const beforePatch = {
@@ -454,6 +787,7 @@ export class DeskService implements OnModuleInit {
           ? new CryptoService().encrypt(patch.leadExportSecret.trim())
           : null
         : undefined;
+    const profile = profilePatch(patch, workspace.closedDates);
     const nextAreas = Array.isArray(patch.areas) ? parseAreas(patch.areas) : workspace.areas;
     const nextShadow = typeof patch.shadowMode === "boolean" ? patch.shadowMode : workspace.shadowMode;
     const leavingShadow = workspace.shadowMode && nextShadow === false;
@@ -462,6 +796,7 @@ export class DeskService implements OnModuleInit {
     if (nextAreas.length === 0 && (leavingShadow || clearingWhileLive || markingLive)) {
       throw new BadRequestException("Add at least one area before going live");
     }
+    if (productMode() && !workspace.legacy && (leavingShadow || markingLive)) await this.assertCanGoLive(workspace.id);
     if (!workspace.legacy) {
       const areas = Array.isArray(patch.areas) ? parseAreas(patch.areas) : undefined;
       await this.prisma.workspace.update({
@@ -475,8 +810,9 @@ export class DeskService implements OnModuleInit {
           managerPhone: typeof data.managerPhone === "string" ? data.managerPhone : undefined,
           approverName: typeof patch.approverName === "string" ? patch.approverName.trim() : undefined,
           approverPhone: typeof patch.approverPhone === "string" ? normalizePhone(patch.approverPhone) : undefined,
-          llmMonthlyCapUsd: typeof patch.llmMonthlyCapUsd === "number" ? patch.llmMonthlyCapUsd : undefined,
-          languages: Array.isArray(patch.languages) ? patch.languages.filter((lang) => typeof lang === "string") : undefined,
+          // The plan sets the cost cap in product mode; an owner cannot raise it from Settings.
+          llmMonthlyCapUsd: !productMode() && typeof patch.llmMonthlyCapUsd === "number" ? patch.llmMonthlyCapUsd : undefined,
+          ...profile,
           areas: areas as Prisma.InputJsonValue | undefined,
           beforeMedianMinutes: beforePatch.beforeMedianMinutes,
           beforeUnansweredPct: beforePatch.beforeUnansweredPct,
@@ -504,6 +840,8 @@ export class DeskService implements OnModuleInit {
       if (workspace.slug === "demo" && !productMode()) {
         await this.prisma.settings.update({ where: { id: 1 }, data });
       }
+      if (productMode() && leavingShadow) await this.progress.trackLive(workspace.id);
+      if (faqs !== undefined) await this.knowledge?.touchFaqs(workspace.id);
       return this.getSettings(workspace.id);
     }
     await this.prisma.settings.update({ where: { id: 1 }, data });
@@ -527,44 +865,79 @@ export class DeskService implements OnModuleInit {
       maxOpenLeads?: number | null;
       active?: boolean;
       brn?: string | null;
+      specialities?: unknown;
     },
     workspaceId?: string | null,
+    options: { capChecked?: boolean } = {},
   ) {
     const workspace = await this.getSettings(workspaceId);
     const allowed = new Set(workspace.areas.map((area) => area.name));
     const existing = await this.listAgents(workspace.legacy ? undefined : workspace.id);
+    const name = agentName(input.name);
+    const phone = requireE164(input.phone);
+    const languages = agentLanguages(input.languages);
+    const specialities = input.specialities === undefined ? [] : agentSpecialities(input.specialities);
+    if (existing.some((agent) => agent.phone === phone)) {
+      throw new ConflictException({ code: "duplicate_phone", field: "phone", message: "Another agent already uses that number" });
+    }
+    const active = input.active !== false;
+    const cap = agentCap(workspace.plan);
+    if (!options.capChecked && active && cap !== null && existing.filter((agent) => agent.active).length >= cap) {
+      throw planLimit(cap);
+    }
     const sortOrder = existing.reduce((max, agent) => Math.max(max, agent.sortOrder), 0) + 1;
-    return this.prisma.agent.create({
+    const created = await this.prisma.agent.create({
       data: {
         workspaceId: workspace.id,
-        name: input.name.trim(),
-        phone: requireE164(input.phone),
-        languages: input.languages.filter((lang) => lang === "en" || lang === "ar"),
-        areas: input.areas.filter((area) => allowed.has(area)),
+        name,
+        phone,
+        languages,
+        areas: (Array.isArray(input.areas) ? input.areas : []).filter((area) => allowed.has(area)),
         sortOrder,
         gender: input.gender === "female" || input.gender === "male" ? input.gender : null,
         brn: input.brn?.trim() || null,
-        active: input.active !== false,
+        active,
         isFallback: Boolean(input.isFallback),
+        specialities,
         maxOpenLeads: typeof input.maxOpenLeads === "number" ? Math.max(0, Math.round(input.maxOpenLeads)) : null,
       },
     });
+    if (created.isFallback) await this.clearOtherFallbacks(existing, created.id);
+    return created;
   }
 
-  async updateAgent(id: string, patch: Record<string, unknown>, workspaceId?: string | null) {
+  /** One fallback per workspace: picking a new one clears the old. */
+  private async clearOtherFallbacks(agents: Array<{ id: string; isFallback: boolean }>, keepId: string) {
+    for (const other of agents) {
+      if (other.id !== keepId && other.isFallback) {
+        await this.prisma.agent.update({ where: { id: other.id }, data: { isFallback: false } });
+      }
+    }
+  }
+
+  async updateAgent(id: string, patch: Record<string, unknown>, workspaceId?: string | null, options: { capChecked?: boolean } = {}) {
     const workspace = await this.getSettings(workspaceId);
     const agent = await this.prisma.agent.findUnique({ where: { id } });
     if (!agent) throw new NotFoundException("Agent not found");
     assertWorkspaceMatch(workspace, (agent as { workspaceId?: string }).workspaceId);
     const allowed = new Set(workspace.areas.map((area) => area.name));
-    return this.prisma.agent.update({
+    const roster = await this.listAgents(workspace.legacy ? undefined : workspace.id);
+    const phone = typeof patch.phone === "string" ? requireE164(patch.phone) : undefined;
+    if (phone && roster.some((other) => other.id !== id && other.phone === phone)) {
+      throw new ConflictException({ code: "duplicate_phone", field: "phone", message: "Another agent already uses that number" });
+    }
+    const cap = agentCap(workspace.plan);
+    const activating = patch.active === true && agent.active === false;
+    if (!options.capChecked && activating && cap !== null && roster.filter((other) => other.active).length >= cap) {
+      throw planLimit(cap);
+    }
+    const updated = await this.prisma.agent.update({
       where: { id },
       data: {
-        name: typeof patch.name === "string" ? patch.name.trim() : undefined,
-        phone: typeof patch.phone === "string" ? requireE164(patch.phone) : undefined,
-        languages: Array.isArray(patch.languages)
-          ? patch.languages.filter((lang) => lang === "en" || lang === "ar")
-          : undefined,
+        name: typeof patch.name === "string" ? agentName(patch.name) : undefined,
+        phone,
+        languages: Array.isArray(patch.languages) ? agentLanguages(patch.languages) : undefined,
+        specialities: patch.specialities !== undefined ? agentSpecialities(patch.specialities) : undefined,
         areas: Array.isArray(patch.areas)
           ? patch.areas.filter((area) => typeof area === "string" && allowed.has(area))
           : undefined,
@@ -587,27 +960,45 @@ export class DeskService implements OnModuleInit {
               : undefined,
       },
     });
+    if (updated.isFallback && patch.isFallback === true) await this.clearOtherFallbacks(roster, updated.id);
+    return updated;
   }
 
   async importAgents(csv: string, options?: { workspaceId?: string | null; mode?: "dry-run" | "apply"; confirm?: boolean }) {
     const workspace = await this.getSettings(options?.workspaceId);
-    const existing = await this.listAgents(workspace.legacy ? undefined : workspace.id);
+    const scope = workspace.legacy ? undefined : workspace.id;
+    const existing = await this.listAgents(scope);
     const plan = planAgentImport(
       csv,
       workspace.areas,
       existing.map((agent) => agent.phone),
       (phone) => Boolean(toWhatsappNumber(phone)),
     );
-    const summary = { valid: plan.valid, errors: plan.errors, toCreate: plan.toCreate, toUpdate: plan.toUpdate };
+    const inFile = new Set(plan.rows.map((row) => row.phone));
+    const activeNow = existing.filter((agent) => agent.active).length;
+    const activeAfter =
+      existing.filter((agent) => agent.active && !inFile.has(agent.phone)).length + plan.rows.filter((row) => row.active).length;
+    const cap = agentCap(workspace.plan);
+    const overCap = cap !== null && activeAfter > cap && activeAfter > activeNow;
+    const summary = {
+      valid: plan.valid,
+      errors: plan.errors,
+      toCreate: plan.toCreate,
+      toUpdate: plan.toUpdate,
+      ...(cap !== null ? { limit: cap, activeAfter, overLimit: overCap } : {}),
+    };
     if (options?.mode !== "apply") return summary;
     if (options.confirm !== true) throw new BadRequestException("Confirm the dry run before applying the agent file");
     if (!plan.valid) throw new BadRequestException("Fix the agent file before applying it");
+    if (overCap) throw planLimit(cap);
     for (const row of plan.rows) {
       const current = existing.find((agent) => agent.phone === row.phone);
       if (current) {
-        await this.updateAgent(current.id, { ...row } as Record<string, unknown>, workspace.legacy ? undefined : workspace.id);
+        const { specialities, ...rest } = row;
+        const patch: Record<string, unknown> = specialities.length ? { ...rest, specialities } : { ...rest };
+        await this.updateAgent(current.id, patch, scope, { capChecked: true });
       } else {
-        await this.createAgent(row, workspace.legacy ? undefined : workspace.id);
+        await this.createAgent(row, scope, { capChecked: true });
       }
     }
     return { ...summary, imported: plan.rows.length };
@@ -650,13 +1041,15 @@ export class DeskService implements OnModuleInit {
     const summary = {
       valid: plan.valid,
       errors: plan.errors,
+      warnings: plan.warnings,
+      missingPermits: plan.missingPermits,
       toCreate: plan.toCreate,
       toUpdate: plan.toUpdate,
       toDeactivate: plan.toDeactivate,
     };
     if (options?.mode !== "apply") return summary;
     if (!plan.valid) {
-      throw new BadRequestException("Fix the listing file before applying it");
+      throw new BadRequestException({ code: "invalid_file", field: "csv", message: "Fix the listing file before applying it" });
     }
     const apply = async (tx: ListingWriter) => {
       for (const ref of plan.toDeactivate) {
@@ -666,7 +1059,7 @@ export class DeskService implements OnModuleInit {
         });
       }
       for (const row of plan.rows) {
-        const data = { ...row, workspaceId: workspace.id };
+        const data = listingData(row, workspace.id);
         const current = workspace.legacy
           ? await tx.listing.findUnique({ where: { ref: row.ref } as Prisma.ListingWhereUniqueInput })
           : await tx.listing.findFirst({ where: { workspaceId: workspace.id, ref: row.ref } });
@@ -691,9 +1084,145 @@ export class DeskService implements OnModuleInit {
       csv = await fetchListingCsv(url);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Listing CSV fetch failed";
-      throw new BadRequestException(message);
+      const code = error instanceof ListingFetchError ? error.code : "url_fetch_failed";
+      throw new BadRequestException({ code, field: "url", message });
     }
     return this.importListings(csv, options);
+  }
+
+  /** `POST /v1/listings`. Same rules as one CSV row. */
+  async createListing(input: Record<string, unknown>, workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    const row = listingInput(input, workspace.areas);
+    await this.assertListingRefFree(workspace, row.ref, null);
+    return this.prisma.listing.create({ data: listingData(row, workspace.id) });
+  }
+
+  /** `PATCH /v1/listings/:id`. The patch is merged onto the stored row and the whole row is checked again. */
+  async updateListing(id: string, patch: Record<string, unknown>, workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    const current = await this.prisma.listing.findUnique({ where: { id } });
+    if (!current || (!workspace.legacy && current.workspaceId !== workspace.id)) throw new NotFoundException("Listing not found");
+    const stored: Record<string, unknown> = {
+      ...current,
+      permitExpiresOn: current.permitExpiresOn ? toIsoDate(current.permitExpiresOn) : "",
+      permitNumber: current.permitNumber ?? "",
+    };
+    const merged: Record<string, unknown> = { ...stored };
+    for (const key of LISTING_INPUT_FIELDS) {
+      if (patch[key] !== undefined) merged[key] = patch[key] === null ? "" : patch[key];
+    }
+    const row = listingInput(merged, workspace.areas);
+    if (row.ref.toLowerCase() !== String(current.ref).toLowerCase()) await this.assertListingRefFree(workspace, row.ref, id);
+    return this.prisma.listing.update({ where: { id }, data: listingData(row, workspace.id) });
+  }
+
+  private async assertListingRefFree(workspace: ResolvedWorkspace, ref: string, exceptId: string | null) {
+    const rows = await this.prisma.listing.findMany(workspace.legacy ? undefined : { where: { workspaceId: workspace.id } });
+    const key = ref.toLowerCase();
+    if (rows.some((row) => row.id !== exceptId && String(row.ref).toLowerCase() === key)) {
+      throw new ConflictException({ code: "duplicate_ref", field: "ref", message: `A listing with ref ${ref} already exists` });
+    }
+  }
+
+  async listingFeed(workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    if (workspace.legacy) return feedView(null);
+    return feedView(await this.prisma.workspace.findUnique({ where: { id: workspace.id } }));
+  }
+
+  /** Saving a URL queues it for the next scheduler pass. An empty URL turns the feed off and keeps the listings. */
+  async setListingFeed(url: unknown, workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    if (workspace.legacy) throw new BadRequestException({ code: "feed_unavailable", field: "url", message: "Listing feeds need a workspace" });
+    const value = typeof url === "string" ? url.trim() : "";
+    if (value) assertFeedUrl(value);
+    const row = await this.prisma.workspace.update({
+      where: { id: workspace.id },
+      data: {
+        listingFeedUrl: value || null,
+        listingFeedStatus: value ? "pending" : null,
+        listingFeedError: null,
+        listingFeedCheckedAt: null,
+      },
+    });
+    return feedView(row);
+  }
+
+  /** `POST /v1/listings/feed/sync`. Runs now instead of waiting for the 6 hour pass. */
+  async syncListingFeedNow(workspaceId?: string | null) {
+    const workspace = await this.getSettings(workspaceId);
+    if (workspace.legacy) throw new BadRequestException({ code: "feed_unavailable", field: "url", message: "Listing feeds need a workspace" });
+    const row = await this.prisma.workspace.findUnique({ where: { id: workspace.id } });
+    if (!row?.listingFeedUrl) throw new BadRequestException({ code: "feed_missing", field: "url", message: "Save a feed URL first" });
+    await this.prisma.workspace.update({ where: { id: workspace.id }, data: { listingFeedCheckedAt: new Date() } });
+    return feedView(await this.syncListingFeed(workspace.id, row.listingFeedUrl));
+  }
+
+  /**
+   * Fetch, classify, and upsert. A failure only records the status. Listings are never
+   * deactivated by a feed, so a broken or unknown body cannot wipe them.
+   */
+  async syncListingFeed(workspaceId: string, url: string) {
+    const outcome = await withWorkspace(workspaceId, async () => {
+      let body: string;
+      try {
+        body = await fetchListingCsv(url);
+      } catch (error) {
+        return { status: "error", error: error instanceof ListingFetchError ? error.code : "url_fetch_failed" };
+      }
+      const kind = classifyListingFeed(body);
+      if (kind !== "csv") return { status: "error", error: kind === "xml" ? "feed_xml" : "feed_unknown" };
+      const plan = await this.importListings(body, { workspaceId, mode: "dry-run", strategy: "upsert" });
+      if (!plan.valid) return { status: "error", error: "feed_rows" };
+      await this.importListings(body, { workspaceId, mode: "apply", strategy: "upsert" });
+      return { status: "ok", error: null };
+    });
+    return withSystemScope(
+      async () =>
+        await this.prisma.workspace.update({
+          where: { id: workspaceId },
+          data: { listingFeedStatus: outcome.status, listingFeedError: outcome.error },
+        }),
+    );
+  }
+
+  /**
+   * Feeds due for their 6 hour pass. Each one is claimed by moving `listingFeedCheckedAt`
+   * with a compare-and-set, so two API instances never fetch the same feed.
+   */
+  async runListingFeeds(now = new Date()) {
+    if (!hasWorkspaceModel(this.prisma) || typeof this.prisma.workspace.updateMany !== "function") return { synced: 0 };
+    const due = new Date(now.getTime() - LISTING_FEED_INTERVAL_MS);
+    const candidates = await withSystemScope(
+      async () =>
+        await this.prisma.workspace.findMany({
+          where: { listingFeedUrl: { not: null }, OR: [{ listingFeedCheckedAt: null }, { listingFeedCheckedAt: { lt: due } }] },
+          select: { id: true, listingFeedUrl: true, listingFeedCheckedAt: true },
+          orderBy: { listingFeedCheckedAt: { sort: "asc", nulls: "first" } },
+          take: LISTING_FEEDS_PER_PASS,
+        }),
+    );
+    let synced = 0;
+    for (const candidate of candidates) {
+      if (!candidate.listingFeedUrl) continue;
+      const claim = await withSystemScope(
+        async () =>
+          await this.prisma.workspace.updateMany({
+            where: { id: candidate.id, listingFeedCheckedAt: candidate.listingFeedCheckedAt },
+            data: { listingFeedCheckedAt: now },
+          }),
+      );
+      if (claim.count !== 1) continue;
+      try {
+        await this.syncListingFeed(candidate.id, candidate.listingFeedUrl);
+        synced += 1;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "error";
+        this.log.warn(`Listing feed for workspace ${candidate.id} failed: ${message.slice(0, 200)}`);
+      }
+    }
+    return { synced };
   }
 
   async listConversations(workspaceId?: string | null) {
@@ -1247,6 +1776,9 @@ export class DeskService implements OnModuleInit {
       where: { id: messageId, conversationId, status: "draft" },
     });
     if (!message) throw new NotFoundException("Draft not found");
+    if (productMode() && workspace.shadowForced) {
+      throw new ConflictException({ code: "billing_inactive", message: "Billing is not active. Replies stay drafts until it is." });
+    }
     const prior = asMeta(message.meta);
     const original = message.body;
     const draft = typeof prior.draft === "string" && prior.draft ? prior.draft : original;
@@ -1264,7 +1796,7 @@ export class DeskService implements OnModuleInit {
     let sendFailed = false;
     let storedBody = text;
     if (conversation.channel === "whatsapp") {
-      const ctx = await this.onboarding.context(workspace.id);
+      const ctx = await this.onboarding.context(workspace.id, conversation.phoneNumberId);
       const windowOpen = serviceWindowIsOpen(await this.lastLeadInbound(conversation.id));
       if (!ctx) {
         status = "not_sent";
@@ -1319,7 +1851,7 @@ export class DeskService implements OnModuleInit {
           sendFailed = true;
           reason = sendFailureReason(error);
           this.log.error(`Send failed for conversation ${conversation.id}: ${reason}`);
-          if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(workspace.id);
+          if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(workspace.id, ctx.phoneNumberId);
         }
       }
     } else {
@@ -1813,8 +2345,10 @@ export class DeskService implements OnModuleInit {
     if (typeof this.prisma.$transaction !== "function") {
       await this.runSlaCheck();
       await this.runTokenHealth();
+      await this.runBillingJobs();
       await this.purgeRevokedSessions();
       await this.sendDueViewingReminders(now);
+      this.kickListingFeeds();
       return;
     }
     let ran = false;
@@ -1824,11 +2358,27 @@ export class DeskService implements OnModuleInit {
         ran = true;
         await this.runSlaCheck();
         await this.runTokenHealth();
+        await this.runBillingJobs();
         await this.purgeRevokedSessions();
       },
       { maxWait: 2_000, timeout: SCHEDULER_TICK_TIMEOUT_MS },
     );
     if (ran) await this.sendDueViewingReminders(now);
+    this.kickListingFeeds();
+  }
+
+  /** Feed fetches can take tens of seconds, so they run outside the tick transaction and its job timeout. */
+  private kickListingFeeds() {
+    if (this.feedsRunning) return;
+    this.feedsRunning = true;
+    void this.runListingFeeds()
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : "error";
+        this.log.warn(`Listing feed pass failed: ${message.slice(0, 200)}`);
+      })
+      .finally(() => {
+        this.feedsRunning = false;
+      });
   }
 
   /** Drops logout rows once the copied cookie would have expired anyway. */
@@ -1875,7 +2425,49 @@ export class DeskService implements OnModuleInit {
         this.log.warn(`Token alert failed for workspace ${alert.workspaceId}`);
       }
     }
-    return { checked: true, alerts: alerts.length };
+    const reminders = await this.runTokenReminders();
+    return { checked: true, alerts: alerts.length, reminders };
+  }
+
+  /** Emails workspace owners at 14, 7 and 3 days before the WhatsApp token lapses. */
+  async runTokenReminders(): Promise<number> {
+    if (typeof this.onboarding.claimTokenReminders !== "function") return 0;
+    const reminders = await this.onboarding.claimTokenReminders();
+    let emailed = 0;
+    for (const reminder of reminders) {
+      try {
+        const recipients = await this.ownerEmails(reminder.workspaceId);
+        const brand = await withWorkspace(reminder.workspaceId, async () => (await this.getSettings(reminder.workspaceId)).brokerageName);
+        const mail = tokenExpiryMail({
+          brand,
+          number: reminder.number,
+          daysLeft: reminder.daysLeft,
+          link: `${appOrigin()}/onboarding/whatsapp`,
+        });
+        let sent = 0;
+        for (const to of recipients) {
+          if ((await deliverAuthMail({ to, ...mail }, process.env, (line) => this.log.warn(line))).emailed) sent++;
+        }
+        if (sent > 0) emailed++;
+        else if (mailConfigured() && recipients.length > 0) await this.onboarding.releaseTokenReminder(reminder);
+      } catch {
+        await this.onboarding.releaseTokenReminder(reminder).catch(() => undefined);
+        this.log.warn(`Token reminder failed for workspace ${reminder.workspaceId}`);
+      }
+    }
+    return emailed;
+  }
+
+  private async ownerEmails(workspaceId: string): Promise<string[]> {
+    const memberships = (this.prisma as unknown as { membership?: { findMany?: Function } }).membership;
+    if (typeof memberships?.findMany !== "function") return [];
+    const rows = (await withSystemScope(async () =>
+      await this.prisma.membership.findMany({
+        where: { workspaceId, role: "owner" },
+        select: { user: { select: { email: true } } },
+      }),
+    )) as Array<{ user: { email: string } | null }>;
+    return [...new Set(rows.map((row) => row.user?.email?.trim().toLowerCase() ?? "").filter(Boolean))];
   }
 
   private async releaseTokenHealthClaim(workspaceId: string) {
@@ -2031,7 +2623,8 @@ export class DeskService implements OnModuleInit {
   private async ingestLocked(input: Inbound, pending: { job: LeadExportJob | null } = { job: null }) {
     const settings = await this.getSettings(input.workspaceId);
     if (input.channel === "simulator") assertSimulator(settings);
-    const listings = (await this.listListings(settings.legacy ? undefined : settings.id)) as Listing[];
+    const stocked = (await this.listListings(settings.legacy ? undefined : settings.id)) as Listing[];
+    const listings = productMode() && !settings.legacy ? stocked.filter((listing) => permitValid(listing)) : stocked;
     const agents = (await this.listAgents(settings.legacy ? undefined : settings.id)) as RouteAgent[];
     const allowLlm = await this.llmAllowed(settings);
     let text = input.text?.trim() ?? "";
@@ -2051,6 +2644,7 @@ export class DeskService implements OnModuleInit {
       const existing = await this.prisma.message.findUnique({ where: { waMessageId: input.waMessageId } });
       if (existing) return this.conversationOrNull(existing.conversationId, settings.id);
     }
+    const line = input.channel === "whatsapp" ? input.phoneNumberId?.trim() || null : null;
     if (!conversation) {
       conversation = await this.prisma.conversation.create({
         data: {
@@ -2060,12 +2654,16 @@ export class DeskService implements OnModuleInit {
           channel: input.channel,
           state: emptyState() as unknown as Prisma.InputJsonValue,
           status: "new",
+          ...(line ? { phoneNumberId: line } : {}),
         },
       });
+    } else if (line && conversation.phoneNumberId !== line) {
+      await this.prisma.conversation.update({ where: { id: conversation.id }, data: { phoneNumberId: line } });
+      conversation = { ...conversation, phoneNumberId: line };
     }
 
     if (input.mediaId && input.channel === "whatsapp") {
-      const ctx = await this.onboarding.context(settings.id);
+      const ctx = await this.onboarding.context(settings.id, line);
       if (!ctx) {
         text = input.transcriptHint || text;
       } else {
@@ -2183,6 +2781,16 @@ export class DeskService implements OnModuleInit {
     const listingCounts: Record<string, number> = {};
     for (const listing of listings) listingCounts[listing.community] = (listingCounts[listing.community] ?? 0) + 1;
     let faq = input.selectionId ? null : matchFaq(text, settings.faqs);
+    let knowledgeMeta: Record<string, unknown> | null = null;
+    let queryTokens = 0;
+    if (!faq && !input.selectionId) {
+      const found = await this.knowledgeTurn({ settings, text, listings, state, allowLlm, clip, conversationId: conversation.id, noteUsage });
+      if (found) {
+        faq = found.faq;
+        knowledgeMeta = found.meta;
+        queryTokens = found.queryTokens;
+      }
+    }
     if (!faq && !input.selectionId && settings.faqs?.length && allowLlm && this.llm.configured) {
       try {
         const classified = await this.llm.classifyFaq(
@@ -2243,7 +2851,7 @@ export class DeskService implements OnModuleInit {
           listings,
           routeAgents,
           clip,
-          settings.brokerageName,
+          settings,
         )
       : Promise.resolve(untouched);
     const extracted = await extractPromise.catch(() => {
@@ -2274,7 +2882,7 @@ export class DeskService implements OnModuleInit {
         if (await this.dropped(conversation.id)) return null;
         try {
           polished = allowLlm
-            ? await this.polishLead(redo.result.lead, redo.result.state, listings, routeAgents, clip, settings.brokerageName)
+            ? await this.polishLead(redo.result.lead, redo.result.state, listings, routeAgents, clip, settings)
             : redo.result.lead.map((row) => ({ text: row.text, usage: null }));
         } catch {
           llmDown = true;
@@ -2308,16 +2916,22 @@ export class DeskService implements OnModuleInit {
     const disclosure = turned.result.disclosure ?? null;
     let disclosureDelivered = false;
     let fallbackOutcome: "sent" | "draft" | "not_sent" = "sent";
+    const answeredFromKnowledge = Boolean(knowledgeMeta) && turned.result.events.includes("faq");
     for (let i = 0; i < turned.result.lead.length; i += 1) {
       const outbound = turned.result.lead[i];
       if (await this.dropped(conversation.id)) return null;
       const polishedText = allowLlm ? (polished[i]?.text ?? outbound.text) : outbound.text;
       const text = i === 0 ? attachDisclosure(polishedText, disclosure) : polishedText;
+      const listingRefs = listings.filter((listing) => listing.ref && text.includes(listing.ref)).map((listing) => listing.ref);
       const delivery = await this.deliver({
         conversationId: conversation.id,
         audience: "lead",
         phone: input.phone,
         outbound: { ...outbound, text },
+        meta: {
+          ...(i === 0 && answeredFromKnowledge ? knowledgeMeta : {}),
+          ...(listingRefs.length ? { listingRefs } : {}),
+        },
         channel: input.channel,
         shadow: compliance ? false : settings.shadowMode,
         compliance,
@@ -2399,6 +3013,21 @@ export class DeskService implements OnModuleInit {
         }),
       );
     }
+    if (queryTokens > 0) {
+      await this.logCost(conversation.id, () =>
+        this.prisma.costEvent.create({
+          data: {
+            conversationId: conversation.id,
+            workspaceId: settings.id,
+            kind: "embedding",
+            model: EMBEDDING_MODEL,
+            inputTokens: queryTokens,
+            usd: embeddingCostUsd(queryTokens),
+            detail: "knowledge:query",
+          },
+        }),
+      );
+    }
 
     await this.maybeEscalate({
       settings,
@@ -2428,20 +3057,232 @@ export class DeskService implements OnModuleInit {
     return this.conversationOrNull(conversation.id, settings.id);
   }
 
+  /**
+   * The reply pipeline without a lead: no Conversation, no Message, nothing sent. The caller
+   * carries `state` between turns. LLM and embedding spend is still costed, against no conversation.
+   */
+  async playgroundTurn(workspaceId: string | null | undefined, body: { text?: unknown; state?: unknown }) {
+    const text = typeof body.text === "string" ? body.text.trim() : "";
+    if (!text) throw new BadRequestException({ code: "text_required", field: "text", message: "Type a message to try" });
+    if (text.length > PLAYGROUND_MAX_TEXT) {
+      throw new BadRequestException({ code: "text_too_long", field: "text", limit: PLAYGROUND_MAX_TEXT, message: `Keep it under ${PLAYGROUND_MAX_TEXT} characters` });
+    }
+    const settings = await this.getSettings(this.requiredWorkspace(workspaceId));
+    const stocked = (await this.listListings(settings.legacy ? undefined : settings.id)) as Listing[];
+    const listings = productMode() && !settings.legacy ? stocked.filter((listing) => permitValid(listing)) : stocked;
+    const agents = (await this.listAgents(settings.legacy ? undefined : settings.id)) as RouteAgent[];
+    const allowLlm = await this.llmAllowed(settings);
+    const state = body.state && typeof body.state === "object" ? asState(body.state as Prisma.JsonValue) : emptyState();
+    const usages: LlmUsage[] = [];
+    const noteUsage = (usage: LlmUsage | null | undefined) => {
+      if (usage) usages.push(usage);
+    };
+    const turnStarted = Date.now();
+    const clip = (capMs: number) => clipGeminiTimeout(turnStarted, capMs);
+
+    let faq = matchFaq(text, settings.faqs);
+    let knowledgeMeta: Record<string, unknown> | null = null;
+    let queryTokens = 0;
+    if (!faq) {
+      const found = await this.knowledgeTurn({ settings, text, listings, state, allowLlm, clip, conversationId: "playground", noteUsage });
+      if (found) {
+        faq = found.faq;
+        knowledgeMeta = found.meta;
+        queryTokens = found.queryTokens;
+      }
+    }
+    if (!faq && settings.faqs?.length && allowLlm && this.llm.configured) {
+      const classified = await this.llm.classifyFaq(text, settings.faqs.map((entry) => entry.label), clip(this.llm.extractTimeoutMs)).catch(() => null);
+      noteUsage(classified?.usage);
+      faq = settings.faqs.find((entry) => entry.label === classified?.label) ?? null;
+    }
+    const extracted =
+      allowLlm && this.llm.configured
+        ? await this.llm.extract(text, clip(this.llm.extractTimeoutMs)).catch(() => ({ patch: {} as Partial<Qualification>, usage: null as LlmUsage | null }))
+        : { patch: {} as Partial<Qualification>, usage: null as LlmUsage | null };
+    noteUsage(extracted.usage);
+    const listingCounts: Record<string, number> = {};
+    for (const listing of listings) listingCounts[listing.community] = (listingCounts[listing.community] ?? 0) + 1;
+    const openLeads = await this.openLeadCounts(settings);
+    const routeAgents = agents.map((agent) => routeAgent(agent, openLeads.get(agent.id) ?? 0));
+    const turned = handleTurn({
+      state: patchChangesReply(state.qualification, extracted.patch) ? { ...state, qualification: applyPatch(state.qualification, extracted.patch) } : state,
+      input: { text },
+      listings,
+      agents: routeAgents,
+      rrCursor: settings.rrCursor,
+      brokerageName: settings.brokerageName,
+      leadPhone: PLAYGROUND_PHONE,
+      areas: settings.areas,
+      slots: settings.slots,
+      areaLabels: settings.areaLabels,
+      listingCounts,
+      now: new Date(),
+      timeZone: settings.timezone,
+      questionSteps: settings.questionSteps,
+      faq,
+      greetingEn: settings.greetingEn,
+      greetingAr: settings.greetingAr,
+      optOutEn: settings.optOutEn,
+      optOutAr: settings.optOutAr,
+      agentHint: settings.agentHint,
+      modelBudget: modelBudget(extracted.patch),
+    });
+    const lead = turned.result.lead;
+    const polished = allowLlm
+      ? await this.polishLead(lead, turned.result.state, listings, routeAgents, clip, settings).catch(() => lead.map((row) => ({ text: row.text, usage: null })))
+      : lead.map((row) => ({ text: row.text, usage: null }));
+    for (const row of polished) noteUsage(row.usage);
+    const answeredFromKnowledge = Boolean(knowledgeMeta) && turned.result.events.includes("faq");
+    const replies = lead.map((outbound, index) => {
+      const body = polished[index]?.text ?? outbound.text;
+      const listingRefs = listings.filter((listing) => listing.ref && body.includes(listing.ref)).map((listing) => listing.ref);
+      return {
+        text: body,
+        ...(index === 0 && answeredFromKnowledge ? knowledgeMeta : {}),
+        ...(listingRefs.length ? { listingRefs } : {}),
+      };
+    });
+
+    for (const usage of usages) {
+      await this.playgroundCost(() =>
+        this.prisma.costEvent.create({
+          data: {
+            conversationId: null,
+            workspaceId: settings.id,
+            kind: "llm",
+            model: usage.model,
+            inputTokens: usage.inputTokens,
+            outputTokens: usage.outputTokens,
+            usd: usage.usd,
+            detail: `${usage.outcome}:${usage.lane}:playground`,
+          },
+        }),
+      );
+    }
+    if (queryTokens > 0) {
+      await this.playgroundCost(() =>
+        this.prisma.costEvent.create({
+          data: {
+            conversationId: null,
+            workspaceId: settings.id,
+            kind: "embedding",
+            model: EMBEDDING_MODEL,
+            inputTokens: queryTokens,
+            usd: embeddingCostUsd(queryTokens),
+            detail: "knowledge:query:playground",
+          },
+        }),
+      );
+    }
+    return {
+      replies,
+      handoff: turned.result.state.handoffSent === true && state.handoffSent !== true,
+      events: turned.result.events,
+      state: turned.result.state,
+    };
+  }
+
+  /**
+   * Retrieval for a question the keyword FAQs did not catch. A retrieved FAQ chunk answers with
+   * the brokerage's own FAQ text. Other chunks go through the model, and the draft is checked
+   * against this turn's listings and chunks before it can be used. Guardrail handoffs and
+   * named off-topic subjects never reach retrieval.
+   */
+  private async knowledgeTurn(args: {
+    settings: ResolvedWorkspace;
+    text: string;
+    listings: Listing[];
+    state: DeskState;
+    allowLlm: boolean;
+    clip: (capMs: number) => number;
+    conversationId: string;
+    noteUsage: (usage: LlmUsage | null | undefined) => void;
+  }): Promise<{ faq: FaqEntry | null; meta: Record<string, unknown> | null; queryTokens: number } | null> {
+    const search = this.knowledgeSearch;
+    if (!search || !productMode() || args.settings.legacy || !asksQuestion(args.text)) return null;
+    const guard = classifyGuardrail(args.text);
+    if (guard !== "ok" && !(guard === "off_topic" && !isHardOffTopic(args.text))) return null;
+    let found;
+    try {
+      const tool = await runKnowledgeTool(
+        search,
+        { workspaceId: args.settings.id, timeoutMs: args.clip(this.llm.extractTimeoutMs || KNOWLEDGE_QUERY_TIMEOUT_MS) },
+        { query: args.text },
+      );
+      if (!tool.ok) return null;
+      found = tool.result;
+    } catch (error) {
+      this.log.warn(`Knowledge search failed for conversation ${args.conversationId}: ${errorText(error)}`);
+      return null;
+    }
+    const queryTokens = found.inputTokens;
+    const none = { faq: null, meta: null, queryTokens };
+    const hits = relevantHits(found.hits);
+    if (hits.length === 0) return none;
+    const language = resolveReplyLanguage({ established: args.state.language, detected: detectLanguage(args.text), text: args.text }) === "ar" ? "ar" : "en";
+
+    const top = hits[0]!;
+    if (top.kind === "faq") {
+      const label = faqLabelOfChunk(top.text);
+      const entry = args.settings.faqs?.find((item) => item.label.trim() === label);
+      if (entry && faqAnswer(entry, language)) return { faq: entry, meta: { sources: knowledgeCitations([top]) }, queryTokens };
+    }
+    if (!args.allowLlm || !this.llm.configured) return none;
+
+    const answered = await this.llm
+      .answerFromKnowledge(args.text, hits, language, args.clip(this.llm.replyTimeoutMs))
+      .catch(() => ({ text: null, usage: null }));
+    args.noteUsage(answered.usage);
+    if (!answered.text) return none;
+
+    const today = new Date().toISOString().slice(0, 10);
+    const listed = runLeadTool("search_listings", {}, {
+      qualification: args.state.qualification,
+      listings: args.listings,
+      agents: [],
+      rrCursor: 0,
+      language,
+      leadPhone: "",
+      brokerageName: args.settings.brokerageName,
+      today,
+    });
+    const shown = listed.ok ? (listed.data.listings as Array<{ ref: string; title: string; community: string; building?: string; priceAed: number }>) : [];
+    const issues = [
+      ...groundingIssues(answered.text, {
+        listingAmounts: shown.map((row) => row.priceAed),
+        groundedTexts: [...shown.map((row) => [row.ref, row.title, row.community, row.building ?? ""].join(" ")), ...hits.map((hit) => hit.text)],
+        names: args.listings.flatMap((listing) => [listing.building, listing.community]).filter((name): name is string => Boolean(name?.trim())),
+      }),
+      ...doNotSayHits(answered.text, args.settings.doNotSay ?? []).map(() => "do_not_say"),
+    ];
+    const sources = knowledgeCitations(hits);
+    if (issues.length > 0) {
+      this.log.warn(`Knowledge draft blocked for conversation ${args.conversationId}: ${issues.map((issue) => issue.split(":")[0]).join(",")}`);
+      return {
+        faq: { label: "knowledge", answerEn: checkWithAgentReply("en"), answerAr: checkWithAgentReply("ar"), keywords: [] },
+        meta: { sources, grounding: "blocked" },
+        queryTokens,
+      };
+    }
+    return { faq: { label: top.title, answerEn: answered.text, answerAr: answered.text, keywords: [] }, meta: { sources, grounding: "ok" }, queryTokens };
+  }
+
   private polishLead(
     lead: Outbound[],
     state: DeskState,
     listings: Listing[],
     agents: RouteAgent[],
     clip: (capMs: number) => number,
-    brokerageName: string,
+    settings: Pick<ResolvedWorkspace, "brokerageName" | "tone" | "doNotSay">,
   ) {
     const amounts = allowedAmounts(listings, state.qualification);
     const gender = agentGender(agents.find((agent) => agent.id === state.agentId)?.gender);
-    const names = [...new Set([brokerageName, state.agentName, ...agents.map((agent) => agent.name)].filter((name): name is string => Boolean(name?.trim())))];
+    const names = [...new Set([settings.brokerageName, state.agentName, ...agents.map((agent) => agent.name)].filter((name): name is string => Boolean(name?.trim())))];
+    const persona = { tone: settings.tone ?? null, doNotSay: settings.doNotSay ?? [] };
     return Promise.all(
       lead.map((outbound) =>
-        this.llm.polish(outbound, state.language, amounts, clip(this.llm.replyTimeoutMs), gender, names),
+        this.llm.polish(outbound, state.language, amounts, clip(this.llm.replyTimeoutMs), gender, names, persona),
       ),
     );
   }
@@ -2451,6 +3292,8 @@ export class DeskService implements OnModuleInit {
     audience: "lead" | "agent" | "manager";
     phone: string;
     outbound: Outbound;
+    /** Citations, grounding, and listing refs for `Message.meta`. */
+    meta?: Record<string, unknown>;
     channel: Channel;
     shadow: boolean;
     compliance?: boolean;
@@ -2484,7 +3327,9 @@ export class DeskService implements OnModuleInit {
       reason = "opted_out";
       this.log.warn(`WhatsApp reply not sent for conversation ${input.conversationId}: opted_out`);
     } else if (!draft && input.channel === "whatsapp") {
-      const ctx = await this.onboarding.context(input.workspaceId);
+      // Leads hear back on the number they wrote to; agent and manager alerts use the primary.
+      const line = input.audience === "lead" ? await this.conversationLine(input.conversationId) : null;
+      const ctx = await this.onboarding.context(input.workspaceId, line);
       const lastInbound =
         input.audience === "lead"
           ? await this.lastLeadInbound(input.conversationId)
@@ -2505,7 +3350,7 @@ export class DeskService implements OnModuleInit {
           this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
           status = "not_sent";
           sendFailed = true;
-          if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(input.workspaceId);
+          if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(input.workspaceId, ctx.phoneNumberId);
         }
       } else {
         const detected = input.templateRole ?? roleForClosedWindow(input.audience, outbound.text);
@@ -2542,7 +3387,7 @@ export class DeskService implements OnModuleInit {
             this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
             status = "not_sent";
             sendFailed = true;
-            if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(input.workspaceId);
+            if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(input.workspaceId, ctx.phoneNumberId);
           }
         } else if (role) {
           status = "not_sent";
@@ -2575,7 +3420,7 @@ export class DeskService implements OnModuleInit {
     const replyMark = input.replyForWaMessageId
       ? { replyFor: input.replyForWaMessageId, replySlot: input.replySlot ?? 0 }
       : {};
-    const meta = replyMeta(source, { ...replyMark, ...(reason ? { reason } : {}) }, draftText);
+    const meta = replyMeta(source, { ...(input.meta ?? {}), ...replyMark, ...(reason ? { reason } : {}) }, draftText);
     const sent = status === "sent";
     const interactive = outbound.interactive ? (outbound.interactive as unknown as Prisma.InputJsonValue) : undefined;
     const kind = outbound.interactive?.kind ?? "text";
@@ -2762,6 +3607,11 @@ export class DeskService implements OnModuleInit {
     });
     if (!match?.id || !match.status) return null;
     return { id: String(match.id), status: String(match.status) };
+  }
+
+  private async conversationLine(conversationId: string): Promise<string | null> {
+    const row = await this.prisma.conversation.findUnique({ where: { id: conversationId } });
+    return row?.phoneNumberId ?? null;
   }
 
   private async conversationLanguage(conversationId: string): Promise<"en" | "ar"> {
@@ -3063,7 +3913,18 @@ export class DeskService implements OnModuleInit {
     }
     const connections = this.prisma.whatsAppConnection;
     const byPhone = phone && connections?.findUnique ? await connections.findUnique({ where: { phoneNumberId: phone } }) : null;
-    const byWaba = waba && connections?.findUnique ? await connections.findUnique({ where: { wabaId: waba } }) : null;
+    const wabaRows = waba && connections?.findMany ? await connections.findMany({ where: { wabaId: waba } }) : [];
+    const wabaWorkspaces = new Set(wabaRows.map((row) => row.workspaceId).filter(Boolean));
+    if (wabaWorkspaces.size > 1) {
+      this.log.warn(`Dropping webhook because WABA ${waba} is stored on more than one workspace`);
+      return null;
+    }
+    // A WABA-only event (no phone id) is ambiguous once a WABA carries two numbers.
+    if (!phone && wabaRows.length > 1) {
+      this.log.warn(`Dropping a WABA-only webhook for ${waba}: ${wabaRows.length} numbers share it`);
+      return null;
+    }
+    const byWaba = wabaRows[0] ?? null;
     if (byPhone?.workspaceId && byWaba?.workspaceId && byPhone.workspaceId !== byWaba.workspaceId) {
       this.log.debug("Dropping webhook because the phone id and WABA belong to different workspaces");
       return null;
@@ -3099,26 +3960,43 @@ export class DeskService implements OnModuleInit {
 
   private async listWorkspacesUnscoped() {
     const rows = await this.prisma.workspace.findMany({ orderBy: { createdAt: "asc" }, include: { whatsapp: true } });
-    return rows.map((row) => ({
-      id: row.id,
-      slug: row.slug,
-      name: row.name,
-      brandName: row.brandName,
-      connected: Boolean(row.whatsapp),
-      tokenStatus: tokenHealth({
-        connected: Boolean(row.whatsapp),
-        expiresAt: row.whatsapp?.tokenExpiresAt ?? null,
-        isValid: row.whatsapp?.tokenInvalid ? false : row.whatsapp?.tokenIsValid,
-        checkedAt: row.whatsapp?.tokenCheckedAt ?? null,
-      }),
-      simulatorEnabled: row.simulatorEnabled,
-    }));
+    return rows.map((row) => {
+      const numbers = Array.isArray(row.whatsapp) ? row.whatsapp : row.whatsapp ? [row.whatsapp] : [];
+      const primary = primaryConnection(numbers);
+      return {
+        id: row.id,
+        slug: row.slug,
+        name: row.name,
+        brandName: row.brandName,
+        connected: Boolean(primary),
+        numbers: numbers.length,
+        tokenStatus: tokenHealth({
+          connected: Boolean(primary),
+          expiresAt: primary?.tokenExpiresAt ?? null,
+          isValid: primary?.tokenInvalid ? false : primary?.tokenIsValid,
+          checkedAt: primary?.tokenCheckedAt ?? null,
+        }),
+        simulatorEnabled: row.simulatorEnabled,
+        plan: row.plan ?? null,
+        billingStatus: row.billingStatus ?? null,
+        paidUntil: row.paidUntil ? row.paidUntil.toISOString() : null,
+        shadowForced: row.shadowForced === true,
+        founding: row.founding === true,
+      };
+    });
   }
 
-  async createWorkspace(input: { name: string; slug: string; brandName: string }) {
+  /**
+   * `owner` makes the creator's membership and the legal stamps part of the same insert,
+   * so a self-serve workspace never exists without its owner.
+   */
+  async createWorkspace(
+    input: { name: string; slug: string; brandName: string; locale?: string },
+    owner?: { userId: string; termsVersion: string; dpaVersion: string; acceptedAt: Date },
+  ) {
     const name = input.name.trim();
     const brandName = input.brandName.trim() || name;
-    const slug = input.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "");
+    const slug = normalizeSlug(input.slug);
     if (!name || !slug) throw new ForbiddenException("A workspace needs a name and a slug");
     if (!hasWorkspaceModel(this.prisma)) throw new ForbiddenException("Workspaces are not available");
     const data = {
@@ -3146,11 +4024,27 @@ export class DeskService implements OnModuleInit {
       ...newWorkspaceLeakInputs(),
       agentHint: true,
       complaintKeywords: DEFAULT_COMPLAINT_KEYWORDS,
+      ...(owner
+        ? {
+            termsAcceptedAt: owner.acceptedAt,
+            termsVersion: owner.termsVersion,
+            dpaAcceptedAt: owner.acceptedAt,
+            dpaVersion: owner.dpaVersion,
+            mailLocale: mailLocale(input.locale),
+            memberships: { create: { userId: owner.userId, role: "owner" } },
+            onboarding: { create: { currentStep: "profile" } },
+          }
+        : {}),
     };
-    return withSystemScope(async () => await this.prisma.workspace.create({
-        data: (productMode() ? withoutDemoLeakNumbers(data) : data) as Prisma.WorkspaceUncheckedCreateInput,
-      }),
-    );
+    try {
+      return await withSystemScope(async () => await this.prisma.workspace.create({
+          data: (productMode() ? withoutDemoLeakNumbers(data) : data) as Prisma.WorkspaceUncheckedCreateInput,
+        }),
+      );
+    } catch (error) {
+      if (isUniqueViolation(error, "slug")) throw new ConflictException("That slug is already taken");
+      throw error;
+    }
   }
 
   async createOwner(input: { email: string; password: string; workspaceId: string }) {
@@ -3171,6 +4065,9 @@ export class DeskService implements OnModuleInit {
           role: "owner",
           superadmin: false,
           workspaceId: workspace.id,
+          emailVerifiedAt: new Date(),
+          lastWorkspaceId: workspace.id,
+          memberships: { create: { workspaceId: workspace.id, role: "owner" } },
         },
       }),
     );
@@ -3183,7 +4080,10 @@ export class DeskService implements OnModuleInit {
   }
 
   private async loginUserUnscoped(email: string, password: string) {
-    const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
+    const user = (await this.prisma.user.findUnique({
+      where: { email: email.trim().toLowerCase() },
+      include: { memberships: { select: MEMBERSHIP_SELECT, orderBy: { createdAt: "asc" } } },
+    })) as (User & { memberships?: MembershipRow[] }) | null;
     let ok = false;
     try {
       ok = await compare(password, user?.passwordHash || DUMMY_PASSWORD_HASH);
@@ -3191,12 +4091,28 @@ export class DeskService implements OnModuleInit {
       ok = false;
     }
     if (!user || !ok) return null;
+    // Null means a signup that never clicked its link. Legacy rows without the column pass.
+    const emailVerified = user.superadmin || user.emailVerifiedAt !== null;
+    const member = defaultMembership(user);
+    if (user.superadmin) {
+      return {
+        workspaceId: user.workspaceId ?? "",
+        role: user.role,
+        email: user.email,
+        superadmin: true,
+        sessionVersion: user.sessionVersion ?? 0,
+        membershipId: null,
+        emailVerified,
+      };
+    }
     return {
-      workspaceId: user.workspaceId ?? "",
-      role: user.role,
+      workspaceId: member?.workspaceId ?? user.workspaceId ?? "",
+      role: member?.role ?? user.role,
       email: user.email,
-      superadmin: user.superadmin,
+      superadmin: false,
       sessionVersion: user.sessionVersion ?? 0,
+      membershipId: member?.id ?? null,
+      emailVerified,
     };
   }
 
@@ -3226,6 +4142,7 @@ export class DeskService implements OnModuleInit {
         role: "owner",
         superadmin: true,
         sessionVersion: 0,
+        emailVerifiedAt: new Date(),
         workspaceId: productMode() ? null : DEMO_WORKSPACE_ID,
       },
     });
@@ -3335,6 +4252,14 @@ export class DeskService implements OnModuleInit {
   }
 
   /** Cost rows are advisory. A foreign-key miss or any other write error must not fail the reply. */
+  private async playgroundCost(write: () => Promise<unknown>) {
+    try {
+      await write();
+    } catch (error) {
+      this.log.warn(`Playground cost was not recorded: ${errorText(error)}`);
+    }
+  }
+
   private async logCost(conversationId: string, write: () => Promise<unknown>) {
     try {
       const existing = await this.prisma.conversation.findUnique({
@@ -3355,9 +4280,9 @@ export class DeskService implements OnModuleInit {
     }
   }
 
-  private async noteTokenInvalid(workspaceId: string) {
+  private async noteTokenInvalid(workspaceId: string, phoneNumberId?: string) {
     try {
-      await this.onboarding.markTokenInvalid(workspaceId);
+      await this.onboarding.markTokenInvalid(workspaceId, phoneNumberId);
     } catch {
       this.log.warn(`Could not mark the WhatsApp token invalid for workspace ${workspaceId}`);
     }
@@ -3637,6 +4562,8 @@ export function isMissingRow(error: unknown): boolean {
   return code === "P2025" || code === "P2003";
 }
 
+export { isUniqueViolation };
+
 const QUALIFICATION_KEYS = [
   "intent",
   "budgetMinAed",
@@ -3763,6 +4690,121 @@ interface LeadExportJob {
   after: DeskState;
 }
 
+function profileError(code: string, field: string, message: string): BadRequestException {
+  return new BadRequestException({ code, field, message });
+}
+
+/**
+ * Profile keys of the settings patch, validated before anything is written.
+ * Timezone is not accepted: v1 is Asia/Dubai only.
+ */
+function holidayDates(value: unknown): string[] {
+  if (!Array.isArray(value)) throw profileError("invalid_date", "closedDates", "Use YYYY-MM-DD dates");
+  const dates: string[] = [];
+  for (const item of value) {
+    const text = typeof item === "string" ? item.trim() : item;
+    if (!isCalendarDate(text)) throw profileError("invalid_date", "closedDates", "Use YYYY-MM-DD dates");
+    dates.push(text);
+  }
+  const unique = [...new Set(dates)].sort();
+  if (unique.length > MAX_CLOSED_DATES) {
+    throw profileError("too_many_dates", "closedDates", `Up to ${MAX_CLOSED_DATES} holidays`);
+  }
+  return unique;
+}
+
+/** Writes `{dates, ramadan}`. A dates-only save keeps the Ramadan hours already stored. */
+function closedDatesValue(
+  value: unknown,
+  existing: { dates?: string[]; ramadan?: { from: string; to: string; open: string; close: string } | null } | null,
+): Prisma.InputJsonValue | typeof Prisma.JsonNull {
+  let dates: string[];
+  let ramadan: unknown = existing?.ramadan ?? null;
+  if (Array.isArray(value)) {
+    dates = holidayDates(value);
+  } else if (value && typeof value === "object") {
+    const raw = value as { dates?: unknown; ramadan?: unknown };
+    dates = raw.dates === undefined ? [...(existing?.dates ?? [])] : holidayDates(raw.dates);
+    if ("ramadan" in raw) {
+      if (raw.ramadan == null) ramadan = null;
+      else {
+        const parsed = parseClosedDates({ dates: ["2020-01-01"], ramadan: raw.ramadan });
+        if (!parsed?.ramadan) throw profileError("invalid_date", "closedDates.ramadan", "Check the Ramadan dates and hours");
+        ramadan = parsed.ramadan;
+      }
+    }
+  } else {
+    throw profileError("invalid_date", "closedDates", "Use YYYY-MM-DD dates");
+  }
+  const next = { ...(dates.length ? { dates } : {}), ...(ramadan ? { ramadan } : {}) };
+  return Object.keys(next).length ? (next as Prisma.InputJsonValue) : Prisma.JsonNull;
+}
+
+function profilePatch(
+  patch: Record<string, unknown>,
+  existingClosed: { dates?: string[]; ramadan?: { from: string; to: string; open: string; close: string } | null } | null,
+) {
+  for (const field of ["name", "brokerageName"] as const) {
+    const value = patch[field];
+    if (typeof value !== "string" || !value.trim()) continue;
+    const length = value.trim().length;
+    if (length < 2 || length > 120) throw profileError("invalid_name", field, "Use 2 to 120 characters");
+  }
+  for (const field of ["managerPhone", "approverPhone"] as const) {
+    const value = patch[field];
+    if (typeof value === "string" && value.trim()) requireE164(value, field);
+  }
+  const out: {
+    licenceNumber?: string | null;
+    licenceDeferred?: boolean;
+    closedDates?: Prisma.InputJsonValue | typeof Prisma.JsonNull;
+    businessHours?: Prisma.InputJsonValue;
+    languages?: string[];
+    tone?: Tone | null;
+    doNotSay?: string[];
+  } = {};
+  if (patch.licenceNumber !== undefined) {
+    const licence = patch.licenceNumber === null ? "" : normalizeLicence(patch.licenceNumber);
+    if (licence === null) throw profileError("invalid_licence", "licenceNumber", "Enter 4 to 20 digits");
+    out.licenceNumber = licence || null;
+  }
+  if (typeof patch.licenceDeferred === "boolean") out.licenceDeferred = patch.licenceDeferred;
+  if (patch.closedDates !== undefined) out.closedDates = closedDatesValue(patch.closedDates, existingClosed);
+  if (patch.businessHours !== undefined) {
+    const hours = checkBusinessHours(patch.businessHours);
+    if (!hours.ok) {
+      throw profileError("invalid_hours", hours.day ? `businessHours.${hours.day}` : "businessHours", "Opening time must be before closing time");
+    }
+    out.businessHours = hours.hours as Prisma.InputJsonValue;
+  }
+  if (patch.languages !== undefined) {
+    const languages = parseLanguages(patch.languages);
+    if (!languages) throw profileError("invalid_languages", "languages", "Choose English, Arabic, or both");
+    out.languages = languages;
+  }
+  if (patch.tone !== undefined) {
+    if (patch.tone !== null && patch.tone !== "" && !isTone(patch.tone)) throw profileError("invalid_tone", "tone", "Choose formal, warm, or brief");
+    out.tone = isTone(patch.tone) ? patch.tone : null;
+  }
+  if (patch.doNotSay !== undefined) {
+    const phrases = parseDoNotSay(patch.doNotSay);
+    if (!phrases) {
+      throw profileError("invalid_do_not_say", "doNotSay", `Up to ${MAX_DO_NOT_SAY} phrases of ${MAX_DO_NOT_SAY_LENGTH} characters or fewer`);
+    }
+    out.doNotSay = phrases;
+  }
+  if (Array.isArray(patch.faqs)) {
+    const index = patch.faqs.findIndex((item) => {
+      if (!item || typeof item !== "object") return false;
+      const row = item as { label?: unknown; answerEn?: unknown; answerAr?: unknown };
+      const answered = [row.answerEn, row.answerAr].some((answer) => typeof answer === "string" && answer.trim());
+      return typeof row.label === "string" && row.label.trim() !== "" && !answered;
+    });
+    if (index >= 0) throw profileError("faq_answer_required", `faqs.${index}`, "Add an answer in English or Arabic");
+  }
+  return out;
+}
+
 const LEAD_STATUSES = new Set(["new", "qualifying", "qualified", "handed_off", "viewing_booked", "lost"]);
 
 function parseLeadStatus(value: string | undefined): string | null {
@@ -3867,10 +4909,32 @@ async function leadExportUrlPatch(value: unknown): Promise<string | null | undef
   return trimmed;
 }
 
-function requireE164(raw: string): string {
-  const phone = normalizePhone(raw);
-  if (!toWhatsappNumber(phone)) throw new BadRequestException("Phone must be a valid E.164 number");
+function requireE164(raw: string, field = "phone"): string {
+  const phone = normalizePhone(typeof raw === "string" ? raw : "");
+  if (!toWhatsappNumber(phone)) {
+    throw new BadRequestException({ code: "invalid_phone", field, message: "Phone must be a valid E.164 number" });
+  }
   return phone;
+}
+
+function agentName(value: unknown): string {
+  const name = typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+  if (!name || name.length > 80) throw new BadRequestException({ code: "invalid_name", field: "name", message: "Enter a name up to 80 characters" });
+  return name;
+}
+
+function agentLanguages(value: unknown): Language[] {
+  const languages = parseLanguages(value);
+  if (!languages) throw new BadRequestException({ code: "invalid_languages", field: "languages", message: "Choose English, Arabic, or both" });
+  return languages;
+}
+
+function agentSpecialities(value: unknown): string[] {
+  const tags = parseSpecialities(value);
+  if (!tags) {
+    throw new BadRequestException({ code: "invalid_specialities", field: "specialities", message: "Use up to 10 short tags" });
+  }
+  return tags;
 }
 
 /** Newest included inbound when the column is still null. Messages are already newest-first. */
@@ -4070,6 +5134,72 @@ function asState(value: unknown): DeskState {
   const state = value as DeskState;
   if (!state.qualification) return emptyState();
   return state;
+}
+
+const LISTING_FEED_INTERVAL_MS = 6 * 60 * 60 * 1000;
+/** Query embedding budget when no LLM provider sets one. */
+const KNOWLEDGE_QUERY_TIMEOUT_MS = 2_500;
+const PLAYGROUND_MAX_TEXT = 1_000;
+const TEST_SEND_GAP_MS = 20_000;
+/** Placeholder lead number for playground turns. Never sent to, never stored. */
+const PLAYGROUND_PHONE = "+971500000000";
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message.slice(0, 160) : "unknown";
+}
+const LISTING_FEEDS_PER_PASS = 3;
+const MAX_FEED_URL_LENGTH = 2000;
+
+const LISTING_INPUT_FIELDS = [
+  "ref",
+  "title",
+  "community",
+  "building",
+  "purpose",
+  "bedrooms",
+  "bathrooms",
+  "sizeSqft",
+  "priceAed",
+  "furnishing",
+  "description",
+  "active",
+  "permitNumber",
+  "permitExpiresOn",
+] as const;
+
+function listingInput(input: Record<string, unknown>, areas: ResolvedWorkspace["areas"]): ListingCsvRow {
+  const result = validateListingInput(input, areas);
+  if (result.ok) return result.row;
+  const first = result.errors[0];
+  throw new BadRequestException({ code: "invalid_listing", field: first?.field ?? null, message: first?.message ?? "Check the listing", errors: result.errors });
+}
+
+function toIsoDate(value: Date | string): string {
+  return (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10);
+}
+
+function assertFeedUrl(value: string) {
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new BadRequestException({ code: "url_invalid", field: "url", message: "Enter a full https URL" });
+  }
+  if (parsed.protocol !== "https:") throw new BadRequestException({ code: "url_https", field: "url", message: "Listing feed URL must be https" });
+  if (value.length > MAX_FEED_URL_LENGTH || parsed.username || parsed.password) {
+    throw new BadRequestException({ code: "url_invalid", field: "url", message: "Enter a full https URL" });
+  }
+}
+
+function feedView(
+  row: { listingFeedUrl?: string | null; listingFeedStatus?: string | null; listingFeedError?: string | null; listingFeedCheckedAt?: Date | null } | null,
+) {
+  return {
+    url: row?.listingFeedUrl ?? null,
+    status: row?.listingFeedStatus ?? null,
+    error: row?.listingFeedError ?? null,
+    checkedAt: row?.listingFeedCheckedAt ? new Date(row.listingFeedCheckedAt).toISOString() : null,
+  };
 }
 
 interface ListingWriter {

@@ -1,21 +1,27 @@
 import { Injectable, Logger, Optional } from "@nestjs/common";
 import {
+  EMBEDDING_DIMS,
+  EMBEDDING_MODEL,
   faqClassifyPrompt,
   faqLabelFromModel,
   attachWawBeforeIsolate,
   finishModelReply,
   keepsConfiguredNames,
+  knowledgeAnswerFromModel,
+  knowledgeAnswerPrompt,
   openaiCostUsd,
   replyIsSafe,
   type AgentGender,
+  type KnowledgeHit,
   type Outbound,
   type Qualification,
 } from "@sabbaq/core";
 import OpenAI, { APIConnectionTimeoutError, APIError, APIUserAbortError, toFile } from "openai";
 import { loadConfig } from "./config";
 import { LlmCircuit } from "./llm-circuit";
-import { EXTRACT_MAX_TOKENS, EXTRACTION_SCHEMA, REPLY_MAX_TOKENS, extractPrompt, replyPrompt, sanitizePatch } from "./llm-prompt";
+import { EXTRACT_MAX_TOKENS, EXTRACTION_SCHEMA, REPLY_MAX_TOKENS, extractPrompt, replyPrompt, sanitizePatch, type PersonaPrompt } from "./llm-prompt";
 import { llmFailureLine, llmOutcome, type LlmFailureReason, type LlmUsage } from "./llm-types";
+import { EmbeddingError } from "./knowledge-ingest";
 import { PrismaService } from "./prisma.service";
 import { withSystemScope } from "./workspace-scope";
 
@@ -27,7 +33,10 @@ type ChatClient = {
           model: string;
           temperature: number;
           max_completion_tokens: number;
-          messages: Array<{ role: "user"; content: string }>;
+          messages: Array<{
+            role: "user";
+            content: string | Array<{ type: "text"; text: string } | { type: "file"; file: { filename: string; file_data: string } }>;
+          }>;
           response_format?: {
             type: "json_schema";
             json_schema: {
@@ -44,6 +53,15 @@ type ChatClient = {
       }>;
     };
   };
+  embeddings?: {
+    create: (
+      body: { model: string; input: string[]; dimensions: number },
+      options?: { signal?: AbortSignal },
+    ) => Promise<{
+      data?: Array<{ embedding?: number[]; index?: number }>;
+      usage?: { prompt_tokens?: number; total_tokens?: number };
+    }>;
+  };
   audio: {
     transcriptions: {
       create: (
@@ -56,6 +74,11 @@ type ChatClient = {
     };
   };
 };
+
+const EMBED_CONCURRENCY = 2;
+const EMBED_TIMEOUT_MS = 30_000;
+const SCANNED_TIMEOUT_MS = 120_000;
+const SCANNED_MAX_TOKENS = 8_000;
 
 type CallFailure = { ok: false; reason: Exclude<LlmFailureReason, "safety-rejected">; elapsedMs: number };
 type CallSuccess = { ok: true; text: string; inputTokens: number; outputTokens: number; elapsedMs: number };
@@ -70,6 +93,8 @@ export class OpenAIService {
   private sdk: OpenAI | null = null;
   private tokenDay = "";
   private tokensToday = 0;
+  private embedActive = 0;
+  private readonly embedWaiting: Array<() => void> = [];
 
   readonly provider = "openai" as const;
 
@@ -152,6 +177,7 @@ export class OpenAIService {
     timeoutMs = this.config.openaiReplyTimeoutMs,
     agentGender: AgentGender | null = null,
     protectedNames: string[] = [],
+    persona: PersonaPrompt | null = null,
   ): Promise<{ text: string; usage: LlmUsage | null }> {
     if (outbound.verbatim) return { text: outbound.text, usage: null };
     if (!this.configured) return { text: outbound.text, usage: null };
@@ -159,7 +185,7 @@ export class OpenAIService {
     if (await this.capReached()) return { text: outbound.text, usage: null };
     const result = await this.complete(
       this.config.openaiReplyModel,
-      replyPrompt(outbound.text, language, agentGender),
+      replyPrompt(outbound.text, language, agentGender, persona),
       false,
       timeoutMs,
     );
@@ -252,6 +278,139 @@ export class OpenAIService {
       usd,
       outcome: llmOutcome("openai", kind),
     };
+  }
+
+  /**
+   * Knowledge embeddings. At most two requests run at once so a large file cannot starve replies.
+   * Throws `EmbeddingError`; `retryable` is false for a missing key or a rejected request.
+   */
+  async embed(texts: string[]): Promise<{ vectors: number[][]; inputTokens: number }> {
+    if (texts.length === 0) return { vectors: [], inputTokens: 0 };
+    if (!this.injected && !this.configured) throw new EmbeddingError("embeddings_unavailable", false);
+    const client = this.client().embeddings;
+    if (!client) throw new EmbeddingError("embeddings_unavailable", false);
+    await this.embedSlot();
+    try {
+      const response = await client.create(
+        { model: EMBEDDING_MODEL, input: texts, dimensions: EMBEDDING_DIMS },
+        { signal: AbortSignal.timeout(EMBED_TIMEOUT_MS) },
+      );
+      const rows = [...(response.data ?? [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+      const vectors = rows.map((row) => row.embedding ?? []);
+      if (vectors.length !== texts.length || vectors.some((vector) => vector.length !== EMBEDDING_DIMS || vector.some((value) => !Number.isFinite(value)))) {
+        throw new EmbeddingError("embedding_shape", true);
+      }
+      return { vectors, inputTokens: response.usage?.prompt_tokens ?? response.usage?.total_tokens ?? 0 };
+    } catch (error) {
+      if (error instanceof EmbeddingError) throw error;
+      const status = error instanceof APIError ? error.status : undefined;
+      const permanent = status === 400 || status === 401 || status === 403 || status === 404;
+      throw new EmbeddingError(permanent ? "embedding_rejected" : `embedding_${failureReason(error)}`, !permanent);
+    } finally {
+      this.embedRelease();
+    }
+  }
+
+  /**
+   * One search query on the reply path. It skips the ingest slots so a large file cannot
+   * delay a reply, and it uses the reply's own time budget.
+   */
+  async embedQuery(text: string, timeoutMs = this.config.openaiExtractTimeoutMs): Promise<{ vector: number[]; inputTokens: number }> {
+    if (!this.injected && !this.configured) throw new EmbeddingError("embeddings_unavailable", false);
+    const client = this.client().embeddings;
+    if (!client) throw new EmbeddingError("embeddings_unavailable", false);
+    if (timeoutMs <= 0) throw new EmbeddingError("embedding_timeout", true);
+    try {
+      const response = await client.create(
+        { model: EMBEDDING_MODEL, input: [text], dimensions: EMBEDDING_DIMS },
+        { signal: AbortSignal.timeout(Math.min(timeoutMs, EMBED_TIMEOUT_MS)) },
+      );
+      const vector = response.data?.[0]?.embedding ?? [];
+      if (vector.length !== EMBEDDING_DIMS || vector.some((value) => !Number.isFinite(value))) throw new EmbeddingError("embedding_shape", true);
+      return { vector, inputTokens: response.usage?.prompt_tokens ?? response.usage?.total_tokens ?? 0 };
+    } catch (error) {
+      if (error instanceof EmbeddingError) throw error;
+      const status = error instanceof APIError ? error.status : undefined;
+      const permanent = status === 400 || status === 401 || status === 403 || status === 404;
+      throw new EmbeddingError(permanent ? "embedding_rejected" : `embedding_${failureReason(error)}`, !permanent);
+    }
+  }
+
+  async answerFromKnowledge(
+    question: string,
+    hits: ReadonlyArray<Pick<KnowledgeHit, "title" | "text">>,
+    language: "en" | "ar",
+    timeoutMs = this.config.openaiReplyTimeoutMs,
+  ): Promise<{ text: string | null; usage: LlmUsage | null }> {
+    if (!this.configured || hits.length === 0 || !question.trim()) return { text: null, usage: null };
+    if (this.circuit.blocking() || timeoutMs <= 0) return { text: null, usage: null };
+    if (await this.capReached()) return { text: null, usage: null };
+    const result = await this.complete(this.config.openaiReplyModel, knowledgeAnswerPrompt(question, hits, language), false, timeoutMs);
+    if (!result.ok) {
+      this.note(this.config.openaiReplyModel, result);
+      return { text: null, usage: this.failed("reply", this.config.openaiReplyModel, result) };
+    }
+    this.circuit.success();
+    this.noteTokens(result.inputTokens, result.outputTokens);
+    return {
+      text: knowledgeAnswerFromModel(result.text),
+      usage: this.usage("reply", this.config.openaiReplyModel, result.inputTokens, result.outputTokens, "ok"),
+    };
+  }
+
+  /**
+   * Text of a scanned PDF (no text layer), read by the reply model from the file itself.
+   * Throws `EmbeddingError` so the ingest job can tell a retry from a permanent failure.
+   */
+  async readScannedPdf(buffer: Buffer, filename: string): Promise<{ text: string; inputTokens: number; outputTokens: number; usd: number; model: string }> {
+    if (!this.injected && !this.configured) throw new EmbeddingError("No text found", false);
+    const model = this.config.openaiReplyModel;
+    try {
+      const response = await this.client().chat.completions.create(
+        {
+          model,
+          temperature: 0,
+          max_completion_tokens: SCANNED_MAX_TOKENS,
+          messages: [
+            {
+              role: "user",
+              content: [
+                { type: "file", file: { filename: filename.replace(/[^\w.-]+/g, "_").slice(0, 80) || "document.pdf", file_data: `data:application/pdf;base64,${buffer.toString("base64")}` } },
+                {
+                  type: "text",
+                  text: "Transcribe all readable text from this document, page by page, in its original language. Keep numbers, percentages, and names exactly as printed. Return only the text. If nothing is readable, return NONE.",
+                },
+              ],
+            },
+          ],
+        },
+        { signal: AbortSignal.timeout(SCANNED_TIMEOUT_MS) },
+      );
+      const raw = response.choices?.[0]?.message?.content?.trim() ?? "";
+      const inputTokens = response.usage?.prompt_tokens ?? 0;
+      const outputTokens = response.usage?.completion_tokens ?? 0;
+      this.noteTokens(inputTokens, outputTokens);
+      return { text: /^none\.?$/i.test(raw) ? "" : raw, inputTokens, outputTokens, usd: openaiCostUsd(inputTokens, outputTokens), model };
+    } catch (error) {
+      if (error instanceof EmbeddingError) throw error;
+      const status = error instanceof APIError ? error.status : undefined;
+      const permanent = status === 400 || status === 401 || status === 403 || status === 404 || status === 413;
+      throw new EmbeddingError(permanent ? "No text found" : `vision_${failureReason(error)}`, !permanent);
+    }
+  }
+
+  private async embedSlot(): Promise<void> {
+    if (this.embedActive < EMBED_CONCURRENCY) {
+      this.embedActive += 1;
+      return;
+    }
+    await new Promise<void>((resolve) => this.embedWaiting.push(resolve));
+  }
+
+  private embedRelease() {
+    const next = this.embedWaiting.shift();
+    if (next) next();
+    else this.embedActive = Math.max(0, this.embedActive - 1);
   }
 
   private async complete(model: string, prompt: string, json: boolean, timeoutMs: number): Promise<CallResult> {

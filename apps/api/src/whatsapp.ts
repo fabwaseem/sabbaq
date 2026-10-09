@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
-import { clampTitle, type Outbound } from "@sabbaq/core";
+import { clampTitle, templateComponents, type Outbound } from "@sabbaq/core";
 import { loadConfig } from "./config";
 import { toWhatsappNumber } from "./phone";
 
@@ -361,7 +361,6 @@ export class WhatsAppService {
     accessToken: string,
     template: { name: string; language: string; category: string; body: string; example?: string[] },
   ): Promise<string> {
-    const example = template.example?.filter((value) => value.trim());
     const res = await fetch(`${this.base()}/${wabaId}/message_templates`, {
       method: "POST",
       headers: {
@@ -372,13 +371,7 @@ export class WhatsAppService {
         name: template.name,
         language: template.language,
         category: template.category,
-        components: [
-          {
-            type: "BODY",
-            text: template.body,
-            ...(example && example.length > 0 ? { example: { body_text: [example] } } : {}),
-          },
-        ],
+        components: templateComponents(template),
       }),
       signal: AbortSignal.timeout(20_000),
     });

@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "crypto";
 import type { NextFunction, Request, Response } from "express";
 import type { Prisma } from "@prisma/client";
-import { isAdminDemoDeskPath, requestPath } from "./desk.guard";
+import { isAdminKeyPath, requestPath } from "./desk.guard";
 
 export const DEMO_STATUSES = ["new", "contacted", "booked", "won", "lost"] as const;
 export type DemoStatus = (typeof DEMO_STATUSES)[number];
@@ -285,9 +285,9 @@ function requestPathOf(req: { path?: string; url?: string; originalUrl?: string 
   return requestPath(req.path || req.originalUrl || req.url || "");
 }
 
-/** Preflight on the demo desk is not answered with CORS headers. */
+/** Preflight on admin-key routes is not answered with CORS headers. */
 export function adminDemoCorsMiddleware(req: Request, res: Response, next: NextFunction): void {
-  if (!isAdminDemoDeskPath(requestPathOf(req))) {
+  if (!isAdminKeyPath(requestPathOf(req))) {
     next();
     return;
   }
@@ -300,7 +300,7 @@ export function adminDemoCorsMiddleware(req: Request, res: Response, next: NextF
 
 /** Drops any reflected Allow-Origin the global CORS middleware added. */
 export function adminDemoCorsOverride(req: Request, res: Response, next: NextFunction): void {
-  if (isAdminDemoDeskPath(requestPathOf(req))) {
+  if (isAdminKeyPath(requestPathOf(req))) {
     res.removeHeader("Access-Control-Allow-Origin");
     res.removeHeader("Access-Control-Allow-Credentials");
     res.removeHeader("Access-Control-Allow-Headers");

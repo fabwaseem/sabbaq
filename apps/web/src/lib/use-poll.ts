@@ -31,7 +31,7 @@ export function usePoll<T>(path: string | null, intervalMs = 1500) {
           const text = await response.text();
           const failure = deskFailureAction(text, window.location.pathname);
           if (failure.redirect) {
-            window.location.assign("/admin");
+            window.location.assign("/");
             return;
           }
           throw new Error(failure.message ?? text);
@@ -67,7 +67,7 @@ export async function deskSend(path: string, method: string, body?: unknown) {
   const json = text ? JSON.parse(text) : null;
   if (!response.ok) {
     const failure = deskFailureAction(text, window.location.pathname);
-    if (failure.redirect) window.location.assign("/admin");
+    if (failure.redirect) window.location.assign("/");
     throw new Error(failure.message || json?.message || json?.error || text || "Request failed");
   }
   return json;

@@ -108,6 +108,43 @@ describe("workspace scope", () => {
     expect(other.calls).toEqual([]);
   });
 
+  it("refuses a knowledge row for another workspace, or under another workspace's parent", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const chunk = { documentId: "doc-a", ordinal: 0, text: "Payment plan 70/30", textNorm: "payment plan 70/30", contentHash: "h", tokenCount: 4 };
+
+    const named = recorder({ row: { id: "doc-a" } });
+    await expect(withWorkspace("beta", () => run("KnowledgeChunk", "create", { data: { ...chunk, workspaceId: "alpha" } }, named))).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(named.calls).toEqual([]);
+
+    const foreignParent = recorder({ row: null });
+    await expect(withWorkspace("beta", () => run("KnowledgeChunk", "create", { data: chunk }, foreignParent))).rejects.toBeInstanceOf(NotFoundException);
+    expect(foreignParent.reads[0]).toMatchObject({ model: "KnowledgeDocument", args: { where: { id: "doc-a", workspaceId: "beta" } } });
+    expect(foreignParent.calls).toEqual([]);
+
+    const connected = recorder({ row: null });
+    const { documentId: _drop, ...withoutKey } = chunk;
+    await expect(
+      withWorkspace("beta", () => run("KnowledgeChunk", "create", { data: { ...withoutKey, document: { connect: { id: "doc-a" } } } }, connected)),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      withWorkspace("beta", () => run("KnowledgeDocument", "create", { data: { title: "x", source: { create: { kind: "note" } } } }, recorder({ row: { id: "s" } }))),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    const many = recorder({ row: null });
+    await expect(
+      withWorkspace("beta", () => run("KnowledgeDocument", "createMany", { data: [{ sourceId: "src-b" }, { sourceId: "src-a" }] }, many)),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    const own = await withWorkspace("beta", () => capture("KnowledgeChunk", "create", { data: chunk }, { row: { id: "doc-a" } }));
+    expect(own.calls[0]?.data).toEqual({ ...chunk, workspaceId: "beta" });
+    const source = await withWorkspace("beta", () => capture("KnowledgeSource", "create", { data: { kind: "note", title: "Fees" } }));
+    expect(source.calls[0]?.data).toEqual({ kind: "note", title: "Fees", workspaceId: "beta" });
+    const listed = await withWorkspace("beta", () => capture("KnowledgeChunk", "findMany", {}));
+    expect(listed.calls[0]?.where).toEqual({ workspaceId: "beta" });
+  });
+
   it("runs a lazy query while the scope is still bound", async () => {
     process.env.PRODUCT_MODE = "1";
     const lazy = {

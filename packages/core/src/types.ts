@@ -46,6 +46,7 @@ export type HandoffReason =
   | "mortgage_advice"
   | "human"
   | "viewing_confirm"
+  | "id_document"
   | "unanswered"
   | "no_match";
 
@@ -74,6 +75,9 @@ export interface Listing {
   furnishing: string;
   description: string;
   agentId?: string | null;
+  /** Undefined when the row comes from a source without permit data (demo seeds, legacy). */
+  permitNumber?: string | null;
+  permitExpiresOn?: Date | string | null;
 }
 
 export interface RouteAgent {

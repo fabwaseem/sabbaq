@@ -148,7 +148,7 @@ describe("PRODUCT_MODE on", () => {
 
     let envCalls = 0;
     const onboarding = new OnboardingService(
-      { whatsAppConnection: { findUnique: async () => null } } as unknown as PrismaService,
+      { whatsAppConnection: { findUnique: async () => null, findMany: async () => [] } } as unknown as PrismaService,
       {} as never,
       {
         envContext: () => {

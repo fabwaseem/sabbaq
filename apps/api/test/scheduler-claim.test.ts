@@ -218,7 +218,7 @@ describe("scheduler claims", () => {
       } as unknown as OnboardingService,
     );
     const result = await desk.runTokenHealth();
-    expect(result).toEqual({ checked: true, alerts: 1 });
+    expect(result).toEqual({ checked: true, alerts: 1, reminders: 0 });
     expect(released).toEqual(["north"]);
   });
 });
@@ -362,7 +362,8 @@ function connectionDb(connections: Array<Record<string, unknown>>) {
   const day = () => new Date().toISOString().slice(0, 10);
   const db = {
     whatsAppConnection: {
-      findMany: async () => connections.map((row) => ({ ...row })),
+      findMany: async ({ where }: { where?: { workspaceId?: string } } = {}) =>
+        connections.filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId).map((row) => ({ ...row })),
       findUnique: async ({ where }: { where: { id?: string; workspaceId?: string } }) =>
         connections.find((row) => (where.id ? row.id === where.id : row.workspaceId === where.workspaceId)) ?? null,
       update: async ({ where, data }: { where: { id?: string; workspaceId?: string }; data: Record<string, unknown> }) => {

@@ -26,7 +26,7 @@ test("desk pages do not mount while a superadmin has no workspace", () => {
   assert.equal(holdDeskPage({ product: true, pathname: "/conversations", session, sessionPending: false }), true);
   assert.equal(holdDeskPage({ product: true, pathname: "/metrics", session, sessionPending: false }), true);
   assert.equal(holdDeskPage({ product: true, pathname: "/settings", session, sessionPending: false }), true);
-  assert.equal(holdDeskPage({ product: true, pathname: "/admin", session, sessionPending: false }), false);
+  assert.equal(holdDeskPage({ product: true, pathname: "/users", session, sessionPending: false }), true);
   assert.equal(holdDeskPage({ product: true, pathname: "/", session: null, sessionPending: true }), true);
   assert.equal(
     holdDeskPage({ product: true, pathname: "/", session: { superadmin: true, workspaceId: "ws-home" }, sessionPending: false }),
@@ -44,7 +44,7 @@ test("an upstream workspace 401 becomes a clean error, and a document navigation
   assert.deepEqual(fetched, { kind: "json", status: 401, body: JSON.stringify({ error: "Workspace required" }) });
 
   const navigated = decideDeskProxy({ status: 401, body: nest, document: true });
-  assert.deepEqual(navigated, { kind: "redirect", location: "/admin", status: 303 });
+  assert.deepEqual(navigated, { kind: "redirect", location: "/", status: 303 });
 
   const other = decideDeskProxy({
     status: 401,
@@ -60,11 +60,11 @@ test("an upstream workspace 401 becomes a clean error, and a document navigation
   assert.equal(isDocumentNavigation(new Headers({ accept: "text/html" })), true);
   assert.equal(isDocumentNavigation(new Headers({ accept: "*/*", "sec-fetch-dest": "empty" })), false);
 
-  assert.deepEqual(deskFailureAction(nest, "/"), { redirect: true, message: "Workspace required" });
+  assert.deepEqual(deskFailureAction(nest, "/settings"), { redirect: true, message: "Workspace required" });
   assert.deepEqual(deskFailureAction(JSON.stringify({ error: "Workspace required" }), "/leads/1"), {
     redirect: true,
     message: "Workspace required",
   });
-  assert.deepEqual(deskFailureAction(nest, "/admin"), { redirect: false, message: "Workspace required" });
+  assert.deepEqual(deskFailureAction(nest, "/"), { redirect: false, message: "Workspace required" });
   assert.deepEqual(deskFailureAction(JSON.stringify({ message: "Not allowed" }), "/"), { redirect: false, message: null });
 });

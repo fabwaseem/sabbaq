@@ -2,11 +2,12 @@ import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { canPerform, productMode, type DeskAction } from "@sabbaq/core";
 import { readDeskSession, type DeskSessionClaims } from "./signed-session";
 import { secretsEqual } from "./admin-demo";
-import { isAdminDemoDeskPath, isHealthPath, isPublicDemoPath, requestPath } from "./desk.guard";
+import { isAdminKeyPath, isHealthPath, isPaddleWebhookPath, isPublicDemoPath, isPublicSignupStatusPath, requestPath } from "./desk.guard";
+import { membershipForSession, type MemberUser } from "./membership";
 
 export type DeskPermission = DeskAction | "session";
 
-export interface SessionUser {
+export interface SessionUser extends MemberUser {
   id: string;
   email: string;
   role: string;
@@ -21,7 +22,9 @@ export interface DeskActor {
   role: string;
   superadmin: boolean;
   workspaceId: string | null;
+  membershipId: string | null;
   sessionVersion: number;
+  impersonating: boolean;
 }
 
 type HeaderBag = Record<string, string | string[] | undefined>;
@@ -38,26 +41,43 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   const path = stripPrefix(requestPath(rawPath));
   const verb = method.toUpperCase();
   if (isHealthPath(requestPath(rawPath)) || path.includes("/webhooks/whatsapp")) return "public";
+  if (verb === "POST" && isPaddleWebhookPath(path)) return "public";
   if (isPublicDemoPath(requestPath(rawPath)) || isPublicDemoPath(path)) return "public";
-  if (isAdminDemoDeskPath(requestPath(rawPath)) || isAdminDemoDeskPath(path)) return "public";
+  if (verb === "GET" && (isPublicSignupStatusPath(requestPath(rawPath)) || isPublicSignupStatusPath(path))) return "public";
+  if (isAdminKeyPath(requestPath(rawPath)) || isAdminKeyPath(path)) return "public";
   if (
     verb === "POST" &&
     (path === "/auth/login" ||
       path === "/auth/forgot" ||
       path === "/auth/reset" ||
       path === "/auth/accept" ||
-      path === "/auth/demo-attempt")
+      path === "/auth/demo-attempt" ||
+      path === "/auth/impersonate" ||
+      path === "/auth/signup" ||
+      path === "/auth/verify" ||
+      path === "/auth/verify/resend" ||
+      path === "/auth/magic" ||
+      path === "/auth/magic/accept" ||
+      path === "/auth/google/start" ||
+      path === "/auth/google/callback")
   ) {
     return "auth";
   }
   if (verb === "GET" && path === "/session") return "session";
-  if (verb === "POST" && (path === "/auth/revoke" || path === "/auth/logout")) return "session";
-  if ((verb === "GET" || verb === "POST") && path === "/admin/workspaces") return "workspaces";
-  if (verb === "GET" && path === "/admin/superadmin/webhook-events") return "workspaces";
-  if (verb === "POST" && /^\/admin\/superadmin\/webhook-events\/[^/]+\/retry$/.test(path)) return "workspaces";
-  if (verb === "POST" && (path === "/admin/users" || path === "/admin/invites" || path === "/admin/sla-check")) return "workspaces";
+  if (verb === "GET" && path === "/session/workspaces") return "session";
+  if (verb === "POST" && path === "/session/workspace") return "session";
+  // Signed in, workspace optional: a verified signup creates its first workspace here.
+  if (verb === "POST" && path === "/workspaces") return "session";
+  if (verb === "POST" && (path === "/auth/revoke" || path === "/auth/logout" || path === "/auth/impersonate/exit")) return "session";
+  // Workspace admin moved to the admin app (/admin/console, admin key only). No session reaches these.
+  if (path === "/admin/workspaces" || path === "/admin/users" || path === "/admin/invites") return "deny";
+  if (path === "/admin/superadmin" || path.startsWith("/admin/superadmin/")) return "deny";
+  if (verb === "POST" && path === "/admin/sla-check") return "workspaces";
   if (verb === "GET" && path === "/costs") return "billing";
-  if (path === "/whatsapp/signup" || path === "/whatsapp/disconnect" || path === "/whatsapp/system-token") return "whatsapp";
+  // Plan and trial days left show in the inbox banner; starting the trial is the owner's call.
+  if (verb === "GET" && path === "/billing") return "inbox";
+  if (verb === "POST" && (path === "/billing/trial" || path === "/billing/checkout" || path === "/billing/portal")) return "billing";
+  if (path === "/whatsapp/signup" || path === "/whatsapp/disconnect" || path === "/whatsapp/system-token" || path === "/whatsapp/test") return "whatsapp";
   if (path === "/whatsapp/templates/sync" || path === "/whatsapp/templates/submit") return "whatsapp";
   if (verb === "GET" && (path === "/whatsapp/connection" || path === "/whatsapp/templates")) return "settings";
   if (verb === "GET" && path === "/users") return "users";
@@ -65,7 +85,13 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   if (verb === "POST" && /^\/users\/[^/]+\/reset$/.test(path)) return "users";
   if (verb === "DELETE" && /^\/users\/[^/]+$/.test(path)) return "users";
   if (verb === "POST" && /^\/conversations\/[^/]+\/(reply|approve|agent|handoff)$/.test(path)) return "reply";
-  if (verb === "GET" && (path === "/leads/export" || path === "/consent/export" || path === "/viewings/today")) return "inbox";
+  // Read-only for anyone who works the inbox: SLA, shadow flag, brand name, and the agent roster.
+  if (verb === "GET" && (path === "/settings" || path === "/agents")) return "inbox";
+  if (verb === "GET" && (path === "/onboarding" || path === "/onboarding/golive")) return "inbox";
+  if (verb === "PUT" && path === "/onboarding") return "settings";
+  if (verb === "POST" && path === "/playground/turn") return "settings";
+  if (verb === "POST" && /^\/onboarding\/[^/]+\/(complete|skip|viewed)$/.test(path)) return "settings";
+  if (verb === "GET" && (path === "/leads/export" || path === "/consent/export" || path === "/viewings/today" || path === "/reports/weekly")) return "inbox";
   if (path === "/conversations" || path.startsWith("/conversations/")) return "inbox";
   if (
     path === "/settings" ||
@@ -73,6 +99,8 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
     path.startsWith("/agents/") ||
     path === "/listings" ||
     path.startsWith("/listings/") ||
+    path === "/knowledge" ||
+    path.startsWith("/knowledge/") ||
     path === "/metrics" ||
     path.startsWith("/metrics/") ||
     path === "/reports/weekly" ||
@@ -110,18 +138,23 @@ export async function resolveProductActor(input: {
   const user = await input.loadUser(claims.email);
   if (!user) throw new UnauthorizedException("Sign in required");
   if (!versionsMatch(claims, user)) throw new UnauthorizedException("Sign in required");
-  const superadmin = user.superadmin === true;
-  const workspaceId = superadmin
-    ? claims.workspaceId?.trim() || user.workspaceId?.trim() || null
-    : user.workspaceId?.trim() || null;
-  return {
-    userId: user.id,
-    email: user.email,
-    role: user.role,
-    superadmin,
-    workspaceId,
-    sessionVersion: user.sessionVersion ?? 0,
-  };
+  const base = { userId: user.id, email: user.email, sessionVersion: user.sessionVersion ?? 0 };
+  // Superadmin comes from User.superadmin only. An owner membership never grants it.
+  if (user.superadmin === true) {
+    const workspaceId = claims.workspaceId?.trim() || user.workspaceId?.trim() || null;
+    const member = workspaceId ? user.memberships?.find((row) => row.workspaceId === workspaceId) : undefined;
+    return {
+      ...base,
+      role: member?.role ?? user.role,
+      superadmin: true,
+      workspaceId,
+      membershipId: member?.id ?? null,
+      impersonating: claims.impersonating === true,
+    };
+  }
+  const access = membershipForSession(user, claims);
+  if (access === "revoked") throw new UnauthorizedException("Sign in required");
+  return { ...base, ...access, superadmin: false, impersonating: false };
 }
 
 /** Product mode ignores x-workspace-id and x-superadmin. Demo mode leaves the request alone. */
@@ -160,6 +193,8 @@ function writeActor(req: ProductRequest, actor: DeskActor): void {
   req.headers["x-superadmin"] = actor.superadmin ? "1" : "0";
   req.headers["x-desk-role"] = actor.role;
   req.headers["x-desk-email"] = actor.email;
+  req.headers["x-desk-membership"] = actor.membershipId ?? "";
+  req.headers["x-desk-impersonating"] = actor.impersonating ? "1" : "0";
 }
 
 function headerOf(req: ProductRequest, name: string): string | undefined {

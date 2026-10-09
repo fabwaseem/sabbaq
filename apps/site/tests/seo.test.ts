@@ -11,7 +11,10 @@ import { llmsText } from "@/lib/llms";
 import { plain } from "@/components/Rich";
 import { pricingCopy } from "@/lib/plans";
 import { AI_CRAWLERS, homeGraph, languageSwitchHref, pageMetadata, pricingGraph, robotsPolicy } from "@/lib/seo";
-import { decideIndexing, PRODUCTION_SITE_URL } from "../site.config";
+import { decideIndexing, DEFAULT_APP_URL, PRODUCTION_SITE_URL } from "../site.config";
+import { legalDoc, legalMode } from "@/content/legal";
+import { Pricing } from "@/components/Pricing";
+import { signupHref, validApp } from "@/lib/config";
 
 const WRITER_NOTES = [
   /\bdo not use\b/i,
@@ -172,6 +175,7 @@ describe("indexing files", () => {
     expect(urls.some((url) => url.endsWith("/ar/pricing"))).toBe(true);
     expect(urls.some((url) => url.includes("/privacy"))).toBe(false);
     expect(urls.some((url) => url.includes("/terms"))).toBe(false);
+    expect(urls.some((url) => url.includes("/refund"))).toBe(false);
     for (const entry of entries) expect(entry.lastModified).toBeInstanceOf(Date);
     const pricing = entries.find((entry) => entry.url.endsWith("/en/pricing"));
     expect(pricing?.alternates?.languages).toMatchObject({
@@ -179,6 +183,35 @@ describe("indexing files", () => {
       ar: expect.stringMatching(/\/ar\/pricing$/),
       "x-default": expect.stringMatching(/\/en\/pricing$/),
     });
+  });
+
+  it("shows draft legal text only off the production host, and links the refund policy from the footer", () => {
+    const refund = legalDoc("refund", "en");
+    expect(refund.sections.length).toBeGreaterThan(0);
+    expect(legalMode(refund, { allowIndexing: true, contentPreview: false })).toBe("stub");
+    expect(legalMode(refund, { allowIndexing: false, contentPreview: false })).toBe("draft");
+    expect(legalMode(refund, { allowIndexing: true, contentPreview: true })).toBe("draft");
+    expect(legalMode({ ...refund, status: "published" }, { allowIndexing: true, contentPreview: false })).toBe("published");
+    expect(legalMode(legalDoc("terms", "ar"), { allowIndexing: false, contentPreview: true })).toBe("stub");
+    for (const locale of ["en", "ar"] as const) {
+      const foot = renderToStaticMarkup(createElement(Footer, { locale, copy: getCopy(locale) }));
+      expect(foot).toContain(`href="/${locale}/refund"`);
+      expect(foot).toContain(`href="/${locale}/terms"`);
+      expect(foot).toContain(`href="/${locale}/privacy"`);
+    }
+  });
+
+  it("points trial buttons at app signup with the locale", () => {
+    expect(signupHref("en", DEFAULT_APP_URL)).toBe(`${DEFAULT_APP_URL}/signup?locale=en`);
+    expect(signupHref("ar", "https://app.example.com")).toBe("https://app.example.com/signup?locale=ar");
+    expect(validApp("javascript:alert(1)")).toBe(DEFAULT_APP_URL);
+    expect(validApp("http://evil.example")).toBe(DEFAULT_APP_URL);
+    expect(validApp("http://localhost:3000/x")).toBe("http://localhost:3000");
+    for (const locale of ["en", "ar"] as const) {
+      const html = renderToStaticMarkup(createElement(Pricing, { locale }));
+      expect(html).toContain(`/signup?locale=${locale}"`);
+      expect(html).toContain(`href="/${locale}/refund"`);
+    }
   });
 
   it("publishes one AED offer per plan and a FAQ that matches the page", () => {

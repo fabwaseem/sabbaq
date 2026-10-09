@@ -5,22 +5,27 @@ export interface Header {
 
 const HSTS = "max-age=15552000; includeSubDomains";
 const REFERRER = "strict-origin-when-cross-origin";
-const PERMISSIONS = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
+const PADDLE_CHECKOUT = ["https://buy.paddle.com", "https://sandbox-buy.paddle.com"];
+const PERMISSIONS = `camera=(), microphone=(), geolocation=(), payment=(self ${PADDLE_CHECKOUT.map((origin) => `"${origin}"`).join(" ")}), usb=()`;
+const TURNSTILE = "https://challenges.cloudflare.com";
+const PADDLE_JS = "https://cdn.paddle.com";
 
 /**
  * Enforced CSP. Next.js injects inline bootstrap scripts, so script-src allows
  * 'unsafe-inline'. A nonce policy can blank the page, so this stays enforced
  * rather than report-only. The browser talks to this origin (/api), which
- * proxies the API. Fonts are self-hosted.
+ * proxies the API. Fonts are self-hosted. Paddle.js loads from its CDN and
+ * renders checkout in a frame on buy.paddle.com.
  */
 export function dashboardSecurityHeaders(nodeEnv: string = process.env.NODE_ENV ?? "production"): Header[] {
-  const script = ["'self'", "'unsafe-inline'", "https://static.cloudflareinsights.com"];
+  const script = ["'self'", "'unsafe-inline'", "https://static.cloudflareinsights.com", TURNSTILE, PADDLE_JS];
   if (nodeEnv === "development") script.push("'unsafe-eval'");
-  const connect = ["'self'", "https://cloudflareinsights.com", "https://static.cloudflareinsights.com"];
+  const connect = ["'self'", "https://cloudflareinsights.com", "https://static.cloudflareinsights.com", TURNSTILE, PADDLE_JS, ...PADDLE_CHECKOUT];
   const csp = [
     "default-src 'self'",
+    `frame-src ${[TURNSTILE, ...PADDLE_CHECKOUT].join(" ")}`,
     "img-src 'self' data: blob:",
-    "style-src 'self' 'unsafe-inline'",
+    `style-src 'self' 'unsafe-inline' ${PADDLE_JS}`,
     `script-src ${script.join(" ")}`,
     "font-src 'self'",
     `connect-src ${connect.join(" ")}`,

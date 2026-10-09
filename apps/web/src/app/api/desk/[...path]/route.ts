@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { productMode } from "@sabbaq/core";
 import { decideDeskProxy, isDocumentNavigation } from "@/lib/desk-workspace";
 import { readSession } from "@/lib/session";
+import { forwardedFor } from "@/lib/session-cookie";
 
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
@@ -15,8 +16,11 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const session = readSession(raw);
   if (productMode()) {
     if (raw?.startsWith("v1.")) headers.set("x-desk-session", raw);
-    const forwarded = request.headers.get("x-forwarded-for");
-    if (forwarded) headers.set("x-forwarded-for", forwarded);
+    const ip = forwardedFor(request);
+    if (ip) {
+      headers.set("cf-connecting-ip", ip);
+      headers.set("x-forwarded-for", ip);
+    }
   } else if (session) {
     headers.set("x-workspace-id", session.workspaceId);
     if (session.superadmin) headers.set("x-superadmin", "1");
@@ -24,7 +28,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const response = await fetch(target, {
     method: request.method,
     headers,
-    body: request.method === "GET" || request.method === "HEAD" ? undefined : await request.text(),
+    body: request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer(),
     cache: "no-store",
   });
   const text = await response.text();

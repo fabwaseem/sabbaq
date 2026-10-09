@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { LEGAL_KINDS, legalDoc, legalMode } from "@/content/legal";
 import { allDocuments, hubCopy, pathFor } from "@/content/seo";
 import { site, type Locale } from "@/lib/config";
 import { alternateLanguages } from "@/lib/seo";
@@ -31,6 +32,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...entry("", LOCALES, UPDATED),
     ...entry("/pricing", LOCALES, UPDATED),
   ];
+  for (const kind of LEGAL_KINDS) {
+    const locales = LOCALES.filter((locale) => legalMode(legalDoc(kind, locale), site) === "published");
+    if (locales.length) pages.push(...entry(`/${kind}`, locales, legalDoc(kind, locales[0]).updated ?? UPDATED));
+  }
   for (const kind of ["faq", "compare"] as const) {
     const locales = LOCALES.filter((locale) => hubCopy(kind, locale).status === "published");
     if (locales.length) pages.push(...entry(kind === "faq" ? "/faq" : "/compare", locales, latestChecked(kind, locales)));

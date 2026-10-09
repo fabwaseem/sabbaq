@@ -14,6 +14,7 @@ import {
   viewingReminderAt,
   viewingStartsAt,
   generateViewingSlots,
+  isCalendarDate,
   matchArea,
   nextQuestion,
   rankListings,
@@ -140,6 +141,27 @@ describe("viewing slots", () => {
       "tomorrow at 16:00 GST",
       "Saturday at 11:00 GST",
     ]);
+  });
+
+  it("skips a holiday and offers the next open day instead", () => {
+    const slots = generateViewingSlots({
+      now: new Date("2026-10-09T06:00:00Z"),
+      timeZone: "Asia/Dubai",
+      hours: DEMO_BUSINESS_HOURS,
+      rules: { slotMinutes: 60, minNoticeMinutes: 60, maxDaysAhead: 14, maxOffered: 3 },
+      closedDates: { dates: ["2026-10-11"] },
+    });
+    expect(slots.map((slot) => slot.id)).toEqual(["slot:20261010T1000", "slot:20261012T0900", "slot:20261013T0900"]);
+  });
+
+  it("keeps only real calendar dates for holidays", () => {
+    expect(parseClosedDates({ dates: ["2026-12-02", "2026-12-02", "2026-02-30", "2026-1-01", " 2026-01-01 "] })?.dates).toEqual([
+      "2026-01-01",
+      "2026-12-02",
+    ]);
+    expect(parseClosedDates("2026-12-02")).toBeNull();
+    expect(isCalendarDate("2028-02-29")).toBe(true);
+    expect(isCalendarDate("2027-02-29")).toBe(false);
   });
 
   it("formats the time stored at confirmation and does not re-resolve a relative slot", () => {

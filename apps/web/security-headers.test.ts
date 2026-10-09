@@ -21,6 +21,10 @@ test("dashboard responses carry the security baseline and a Next-compatible CSP"
   assert.match(csp, /script-src[^;]*https:\/\/static\.cloudflareinsights\.com/);
   assert.match(csp, /connect-src[^;]*'self'/);
   assert.match(csp, /connect-src[^;]*https:\/\/cloudflareinsights\.com/);
+  assert.match(csp, /script-src[^;]*https:\/\/challenges\.cloudflare\.com/);
+  assert.match(csp, /frame-src https:\/\/challenges\.cloudflare\.com https:\/\/buy\.paddle\.com https:\/\/sandbox-buy\.paddle\.com(;|$)/);
+  assert.match(csp, /script-src[^;]*https:\/\/cdn\.paddle\.com/);
+  assert.match(headers.get("Permissions-Policy") ?? "", /payment=\(self "https:\/\/buy\.paddle\.com"/);
   assert.doesNotMatch(csp, /unsafe-eval/);
   assert.equal(headers.has("Content-Security-Policy-Report-Only"), false);
 });

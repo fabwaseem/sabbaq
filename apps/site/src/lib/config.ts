@@ -1,4 +1,4 @@
-import { siteConfig } from "../../site.config";
+import { DEFAULT_APP_URL, DEFAULT_BILLING_EMAIL, siteConfig } from "../../site.config";
 import { parseYouTubeId } from "./youtube";
 
 export type Locale = "en" | "ar";
@@ -36,6 +36,28 @@ function validApi(value: string | null): string | null {
   }
 }
 
+/** The product app origin. Only https (or http on localhost) so a bad env cannot point CTAs elsewhere. */
+export function validApp(value: string | null): string {
+  if (!value) return DEFAULT_APP_URL;
+  try {
+    const url = new URL(value);
+    const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+    if (url.protocol !== "https:" && !(local && url.protocol === "http:")) throw new Error("protocol");
+    if (url.username || url.password) throw new Error("credentials");
+    return url.origin;
+  } catch {
+    console.warn("[site] App URL is invalid; using the default.");
+    return DEFAULT_APP_URL;
+  }
+}
+
+/** Self-serve trial signup in the product app, opened in the visitor's language. */
+export function signupHref(locale: Locale, appUrl: string = site.appUrl): string {
+  const url = new URL("/signup", `${appUrl}/`);
+  url.searchParams.set("locale", locale);
+  return url.toString();
+}
+
 const videoId = parseYouTubeId(siteConfig.videoUrl);
 
 export const site = {
@@ -49,8 +71,11 @@ export const site = {
   videoId,
   videoDuration: siteConfig.videoDuration,
   apiUrl: validApi(siteConfig.apiUrl),
+  appUrl: validApp(siteConfig.appUrl),
   privacyUrl: siteConfig.privacyUrl,
   termsUrl: siteConfig.termsUrl,
+  refundUrl: siteConfig.refundUrl,
+  billingEmail: /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(siteConfig.billingEmail) ? siteConfig.billingEmail : DEFAULT_BILLING_EMAIL,
   replyKeywordAr: siteConfig.replyKeywordAr,
   hostname: siteConfig.siteUrlIsFinal ? new URL(siteConfig.siteUrl).host : null,
 };

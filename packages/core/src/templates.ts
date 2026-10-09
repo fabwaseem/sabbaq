@@ -208,3 +208,31 @@ export const DEFAULT_TEMPLATES: UtilityTemplate[] = [
     example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower", "السبت الساعة 11:00 صباحاً"],
   },
 ];
+
+/** The `{{n}}` numbers in a body, in the order they appear. */
+export function templateVariables(body: string): number[] {
+  return [...body.matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map((match) => Number(match[1]));
+}
+
+/**
+ * The `components` array for Meta's create-template call.
+ * A body with variables carries `example.body_text`; a static body carries none.
+ * Throws when the examples don't match the variables, so a bad entry fails in tests, not at Meta.
+ */
+export function templateComponents(template: Pick<UtilityTemplate, "name" | "body" | "example">): Array<{
+  type: "BODY";
+  text: string;
+  example?: { body_text: string[][] };
+}> {
+  const variables = templateVariables(template.body);
+  if (!variables.length) return [{ type: "BODY", text: template.body }];
+  const distinct = [...new Set(variables)].sort((a, b) => a - b);
+  if (distinct.some((value, index) => value !== index + 1)) {
+    throw new Error(`${template.name}: variables must be numbered from {{1}} with no gaps`);
+  }
+  const examples = (template.example ?? []).map((value) => value.trim());
+  if (examples.length !== distinct.length || examples.some((value) => !value)) {
+    throw new Error(`${template.name}: needs ${distinct.length} example values`);
+  }
+  return [{ type: "BODY", text: template.body, example: { body_text: [examples] } }];
+}

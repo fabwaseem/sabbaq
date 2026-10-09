@@ -20,6 +20,7 @@ import { embedLatin, isolateQuote } from "./bidi";
 import { answerFromListings, findMentioned, rankListings, sharedFact } from "./listings";
 import { extractFromText, extractionPatch, isLostIntent, isIdentityQuestion } from "./extract";
 import { classifyGuardrail, type GuardrailKind } from "./guardrails";
+import { productMode } from "./product-mode";
 import { resolveReplyLanguage, shouldPersistLanguage } from "./conversation-language";
 import { assistantPaused, leadTurnReachesAssistant } from "./handoff-policy";
 import { detectLanguage } from "./language";
@@ -549,7 +550,8 @@ function isGuardrailHandoff(guard: GuardrailKind): boolean {
     guard === "legal" ||
     guard === "mortgage_advice" ||
     guard === "human" ||
-    guard === "viewing_confirm"
+    guard === "viewing_confirm" ||
+    (guard === "id_document" && productMode())
   );
 }
 

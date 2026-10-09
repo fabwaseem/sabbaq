@@ -4,6 +4,8 @@ export interface WorkspaceSessionClaims {
   email: string;
   superadmin: boolean;
   sessionVersion?: number;
+  /** The Membership row this session acts through. Absent on superadmin and pre-membership cookies. */
+  membershipId?: string;
   /** Absent on cookies signed before per-session logout. Those stay valid until they expire. */
   sid?: string;
 }
@@ -24,4 +26,11 @@ export function switchWorkspaceClaims(
     ...(typeof claims.sessionVersion === "number" ? { sessionVersion: claims.sessionVersion } : {}),
     ...(typeof claims.sid === "string" && claims.sid ? { sid: claims.sid } : {}),
   };
+}
+
+/** Membership ids are cuids or backfilled `mb_<md5>`. Anything else in a cookie is ignored. */
+export function cleanMembershipId(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const id = value.trim();
+  return /^[A-Za-z0-9_-]{1,64}$/.test(id) ? id : undefined;
 }

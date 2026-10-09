@@ -1,5 +1,6 @@
 import { readFileSync } from "fs";
 import { planListingImport, type WorkspaceArea } from "@sabbaq/core";
+import { listingData } from "./listing-data";
 import { LISTING_IMPORT_TX } from "./listing-tx";
 import { createScopedPrisma } from "./prisma.service";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
@@ -45,6 +46,8 @@ async function main() {
     const summary = {
       valid: plan.valid,
       errors: plan.errors,
+      warnings: plan.warnings,
+      missingPermits: plan.missingPermits,
       toCreate: plan.toCreate,
       toUpdate: plan.toUpdate,
       toDeactivate: plan.toDeactivate,
@@ -65,7 +68,7 @@ async function main() {
         }
         for (const row of plan.rows) {
           const current = await tx.listing.findFirst({ where: { workspaceId: workspace.id, ref: row.ref } });
-          const data = { ...row, workspaceId: workspace.id };
+          const data = listingData(row, workspace.id);
           if (current) await tx.listing.update({ where: { id: current.id }, data });
           else await tx.listing.create({ data });
         }

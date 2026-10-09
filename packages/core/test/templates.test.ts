@@ -4,7 +4,9 @@ import {
   DEFAULT_TEMPLATES,
   fillTemplate,
   realDetail,
+  templateComponents,
   templateFormatIssues,
+  templateVariables,
   roleForClosedWindow,
   templateBody,
   templateForOutbound,
@@ -102,3 +104,29 @@ describe("window templates", () => {
     expect(tokenHealth({ connected: true, isValid: false, checkedAt: new Date() })).toBe("invalid");
   });
 });
+
+describe("template components", () => {
+  it("sends example values for a variable body and none for the old static bodies", () => {
+    for (const template of DEFAULT_TEMPLATES) {
+      const [body] = templateComponents(template);
+      if (templateVariables(template.body).length) {
+        expect(body.example?.body_text).toEqual([template.example]);
+      } else {
+        expect(body).toEqual({ type: "BODY", text: template.body });
+        expect(body).not.toHaveProperty("example");
+      }
+    }
+    const followup = DEFAULT_TEMPLATES.find((template) => template.name === "lead_followup_v2" && template.language === "en");
+    expect(templateComponents(followup!)[0].example).toEqual({
+      body_text: [["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower", "JVC", "AED 1500000"]],
+    });
+  });
+
+  it("refuses a variable body with missing examples or numbering gaps", () => {
+    expect(() => templateComponents({ name: "x", body: "Hi {{1}} there." })).toThrow(/example/);
+    expect(() => templateComponents({ name: "x", body: "Hi {{1}} and {{3}} there.", example: ["a", "b"] })).toThrow(/numbered/);
+    expect(() => templateComponents({ name: "x", body: "Hi {{1}} there.", example: [" "] })).toThrow(/example/);
+    expect(templateVariables("A {{ 1 }} b {{2}}")).toEqual([1, 2]);
+  });
+});
+

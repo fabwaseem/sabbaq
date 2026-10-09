@@ -2,6 +2,7 @@ import { createHash } from "crypto";
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { parseCloudWebhook, type EchoEvent, type HistoryEvent, type StateSyncEvent, type StatusEvent, type WebhookEvent } from "@sabbaq/core";
+import { paddleFacts, type PaddleEvent } from "./paddle-webhook";
 import { PrismaService } from "./prisma.service";
 import { withWorkspace } from "./workspace-scope";
 
@@ -9,14 +10,28 @@ export const LAST_ERROR_LIMIT = 500;
 
 export type WebhookStatus = "pending" | "processing" | "done" | "failed" | "dead";
 
-export interface WebhookPayload {
+export interface MetaWebhookPayload {
   slug: string | null;
   event: WebhookEvent;
 }
 
+export interface PaddleWebhookPayload {
+  provider: "paddle";
+  paddle: PaddleEvent;
+}
+
+export type WebhookPayload = MetaWebhookPayload | PaddleWebhookPayload;
+
 export interface NewWebhookRow {
   dedupeKey: string;
-  payload: WebhookPayload;
+  payload: MetaWebhookPayload;
+}
+
+export interface NewPaddleRow {
+  dedupeKey: string;
+  payload: PaddleWebhookPayload;
+  workspaceId: string | null;
+  lane: string;
 }
 
 export interface WebhookEventRow {
@@ -36,6 +51,7 @@ export interface WebhookEventRow {
 
 export interface WebhookEventSummary {
   id: string;
+  provider: string;
   workspaceId: string | null;
   status: WebhookStatus;
   attempts: number;
@@ -59,6 +75,8 @@ export interface TransitionPatch {
 
 export interface WebhookEventStore {
   insertMany(rows: NewWebhookRow[]): Promise<void>;
+  /** One Paddle event. A duplicate dedupe key is skipped, not an error. */
+  insertPaddle(row: NewPaddleRow): Promise<void>;
   listByDedupeKeys(keys: string[]): Promise<Array<Pick<WebhookEventRow, "id" | "dedupeKey" | "status">>>;
   findById(id: string): Promise<WebhookEventRow | null>;
   transition(id: string, from: WebhookStatus[], patch: TransitionPatch): Promise<WebhookEventRow | null>;
@@ -86,6 +104,7 @@ export interface WebhookDesk {
     mediaId?: string;
     voice?: boolean;
     workspaceId: string;
+    phoneNumberId?: string;
   }): Promise<unknown>;
   ingestEcho(event: EchoEvent, workspaceId: string): Promise<unknown>;
   ingestHistory(event: HistoryEvent, workspaceId: string): Promise<unknown>;
@@ -93,6 +112,8 @@ export interface WebhookDesk {
   applyStatus(event: StatusEvent, workspaceId: string): Promise<unknown>;
   /** Inbound is stored and this attempt will not send another reply. */
   alertUnrepliedInbound(waMessageId: string): Promise<void>;
+  /** Billing state machine for a verified Paddle event. Throws to retry. */
+  applyPaddleEvent?(event: PaddleEvent): Promise<unknown>;
 }
 
 export interface InboxLimits {
@@ -185,6 +206,15 @@ export class WebhookInbox {
     return found.filter((row) => row.status === "pending").map((row) => row.id);
   }
 
+  /** Insert a signature-checked Paddle event. A redelivered event id returns no id, so no second job. */
+  async stagePaddle(event: PaddleEvent, workspaceHint: string | null): Promise<string[]> {
+    const dedupeKey = `paddle:${event.eventId}`;
+    const payload: PaddleWebhookPayload = { provider: "paddle", paddle: event };
+    await this.store.insertPaddle({ dedupeKey, payload, workspaceId: workspaceHint, lane: laneFor(payload) });
+    const found = await this.store.listByDedupeKeys([dedupeKey]);
+    return found.filter((row) => row.status === "pending").map((row) => row.id);
+  }
+
   /**
    * Apply one event. A retryable failure is recorded on the row and rethrown so callers can see it.
    * The pg-boss handler catches that throw, schedules nextAttemptAt, and completes the job.
@@ -193,7 +223,7 @@ export class WebhookInbox {
   async process(id: string, now = new Date()): Promise<ProcessOutcome> {
     const row = await this.store.findById(id);
     if (!row || row.status === "done" || row.status === "dead") return { deferred: false, wake: null };
-    const lane = row.lane || leadLane(row.payload.event);
+    const lane = row.lane || laneFor(row.payload);
     if (!row.lane) await this.store.transition(id, [row.status], { lane });
     let deferred = false;
     let wake: string | null = null;
@@ -273,6 +303,7 @@ export class WebhookInbox {
     return {
       events: rows.map((row) => ({
         id: row.id,
+        provider: row.provider,
         workspaceId: row.workspaceId,
         status: row.status,
         attempts: row.attempts,
@@ -288,7 +319,7 @@ export class WebhookInbox {
   async leadKey(id: string): Promise<string> {
     const row = await this.store.findById(id);
     if (!row) return id;
-    return row.lane || leadLane(row.payload.event);
+    return row.lane || laneFor(row.payload);
   }
 
   /** Move a failed or dead event back to pending. A pending row is returned so a lost enqueue can be sent again. */
@@ -332,6 +363,11 @@ export class WebhookInbox {
   }
 
   private async apply(row: WebhookEventRow): Promise<void> {
+    if ("paddle" in row.payload) {
+      if (!this.desk.applyPaddleEvent) throw new Error("Paddle events are not handled in this process");
+      await this.desk.applyPaddleEvent(row.payload.paddle);
+      return;
+    }
     const event = row.payload.event;
     const slug = row.payload.slug ?? undefined;
     let workspaceId = row.workspaceId;
@@ -359,6 +395,7 @@ export class WebhookInbox {
           mediaId: event.mediaId,
           voice: event.voice,
           workspaceId: resolved,
+          phoneNumberId: event.phoneNumberId || undefined,
         });
         return;
       }
@@ -494,6 +531,21 @@ export class PrismaWebhookStore implements WebhookEventStore {
     });
   }
 
+  async insertPaddle(row: NewPaddleRow): Promise<void> {
+    await this.prisma.webhookEvent.createMany({
+      data: [
+        {
+          provider: "paddle",
+          dedupeKey: row.dedupeKey,
+          payload: row.payload as unknown as Prisma.InputJsonValue,
+          status: "pending",
+          lane: row.lane,
+        },
+      ],
+      skipDuplicates: true,
+    });
+  }
+
   async listByDedupeKeys(keys: string[]): Promise<Array<Pick<WebhookEventRow, "id" | "dedupeKey" | "status">>> {
     const rows = await this.prisma.webhookEvent.findMany({
       where: { dedupeKey: { in: keys } },
@@ -589,6 +641,7 @@ export class PrismaWebhookStore implements WebhookEventStore {
       take: limit,
       select: {
         id: true,
+        provider: true,
         workspaceId: true,
         status: true,
         attempts: true,
@@ -600,6 +653,7 @@ export class PrismaWebhookStore implements WebhookEventStore {
     });
     return rows.map((row) => ({
       id: row.id,
+      provider: row.provider,
       workspaceId: row.workspaceId,
       status: asStatus(row.status),
       attempts: row.attempts,
@@ -643,6 +697,14 @@ function toRow(row: {
 
 function readPayload(value: unknown): WebhookPayload {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Webhook payload is not an object");
+  const paddle = value as { provider?: unknown; paddle?: PaddleEvent };
+  if (paddle.provider === "paddle") {
+    const event = paddle.paddle;
+    if (!event || typeof event !== "object" || typeof event.eventId !== "string" || typeof event.eventType !== "string" || !event.data) {
+      throw new Error("Paddle payload is missing an event");
+    }
+    return { provider: "paddle", paddle: event };
+  }
   const record = value as { slug?: unknown; event?: WebhookEvent };
   if (!record.event || typeof record.event !== "object" || !("kind" in record.event)) {
     throw new Error("Webhook payload is missing an event");
@@ -664,6 +726,15 @@ function dedupeKeyFor(event: WebhookEvent): string {
   const key = `hash:${digest(event)}`;
   inboxLog.warn(`Webhook event has no Meta id; using dedupe key ${key}`);
   return key;
+}
+
+/** Paddle events for one subscription (or customer) apply in arrival order, like one lead's messages. */
+export function laneFor(payload: WebhookPayload): string {
+  if ("paddle" in payload) {
+    const facts = paddleFacts(payload.paddle);
+    return `paddle:${facts.subscriptionId ?? facts.customerId ?? payload.paddle.eventId}`;
+  }
+  return leadLane(payload.event);
 }
 
 export function leadLane(event: WebhookEvent): string {

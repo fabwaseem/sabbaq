@@ -38,6 +38,28 @@ model Workspace {
   slotRules            Json
   slaMinutes           Float     @default(10)
   shadowMode           Boolean   @default(false)
+  /// Set by billing (ended trial, unpaid, paused, canceled). Effective shadow is shadowMode || shadowForced.
+  shadowForced         Boolean   @default(false)
+  /// "trial" | "starter" | "growth" | "scale" | "enterprise". Null until the trial starts.
+  plan                 String?
+  /// "trialing" | "active" | "past_due" | "paused" | "canceled"
+  billingStatus        String?
+  /// Period end, or the trial end while trialing.
+  paidUntil            DateTime?
+  trialEndsAt          DateTime?
+  /// Not unique: one owner email with two workspaces is one Paddle customer.
+  paddleCustomerId     String?
+  paddleSubscriptionId String?   @unique
+  /// The Paddle price id they are locked to.
+  paddlePriceId        String?
+  /// Took a founding price (first 10 paying brokerages, until 31 Dec 2026).
+  founding             Boolean   @default(false)
+  /// Founding monthly: start + 12 months. Founding annual: start + 24 months.
+  priceLockedUntil     DateTime?
+  /// occurred_at of the last applied Paddle subscription event. Paddle does not guarantee delivery order.
+  paddleEventAt        DateTime?
+  /// When the subscription went past_due. Shadow is forced 3 days later. Cleared on recovery.
+  pastDueSince         DateTime?
   managerName          String
   managerPhone         String
   approverName         String?
@@ -64,6 +86,11 @@ model Workspace {
   complaintKeywords    Json?
   vipBudgetAed         Int?
   questionSteps        Json?
+  /// Stamped by the server at self-serve create. The client never sends the version.
+  termsAcceptedAt      DateTime?
+  termsVersion         String?
+  dpaAcceptedAt        DateTime?
+  dpaVersion           String?
   faqs                 Json?
   greetingEn           String?
   greetingAr           String?
@@ -74,15 +101,227 @@ model Workspace {
   disclosureEn         String?
   disclosureAr         String?
   reportRecipients     Json?
+  /// RERA / ORN digits only. Not verified with RERA in v1.
+  licenceNumber        String?
+  /// "I will add the licence before go-live". Completes the profile step; still blocks live.
+  licenceDeferred      Boolean   @default(false)
+  /// Object key in the knowledge bucket, never the bytes.
+  logoKey              String?
+  /// formal, warm, or brief. Null keeps the default reply style.
+  tone                 String?
+  /// Phrases the assistant must not use. Up to 20, 80 characters each.
+  doNotSay             String[]  @default([])
+  /// Set when the owner starts shadow mode from the go-live step.
+  onboardingCompletedAt DateTime?
+  /// "en" | "ar". Lifecycle mail language, taken from the signup screen.
+  mailLocale           String    @default("en")
+  /// https URL fetched every 6 hours by the scheduler.
+  listingFeedUrl       String?
+  /// pending, ok, or error.
+  listingFeedStatus    String?
+  listingFeedError     String?
+  listingFeedCheckedAt DateTime?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
   agents               Agent[]
   listings             Listing[]
   conversations        Conversation[]
   costs                CostEvent[]
-  whatsapp             WhatsAppConnection?
+  whatsapp             WhatsAppConnection[]
   users                User[]
+  memberships          Membership[]
   templates            WhatsAppTemplate[]
+  onboarding           OnboardingState?
+  analyticsEvents      AnalyticsEvent[]
+  knowledgeSources     KnowledgeSource[]
+  knowledgeDocuments   KnowledgeDocument[]
+  knowledgeChunks      KnowledgeChunk[]
+  billingCharges       BillingCharge[]
+  usageNotices         UsageNotice[]
+  mailLogs             MailLog[]
+  foundingSpot         FoundingSpot?
+  paddleCheckouts      PaddleCheckout[]
+
+  @@index([billingStatus, trialEndsAt])
+  @@index([paddleCustomerId])
+}
+
+/// A Paddle charge we asked for. One overage row per workspace and month; the unique key stops a second job charging twice.
+model BillingCharge {
+  id                  String    @id @default(cuid())
+  workspaceId         String
+  workspace           Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// "overage" (one-time, blocks of 100) or "subscription".
+  kind                String
+  /// YYYY-MM in the workspace timezone.
+  month               String
+  periodStart         DateTime
+  periodEnd           DateTime
+  usage               Int
+  cap                 Int
+  blocks              Int
+  amountUsd           Float
+  /// pending (claimed, Paddle not answered), charged, failed (Paddle refused; retried by the daily job).
+  status              String    @default("pending")
+  attempts            Int       @default(0)
+  error               String?
+  /// Filled from transaction.completed. Null until Paddle bills it.
+  paddleTransactionId String?   @unique
+  chargedAt           DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@unique([workspaceId, kind, month])
+  @@index([status, updatedAt])
+}
+
+/// The first 10 paying brokerages. Written in the same transaction as the first flip to active, under a lock.
+model FoundingSpot {
+  id          String    @id @default(cuid())
+  workspaceId String    @unique
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// 1 to 10, in the order they paid.
+  number      Int       @unique
+  claimedAt   DateTime  @default(now())
+}
+
+/// A checkout this API opened. Subscription webhooks link a workspace only when the transaction id matches.
+model PaddleCheckout {
+  transactionId String    @id
+  workspaceId   String
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now())
+
+  @@index([workspaceId])
+}
+
+/// One owner email per threshold (80 or 100 percent of the conversation cap) per month.
+model UsageNotice {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  month       String
+  threshold   Int
+  usage       Int
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, month, threshold])
+}
+
+/// One lifecycle mail per workspace and kind. The insert is the claim, so a retried job cannot send twice.
+model MailLog {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// "welcome" | "trial_3d" | "trial_1d" | "golive"
+  kind        String
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, kind])
+}
+
+/// Which wizard step the workspace is on. Draft values live on Workspace, Agent, and Listing.
+model OnboardingState {
+  workspaceId String    @id
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// "profile" | "team" | "listings" | "knowledge" | "whatsapp" | "billing" | "golive"
+  currentStep String    @default("profile")
+  completed   String[]  @default([])
+  /// Explicit skips only. A required step is never stored here.
+  skipped     String[]  @default([])
+  /// Created lazily for a workspace that predates the wizard: show the checklist, not a forced wizard.
+  review      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+/// Append-only product analytics. `properties` holds counts and codes only: no names, phones, emails, or message text.
+model AnalyticsEvent {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  step        String?
+  properties  Json      @default("{}")
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([name, createdAt])
+}
+
+model KnowledgeSource {
+  id          String              @id @default(cuid())
+  workspaceId String
+  workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// "faq" | "note" | "url" | "file"
+  kind        String
+  /// "queued" | "syncing" | "ready" | "error" | "stale"
+  status      String              @default("queued")
+  title       String
+  /// URL, object key, page cap. Never file bytes.
+  config      Json                @default("{}")
+  error       String?
+  /// Hash of the last input that synced successfully.
+  contentHash String?
+  syncedAt    DateTime?
+  /// Failed ingests since the last edit. Retries stop at MAX_INGEST_ATTEMPTS.
+  attempts      Int                 @default(0)
+  nextAttemptAt DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  documents   KnowledgeDocument[]
+
+  @@index([workspaceId, status])
+  @@index([status, nextAttemptAt])
+}
+
+/// One extracted version of a source. Only the latest version is active.
+model KnowledgeDocument {
+  id             String           @id @default(cuid())
+  sourceId       String
+  source         KnowledgeSource  @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  /// Denormalised so the tenant filter needs no join.
+  workspaceId    String
+  workspace      Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  version        Int              @default(1)
+  title          String
+  /// "en" | "ar" | "mixed"
+  language       String
+  text           String
+  contentHash    String
+  embeddingModel String
+  embeddingDims  Int
+  active         Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  chunks         KnowledgeChunk[]
+
+  @@unique([sourceId, version])
+  @@index([workspaceId, active])
+}
+
+/// Read by vector and keyword search only through `knowledge-search.ts`; raw SQL there must bind `workspace_id` itself.
+model KnowledgeChunk {
+  id          String                    @id @default(cuid())
+  documentId  String
+  document    KnowledgeDocument         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  ordinal     Int
+  text        String
+  /// `normalize()` with tatweel stripped. Both tsvectors are generated from it in SQL.
+  textNorm    String
+  /// Hash of `text`, so an unchanged chunk reuses its vector instead of calling the embeddings API.
+  contentHash String
+  embedding   Unsupported("vector(1024)")?
+  searchEn    Unsupported("tsvector")?
+  searchAr    Unsupported("tsvector")?
+  tokenCount  Int
+  /// sourceId, title, language, optional area, optional unconfirmed.
+  meta        Json                      @default("{}")
+  createdAt   DateTime                  @default(now())
+
+  @@index([workspaceId, documentId])
+  @@index([workspaceId, contentHash])
 }
 
 model WhatsAppTemplate {
@@ -110,10 +349,32 @@ model User {
   /// Bumped to revoke every signed session for this user.
   sessionVersion Int        @default(0)
   /// Null only for a superadmin who is not a member of one brokerage.
-  workspaceId    String?
-  workspace      Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  createdAt      DateTime   @default(now())
+  /// Legacy: kept in step with the first Membership until every reader uses Membership.
+  workspaceId     String?
+  workspace       Workspace?   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// Null until the person proves the address (invite accept, verify link, Google).
+  emailVerifiedAt DateTime?
+  googleSub       String?      @unique
+  /// The workspace the next session opens. Not a foreign key: a deleted workspace just falls back.
+  lastWorkspaceId String?
+  memberships     Membership[]
+  createdAt       DateTime     @default(now())
 
+  @@index([workspaceId])
+}
+
+/// One person, many brokerages. Not a tenant model: login reads it before a workspace is known.
+model Membership {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// "owner" | "manager" | "agent"
+  role        String
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, workspaceId])
   @@index([workspaceId])
 }
 
@@ -156,12 +417,16 @@ model AuthToken {
   userId      String?
   workspaceId String?
   role        String?
-  /// "invite" | "reset"
-  kind        String
-  tokenHash   String    @unique
-  expiresAt   DateTime
-  usedAt      DateTime?
-  createdAt   DateTime  @default(now())
+  /// "invite" | "reset" | "impersonate" | "verify"
+  kind         String
+  tokenHash    String    @unique
+  /// "en" | "ar". Picks the mail body; never shown back to the client.
+  locale       String?
+  /// Verify only: bcrypt hash chosen at the signup that issued this link. Applied on verify.
+  passwordHash String?
+  expiresAt    DateTime
+  usedAt       DateTime?
+  createdAt    DateTime  @default(now())
 
   @@index([email, kind])
 }
@@ -172,10 +437,15 @@ model WhatsAppConnection {
   id              String     @id @default(cuid())
   settingsId      Int?       @unique
   settings        Settings?  @relation(fields: [settingsId], references: [id], onDelete: Cascade)
-  workspaceId     String     @unique @default("demo")
+  workspaceId     String     @default("demo")
   workspace       Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   phoneNumberId   String   @unique
-  wabaId          String   @unique
+  /// Not unique: two phones often share one WABA. A WABA still belongs to one workspace (checked in code).
+  wabaId          String
+  /// Display name only. Unique per workspace when set (partial index in the migration SQL).
+  label           String?  @db.VarChar(40)
+  /// "The" number for sends without a conversation. One per workspace (partial index in the migration SQL).
+  isPrimary       Boolean  @default(false)
   businessId      String?
   accessTokenEnc  String
   pinEnc          String?
@@ -189,6 +459,8 @@ model WhatsAppConnection {
   tokenCheckedAt      DateTime?
   tokenInvalid        Boolean   @default(false)
   tokenAlertedAt      DateTime?
+  /// Last expiry email threshold sent (14, 7 or 3 days). Cleared when a fresh token lands.
+  tokenReminderStage  Int?
   /// UTC day (YYYY-MM-DD) a scheduler instance claimed the daily token check.
   tokenHealthDay      String?
   systemUserTokenEnc  String?
@@ -196,6 +468,9 @@ model WhatsAppConnection {
   connectedByName     String?
   appState        Json?
   historyNote     String?
+
+  @@index([workspaceId])
+  @@index([wabaId])
 }
 
 model Agent {
@@ -211,6 +486,8 @@ model Agent {
   gender        String?
   brn           String?
   isFallback    Boolean        @default(false)
+  /// Free tags (off-plan, ready, rent, luxury). Stored now; pickAgent does not read them yet.
+  specialities  String[]       @default([])
   maxOpenLeads  Int?
   workingHours  Json?
   conversations Conversation[]
@@ -235,6 +512,8 @@ model Listing {
   description String
   active      Boolean @default(true)
   agentId     String?
+  permitNumber    String?
+  permitExpiresOn DateTime? @db.Date
 
   @@unique([workspaceId, ref])
   @@index([workspaceId])
@@ -264,6 +543,8 @@ model Conversation {
   slaAlertedAt    DateTime?
   isTest          Boolean     @default(false)
   systemThread    Boolean     @default(false)
+  /// The workspace number the lead last wrote to. Replies go out from it.
+  phoneNumberId   String?
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
   messages        Message[]
@@ -296,8 +577,9 @@ model CostEvent {
   id             String       @id @default(cuid())
   workspaceId    String       @default("demo")
   workspace      Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  conversationId String
-  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// Null for workspace-level work with no lead, such as knowledge embeddings.
+  conversationId String?
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   kind           String
   model          String?
   inputTokens    Int          @default(0)
@@ -370,6 +652,24 @@ model WebhookEvent {
   @@index([status, nextAttemptAt])
   @@index([workspaceId])
   @@index([lane, status, receivedAt])
+}
+
+/// Append-only record of operator actions (admin app and superadmin sessions).
+/// Not a tenant table and no relation, so a row outlives a deleted workspace.
+/// meta never holds tokens, passwords, phone numbers, or message bodies.
+model AuditEvent {
+  id          String   @id @default(cuid())
+  actorEmail  String
+  /// workspace.create | invite.owner | webhook.retry | impersonate.start | impersonate.exit | legal.accept | billing.refund
+  action      String
+  workspaceId String?
+  targetId    String?
+  ip          String?
+  meta        Json?
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([action, createdAt])
 }
 
 /// Shared fixed-window counters for public POST limits. Not brokerage data.

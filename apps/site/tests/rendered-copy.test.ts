@@ -10,6 +10,8 @@ const pages = [
   ".next/server/app/ar/privacy.html",
   ".next/server/app/en/terms.html",
   ".next/server/app/ar/terms.html",
+  ".next/server/app/en/refund.html",
+  ".next/server/app/ar/refund.html",
   ".next/server/app/en/faq.html",
   ".next/server/app/en/faq/reply-time-property-finder-bayut-leads.html",
   ".next/server/app/en/faq/does-meta-charge-for-ai-replies-whatsapp.html",

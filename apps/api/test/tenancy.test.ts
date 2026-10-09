@@ -1,4 +1,11 @@
-import { BadRequestException, ForbiddenException, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  NotFoundException,
+  UnauthorizedException,
+} from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_COMPLAINT_KEYWORDS, DEFAULT_OPT_IN_EN, DEFAULT_OPT_OUT_EN, DEMO_AREAS, emptyState } from "@sabbaq/core";
 import { AuthService } from "../src/auth.service";
@@ -294,11 +301,53 @@ describe("workspace isolation", () => {
       superadmin: false,
     });
     expect(JSON.stringify(created)).not.toContain("north-pass-1");
+    const stored = db.users.find((row) => row.email === "owner@north.example") as Record<string, unknown> | undefined;
+    expect(stored?.emailVerifiedAt).toBeInstanceOf(Date);
+    expect(stored?.lastWorkspaceId).toBe(other.id);
+    const membership = (stored?.memberships as Array<{ id: string; workspaceId: string; role: string }>)[0];
+    expect(membership).toMatchObject({ workspaceId: other.id, role: "owner" });
     const session = await desk.loginUser("owner@north.example", "north-pass-1");
-    expect(session).toMatchObject({ workspaceId: other.id, role: "owner", superadmin: false });
+    expect(session).toMatchObject({ workspaceId: other.id, role: "owner", superadmin: false, membershipId: membership?.id });
+    (stored?.memberships as unknown[]).push({ id: "mb_second", workspaceId: "ws-second", role: "agent" });
+    stored!.lastWorkspaceId = "ws-second";
+    expect(await desk.loginUser("owner@north.example", "north-pass-1")).toMatchObject({
+      workspaceId: "ws-second",
+      role: "agent",
+      membershipId: "mb_second",
+    });
+    stored!.lastWorkspaceId = "ws-deleted";
+    expect(await desk.loginUser("owner@north.example", "north-pass-1")).toMatchObject({ workspaceId: other.id, role: "owner" });
     await expect(
       desk.createOwner({ email: "owner@north.example", password: "north-pass-1", workspaceId: other.id }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("writes the owner membership and legal stamps in the same workspace insert", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const acceptedAt = new Date("2026-10-09T10:00:00Z");
+    const row = (await desk.createWorkspace(
+      { name: "Palm Homes", slug: " Palm--Homes ", brandName: "" },
+      { userId: "user-9", termsVersion: "t-1", dpaVersion: "d-1", acceptedAt },
+    )) as unknown as Record<string, unknown>;
+    expect(row).toMatchObject({
+      slug: "palm-homes",
+      brandName: "Palm Homes",
+      shadowMode: true,
+      timezone: "Asia/Dubai",
+      languages: ["en", "ar"],
+      managerPhone: "",
+      areas: [],
+      termsAcceptedAt: acceptedAt,
+      termsVersion: "t-1",
+      dpaAcceptedAt: acceptedAt,
+      dpaVersion: "d-1",
+      memberships: { create: { userId: "user-9", role: "owner" } },
+    });
+    const plain = (await desk.createWorkspace({ name: "Admin Made", slug: "admin-made", brandName: "" })) as unknown as Record<string, unknown>;
+    expect(plain.memberships).toBeUndefined();
+    expect(plain.termsVersion).toBeUndefined();
   });
 
   it("refuses to go live or leave shadow mode with no areas", async () => {
@@ -316,6 +365,148 @@ describe("workspace isolation", () => {
     expect(live.shadowMode).toBe(false);
     await expect(desk.updateSettings({ areas: [] }, other.id)).rejects.toBeInstanceOf(BadRequestException);
     expect((await desk.getSettings(other.id)).areas.length).toBeGreaterThan(0);
+  });
+
+  it("a product workspace leaves shadow only when the live checklist passes, and the trial stops at billing", async () => {
+    process.env.PRODUCT_MODE = "1";
+    try {
+      const db = tenantDb();
+      const desk = deskOf(db);
+      await desk.ensureSeed();
+      const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+      await desk.updateSettings({ areas: DEMO_AREAS }, other.id);
+      const reason = async (patch: Record<string, unknown>) => {
+        const error = await desk.updateSettings(patch, other.id).then(
+          () => null,
+          (caught: unknown) => caught,
+        );
+        if (!error) throw new Error("expected a rejection");
+        return error as BadRequestException;
+      };
+
+      const blocked = await reason({ shadowMode: false });
+      expect(blocked).toBeInstanceOf(BadRequestException);
+      expect(blocked.getResponse()).toMatchObject({ code: "golive_blocked", field: "shadowMode" });
+      expect((blocked.getResponse() as { missing: string[] }).missing).toEqual(
+        expect.arrayContaining(["email_verified", "terms_accepted", "licence", "agent", "approver_phone", "whatsapp"]),
+      );
+
+      const now = new Date();
+      Object.assign(db.workspaceRows().find((row) => row.id === other.id)!, {
+        licenceNumber: "12345",
+        termsAcceptedAt: now,
+        dpaAcceptedAt: now,
+        managerPhone: "+971500000301",
+        approverPhone: "+971500000302",
+      });
+      await desk.createAgent({ name: "Ada", phone: "+971500000303", languages: ["en"], areas: [], isFallback: true }, other.id);
+      db.connections.push({ id: "conn-north", workspaceId: other.id, phoneNumberId: "pn-north", wabaId: "w-north", tokenIsValid: true, tokenInvalid: false, tokenCheckedAt: now });
+      db.users.push({ id: "user-north", email: "owner@north.test", emailVerifiedAt: now, memberships: [{ id: "mb-north", workspaceId: other.id, role: "owner" }] });
+
+      const trial = await reason({ shadowMode: false });
+      expect(trial).toBeInstanceOf(ForbiddenException);
+      expect(trial.getResponse()).toMatchObject({ code: "billing_required", missing: ["billing"] });
+
+      db.workspaceRows().find((row) => row.id === other.id)!.approverPhone = null;
+      expect((await reason({ shadowMode: false })).getResponse()).toMatchObject({ code: "golive_blocked", missing: ["approver_phone"] });
+      expect(await reason({ areas: [], shadowMode: false })).toBeInstanceOf(BadRequestException);
+      expect((await desk.getSettings(other.id)).shadowMode).toBe(true);
+      expect(db.analyticsEvents.every((row) => row.name === "onboarding_golive_blocked" && row.workspaceId === other.id)).toBe(true);
+      const recorded = db.analyticsEvents.map((row) => (row.properties as { missing: string[] }).missing);
+      expect(recorded).toHaveLength(3);
+      expect(recorded[0]).toEqual(expect.arrayContaining(["approver_phone", "whatsapp", "billing"]));
+      expect(recorded.slice(1)).toEqual([["billing"], ["approver_phone", "billing"]]);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("saves the brokerage profile: licence digits, holidays, hours, languages", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    const saved = await desk.updateSettings(
+      {
+        licenceNumber: " 1234 5678 ",
+        licenceDeferred: false,
+        closedDates: ["2026-12-03", "2026-12-02", "2026-12-02"],
+        businessHours: { sun: { open: "08:00", close: "17:00" }, sat: null },
+        languages: ["ar"],
+        timezone: "Europe/London",
+      },
+      other.id,
+    );
+    expect(saved.licenceNumber).toBe("12345678");
+    expect(saved.closedDates).toEqual({ dates: ["2026-12-02", "2026-12-03"] });
+    expect(saved.businessHours.sun).toEqual({ open: "08:00", close: "17:00" });
+    expect(saved.businessHours.mon).toBeNull();
+    expect(saved.languages).toEqual(["ar"]);
+    expect(saved.timezone).toBe("Asia/Dubai");
+    const cleared = await desk.updateSettings({ licenceNumber: "", licenceDeferred: true }, other.id);
+    expect(cleared.licenceNumber).toBeNull();
+    expect(cleared.licenceDeferred).toBe(true);
+
+    await desk.updateSettings(
+      {
+        closedDates: {
+          dates: ["2026-12-02"],
+          ramadan: { from: "2026-03-01", to: "2026-03-29", open: "09:00", close: "15:00" },
+        },
+      },
+      other.id,
+    );
+    const kept = await desk.updateSettings({ closedDates: ["2026-12-03"] }, other.id);
+    expect(kept.closedDates).toEqual({
+      dates: ["2026-12-03"],
+      ramadan: { from: "2026-03-01", to: "2026-03-29", open: "09:00", close: "15:00" },
+    });
+  });
+
+  it("rejects a bad profile field with a code and field and writes nothing", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    const cases: Array<[Record<string, unknown>, string, string]> = [
+      [{ licenceNumber: "ORN-12" }, "invalid_licence", "licenceNumber"],
+      [{ closedDates: ["2026-02-30"] }, "invalid_date", "closedDates"],
+      [{ closedDates: "2026-12-02" }, "invalid_date", "closedDates"],
+      [{ businessHours: { mon: { open: "18:00", close: "09:00" } } }, "invalid_hours", "businessHours.mon"],
+      [{ languages: ["fr"] }, "invalid_languages", "languages"],
+      [{ brokerageName: "x".repeat(121) }, "invalid_name", "brokerageName"],
+      [{ tone: "pirate" }, "invalid_tone", "tone"],
+      [{ doNotSay: ["x".repeat(81)] }, "invalid_do_not_say", "doNotSay"],
+      [{ doNotSay: "cheap" }, "invalid_do_not_say", "doNotSay"],
+      [{ faqs: [{ label: "Fees", answerEn: " ", answerAr: "" }] }, "faq_answer_required", "faqs.0"],
+    ];
+    for (const [patch, code, field] of cases) {
+      const error = await desk.updateSettings({ ...patch, managerName: "Should Not Save" }, other.id).catch((err: unknown) => err);
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect((error as BadRequestException).getResponse()).toMatchObject({ code, field });
+    }
+    expect((await desk.getSettings(other.id)).managerName).not.toBe("Should Not Save");
+  });
+
+  it("saves tone and do-not-say, and has no switch for the built-in guards", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    const saved = await desk.updateSettings(
+      { tone: "formal", doNotSay: [" guaranteed  returns", "Guaranteed returns", "cheap"], guardrails: { human: false }, builtInGuards: [] },
+      other.id,
+    );
+    expect(saved.tone).toBe("formal");
+    expect(saved.doNotSay).toEqual(["guaranteed returns", "cheap"]);
+    expect(saved).not.toHaveProperty("guardrails");
+    expect(saved).not.toHaveProperty("builtInGuards");
+    const row = db.workspaceRows().find((item) => item.id === other.id) ?? {};
+    expect(row).not.toHaveProperty("guardrails");
+    expect(row).not.toHaveProperty("builtInGuards");
+    const cleared = await desk.updateSettings({ tone: null, doNotSay: [] }, other.id);
+    expect(cleared.tone).toBeNull();
+    expect(cleared.doNotSay).toEqual([]);
   });
 
   it("counts only open leads and asks the database to group them", async () => {
@@ -430,6 +621,83 @@ describe("workspace isolation", () => {
     expect(lina?.brn).toBe("BRN-9");
     expect(lina?.areas).toEqual(["JVC", "Dubai Marina"]);
     expect(lina?.active).toBe(true);
+  });
+
+  it("keeps one fallback, rejects a repeated phone, and stores specialities", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    await desk.updateSettings({ areas: DEMO_AREAS }, other.id);
+    const first = await desk.createAgent(
+      { name: "Ada", phone: "+971500000101", languages: ["en"], areas: ["JVC"], isFallback: true, specialities: ["Off Plan", "rent"] },
+      other.id,
+    );
+    expect(first.specialities).toEqual(["off-plan", "rent"]);
+    const second = await desk.createAgent({ name: "Bea", phone: "+971500000102", languages: ["ar"], areas: [], isFallback: true }, other.id);
+    let roster = await desk.listAgents(other.id);
+    expect(roster.filter((agent) => agent.isFallback).map((agent) => agent.id)).toEqual([second.id]);
+    await desk.updateAgent(first.id, { isFallback: true }, other.id);
+    roster = await desk.listAgents(other.id);
+    expect(roster.filter((agent) => agent.isFallback).map((agent) => agent.id)).toEqual([first.id]);
+    const repeat = await desk
+      .createAgent({ name: "Cy", phone: "+971 50 000 0101", languages: ["en"], areas: [] }, other.id)
+      .catch((error: unknown) => error);
+    expect(repeat).toBeInstanceOf(ConflictException);
+    expect((repeat as ConflictException).getResponse()).toMatchObject({ code: "duplicate_phone", field: "phone" });
+    const moved = await desk.updateAgent(second.id, { phone: "+971500000101" }, other.id).catch((error: unknown) => error);
+    expect(moved).toBeInstanceOf(ConflictException);
+    for (const [input, code] of [
+      [{ name: " ", phone: "+971500000109", languages: ["en"], areas: [] }, "invalid_name"],
+      [{ name: "Dee", phone: "12", languages: ["en"], areas: [] }, "invalid_phone"],
+      [{ name: "Dee", phone: "+971500000109", languages: [], areas: [] }, "invalid_languages"],
+      [{ name: "Dee", phone: "+971500000109", languages: ["en"], areas: [], specialities: ["x"] }, "invalid_specialities"],
+    ] as const) {
+      const error = await desk.createAgent(input as never, other.id).catch((err: unknown) => err);
+      expect((error as BadRequestException).getResponse()).toMatchObject({ code });
+    }
+  });
+
+  it("caps active agents at the trial number in product mode", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    process.env.PRODUCT_MODE = "1";
+    try {
+      for (let i = 1; i <= 5; i += 1) {
+        await desk.createAgent({ name: `Agent ${i}`, phone: `+97150000020${i}`, languages: ["en"], areas: [] }, other.id);
+      }
+      const sixth = await desk
+        .createAgent({ name: "Agent 6", phone: "+971500000206", languages: ["en"], areas: [] }, other.id)
+        .catch((error: unknown) => error);
+      expect((sixth as HttpException).getStatus()).toBe(402);
+      expect((sixth as HttpException).getResponse()).toMatchObject({ code: "plan_limit", limit: 5 });
+      const parked = await desk.createAgent({ name: "Parked", phone: "+971500000207", languages: ["en"], areas: [], active: false }, other.id);
+      const wake = await desk.updateAgent(parked.id, { active: true }, other.id).catch((error: unknown) => error);
+      expect((wake as HttpException).getStatus()).toBe(402);
+      const csv = "name,phone,languages,areas\nNew One,+971500000208,en,\n";
+      const dry = await desk.importAgents(csv, { workspaceId: other.id, mode: "dry-run" });
+      expect(dry).toMatchObject({ valid: true, limit: 5, activeAfter: 6, overLimit: true });
+      const apply = await desk.importAgents(csv, { workspaceId: other.id, mode: "apply", confirm: true }).catch((error: unknown) => error);
+      expect((apply as HttpException).getStatus()).toBe(402);
+      expect((await desk.listAgents(other.id)).length).toBe(6);
+      const update = "name,phone,languages,areas\nAgent One,+971500000201,ar,\n";
+      expect((await desk.importAgents(update, { workspaceId: other.id, mode: "apply", confirm: true })).imported).toBe(1);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("rejects a manager or approver phone WhatsApp cannot reach", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    const error = await desk.updateSettings({ approverPhone: "12345" }, other.id).catch((err: unknown) => err);
+    expect((error as BadRequestException).getResponse()).toMatchObject({ code: "invalid_phone", field: "approverPhone" });
+    const saved = await desk.updateSettings({ managerPhone: "050 000 0099", approverPhone: "" }, other.id);
+    expect(saved.managerPhone).toBe("+971500000099");
   });
 
   it("clears a delivery warning after a later successful send", async () => {
@@ -728,7 +996,7 @@ describe("workspace isolation", () => {
     const desk = deskOf(db);
     await desk.ensureSeed();
     const user = await desk.loginUser("Owner@Example.com", "unit-password");
-    expect(user).toMatchObject({ workspaceId: "demo", superadmin: true, role: "owner", email: "owner@example.com" });
+    expect(user).toMatchObject({ workspaceId: "demo", superadmin: true, role: "owner", email: "owner@example.com", membershipId: null });
     expect(await desk.loginUser("owner@example.com", "nope")).toBeNull();
     expect(JSON.stringify(db.users)).not.toContain("unit-password");
   });
@@ -1069,7 +1337,20 @@ describe("consent ledger and disclosure", () => {
       await desk.ensureSeed();
       const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
       const workspaceId = String(other.id);
-      await desk.updateSettings({ shadowMode: false, areas: DEMO_AREAS }, workspaceId);
+      const now = new Date();
+      Object.assign(db.workspaceRows().find((row) => row.id === other.id)!, {
+        licenceNumber: "12345",
+        termsAcceptedAt: now,
+        dpaAcceptedAt: now,
+        managerPhone: "+971500000301",
+        approverPhone: "+971500000302",
+        billingStatus: "active",
+      });
+      await desk.createAgent({ name: "Ada", phone: "+971500000303", languages: ["en"], areas: [], isFallback: true }, other.id);
+      db.connections.push({ id: "conn-north", workspaceId: other.id, phoneNumberId: "pn-north", wabaId: "w-north", tokenIsValid: true, tokenInvalid: false, tokenCheckedAt: now });
+      db.users.push({ id: "user-north", email: "owner@north.test", emailVerifiedAt: now, memberships: [{ id: "mb-north", workspaceId: other.id, role: "owner" }] });
+      await desk.updateSettings({ areas: DEMO_AREAS }, workspaceId);
+      await desk.updateSettings({ shadowMode: false }, workspaceId);
       db.message.findFirst = async () => ({ createdAt: new Date() });
       const failed = await desk.ingest({ phone: "+971501006090", text: "Hi", channel: "whatsapp", workspaceId });
       const failedOut = (failed?.messages ?? []).find((message) => message.direction === "out");
@@ -1594,6 +1875,104 @@ describe("lead export", () => {
       setHostLookupForTests(null);
     }
   });
+
+  it("adds and edits one listing with the CSV rules", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    const base = {
+      ref: "MAN-1",
+      title: "Flat",
+      community: "jvc",
+      building: "Crest",
+      purpose: "sale",
+      bedrooms: 2,
+      bathrooms: 2,
+      sizeSqft: 900,
+      priceAed: 1_200_000,
+      furnishing: "Furnished",
+      description: "Pool view",
+    };
+    const lease = await desk.createListing({ ...base, purpose: "lease" }, "demo").catch((error: unknown) => error);
+    expect(lease).toBeInstanceOf(BadRequestException);
+    expect((lease as BadRequestException).getResponse()).toMatchObject({ code: "invalid_listing", field: "purpose" });
+
+    const created = (await desk.createListing({ ...base, permitNumber: "71000001", permitExpiresOn: "2027-05-01" }, "demo")) as Record<string, unknown>;
+    expect(created).toMatchObject({ ref: "MAN-1", community: "JVC", workspaceId: "demo", permitNumber: "71000001" });
+    expect(created.permitExpiresOn).toEqual(new Date("2027-05-01T00:00:00.000Z"));
+
+    const duplicate = await desk.createListing({ ...base, ref: "man-1" }, "demo").catch((error: unknown) => error);
+    expect(duplicate).toBeInstanceOf(ConflictException);
+    expect((duplicate as ConflictException).getResponse()).toMatchObject({ code: "duplicate_ref", field: "ref" });
+    const elsewhere = await desk.createListing({ ...base }, String(other.id)).catch((error: unknown) => error);
+    expect((elsewhere as BadRequestException).getResponse()).toMatchObject({ code: "invalid_listing", field: "community" });
+
+    const id = String(created.id);
+    const edited = (await desk.updateListing(id, { priceAed: "1150000", permitNumber: null }, "demo")) as Record<string, unknown>;
+    expect(edited).toMatchObject({ priceAed: 1_150_000, permitNumber: null, purpose: "sale", bedrooms: 2 });
+    expect(edited.permitExpiresOn).toEqual(new Date("2027-05-01T00:00:00.000Z"));
+    await expect(desk.updateListing(id, { purpose: "lease" }, "demo")).rejects.toBeInstanceOf(BadRequestException);
+    await expect(desk.updateListing(id, { priceAed: 1 }, String(other.id))).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it("warns about missing permits in a dry-run without blocking it", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const csv = [
+      "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description,active,permitNumber,permitExpiresOn",
+      "PER-1,Tower,JVC,Crest,sale,2,2,900,1500000,Furnished,A flat,true,71000001,2099-01-01",
+      "PER-2,Tower,JVC,Crest,sale,2,2,900,1500000,Furnished,A flat,true,,",
+    ].join("\n");
+    const preview = await desk.importListings(csv, { workspaceId: "demo", mode: "dry-run", strategy: "upsert" });
+    expect(preview).toMatchObject({ valid: true, missingPermits: 1 });
+    expect(preview.warnings.map((warning) => warning.row)).toEqual([3]);
+    await desk.importListings(csv, { workspaceId: "demo", mode: "apply", strategy: "upsert" });
+    const rows = await desk.listListings("demo");
+    expect(rows.find((row) => row.ref === "PER-1")).toMatchObject({ permitNumber: "71000001" });
+    expect(rows.find((row) => row.ref === "PER-2")).toMatchObject({ permitNumber: null, permitExpiresOn: null });
+  });
+
+  it("records an unknown XML feed as an error and keeps the listings", async () => {
+    const db = tenantDb();
+    const desk = deskOf(db);
+    await desk.ensureSeed();
+    const before = (await desk.listListings("demo")).length;
+    await expect(desk.setListingFeed("http://feeds.example.test/pf.xml", "demo")).rejects.toBeInstanceOf(BadRequestException);
+    await expect(desk.syncListingFeedNow("demo")).rejects.toBeInstanceOf(BadRequestException);
+    await expect(desk.setListingFeed("https://feeds.example.test/pf.xml", "demo")).resolves.toMatchObject({
+      url: "https://feeds.example.test/pf.xml",
+      status: "pending",
+    });
+    const { setHostLookupForTests } = await import("../src/safe-url");
+    const original = globalThis.fetch;
+    let body = '<?xml version="1.0"?><list><property><reference_number>X</reference_number></property></list>';
+    globalThis.fetch = (async () => new Response(body, { status: 200 })) as typeof fetch;
+    try {
+      setHostLookupForTests(async () => ["203.0.113.10"]);
+      await expect(desk.syncListingFeedNow("demo")).resolves.toMatchObject({ status: "error", error: "feed_xml" });
+      expect((await desk.listListings("demo")).length).toBe(before);
+
+      body = [
+        "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description,active",
+        "FEED-1,Tower,JVC,Crest,sale,2,2,900,1500000,Furnished,A flat,true",
+      ].join("\n");
+      await expect(desk.syncListingFeedNow("demo")).resolves.toMatchObject({ status: "ok", error: null });
+      const rows = await desk.listListings("demo");
+      expect(rows.length).toBe(before + 1);
+      expect(rows.some((row) => row.ref === "FEED-1")).toBe(true);
+
+      setHostLookupForTests(async () => ["10.0.0.5"]);
+      await expect(desk.syncListingFeedNow("demo")).resolves.toMatchObject({ status: "error", error: "url_blocked" });
+      expect((await desk.listListings("demo")).length).toBe(before + 1);
+    } finally {
+      globalThis.fetch = original;
+      setHostLookupForTests(null);
+    }
+    await expect(desk.setListingFeed("", "demo")).resolves.toMatchObject({ url: null, status: null });
+    await expect(desk.listingFeed("demo")).resolves.toMatchObject({ url: null });
+  });
 });
 
 describe("product route isolation", () => {
@@ -1740,9 +2119,10 @@ describe("product route isolation", () => {
     expect(await desk.workspaceForWebhook("pn-a", undefined, "w-b")).toBeNull();
     expect(await desk.workspaceForWebhook("pn-unknown")).toBeNull();
 
-    const listed = await controller.workspaces("1");
+    const listed = await desk.listWorkspaces();
     expect(listed.map((row) => row.id).sort()).toEqual([String(alpha.id), String(beta.id)].sort());
-    expect(() => controller.workspaces("0")).toThrow(ForbiddenException);
+    expect(() => controller.workspaces("1")).toThrow(NotFoundException);
+    expect(() => controller.workspaces("0")).toThrow(NotFoundException);
     expect(() => controller.session(undefined)).toThrow(UnauthorizedException);
     expect(controller.session(undefined, "1")).toMatchObject({ workspaceId: "", superadmin: true });
     expect((await controller.conversation(hidden, String(beta.id))).id).toBe(hidden);
@@ -1786,6 +2166,179 @@ describe("product route isolation", () => {
     expect(db.conversations.find((row) => row.id === "sla-b")?.slaAlertedAt).toBeInstanceOf(Date);
     await onboarding.disconnect(String(alpha.id));
     expect(db.connections.map((row) => row.workspaceId)).toEqual([beta.id]);
+  });
+});
+
+describe("knowledge in the reply", () => {
+  type Hit = { chunkId: string; sourceId: string; title: string; text: string; kind: string; similarity: number | null; keyword: boolean; score: number };
+
+  async function knowledgeDesk(options: { hits: Hit[]; answer?: string | null; product?: boolean }) {
+    if (options.product !== false) process.env.PRODUCT_MODE = "1";
+    const db = tenantDb();
+    const searched: Array<{ workspaceId: string; query: string }> = [];
+    const asked: string[] = [];
+    const search = {
+      search: async (workspaceId: string, query: string) => {
+        searched.push({ workspaceId, query });
+        return { hits: options.hits, inputTokens: 11, vectorError: null };
+      },
+    };
+    const llm = {
+      provider: "openai",
+      configured: true,
+      circuitOpen: false,
+      replyTimeoutMs: 4000,
+      extractTimeoutMs: 2000,
+      extract: async () => ({ patch: {}, usage: null }),
+      classifyFaq: async () => ({ label: null, usage: null }),
+      polish: async (outbound: { text: string }) => ({ text: outbound.text, usage: null }),
+      transcribe: async () => ({ text: "", usage: null }),
+      answerFromKnowledge: async (question: string) => {
+        asked.push(question);
+        return { text: options.answer ?? null, usage: null };
+      },
+    };
+    const desk = new DeskService(
+      db as unknown as PrismaService,
+      {} as WhatsAppService,
+      llm as never,
+      { context: async () => null, approvedTemplate: async () => false } as unknown as OnboardingService,
+      undefined,
+      search as never,
+    );
+    await desk.ensureSeed();
+    const workspace = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+    await desk.updateSettings(
+      {
+        areas: DEMO_AREAS,
+        faqs: [{ label: "Viewings", answerEn: "Viewings run every day from 9 to 6.", answerAr: "المعاينات يوميًا من ٩ إلى ٦.", keywords: ["viewing hours"] }],
+      },
+      workspace.id,
+    );
+    return { db, desk, workspaceId: String(workspace.id), searched, asked };
+  }
+
+  const leadOut = (conversation: { messages?: Array<Record<string, unknown>> } | null) =>
+    (conversation?.messages ?? []).filter((message) => message.audience === "lead" && message.direction === "out");
+
+  it("a simulator-style turn that needs a FAQ answers with the FAQ text and cites the FAQ title in Message.meta", async () => {
+    try {
+      const { db, desk, workspaceId, searched, asked } = await knowledgeDesk({
+        hits: [{ chunkId: "chunk-faq", sourceId: "src-faq", title: "FAQ", text: "Viewings\nViewings run every day from 9 to 6.", kind: "faq", similarity: 0.71, keyword: true, score: 0.03 }],
+      });
+      const result = await desk.ingest({ phone: "+971501007001", text: "When can I come to see an apartment?", channel: "whatsapp", workspaceId });
+      expect(searched).toEqual([{ workspaceId, query: "When can I come to see an apartment?" }]);
+      expect(asked).toEqual([]);
+      const answer = leadOut(result).find((message) => message.body === "You're chatting with North Brand's AI assistant; an agent can take over anytime.\n\nViewings run every day from 9 to 6.");
+      expect(answer?.status).toBe("draft");
+      expect(answer?.meta).toMatchObject({ sources: [{ chunkId: "chunk-faq", sourceId: "src-faq", title: "FAQ" }] });
+      expect(leadOut(result).filter((message) => (message.meta as { sources?: unknown }).sources)).toHaveLength(1);
+      expect(db.costs.filter((row) => row.kind === "embedding")).toEqual([
+        expect.objectContaining({ workspaceId, kind: "embedding", inputTokens: 11, detail: "knowledge:query", conversationId: result?.id }),
+      ]);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("a made-up price is replaced by the check-with-agent reply and never stored as a sendable draft", async () => {
+    try {
+      const { desk, workspaceId, asked } = await knowledgeDesk({
+        hits: [{ chunkId: "chunk-pdf", sourceId: "src-pdf", title: "Brochure", text: "Units from AED 1,100,000 with a 60/40 plan.", kind: "file", similarity: 0.82, keyword: false, score: 0.02 }],
+        answer: "The brochure says units start at AED 1,100,000.",
+      });
+      const result = await desk.ingest({ phone: "+971501007002", text: "What does the brochure say about the payment plan?", channel: "whatsapp", workspaceId });
+      expect(asked).toHaveLength(1);
+      const out = leadOut(result);
+      const blocked = out.find((message) => (message.meta as { grounding?: string }).grounding === "blocked");
+      expect(blocked?.body).toBe("You're chatting with North Brand's AI assistant; an agent can take over anytime.\n\nLet me check that with an agent and come back to you.");
+      expect(blocked?.meta).toMatchObject({ sources: [{ chunkId: "chunk-pdf", title: "Brochure" }] });
+      expect(JSON.stringify(out)).not.toContain("1,100,000");
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("a grounded model answer is used and cited", async () => {
+    try {
+      const { desk, workspaceId } = await knowledgeDesk({
+        hits: [{ chunkId: "chunk-note", sourceId: "src-note", title: "Office", text: "Our office is in JLT Cluster D and opens Sunday to Thursday.", kind: "note", similarity: 0.77, keyword: true, score: 0.03 }],
+        answer: "Our office is in JLT Cluster D, open Sunday to Thursday.",
+      });
+      const result = await desk.ingest({ phone: "+971501007003", text: "Where is your office and when is it open?", channel: "whatsapp", workspaceId });
+      const answer = leadOut(result).find((message) => message.body === "You're chatting with North Brand's AI assistant; an agent can take over anytime.\n\nOur office is in JLT Cluster D, open Sunday to Thursday.");
+      expect(answer?.meta).toMatchObject({ grounding: "ok", sources: [{ chunkId: "chunk-note", sourceId: "src-note", title: "Office" }] });
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("guardrail handoffs, named off-topic subjects, unrelated hits, and non-product mode skip retrieval answers", async () => {
+    try {
+      const unrelated = await knowledgeDesk({
+        hits: [{ chunkId: "far", sourceId: "src", title: "Office", text: "Parking is free.", kind: "note", similarity: 0.1, keyword: false, score: 0.01 }],
+        answer: "Parking is free.",
+      });
+      const skipped = await unrelated.desk.ingest({ phone: "+971501007004", text: "What is the capital of France?", channel: "whatsapp", workspaceId: unrelated.workspaceId });
+      expect(unrelated.searched).toEqual([]);
+      expect(leadOut(skipped).some((message) => (message.meta as { sources?: unknown }).sources)).toBe(false);
+      await unrelated.desk.ingest({ phone: "+971501007005", text: "Can I talk to an agent please?", channel: "whatsapp", workspaceId: unrelated.workspaceId });
+      expect(unrelated.searched).toEqual([]);
+      const far = await unrelated.desk.ingest({ phone: "+971501007006", text: "Is parking included with the flat?", channel: "whatsapp", workspaceId: unrelated.workspaceId });
+      expect(unrelated.searched).toHaveLength(1);
+      expect(unrelated.asked).toEqual([]);
+      expect(leadOut(far).some((message) => (message.meta as { sources?: unknown }).sources)).toBe(false);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+    const legacy = await knowledgeDesk({ hits: [], product: false });
+    await legacy.desk.ingest({ phone: "+971501007007", text: "When can I come to see an apartment?", channel: "whatsapp", workspaceId: legacy.workspaceId });
+    expect(legacy.searched).toEqual([]);
+  });
+
+  it("a playground turn drafts with sources but writes no Conversation, no Message, and sends nothing", async () => {
+    try {
+      const { db, desk, workspaceId, searched } = await knowledgeDesk({
+        hits: [{ chunkId: "chunk-note", sourceId: "src-note", title: "Office", text: "Our office is in JLT Cluster D and opens Sunday to Thursday.", kind: "note", similarity: 0.77, keyword: true, score: 0.03 }],
+        answer: "Our office is in JLT Cluster D, open Sunday to Thursday.",
+      });
+      const before = db.conversations.length;
+      const turn = await desk.playgroundTurn(workspaceId, { text: "Where is your office and when is it open?" });
+      expect(searched).toEqual([{ workspaceId, query: "Where is your office and when is it open?" }]);
+      expect(turn.replies.some((reply) => reply.text === "Our office is in JLT Cluster D, open Sunday to Thursday.")).toBe(true);
+      expect(turn.replies[0]).toMatchObject({ grounding: "ok", sources: [{ chunkId: "chunk-note", sourceId: "src-note", title: "Office" }] });
+      expect(db.conversations).toHaveLength(before);
+      expect(db.costs.filter((row) => row.kind === "embedding")).toEqual([
+        expect.objectContaining({ workspaceId, conversationId: null, detail: "knowledge:query:playground" }),
+      ]);
+
+      const next = await desk.playgroundTurn(workspaceId, { text: "Can I talk to an agent please?", state: turn.state });
+      expect(next.handoff).toBe(true);
+      expect(db.conversations).toHaveLength(before);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
+  it("a playground turn blocks a PDF price and an ID request, and refuses empty or oversized text", async () => {
+    try {
+      const { desk, workspaceId } = await knowledgeDesk({
+        hits: [{ chunkId: "chunk-pdf", sourceId: "src-pdf", title: "Brochure", text: "Units from AED 1,100,000 with a 60/40 plan.", kind: "file", similarity: 0.82, keyword: false, score: 0.02 }],
+        answer: "The brochure says units start at AED 1,100,000.",
+      });
+      const priced = await desk.playgroundTurn(workspaceId, { text: "What does the brochure say about the payment plan?" });
+      expect(priced.replies[0]).toMatchObject({ text: "Let me check that with an agent and come back to you.", grounding: "blocked" });
+      expect(JSON.stringify(priced)).not.toContain("1,100,000");
+
+      const id = await desk.playgroundTurn(workspaceId, { text: "Should I send you my Emirates ID number?" });
+      expect(id.handoff).toBe(true);
+      expect(id.events).toContain("handoff:id_document");
+
+      await expect(desk.playgroundTurn(workspaceId, { text: "   " })).rejects.toMatchObject({ response: { code: "text_required" } });
+      await expect(desk.playgroundTurn(workspaceId, { text: "x".repeat(1001) })).rejects.toMatchObject({ response: { code: "text_too_long" } });
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
   });
 });
 
@@ -1855,6 +2408,16 @@ function tenantDb() {
   const connections: Array<Record<string, unknown>> = [];
   const templates: Array<Record<string, unknown>> = [];
   const authTokens: Array<Record<string, unknown>> = [];
+  const analyticsEvents: Array<Record<string, unknown>> = [];
+
+  function memberRows(): Array<{ id: string; userId: string; workspaceId: string; role: string }> {
+    return users.flatMap((user) =>
+      ((user.memberships as Array<{ id: string; workspaceId: string; role: string }> | undefined) ?? []).map((row) => ({
+        ...row,
+        userId: String(user.id),
+      })),
+    );
+  }
 
   function conversationBy(where: {
     id?: string;
@@ -1904,6 +2467,9 @@ function tenantDb() {
     },
     users,
     connections,
+    analyticsEvents,
+    costs,
+    workspaceRows: () => workspaces,
     consentEvents,
     lastGroupBy: null as null | { by?: string[]; where?: { workspaceId?: string; systemThread?: boolean; status?: { in?: string[] } } },
     messageQueries: [] as Array<{ where?: { phone?: string; direction?: string; conversation?: { workspaceId?: string } } }>,
@@ -1937,8 +2503,10 @@ function tenantDb() {
       findMany: async ({ where }: { where?: { workspaceId?: string } } = {}) =>
         users.filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId),
       create: async ({ data }: { data: Record<string, unknown> }) => {
-        const row = { id: next("user"), createdAt: new Date(), sessionVersion: 0, ...data };
-        users.push(row);
+        const { memberships: nested, ...fields } = data as { memberships?: { create: { workspaceId: string; role: string } } };
+        const row: Record<string, unknown> = { id: next("user"), createdAt: new Date(), sessionVersion: 0, ...fields };
+        if (nested?.create) row.memberships = [{ id: next("mb"), ...nested.create }];
+        users.push(row as (typeof users)[number]);
         return row;
       },
       update: async ({ where, data }: { where: { email?: string; id?: string }; data: Record<string, unknown> }) => {
@@ -1971,6 +2539,37 @@ function tenantDb() {
         return row;
       },
     },
+    membership: {
+      findUnique: async ({ where }: { where: { userId_workspaceId: { userId: string; workspaceId: string } } }) =>
+        memberRows().find(
+          (row) => row.userId === where.userId_workspaceId.userId && row.workspaceId === where.userId_workspaceId.workspaceId,
+        ) ?? null,
+      findMany: async ({ where, include }: { where: { userId?: string; workspaceId?: string; role?: string }; include?: { user?: unknown } }) =>
+        memberRows()
+          .filter(
+            (row) =>
+              (where.userId === undefined || row.userId === where.userId) &&
+              (where.workspaceId === undefined || row.workspaceId === where.workspaceId) &&
+              (where.role === undefined || row.role === where.role),
+          )
+          .map((row) => (include?.user ? { ...row, user: users.find((item) => item.id === row.userId) ?? null } : row)),
+      count: async ({ where }: { where: { workspaceId: string; role?: string } }) =>
+        memberRows().filter((row) => row.workspaceId === where.workspaceId && (where.role === undefined || row.role === where.role)).length,
+      create: async ({ data }: { data: { userId: string; workspaceId: string; role: string } }) => {
+        const owner = users.find((row) => row.id === data.userId) as Record<string, unknown> | undefined;
+        if (!owner) throw new Error("missing user");
+        const row = { id: next("mb"), workspaceId: data.workspaceId, role: data.role };
+        owner.memberships = [...((owner.memberships as unknown[]) ?? []), row];
+        return { ...row, userId: data.userId };
+      },
+      delete: async ({ where }: { where: { id: string } }) => {
+        for (const user of users as Array<Record<string, unknown>>) {
+          const rows = (user.memberships as Array<{ id: string }> | undefined) ?? [];
+          if (rows.some((row) => row.id === where.id)) user.memberships = rows.filter((row) => row.id !== where.id);
+        }
+        return { id: where.id };
+      },
+    },
     agent: {
       count: async ({ where }: { where?: { workspaceId?: string } } = {}) =>
         agents.filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId).length,
@@ -1982,7 +2581,7 @@ function tenantDb() {
       update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
         const row = agents.find((item) => item.id === where.id);
         if (!row) throw new Error("missing agent");
-        Object.assign(row, data);
+        Object.assign(row, Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)));
         return row;
       },
       create: async ({ data }: { data: Record<string, unknown> }) => {
@@ -2025,7 +2624,7 @@ function tenantDb() {
       update: async ({ where, data }: { where: { id?: string; ref?: string }; data: Record<string, unknown> }) => {
         const row = listings.find((item) => (where.id ? item.id === where.id : item.ref === where.ref));
         if (!row) throw new Error("missing listing");
-        Object.assign(row, data);
+        Object.assign(row, Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)));
         return row;
       },
       updateMany: async ({
@@ -2202,6 +2801,12 @@ function tenantDb() {
       },
     },
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(api),
+    analyticsEvent: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        analyticsEvents.push(data);
+        return data;
+      },
+    },
     whatsAppConnection: {
       findUnique: async ({
         where,
@@ -2216,16 +2821,21 @@ function tenantDb() {
           if (where.workspaceId) return row.workspaceId === where.workspaceId;
           return false;
         }) ?? null,
+      findMany: async ({ where }: { where?: { workspaceId?: string; wabaId?: string } } = {}) =>
+        connections.filter(
+          (row) => (!where?.workspaceId || row.workspaceId === where.workspaceId) && (!where?.wabaId || row.wabaId === where.wabaId),
+        ),
       update: async ({ where, data }: { where: { id?: string; workspaceId?: string }; data: Record<string, unknown> }) => {
         const row = connections.find((item) => (where.id ? item.id === where.id : item.workspaceId === where.workspaceId));
         if (!row) throw new Error("missing connection");
         Object.assign(row, data);
         return row;
       },
-      deleteMany: async ({ where }: { where?: { workspaceId?: string } } = {}) => {
+      deleteMany: async ({ where }: { where?: { workspaceId?: string; id?: string } } = {}) => {
         let count = 0;
         for (let i = connections.length - 1; i >= 0; i -= 1) {
           if (where?.workspaceId && connections[i].workspaceId !== where.workspaceId) continue;
+          if (where?.id && connections[i].id !== where.id) continue;
           connections.splice(i, 1);
           count += 1;
         }
@@ -2263,6 +2873,16 @@ function tenantDb() {
         if (!row) throw new Error("missing token");
         Object.assign(row, data);
         return row;
+      },
+      updateMany: async ({ where, data }: { where: { id?: string; email?: string; kind?: string; usedAt?: null }; data: Record<string, unknown> }) => {
+        const rows = authTokens.filter((item) => {
+          if (where.id !== undefined && item.id !== where.id) return false;
+          if (where.email !== undefined && item.email !== where.email) return false;
+          if (where.kind !== undefined && item.kind !== where.kind) return false;
+          return where.usedAt !== null || item.usedAt === null;
+        });
+        for (const row of rows) Object.assign(row, data);
+        return { count: rows.length };
       },
       findMany: async ({ where }: { where?: { workspaceId?: string } } = {}) =>
         authTokens.filter((row) => !where?.workspaceId || row.workspaceId === where.workspaceId),

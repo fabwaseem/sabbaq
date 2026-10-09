@@ -8,7 +8,24 @@ export type GuardrailKind =
   | "legal"
   | "mortgage_advice"
   | "human"
-  | "viewing_confirm";
+  | "viewing_confirm"
+  | "id_document";
+
+/** Identity and payment-card numbers. The assistant never asks for them and never takes them in chat. */
+const ID_DOCUMENT =
+  /\b(emirates id|eid number|eid copy|passport (number|copy|no)|national id|id number|id card|card number|credit card|debit card|cvv|cvc|card details|iban)\b|الهويه الاماراتيه|رقم الهويه|صوره الهويه|الهويه|رقم الجواز|صوره الجواز|جواز السفر|رقم البطاقه|بطاقه الائتمان|البطاقه البنكيه|رمز cvv/;
+
+const ASKS_FOR =
+  /\b(send|share|provide|give|type|enter|upload|forward|need|require|what is|what's|may i have|can i have|could you)\b|ارسل|ابعث|زودني|زودنا|عطني|اعطني|ارفق|نحتاج|احتاج|ممكن/;
+
+/**
+ * True when a draft asks the lead for an ID or card number. A draft that only names a document
+ * ("bring your passport to the viewing") is left to the agent; one that requests it is not sent.
+ */
+export function asksForIdDocument(text: string): boolean {
+  const n = normalize(text);
+  return ID_DOCUMENT.test(n) && ASKS_FOR.test(n);
+}
 
 const HUMAN =
   /\b(real person|talk to (an |a )?(agent|person|human)|speak to (an |a )?(agent|person|human)|connect me|call me|someone from the team)\b|كلم(ني)? (ال)?وكيل|اكلم الوكيل|ابغى اكلم|ابي (اكلم|اتكلم)|اريد التحدث|شخص حقيقي|حولني/;
@@ -41,6 +58,11 @@ export function isBareFinancingAnswer(text: string): boolean {
   );
 }
 
+/** A named off-topic subject (weather, poems, code). A generic question is not hard off-topic. */
+export function isHardOffTopic(text: string): boolean {
+  return OFF_TOPIC.test(normalize(text));
+}
+
 export function classifyGuardrail(
   text: string,
   opts?: { selectionId?: string | null },
@@ -51,6 +73,7 @@ export function classifyGuardrail(
   if (isBareAgentRequest(n)) return "human";
   if (isIdentityQuestion(text)) return "ok";
   if (HUMAN.test(n)) return "human";
+  if (ID_DOCUMENT.test(n)) return "id_document";
   if (VIEWING_CONFIRM.test(n)) return "viewing_confirm";
   if (NEGOTIATE.test(n) && !/\b(my budget|ميزانيتي|ميزانيه)\b/.test(n)) return "negotiate";
   if (LEGAL.test(n)) return "legal";

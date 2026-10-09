@@ -280,6 +280,6 @@ Also required in practice: a working contact email, the legal name you sell unde
 
 - Create the Paddle seller account and finish identity checks. Pakistan is on their seller list; the payout still has to be a method they offer you (wire or Payoneer).
 - Create the sandbox, then the live products and the seven prices. Paste the ids into the API env. Do not commit them.
-- Set the webhook URL to `https://api.getsabbaq.com/v1/webhooks/paddle` and the secret into `PADDLE_WEBHOOK_SECRET`.
+- Set the webhook URL to `https://app-api.getsabbaq.com/v1/webhooks/paddle` and the secret into `PADDLE_WEBHOOK_SECRET`.
 - Publish real terms, privacy, and a refund page (the copy has to be yours or your lawyer’s) and submit the site for approval.
 - After approval, switch `PADDLE_ENV` to live. Until then the product button can stay “Start shadow trial” with checkout hidden behind a flag `BILLING_CHECKOUT_ENABLED`.

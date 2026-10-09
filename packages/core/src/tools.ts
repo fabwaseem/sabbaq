@@ -10,7 +10,8 @@
 
 import type { Qualification, Listing, RouteAgent, Language, HandoffReason } from "./types";
 import { applyPatch, nextQuestion } from "./qualification";
-import { rankListings } from "./listings";
+import type { KnowledgeHit } from "./knowledge";
+import { permitValid, rankListings } from "./listings";
 import { pickAgent } from "./routing";
 import { productMode } from "./product-mode";
 import {
@@ -27,6 +28,7 @@ import {
 export const LEAD_TOOL_NAMES = [
   "qualify",
   "search_listings",
+  "search_knowledge",
   "route_to_agent",
   "offer_viewing_slots",
   "request_handoff",
@@ -50,6 +52,13 @@ export interface ToolContext {
   language: Language;
   leadPhone: string;
   brokerageName: string;
+  /** YYYY-MM-DD, for permit expiry. */
+  today?: string;
+  /**
+   * Chunks the API already retrieved for this turn with the turn's workspace id.
+   * The tool never searches by itself, so a model-supplied workspace id has nothing to reach.
+   */
+  knowledge?: KnowledgeHit[];
   /** Product mode offers these hours. Demo mode ignores them and keeps the three fixed slots. */
   slots?: SlotOfferInput;
 }
@@ -65,6 +74,7 @@ const HANDOFF_REASONS: HandoffReason[] = [
   "mortgage_advice",
   "human",
   "viewing_confirm",
+  "id_document",
   "unanswered",
   "no_match",
 ];
@@ -79,6 +89,8 @@ export function runLeadTool(
       return qualify(args, ctx);
     case "search_listings":
       return searchListings(ctx);
+    case "search_knowledge":
+      return searchKnowledge(ctx);
     case "route_to_agent":
       return routeToAgent(args, ctx);
     case "offer_viewing_slots":
@@ -104,8 +116,10 @@ function qualify(args: Record<string, unknown>, ctx: ToolContext): ToolResult {
   };
 }
 
+/** Listings with a missing or expired permit are left out; the permit number travels with the rest. */
 function searchListings(ctx: ToolContext): ToolResult {
-  const matches = rankListings(ctx.qualification, ctx.listings, 3);
+  const describable = ctx.listings.filter((listing) => permitValid(listing, ctx.today));
+  const matches = rankListings(ctx.qualification, describable, 3);
   return {
     ok: true,
     data: {
@@ -113,11 +127,22 @@ function searchListings(ctx: ToolContext): ToolResult {
         ref: row.listing.ref,
         title: row.listing.title,
         community: row.listing.community,
+        building: row.listing.building,
         purpose: row.listing.purpose,
         bedrooms: row.listing.bedrooms,
         priceAed: row.listing.priceAed,
         alternative: row.alternative,
+        ...(row.listing.permitNumber ? { permitNumber: row.listing.permitNumber } : {}),
       })),
+    },
+  };
+}
+
+function searchKnowledge(ctx: ToolContext): ToolResult {
+  return {
+    ok: true,
+    data: {
+      chunks: (ctx.knowledge ?? []).map((hit) => ({ id: hit.chunkId, sourceId: hit.sourceId, title: hit.title, text: hit.text })),
     },
   };
 }

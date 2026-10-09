@@ -8,25 +8,58 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_USER: postgres
-          POSTGRES_DB: sabbaq
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     env:
       DATABASE_URL: postgres://postgres@localhost:5432/sabbaq
       SABBAQ_SCOPE_INTEGRATION: "1"
     steps:
       - uses: actions/checkout@v4
+
+      # Postgres 18 + pgvector 0.8.x from apt.postgresql.org. No Docker Hub pull:
+      # anonymous runners are rate-limited on pgvector/pgvector.
+      - name: Install Postgres 18 and pgvector
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common ca-certificates
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-18 postgresql-18-pgvector
+          # GitHub runners block the package's automatic cluster via policy-rc.d,
+          # and a preinstalled cluster can already own port 5432.
+          sudo pg_lsclusters || true
+          if [ -x /usr/bin/pg_lsclusters ]; then
+            sudo pg_lsclusters --no-header | awk '{print $1, $2}' | while read -r ver name; do
+              if [ "$ver" != "18" ]; then
+                sudo pg_ctlcluster "$ver" "$name" stop || true
+              fi
+            done
+          fi
+          if [ ! -f /etc/postgresql/18/main/pg_hba.conf ]; then
+            sudo pg_createcluster 18 main --port 5432 -- --auth-local=trust --auth-host=trust
+          fi
+          sudo sed -i -E 's/^#?port = .*/port = 5432/' /etc/postgresql/18/main/postgresql.conf
+          sudo sed -i -E 's/^(local[[:space:]]+all[[:space:]]+all[[:space:]]+)peer/\1trust/' /etc/postgresql/18/main/pg_hba.conf
+          sudo sed -i -E 's/^(local[[:space:]]+all[[:space:]]+postgres[[:space:]]+)peer/\1trust/' /etc/postgresql/18/main/pg_hba.conf
+          sudo sed -i -E 's/^(host[[:space:]]+all[[:space:]]+all[[:space:]]+127\.0\.0\.1\/32[[:space:]]+)\S+/\1trust/' /etc/postgresql/18/main/pg_hba.conf
+          sudo sed -i -E 's/^(host[[:space:]]+all[[:space:]]+all[[:space:]]+::1\/128[[:space:]]+)\S+/\1trust/' /etc/postgresql/18/main/pg_hba.conf
+          sudo pg_ctlcluster 18 main start || sudo pg_ctlcluster 18 main restart || {
+            sudo tail -n 80 /var/log/postgresql/postgresql-18-main.log || true
+            exit 1
+          }
+          sudo pg_lsclusters
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            pg_isready -h 127.0.0.1 -U postgres && break
+            sleep 1
+          done
+          pg_isready -h 127.0.0.1 -U postgres
+          psql "postgres://postgres@127.0.0.1:5432/postgres" -c "SELECT version();" | grep -q "PostgreSQL 18"
+          psql "postgres://postgres@127.0.0.1:5432/postgres" -c "CREATE DATABASE sabbaq;"
+          psql "postgres://postgres@127.0.0.1:5432/sabbaq" -c "CREATE EXTENSION vector;"
+          ver="$(psql "postgres://postgres@127.0.0.1:5432/sabbaq" -Atc "SELECT extversion FROM pg_extension WHERE extname = 'vector'")"
+          echo "pgvector ${ver}"
+          case "$ver" in
+            0.8.*) ;;
+            *) echo "expected pgvector 0.8.x on Postgres 18, got ${ver}"; exit 1 ;;
+          esac
 
       - uses: pnpm/action-setup@v4
         with:

@@ -60,6 +60,16 @@ describe("DeskGuard", () => {
     );
   });
 
+  it("allows GET /v1/public/signup-status without a desk key", () => {
+    expect(guard.canActivate(context("/v1/public/signup-status", "/v1/public/signup-status", undefined, "GET"))).toBe(true);
+    expect(guard.canActivate(context("", "/v1/public/signup-status?x=1", undefined, "GET"))).toBe(true);
+    expect(guard.canActivate(context("/public/signup-status", "/public/signup-status", undefined, "GET"))).toBe(true);
+    expect(() => guard.canActivate(context("/v1/public/signup-status", "/v1/public/signup-status", undefined, "POST"))).toThrow(
+      UnauthorizedException,
+    );
+    expect(() => guard.canActivate(context("/v1/public/signup-status/extra", "", undefined, "GET"))).toThrow(UnauthorizedException);
+  });
+
   it("lets the demo desk through without a desk key and still locks near misses", () => {
     expect(guard.canActivate(context("/v1/admin/demo-desk", "/v1/admin/demo-desk", undefined, "GET"))).toBe(true);
     expect(guard.canActivate(context("/admin/demo-desk", "/admin/demo-desk", undefined, "GET"))).toBe(true);

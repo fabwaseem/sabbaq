@@ -1,23 +1,36 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Moon, Sun } from "lucide-react";
+import { authErrorCode, type AuthErrorCode } from "@/lib/account";
+import { GoogleSignIn, OrDivider } from "@/components/google-button";
 import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { usePrefs } from "@/components/preferences";
+import { PrefsToggle } from "@/components/prefs-toggle";
 import { StackedMark } from "@/components/logo";
 import { useProductMode } from "@/components/product-mode";
-import { btnGhost, btnPrimary, inputClass, labelClass } from "@/components/ui";
+import { btnPrimary, inputClass, labelClass } from "@/components/ui";
 
-export function LoginForm({ brokerageName }: { brokerageName: string }) {
+export function LoginForm({
+  brokerageName,
+  notice,
+  google = false,
+  initialError = null,
+}: {
+  brokerageName: string;
+  notice?: "enter-expired";
+  google?: boolean;
+  initialError?: AuthErrorCode | null;
+}) {
   const router = useRouter();
-  const { locale, theme, setLocale, toggleTheme } = usePrefs();
+  const { locale } = usePrefs();
   const productMode = useProductMode();
   const t = copy(locale);
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError ? t.authErrors[initialError] : "");
   const [busy, setBusy] = useState(false);
 
   async function submit(event: React.FormEvent) {
@@ -31,8 +44,9 @@ export function LoginForm({ brokerageName }: { brokerageName: string }) {
     });
     setBusy(false);
     if (!response.ok) {
-      const payload = (await response.json().catch(() => ({}))) as { error?: string };
-      setError(payload.error || t.badPassword);
+      const payload = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
+      const code = authErrorCode(response.status, payload);
+      setError(code === "email_unverified" || code === "rate_limited" ? t.authErrors[code] : response.status === 401 || code === "generic" ? t.badPassword : t.authErrors[code]);
       return;
     }
     router.push(productMode ? "/" : "/simulator");
@@ -43,19 +57,7 @@ export function LoginForm({ brokerageName }: { brokerageName: string }) {
 
   return (
     <main className="relative grid min-h-screen place-items-center bg-bg px-4 py-10 text-text">
-      <div className="absolute end-4 top-4 flex items-center gap-2">
-        <div className="flex items-center rounded-md border border-border bg-surface p-0.5 text-[12px] font-medium">
-          <button type="button" onClick={() => setLocale("en")} className={cn("rounded px-1.5 py-0.5", locale === "en" && "bg-surface-sunken")} lang="en">
-            EN
-          </button>
-          <button type="button" onClick={() => setLocale("ar")} className={cn("rounded px-1.5 py-0.5", locale === "ar" && "bg-surface-sunken")} lang="ar">
-            ع
-          </button>
-        </div>
-        <button type="button" onClick={toggleTheme} className={cn(btnGhost, "h-9 w-9 px-0")} aria-label="theme">
-          {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </button>
-      </div>
+      <PrefsToggle />
       <form onSubmit={submit} className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-surface shadow-lg">
         <div className="flex flex-col items-center px-8 pb-2 pt-10 text-center">
           <StackedMark />
@@ -73,36 +75,74 @@ export function LoginForm({ brokerageName }: { brokerageName: string }) {
           <p className="mt-3 text-sm text-text-muted">{t.loginBody}</p>
         </div>
         <div className="px-8 pb-8">
+          {notice === "enter-expired" ? (
+            <p role="alert" className="mt-4 rounded-md bg-surface-sunken px-3 py-2 text-sm text-danger">
+              {t.enterExpired}
+            </p>
+          ) : null}
+          {productMode && google ? (
+            <>
+              <GoogleSignIn className="mt-6" />
+              <OrDivider />
+            </>
+          ) : null}
           {productMode ? (
             <>
-              <label className={cn(labelClass, "mt-6")} htmlFor="email">
-                Email
+              <label className={cn(labelClass, google ? "mt-0" : "mt-6")} htmlFor="email">
+                {t.account.email}
               </label>
-              <input id="email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} className={cn(inputClass, "mt-2")} />
+              <input
+                id="email"
+                type="email"
+                dir="ltr"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className={cn(inputClass, "mt-2")}
+              />
             </>
           ) : (
             <details className="mt-6 text-sm text-text-muted">
-              <summary className="cursor-pointer">Workspace account</summary>
+              <summary className="cursor-pointer">{t.account.workspaceAccount}</summary>
               <label className={cn(labelClass, "mt-3")} htmlFor="email">
-                Email
+                {t.account.email}
               </label>
-              <input id="email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} className={cn(inputClass, "mt-2")} />
+              <input
+                id="email"
+                type="email"
+                dir="ltr"
+                autoComplete="username"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className={cn(inputClass, "mt-2")}
+              />
             </details>
           )}
           <label className={cn(labelClass, "mt-4")} htmlFor="password">
             {t.password}
           </label>
-          <input id="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} className={cn(inputClass, "mt-2")} autoFocus />
+          <input id="password" type="password" dir="ltr" value={password} onChange={(event) => setPassword(event.target.value)} className={cn(inputClass, "mt-2")} autoFocus />
           {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
           <button type="submit" className={cn(btnPrimary, "mt-5 h-11 w-full whitespace-nowrap")} disabled={busy}>
             {busy ? t.sending : t.openDesk}
           </button>
           {productMode ? (
-            <p className="mt-4 text-center text-sm">
-              <a href="/forgot" className="text-text-muted hover:text-text">
-                Forgot password?
-              </a>
-            </p>
+            <>
+              <p className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-center text-sm">
+                <a href="/forgot" className="text-text-muted hover:text-text">
+                  {t.account.forgotLink}
+                </a>
+                <Link href="/magic" className="text-text-muted hover:text-text">
+                  {t.magicLink}
+                </Link>
+              </p>
+              <p className="mt-2 text-center text-sm">
+                <Link href={`/signup?locale=${locale}`} className="font-medium text-text hover:underline">
+                  {t.signupLink}
+                </Link>
+              </p>
+            </>
           ) : null}
         </div>
         <img src="/brand/sadu-band_light.svg" alt="" className="sb-theme-light h-3 w-full object-cover sb-no-flip" />

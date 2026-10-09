@@ -12,7 +12,7 @@ Names only. Generate values in the secret store. Do not commit them.
 
 | Name | Notes |
 |---|---|
-| `ADMIN_API_KEY` | Shared with the admin app. At least 32 random characters. When unset or shorter, `GET` and `PATCH /v1/admin/demo-desk` stay closed. |
+| `ADMIN_API_KEY` | Shared with the admin app. At least 32 random characters. Timing-safe compare. Accepted only on `/v1/admin/demo-desk` and `/v1/admin/console`. When unset or shorter, those routes stay closed. |
 
 Apply the migration `20261008280000_demo_request_admin` with the API image start command (`prisma migrate deploy`). Existing rows stay `status = new`.
 
@@ -20,8 +20,12 @@ Apply the migration `20261008280000_demo_request_admin` with the API image start
 
 | Name | Notes |
 |---|---|
-| `ADMIN_API_KEY` | Same value as the API. Server-side only. |
-| `API_URL` | API base URL. Internal Coolify address, or `https://api.getsabbaq.com`. No userinfo in the URL. |
+| `DEMO_ADMIN_API_KEY` | Key for the demo-request desk. Falls back to `ADMIN_API_KEY` when unset. Server-side only. |
+| `DEMO_API_URL` | Demo API base URL (`https://api.getsabbaq.com`). Falls back to `API_URL` when unset. No userinfo. |
+| `PRODUCT_ADMIN_API_KEY` | Key for the product console (`/v1/admin/console`). Must match `ADMIN_API_KEY` on the product API. |
+| `PRODUCT_API_URL` | Product API base URL (`https://app-api.getsabbaq.com`). Required for the workspace console. |
+| `API_URL` | Still the demo-desk URL when `DEMO_API_URL` is unset. |
+| `ADMIN_API_KEY` | Still the demo-desk key when `DEMO_ADMIN_API_KEY` is unset. |
 | `CF_ACCESS_TEAM_DOMAIN` | Access team host, without a scheme. Example shape: `<team>.cloudflareaccess.com`. |
 | `CF_ACCESS_AUD` | Access application AUD tag. |
 | `NODE_ENV` | `production` in the image. Do not set `development` on the server. |

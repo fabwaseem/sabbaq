@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
-import { resolveSessionSecret, sharedDemoPasswordAccepted } from "@sabbaq/core";
+import { cleanMembershipId, resolveSessionSecret, sharedDemoPasswordAccepted } from "@sabbaq/core";
 
 export interface SessionClaims {
   workspaceId: string;
@@ -7,6 +7,10 @@ export interface SessionClaims {
   email: string;
   superadmin: boolean;
   sessionVersion: number;
+  /** The Membership this session acts through. Absent on superadmin and pre-membership cookies. */
+  membershipId?: string;
+  /** Set only on the 15-minute session the admin app's "Open" issues. */
+  impersonating?: boolean;
   /** Missing on cookies signed before per-session logout. */
   sid?: string;
   exp: number;
@@ -27,11 +31,14 @@ export function signSession(
     email: string;
     superadmin: boolean;
     sessionVersion?: number;
+    membershipId?: string | null;
+    impersonating?: boolean;
     /** Pass null to keep a legacy cookie with no session id. */
     sid?: string | null;
   },
   maxAgeSec = 60 * 60 * 24 * 14,
 ): string {
+  const membershipId = cleanMembershipId(claims.membershipId);
   const sid = claims.sid === null ? "" : claims.sid?.trim() || randomBytes(16).toString("base64url");
   const payload: SessionClaims = {
     workspaceId: claims.workspaceId,
@@ -39,6 +46,8 @@ export function signSession(
     email: claims.email,
     superadmin: claims.superadmin,
     sessionVersion: claims.sessionVersion ?? 0,
+    ...(membershipId ? { membershipId } : {}),
+    ...(claims.impersonating ? { impersonating: true } : {}),
     ...(sid ? { sid } : {}),
     exp: Date.now() + maxAgeSec * 1000,
   };
@@ -63,8 +72,9 @@ export function readSession(token: string | undefined): SessionClaims | null {
     if (typeof parsed.exp !== "number" || parsed.exp < Date.now()) return null;
     if (typeof parsed.email !== "string" || !parsed.email) return null;
     const superadmin = parsed.superadmin === true;
+    // Empty workspace is a real state: a superadmin, or a verified signup before its first workspace.
     const workspaceId = typeof parsed.workspaceId === "string" ? parsed.workspaceId : "";
-    if (!superadmin && !workspaceId) return null;
+    const membershipId = cleanMembershipId(parsed.membershipId);
     const sid = typeof parsed.sid === "string" ? parsed.sid.trim() : "";
     return {
       workspaceId,
@@ -72,6 +82,8 @@ export function readSession(token: string | undefined): SessionClaims | null {
       email: parsed.email,
       superadmin,
       sessionVersion: typeof parsed.sessionVersion === "number" ? parsed.sessionVersion : 0,
+      ...(membershipId ? { membershipId } : {}),
+      ...(parsed.impersonating === true && superadmin ? { impersonating: true } : {}),
       ...(sid ? { sid } : {}),
       exp: parsed.exp,
     };

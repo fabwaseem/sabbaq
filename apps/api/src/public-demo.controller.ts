@@ -15,6 +15,7 @@ import {
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { handleDemoRequest, type DemoRequestHttp } from "./demo-request";
+import { readSignupStatus } from "./signup-availability";
 import { PrismaService } from "./prisma.service";
 import { RATE_LIMIT_STORE, limiterForDemo, type RateWindowStore } from "./rate-limit";
 
@@ -26,6 +27,11 @@ export class PublicDemoController {
     private readonly prisma: PrismaService,
     @Optional() @Inject(RATE_LIMIT_STORE) private readonly rates?: RateWindowStore,
   ) {}
+
+  @Get("signup-status")
+  signupStatus() {
+    return readSignupStatus();
+  }
 
   @Post("demo-request")
   @HttpCode(201)
@@ -65,7 +71,7 @@ function readHttp(req: RawBodyRequest<Request>): DemoRequestHttp {
     contentType: req.header("content-type"),
     origin: req.header("origin"),
     userAgent: req.header("user-agent"),
-    realIp: req.header("x-real-ip"),
+    realIp: req.header("cf-connecting-ip") || req.header("x-real-ip"),
     forwardedFor: req.header("x-forwarded-for"),
     ip: req.ip,
   };

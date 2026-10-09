@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Sabbaq admin",
-  description: "Internal demo desk",
+  description: "Internal admin",
   robots: { index: false, follow: false },
 };
 

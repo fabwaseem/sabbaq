@@ -1,4 +1,9 @@
 export * from "./access";
+export * from "./onboarding";
+export * from "./profile";
+export * from "./persona";
+export * from "./golive";
+export * from "./knowledge";
 export * from "./product-mode";
 export * from "./session-secret";
 export * from "./lead-export";
@@ -42,3 +47,4 @@ export * from "./lead-text";
 export * from "./labels";
 export * from "./inbox-preview";
 export * from "./pending";
+export * from "./plan-limits";

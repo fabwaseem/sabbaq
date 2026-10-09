@@ -1,8 +1,12 @@
 import { Module } from "@nestjs/common";
 import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { RATE_LIMIT_STORE, PostgresRateWindowStore } from "./rate-limit";
+import { SIGNUP_ABUSE, SignupAbuse } from "./signup-abuse";
+import { GOOGLE_AUTH, GoogleAuth } from "./google-auth";
 import { DeskController } from "./desk.controller";
 import { AdminDemoDeskController } from "./admin-demo.controller";
+import { AdminConsoleController } from "./admin-console.controller";
+import { AuditLog } from "./audit";
 import { DemoRequestAdminController, PublicDemoController } from "./public-demo.controller";
 import { AuthService } from "./auth.service";
 import { DeskGuard } from "./desk.guard";
@@ -12,6 +16,9 @@ import { GeminiService } from "./gemini";
 import { LlmService } from "./llm";
 import { OpenAIService } from "./openai";
 import { CryptoService } from "./crypto.service";
+import { KnowledgeIngest } from "./knowledge-ingest";
+import { KnowledgeSearch } from "./knowledge-search";
+import { objectStoreFromEnv } from "./object-store";
 import { OnboardingService } from "./onboarding";
 import { PrismaService } from "./prisma.service";
 import { WhatsAppService } from "./whatsapp";
@@ -20,15 +27,27 @@ import { WebhookJobs } from "./webhook-jobs";
 import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
 
 @Module({
-  controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController],
+  controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController, AdminConsoleController],
   providers: [
     PrismaService,
+    AuditLog,
     CryptoService,
     WhatsAppService,
     OnboardingService,
     GeminiService,
     OpenAIService,
     LlmService,
+    {
+      provide: KnowledgeIngest,
+      useFactory: (prisma: PrismaService, openai: OpenAIService) =>
+        new KnowledgeIngest(prisma, openai, undefined, undefined, { store: objectStoreFromEnv(), scanned: openai.configured ? openai : null }),
+      inject: [PrismaService, OpenAIService],
+    },
+    {
+      provide: KnowledgeSearch,
+      useFactory: (prisma: PrismaService, openai: OpenAIService) => new KnowledgeSearch(prisma, openai.configured ? openai : null),
+      inject: [PrismaService, OpenAIService],
+    },
     DeskService,
     AuthService,
     {
@@ -49,6 +68,8 @@ import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
         }),
       inject: [PrismaService],
     },
+    { provide: SIGNUP_ABUSE, useFactory: () => SignupAbuse.fromEnv() },
+    { provide: GOOGLE_AUTH, useFactory: () => GoogleAuth.fromEnv() },
   ],
 })
 export class AppModule {}

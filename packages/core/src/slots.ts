@@ -177,6 +177,20 @@ export function viewingSlotsFor(input: {
   return generateViewingSlots(input);
 }
 
+export const MAX_CLOSED_DATES = 60;
+
+/** `YYYY-MM-DD` that is a real calendar day. */
+export function isCalendarDate(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 export function generateViewingSlots(input: {
   now?: Date;
   timeZone: string;
@@ -184,6 +198,7 @@ export function generateViewingSlots(input: {
   rules: SlotRules;
   closedDates?: ClosedDates | null;
 }): ViewingSlot[] {
+  const closed = new Set(input.closedDates?.dates ?? []);
   const now = input.now ?? new Date();
   const slotMinutes = Math.max(15, Math.round(input.rules.slotMinutes || 60));
   const maxOffered = Math.min(3, Math.max(1, Math.round(input.rules.maxOffered || 3)));
@@ -196,9 +211,13 @@ export function generateViewingSlots(input: {
   let lastDay = "";
   while (cursor <= horizon && slots.length < maxOffered && guard < 24 * 60) {
     guard += 1;
+    const parts = localParts(new Date(cursor), input.timeZone);
+    const day = `${parts.year}-${parts.month}-${parts.day}`;
+    if (closed.has(day)) {
+      cursor = nextLocalMidnight(cursor, input.timeZone);
+      continue;
+    }
     if (!isAfterHours(new Date(cursor), input.hours, input.timeZone, input.closedDates)) {
-      const parts = localParts(new Date(cursor), input.timeZone);
-      const day = `${parts.year}-${parts.month}-${parts.day}`;
       if (day !== lastDay) {
         slots.push(slotAt(cursor, input.timeZone));
         lastDay = day;
@@ -266,7 +285,7 @@ export function parseClosedDates(value: unknown): ClosedDates | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const raw = value as { dates?: unknown; ramadan?: unknown };
   const dates = Array.isArray(raw.dates)
-    ? raw.dates.filter((item): item is string => typeof item === "string" && ISO_DATE.test(item))
+    ? [...new Set(raw.dates.map((item) => (typeof item === "string" ? item.trim() : item)).filter(isCalendarDate))].sort().slice(0, MAX_CLOSED_DATES)
     : [];
   const ramadan = parseRamadan(raw.ramadan);
   if (dates.length === 0 && !ramadan) return null;

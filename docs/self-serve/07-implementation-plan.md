@@ -341,7 +341,7 @@ M3 can start at SS-17 as soon as you are willing to change the Postgres image. I
 - **Acceptance.** A sandbox subscription walks `trialing` → `active` → `past_due` → `active` → `canceled` on the internal workspace.
 - **Size.** M
 - **Depends on.** SS-28
-- **[WASEEM-ACTION].** Webhook destination `https://api.getsabbaq.com/v1/webhooks/paddle` and `PADDLE_WEBHOOK_SECRET`. Point sandbox at a tunnel or a staging host until production is ready. Do not send live events at a process that still has the sandbox secret.
+- **[WASEEM-ACTION].** Webhook destination `https://app-api.getsabbaq.com/v1/webhooks/paddle` and `PADDLE_WEBHOOK_SECRET`. Point sandbox at a tunnel or a staging host until production is ready. Do not send live events at a process that still has the sandbox secret.
 
 ### SS-30. Usage meter and overage
 

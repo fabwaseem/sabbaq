@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
+import { cleanMembershipId } from "@sabbaq/core";
 
 export interface DeskSessionClaims {
   workspaceId: string;
@@ -6,6 +7,10 @@ export interface DeskSessionClaims {
   email: string;
   superadmin: boolean;
   sessionVersion: number;
+  /** The Membership this session acts through. Absent on superadmin and pre-membership cookies. */
+  membershipId?: string;
+  /** Set only on the 15-minute session the admin app's "Open" issues. */
+  impersonating?: boolean;
   /** Missing on cookies signed before per-session logout. */
   sid?: string;
   exp: number;
@@ -17,6 +22,8 @@ export interface DeskSessionInput {
   email: string;
   superadmin: boolean;
   sessionVersion?: number;
+  membershipId?: string | null;
+  impersonating?: boolean;
   /** Pass null to sign a legacy cookie with no session id. */
   sid?: string | null;
 }
@@ -27,6 +34,7 @@ export function newSessionId(): string {
 
 /** Same `v1.<body>.<hex>` cookie the dashboard signs. */
 export function signDeskSession(claims: DeskSessionInput, secret: string, exp: number): string {
+  const membershipId = cleanMembershipId(claims.membershipId);
   const sid = claims.sid === null ? "" : claims.sid?.trim() || newSessionId();
   const payload: DeskSessionClaims = {
     workspaceId: claims.workspaceId,
@@ -34,6 +42,8 @@ export function signDeskSession(claims: DeskSessionInput, secret: string, exp: n
     email: claims.email,
     superadmin: claims.superadmin,
     sessionVersion: claims.sessionVersion ?? 0,
+    ...(membershipId ? { membershipId } : {}),
+    ...(claims.impersonating ? { impersonating: true } : {}),
     ...(sid ? { sid } : {}),
     exp,
   };
@@ -56,8 +66,9 @@ export function readDeskSession(token: string | undefined, secret: string, now =
     if (typeof parsed.exp !== "number" || parsed.exp < now) return null;
     if (typeof parsed.email !== "string" || !parsed.email) return null;
     const superadmin = parsed.superadmin === true;
+    // Empty workspace is a real state: a superadmin, or a verified signup before its first workspace.
     const workspaceId = typeof parsed.workspaceId === "string" ? parsed.workspaceId : "";
-    if (!superadmin && !workspaceId) return null;
+    const membershipId = cleanMembershipId(parsed.membershipId);
     const sid = typeof parsed.sid === "string" ? parsed.sid.trim() : "";
     return {
       workspaceId,
@@ -65,6 +76,8 @@ export function readDeskSession(token: string | undefined, secret: string, now =
       email: parsed.email,
       superadmin,
       sessionVersion: typeof parsed.sessionVersion === "number" ? parsed.sessionVersion : 0,
+      ...(membershipId ? { membershipId } : {}),
+      ...(parsed.impersonating === true && superadmin ? { impersonating: true } : {}),
       ...(sid ? { sid } : {}),
       exp: parsed.exp,
     };
