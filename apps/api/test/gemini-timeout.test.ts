@@ -420,7 +420,7 @@ describe("whatsapp delivery when nothing is sent", () => {
     });
     const reply = result?.messages.find((message) => message.direction === "out" && message.audience === "lead");
     expect(reply?.status).toBe("not_sent");
-    expect(reply?.meta).toEqual({ reason: "no_whatsapp_connection", source: "ai" });
+    expect(reply?.meta).toEqual({ reason: "no_whatsapp_connection", source: "engine" });
     expect(result?.messages.some((message) => message.audience === "manager")).toBe(false);
     expect(result?.firstReplyAt).toBeNull();
     expect(db.costCount()).toBe(0);
@@ -463,14 +463,14 @@ describe("whatsapp delivery when nothing is sent", () => {
     expect(reply?.status).toBe("not_sent");
     expect(reply?.status).not.toBe("sent");
     const meta = reply?.meta as { reason?: string; source?: string } | null;
-    expect(meta?.source).toBe("ai");
+    expect(meta?.source).toBe("engine");
     const reason = meta?.reason ?? "";
     expect(reason).toContain("[redacted]");
     expect(reason).not.toContain("EAAsupersecrettoken");
     expect(result?.firstReplyAt).toBeNull();
     const alert = result?.messages.find((message) => message.audience === "manager");
-    expect(alert?.status).toBe("sent");
-    expect(alert?.meta).toMatchObject({ reason: "send_failed", source: "ai" });
+    expect(alert?.status).toBe("internal");
+    expect(alert?.meta).toMatchObject({ reason: "send_failed", source: "engine", internal: true });
     expect(alert?.body).toContain("not sent");
     expect(db.costCount()).toBe(0);
     expect(notes.join("\n")).not.toContain("EAAsupersecrettoken");

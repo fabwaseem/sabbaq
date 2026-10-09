@@ -471,7 +471,9 @@ function threadItems(data: Detail, messages: ChatMessage[], assistant: string, a
       message.status !== "failed" &&
       message.status !== "not_sent" &&
       message.status !== "window_closed" &&
-      message.status !== "sending"
+      message.status !== "sending" &&
+      message.status !== "internal" &&
+      !message.meta?.internal
     ) {
       tick = laterInbound ? "read" : "sent";
     }

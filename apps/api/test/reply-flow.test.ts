@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { SEED_AGENTS, SEED_LISTINGS } from "@sabbaq/core";
+import { DEFAULT_OPT_OUT_EN, SEED_AGENTS, SEED_LISTINGS } from "@sabbaq/core";
 import { DeskService } from "../src/desk.service";
 import { GeminiService } from "../src/gemini";
 import type { OnboardingService } from "../src/onboarding";
 import type { PrismaService } from "../src/prisma.service";
-import type { WhatsAppService } from "../src/whatsapp";
+import { WhatsappUnauthorizedError, type WhatsAppService } from "../src/whatsapp";
 
 const originalFetch = globalThis.fetch;
 
@@ -196,6 +196,16 @@ function flowDb() {
         messages.push(row);
         return row;
       },
+      findMany: async ({ where }: { where?: Row }) =>
+        messages.filter((message) => {
+          if (!where) return true;
+          if (where.conversationId && message.conversationId !== where.conversationId) return false;
+          if (where.audience && message.audience !== where.audience) return false;
+          if (where.direction && message.direction !== where.direction) return false;
+          const status = where.status as { in?: string[] } | undefined;
+          if (status?.in && !status.in.includes(String(message.status))) return false;
+          return true;
+        }),
       update: async ({ where, data }: { where: { id: string }; data: Row }) => {
         const row = messages.find((message) => message.id === where.id);
         if (!row) throw missing("P2025");
@@ -265,7 +275,7 @@ describe("reply flow", () => {
     const reply = leadOut(result);
     expect(reply).toHaveLength(1);
     expect(reply[0]?.status).toBe("sent");
-    expect(reply[0]?.meta).toMatchObject({ source: "ai" });
+    expect(reply[0]?.meta).toMatchObject({ source: "engine" });
     expect(result?.status).toBe("handed_off");
     expect(result?.handedOffAt).toBeTruthy();
     expect(result?.firstReplyAt).toBeTruthy();
@@ -313,7 +323,7 @@ describe("reply flow", () => {
     expect(result?.language).toBe("ar");
     const reply = leadOut(result)[0];
     expect(reply?.status).toBe("sent");
-    expect(reply?.meta).toMatchObject({ source: "ai" });
+    expect(reply?.meta).toMatchObject({ source: "engine" });
     expect(String(reply?.body)).toMatch(/[\u0600-\u06FF]/);
   });
 
@@ -328,7 +338,7 @@ describe("reply flow", () => {
     });
     const draft = leadOut(drafted)[0];
     expect(draft?.status).toBe("draft");
-    expect(draft?.meta).toMatchObject({ source: "ai", draft: draft?.body });
+    expect(draft?.meta).toMatchObject({ source: "engine", draft: draft?.body });
     const original = String(draft?.body);
     const approved = await desk.approve(String(drafted?.id), String(draft?.id), "Please call the office");
     const sent = leadOut(approved).find((message) => message.id === draft?.id);
@@ -352,7 +362,7 @@ describe("reply flow", () => {
     expect(human?.meta).toEqual({ source: "human" });
   });
 
-  it("sends the engine reply and alerts the manager when the model times out", async () => {
+  it("keeps an extraction timeout tagged ai and does not alert", async () => {
     delete process.env.GEMINI_API_KEY;
     delete process.env.OPENAI_API_KEY;
     const plain = deskOf(flowDb(), new GeminiService());
@@ -367,11 +377,8 @@ describe("reply flow", () => {
     expect(Date.now() - started).toBeLessThan(1_500);
     const reply = leadOut(result)[0];
     expect(reply?.body).toBe(leadOut(expected)[0]?.body);
-    expect(reply?.meta).toMatchObject({ source: "fallback" });
-    expect(reply?.status).toBe("sent");
-    const alert = result?.messages.find((message) => message.audience === "manager");
-    expect(alert?.meta).toMatchObject({ reason: "llm_fallback", source: "ai" });
-    expect(alert?.body).toContain("fixed reply");
+    expect(reply?.meta).toMatchObject({ source: "ai" });
+    expect(result?.messages.some((message) => message.audience === "manager")).toBe(false);
   });
 
   it("sends the engine reply and alerts the manager when the model throws", async () => {
@@ -393,8 +400,196 @@ describe("reply flow", () => {
     const reply = leadOut(result)[0];
     expect(reply?.body).toBe(leadOut(expected)[0]?.body);
     expect(reply?.meta).toMatchObject({ source: "fallback" });
-    expect(result?.messages.some((message) => (message.meta as { reason?: string } | null)?.reason === "llm_fallback")).toBe(
-      true,
+    const alert = result?.messages.find((message) => message.audience === "manager");
+    expect(alert?.status).toBe("internal");
+    expect(alert?.meta).toMatchObject({ reason: "llm_fallback", internal: true });
+    expect(alert?.body).toContain("A fixed reply was sent.");
+  });
+
+  it("does not alert when only extraction fails and the reply lane succeeds", async () => {
+    const desk = deskOf(flowDb(), {
+      configured: true,
+      circuitOpen: false,
+      replyTimeoutMs: 1_000,
+      extractTimeoutMs: 1_000,
+      extract: async () => ({
+        patch: {},
+        usage: usage("extract", "gemini_timeout"),
+      }),
+      polish: async (outbound: { text: string }) => ({
+        text: outbound.text,
+        usage: usage("reply", "gemini_ok"),
+      }),
+    });
+    const result = await desk.ingest({ phone: "+971551120009", text: "Hi", channel: "simulator" });
+    expect(leadOut(result)[0]?.meta).toMatchObject({ source: "ai" });
+    expect(result?.messages.some((message) => message.audience === "manager")).toBe(false);
+  });
+
+  it("alerts with a draft outcome when the reply lane fails in shadow mode", async () => {
+    const desk = deskOf(flowDb(), {
+      configured: true,
+      circuitOpen: false,
+      replyTimeoutMs: 1_000,
+      extractTimeoutMs: 1_000,
+      extract: async () => ({ patch: {}, usage: null }),
+      polish: async (outbound: { text: string }) => ({
+        text: outbound.text,
+        usage: usage("reply", "openai_http_error"),
+      }),
+    });
+    await desk.updateSettings({ shadowMode: true });
+    const result = await desk.ingest({ phone: "+971551120010", text: "Hi", channel: "simulator" });
+    expect(leadOut(result)[0]?.status).toBe("draft");
+    expect(leadOut(result)[0]?.meta).toMatchObject({ source: "fallback" });
+    const alert = result?.messages.find((message) => message.audience === "manager");
+    expect(alert?.body).toContain("saved as a draft");
+    expect(alert?.status).toBe("internal");
+  });
+
+  it("tags an open circuit and a STOP confirmation as engine", async () => {
+    const blocked = deskOf(flowDb(), {
+      configured: true,
+      circuitOpen: true,
+      replyTimeoutMs: 1_000,
+      extractTimeoutMs: 1_000,
+      extract: async () => ({ patch: {}, usage: null }),
+      polish: async (outbound: { text: string }) => ({ text: `${outbound.text} polished`, usage: null }),
+    });
+    const held = await blocked.ingest({ phone: "+971551120011", text: "Hi", channel: "simulator" });
+    expect(leadOut(held)[0]?.meta).toMatchObject({ source: "engine" });
+    expect(held?.messages.some((message) => message.audience === "manager")).toBe(false);
+
+    const desk = deskOf(flowDb(), {
+      configured: true,
+      circuitOpen: false,
+      replyTimeoutMs: 1_000,
+      extractTimeoutMs: 1_000,
+      extract: async () => ({ patch: {}, usage: null }),
+      polish: async (outbound: { text: string }) => ({ text: outbound.text, usage: usage("reply", "gemini_ok") }),
+    });
+    const stopped = await desk.ingest({ phone: "+971551120012", text: "STOP", channel: "simulator" });
+    const reply = leadOut(stopped).at(-1);
+    expect(reply?.body).toBe(DEFAULT_OPT_OUT_EN);
+    expect(reply?.meta).toMatchObject({ source: "engine" });
+  });
+
+  it("still stores not_sent and the alert when marking the token invalid throws", async () => {
+    const desk = deskOf(
+      flowDb(),
+      new GeminiService(),
+      {
+        sendOutbound: async () => {
+          throw new WhatsappUnauthorizedError("brokerage");
+        },
+      },
+      {
+        markTokenInvalid: async () => {
+          throw new Error("token table down");
+        },
+      },
     );
+    const result = await desk.ingest({ phone: "+971551120013", text: "Hi", channel: "whatsapp" });
+    const reply = leadOut(result)[0];
+    expect(reply?.status).toBe("not_sent");
+    const alert = result?.messages.find((message) => (message.meta as { reason?: string } | null)?.reason === "send_failed");
+    expect(alert?.status).toBe("internal");
+    expect(alert?.meta).toMatchObject({ internal: true });
+  });
+
+  it("clears firstReplyAt and alerts when Meta later reports the first reply failed", async () => {
+    const db = flowDb();
+    const desk = deskOf(db, new GeminiService());
+    const opened = await desk.ingest({ phone: "+971551120014", text: "Hi", channel: "simulator" });
+    expect(opened?.firstReplyAt).toBeTruthy();
+    const reply = leadOut(opened)[0];
+    await db.message.update({ where: { id: String(reply?.id) }, data: { waMessageId: "wamid-fail", status: "sent" } });
+    await desk.applyStatus({
+      kind: "status",
+      phoneNumberId: "pn",
+      waMessageId: "wamid-fail",
+      status: "failed",
+      recipient: "+971551120014",
+      timestamp: null,
+      billable: null,
+      category: null,
+      pricingModel: null,
+      waConversationId: null,
+      expiration: null,
+      errorCode: "131026",
+    });
+    const stored = await desk.getConversation(String(opened?.id));
+    expect(stored.firstReplyAt).toBeNull();
+    expect(leadOut(stored).find((message) => message.id === reply?.id)?.status).toBe("failed");
+    const alert = stored.messages.find((message) => (message.meta as { reason?: string } | null)?.reason === "send_failed");
+    expect(alert?.status).toBe("internal");
+    expect(alert?.body).toContain("meta_131026");
+    expect(alert?.meta).toMatchObject({ internal: true });
+
+    await db.message.create({
+      data: {
+        conversationId: opened?.id,
+        audience: "lead",
+        phone: "+971551120014",
+        direction: "out",
+        body: "Still there",
+        kind: "text",
+        status: "sent",
+        waMessageId: "wamid-ok",
+      },
+    });
+    await db.conversation.update({ where: { id: String(opened?.id) }, data: { firstReplyAt: new Date() } });
+    await db.message.update({ where: { id: String(reply?.id) }, data: { status: "sent" } });
+    await desk.applyStatus({
+      kind: "status",
+      phoneNumberId: "pn",
+      waMessageId: "wamid-fail",
+      status: "failed",
+      recipient: "+971551120014",
+      timestamp: null,
+      billable: null,
+      category: null,
+      pricingModel: null,
+      waConversationId: null,
+      expiration: null,
+      errorCode: null,
+    });
+    const kept = await desk.getConversation(String(opened?.id));
+    expect(kept.firstReplyAt).toBeTruthy();
+  });
+
+  it("writes the fallback alert in Arabic for an Arabic lead", async () => {
+    const desk = deskOf(flowDb(), {
+      configured: true,
+      circuitOpen: false,
+      replyTimeoutMs: 1_000,
+      extractTimeoutMs: 1_000,
+      extract: async () => ({ patch: {}, usage: null }),
+      polish: async (outbound: { text: string }) => ({
+        text: outbound.text,
+        usage: usage("reply", "gemini_timeout"),
+      }),
+    });
+    const result = await desk.ingest({
+      phone: "+971551120015",
+      text: "ابي اكلم الوكيل عن الشقة في دبي",
+      channel: "simulator",
+    });
+    expect(result?.language).toBe("ar");
+    const alert = result?.messages.find((message) => (message.meta as { reason?: string } | null)?.reason === "llm_fallback");
+    expect(alert?.body).toContain("أُرسل رد ثابت");
+    expect(alert?.status).toBe("internal");
   });
 });
+
+function usage(lane: "reply" | "extract", outcome: string) {
+  return {
+    lane,
+    outcome,
+    model: "gemini-test",
+    inputTokens: 1,
+    outputTokens: 1,
+    audioSeconds: 0,
+    usd: 0,
+  };
+}

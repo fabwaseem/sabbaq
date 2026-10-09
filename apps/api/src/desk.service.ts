@@ -836,6 +836,7 @@ export class DeskService implements OnModuleInit {
       if (!conversation) return;
       const rowWorkspace = (conversation as { workspaceId?: string }).workspaceId;
       if (workspaceId && rowWorkspace && rowWorkspace !== workspaceId) return;
+      const becameFailed = event.status === "failed" && shouldApplyStatus(message.status, event.status);
       if (shouldApplyStatus(message.status, event.status)) {
         const previous =
           message.meta && typeof message.meta === "object" && !Array.isArray(message.meta)
@@ -847,6 +848,7 @@ export class DeskService implements OnModuleInit {
             status: event.status,
             meta: {
               ...previous,
+              ...(becameFailed && typeof previous.reason !== "string" ? { reason: "delivery_failed" } : {}),
               errorCode: event.errorCode,
               billable: event.billable,
               category: event.category,
@@ -856,6 +858,7 @@ export class DeskService implements OnModuleInit {
           },
         });
       }
+      if (becameFailed) await this.noteDeliveryFailure(message, conversation, event, rowWorkspace || workspaceId);
       if (event.billable == null && !event.category) return;
       const existing = await this.prisma.costEvent.findUnique({ where: { waMessageId: event.waMessageId } });
       if (existing) return;
@@ -890,6 +893,40 @@ export class DeskService implements OnModuleInit {
     } catch {
       this.log.warn("WhatsApp status was not recorded");
     }
+  }
+
+  /** A later Meta failure undoes a send that the desk had counted as delivered. */
+  private async noteDeliveryFailure(
+    message: { id: string; audience?: string; direction?: string; phone: string; meta?: unknown },
+    conversation: { id: string; firstReplyAt: Date | null },
+    event: StatusEvent,
+    workspaceId?: string | null,
+  ) {
+    if (message.audience && message.audience !== "lead") return;
+    if (message.direction && message.direction !== "out") return;
+    if (asMeta(message.meta).internal === true) return;
+    await this.recordManagerAlert({
+      conversationId: conversation.id,
+      workspaceId: workspaceId || "",
+      leadPhone: message.phone,
+      kind: "send_failed",
+      reason: event.errorCode ? `meta_${event.errorCode}` : "delivery_failed",
+    });
+    if (!conversation.firstReplyAt || typeof this.prisma.message.findMany !== "function") return;
+    const others = await this.prisma.message.findMany({
+      where: {
+        conversationId: conversation.id,
+        audience: "lead",
+        direction: "out",
+        status: { in: ["sent", "delivered", "read"] },
+      },
+    });
+    const stillOut = others.some((row) => row.id !== message.id && asMeta(row.meta).internal !== true);
+    if (stillOut) return;
+    await this.prisma.conversation.update({
+      where: { id: conversation.id },
+      data: { firstReplyAt: null },
+    });
   }
 
   private outcomeLead(row: {
@@ -1018,7 +1055,7 @@ export class DeskService implements OnModuleInit {
           sendFailed = true;
           reason = sendFailureReason(error);
           this.log.error(`Send failed for conversation ${conversation.id}: ${reason}`);
-          if (error instanceof WhatsappUnauthorizedError) await this.onboarding.markTokenInvalid(workspace.id);
+          if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(workspace.id);
         }
       }
     } else {
@@ -1147,7 +1184,7 @@ export class DeskService implements OnModuleInit {
         direction: "out",
         body: body.trim(),
         kind: "text",
-        status: delivered ? "sent" : "not_sent",
+        status: delivered.sent ? "sent" : "not_sent",
         meta: replyMeta("human"),
       },
     });
@@ -1189,15 +1226,17 @@ export class DeskService implements OnModuleInit {
         const sent = await withWorkspace(alert.workspaceId, async () => {
           const settings = await this.getSettings(alert.workspaceId);
           const id = await this.managerThread(settings, alert.managerPhone);
-          return this.deliver({
-            conversationId: id,
-            audience: "manager",
-            phone: alert.managerPhone,
-            outbound: { text: `${alert.brandName} WhatsApp token is ${alert.health}. Reconnect it from Settings.` },
-            channel: "whatsapp",
-            shadow: false,
-            workspaceId: alert.workspaceId,
-          });
+          return (
+            await this.deliver({
+              conversationId: id,
+              audience: "manager",
+              phone: alert.managerPhone,
+              outbound: { text: `${alert.brandName} WhatsApp token is ${alert.health}. Reconnect it from Settings.` },
+              channel: "whatsapp",
+              shadow: false,
+              workspaceId: alert.workspaceId,
+            })
+          ).sent;
         });
         if (!sent) await this.releaseTokenHealthClaim(alert.workspaceId);
       } catch {
@@ -1270,15 +1309,17 @@ export class DeskService implements OnModuleInit {
       if (claimed.count !== 1) continue;
       let sent = false;
       try {
-        sent = await this.deliver({
-          conversationId: row.id,
-          audience: "manager",
-          phone: managerPhone,
-          outbound,
-          channel: row.channel as Channel,
-          shadow: false,
-          workspaceId: settings.id,
-        });
+        sent = (
+          await this.deliver({
+            conversationId: row.id,
+            audience: "manager",
+            phone: managerPhone,
+            outbound,
+            channel: row.channel as Channel,
+            shadow: false,
+            workspaceId: settings.id,
+          })
+        ).sent;
       } catch {
         this.log.warn(`SLA alert failed for conversation ${row.id}`);
       }
@@ -1307,7 +1348,7 @@ export class DeskService implements OnModuleInit {
     const noteUsage = (usage: LlmUsage | null | undefined) => {
       if (!usage) return;
       usages.push(usage);
-      if (llmCallFailed(usage.outcome)) llmDown = true;
+      if (usage.lane === "reply" && llmCallFailed(usage.outcome)) llmDown = true;
     };
     const turnStarted = Date.now();
     const clip = (capMs: number) => clipGeminiTimeout(turnStarted, capMs);
@@ -1429,10 +1470,15 @@ export class DeskService implements OnModuleInit {
           settings.faqs.map((entry) => entry.label),
           clip(this.llm.extractTimeoutMs),
         );
-        if (classified.usage) noteUsage(classified.usage);
+        if (classified.usage) {
+          noteUsage(classified.usage);
+          if (llmCallFailed(classified.usage.outcome)) {
+            this.log.warn(`FAQ classify failed for conversation ${conversation.id}: ${classified.usage.outcome}`);
+          }
+        }
         faq = settings.faqs.find((entry) => entry.label === classified.label) ?? null;
       } catch {
-        llmDown = true;
+        this.log.warn(`FAQ classify failed for conversation ${conversation.id}`);
         faq = null;
       }
     }
@@ -1474,17 +1520,21 @@ export class DeskService implements OnModuleInit {
           settings.brokerageName,
         )
       : Promise.resolve(untouched);
-    let extracted: { patch: Partial<Qualification>; usage: LlmUsage | null };
-    let speculativePolish: Array<{ text: string; usage: LlmUsage | null }>;
-    try {
-      [extracted, speculativePolish] = await Promise.all([extractPromise, firstPolishPromise]);
-    } catch {
+    const extracted = await extractPromise.catch(() => {
+      this.log.warn(`Extraction failed for conversation ${conversation.id}`);
+      return { patch: {} as Partial<Qualification>, usage: null as LlmUsage | null };
+    });
+    const speculativePolish = await firstPolishPromise.catch(() => {
       llmDown = true;
-      extracted = { patch: {}, usage: null };
-      speculativePolish = untouched;
-    }
+      return untouched;
+    });
     if (await this.dropped(conversation.id)) return null;
-    if (extracted.usage) noteUsage(extracted.usage);
+    if (extracted.usage) {
+      noteUsage(extracted.usage);
+      if (extracted.usage.lane !== "reply" && llmCallFailed(extracted.usage.outcome)) {
+        this.log.warn(`Extraction failed for conversation ${conversation.id}: ${extracted.usage.outcome}`);
+      }
+    }
     for (const row of speculativePolish) if (row.usage) noteUsage(row.usage);
 
     let turned = speculative;
@@ -1529,10 +1579,11 @@ export class DeskService implements OnModuleInit {
     }
 
     const compliance = turned.result.events.includes("opt_out") || turned.result.events.includes("opt_in");
+    let fallbackOutcome: "sent" | "draft" | "not_sent" = "sent";
     for (let i = 0; i < turned.result.lead.length; i += 1) {
       const outbound = turned.result.lead[i];
       if (await this.dropped(conversation.id)) return null;
-      await this.deliver({
+      const delivery = await this.deliver({
         conversationId: conversation.id,
         audience: "lead",
         phone: input.phone,
@@ -1541,8 +1592,18 @@ export class DeskService implements OnModuleInit {
         shadow: compliance ? false : settings.shadowMode,
         compliance,
         workspaceId: settings.id,
-        source: llmDown ? "fallback" : "ai",
+        source: leadReplySource({
+          llmDown,
+          compliance,
+          configured: this.llm.configured,
+          circuitOpen: this.llm.circuitOpen,
+        }),
       });
+      if (delivery.status === "not_sent" || delivery.status === "failed" || delivery.status === "window_closed") {
+        fallbackOutcome = "not_sent";
+      } else if (delivery.status === "draft" && fallbackOutcome === "sent") {
+        fallbackOutcome = "draft";
+      }
     }
     if (llmDown && turned.result.lead.length > 0) {
       await this.recordManagerAlert({
@@ -1550,6 +1611,8 @@ export class DeskService implements OnModuleInit {
         workspaceId: settings.id,
         leadPhone: input.phone,
         kind: "llm_fallback",
+        language: turned.result.state.language === "ar" ? "ar" : "en",
+        outcome: fallbackOutcome,
       });
     }
 
@@ -1643,7 +1706,7 @@ export class DeskService implements OnModuleInit {
     workspaceId: string;
     source?: ReplySource;
     suppressAlert?: boolean;
-  }): Promise<boolean> {
+  }): Promise<{ sent: boolean; status: string }> {
     const draft = input.audience === "lead" && input.shadow && !input.compliance;
     let outbound = input.outbound;
     if (input.audience === "lead" && fabricatedLinkIssues(outbound.text).length > 0) {
@@ -1682,7 +1745,7 @@ export class DeskService implements OnModuleInit {
           this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
           status = "not_sent";
           sendFailed = true;
-          if (error instanceof WhatsappUnauthorizedError) await this.onboarding.markTokenInvalid(input.workspaceId);
+          if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(input.workspaceId);
         }
       } else {
         const templateName = templateForOutbound(input.audience, outbound.text);
@@ -1698,7 +1761,7 @@ export class DeskService implements OnModuleInit {
             this.log.error(`Send failed for conversation ${input.conversationId}: ${reason}`);
             status = "not_sent";
             sendFailed = true;
-            if (error instanceof WhatsappUnauthorizedError) await this.onboarding.markTokenInvalid(input.workspaceId);
+            if (error instanceof WhatsappUnauthorizedError) await this.noteTokenInvalid(input.workspaceId);
           }
         } else if (templateName) {
           status = "not_sent";
@@ -1732,7 +1795,7 @@ export class DeskService implements OnModuleInit {
         },
       }),
     );
-    if (!saved) return sent;
+    if (!saved) return { sent, status };
     if (sendFailed && !input.suppressAlert && input.audience !== "manager") {
       await this.recordManagerAlert({
         conversationId: input.conversationId,
@@ -1753,7 +1816,7 @@ export class DeskService implements OnModuleInit {
         );
       }
     }
-    return sent;
+    return { sent, status };
   }
 
   private async conversationLanguage(conversationId: string): Promise<"en" | "ar"> {
@@ -2236,6 +2299,14 @@ export class DeskService implements OnModuleInit {
     }
   }
 
+  private async noteTokenInvalid(workspaceId: string) {
+    try {
+      await this.onboarding.markTokenInvalid(workspaceId);
+    } catch {
+      this.log.warn(`Could not mark the WhatsApp token invalid for workspace ${workspaceId}`);
+    }
+  }
+
   /** Desk-side alert. A failed WhatsApp line is not asked to deliver this. */
   private async recordManagerAlert(input: {
     conversationId: string;
@@ -2243,15 +2314,16 @@ export class DeskService implements OnModuleInit {
     leadPhone: string;
     kind: "send_failed" | "llm_fallback";
     reason?: string;
+    language?: "en" | "ar";
+    outcome?: "sent" | "draft" | "not_sent";
   }) {
     try {
       const settings = await this.getSettings(input.workspaceId);
       const phone = settings.managerPhone.trim();
       if (!phone) return;
-      const text =
-        input.kind === "send_failed"
-          ? `WhatsApp reply was not sent.\nLead: ${input.leadPhone}\nReason: ${input.reason || "send_failed"}`
-          : `The assistant could not use the model.\nLead: ${input.leadPhone}\nA fixed reply was sent.`;
+      const conversation = await this.prisma.conversation.findUnique({ where: { id: input.conversationId } });
+      const language = input.language ?? (conversation?.language === "ar" ? "ar" : "en");
+      const text = managerAlertBody({ ...input, language });
       await this.writeRow(input.conversationId, () =>
         this.prisma.message.create({
           data: {
@@ -2261,8 +2333,8 @@ export class DeskService implements OnModuleInit {
             direction: "out",
             body: text,
             kind: "text",
-            status: "sent",
-            meta: replyMeta("ai", { reason: input.kind }),
+            status: "internal",
+            meta: replyMeta("engine", { reason: input.kind, internal: true }),
           },
         }),
       );
@@ -2616,6 +2688,8 @@ function deliveryWarning(
   );
   let warning: { status: string; reason: string } | null = null;
   for (const message of ordered) {
+    if (message.status === "internal") continue;
+    if (message.meta && typeof message.meta === "object" && (message.meta as { internal?: unknown }).internal === true) continue;
     if (message.audience && message.audience !== "lead") continue;
     if (message.direction !== "out") continue;
     if (message.status === "not_sent" || message.status === "failed" || message.status === "window_closed") {
@@ -2629,7 +2703,49 @@ function deliveryWarning(
   return warning;
 }
 
-type ReplySource = "ai" | "fallback" | "template" | "human" | "approval";
+type ReplySource = "ai" | "fallback" | "template" | "human" | "approval" | "engine";
+
+function leadReplySource(input: {
+  llmDown: boolean;
+  compliance: boolean;
+  configured: boolean;
+  circuitOpen: boolean;
+}): ReplySource {
+  if (input.compliance || !input.configured || input.circuitOpen) return "engine";
+  if (input.llmDown) return "fallback";
+  return "ai";
+}
+
+function managerAlertBody(input: {
+  kind: "send_failed" | "llm_fallback";
+  leadPhone: string;
+  reason?: string;
+  language: "en" | "ar";
+  outcome?: "sent" | "draft" | "not_sent";
+}): string {
+  const ar = input.language === "ar";
+  if (input.kind === "send_failed") {
+    const reason = input.reason || "send_failed";
+    return ar
+      ? `لم يُرسل رد واتساب.\nالعميل: ${input.leadPhone}\nالسبب: ${reason}`
+      : `WhatsApp reply was not sent.\nLead: ${input.leadPhone}\nReason: ${reason}`;
+  }
+  const outcome = input.outcome ?? "sent";
+  const detail = ar
+    ? outcome === "draft"
+      ? "حُفظ رد ثابت كمسودة."
+      : outcome === "not_sent"
+        ? "لم يُرسل الرد الثابت."
+        : "أُرسل رد ثابت."
+    : outcome === "draft"
+      ? "A fixed reply was saved as a draft."
+      : outcome === "not_sent"
+        ? "A fixed reply was not sent."
+        : "A fixed reply was sent.";
+  return ar
+    ? `تعذّر على المساعد استخدام النموذج.\nالعميل: ${input.leadPhone}\n${detail}`
+    : `The assistant could not use the model.\nLead: ${input.leadPhone}\n${detail}`;
+}
 
 function replyMeta(source: ReplySource, extra?: Record<string, unknown>, draft?: string): Prisma.InputJsonValue {
   return {

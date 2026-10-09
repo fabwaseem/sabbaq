@@ -78,7 +78,9 @@ export function Simulator() {
   const leadMessages = messages.filter((message) => message.audience === "lead");
   const selectedAgent = data?.agents.find((agent) => agent.id === agentId) ?? data?.agents[0];
   const agentMessages = messages.filter((message) => message.audience === "agent" && (!selectedAgent || message.phone === selectedAgent.phone));
-  const managerMessages = messages.filter((message) => message.audience === "manager");
+  const managerMessages = messages.filter(
+    (message) => message.audience === "manager" && !message.meta?.internal && message.status !== "internal",
+  );
   const latestAction = [...leadMessages].reverse().find((message) => message.direction === "out" && message.interactive && message.status !== "draft");
   const answeredAfter =
     latestAction && leadMessages.some((message) => message.direction === "in" && new Date(message.createdAt) > new Date(latestAction.createdAt));
@@ -453,7 +455,9 @@ function tickFor(message: ChatMessage, laterInbound: boolean): Tick {
     message.status === "sending" ||
     message.status === "failed" ||
     message.status === "not_sent" ||
-    message.status === "window_closed"
+    message.status === "window_closed" ||
+    message.status === "internal" ||
+    message.meta?.internal
   ) {
     return "none";
   }

@@ -779,7 +779,7 @@ describe("opt-out sends", () => {
     expect(started?.state.optedOut).toBe(false);
     const resumed = (started?.messages ?? []).filter((message) => message.direction === "out").at(-1);
     expect(resumed?.body).toBe("You are opted back in. We can message you again.");
-    expect(resumed?.meta).toEqual({ reason: "no_whatsapp_connection", source: "ai" });
+    expect(resumed?.meta).toEqual({ reason: "no_whatsapp_connection", source: "engine" });
   });
 
   it("sends STOP and START confirmations directly while shadow mode drafts everything else", async () => {

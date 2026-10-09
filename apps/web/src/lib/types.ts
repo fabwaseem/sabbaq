@@ -42,8 +42,9 @@ export interface ChatMessage {
     echo?: boolean;
     history?: boolean;
     reason?: string;
-    source?: "ai" | "fallback" | "template" | "human" | "approval";
+    source?: "ai" | "fallback" | "template" | "human" | "approval" | "engine";
     draft?: string;
+    internal?: boolean;
   } | null;
   createdAt: string;
 }
