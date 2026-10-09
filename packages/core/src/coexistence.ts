@@ -16,6 +16,8 @@ export interface InboundMessageEvent {
   waMessageId: string;
   text: string;
   selectionId: string | null;
+  /** Set when Meta delivers a template quick-reply button. */
+  buttonPayload?: string | null;
   profileName?: string;
   mediaId?: string;
   voice: boolean;
@@ -138,12 +140,15 @@ function messageFrom(
   const interactive = asRecord(message.interactive);
   const button = asRecord(interactive?.button_reply);
   const list = asRecord(interactive?.list_reply);
+  const quick = asRecord(message.button);
+  const buttonPayload = typeof quick?.payload === "string" && quick.payload ? quick.payload : null;
+  const quickText = typeof quick?.text === "string" ? quick.text : "";
   const selectionId =
     (typeof button?.id === "string" && button.id) || (typeof list?.id === "string" && list.id) || null;
   const title =
     (typeof button?.title === "string" && button.title) || (typeof list?.title === "string" && list.title) || "";
   const textBody = asRecord(message.text);
-  const text = (typeof textBody?.body === "string" && textBody.body) || title || "";
+  const text = (typeof textBody?.body === "string" && textBody.body) || title || quickText || buttonPayload || "";
   const audio = asRecord(message.audio) ?? asRecord(message.voice);
   const mediaId = typeof audio?.id === "string" ? audio.id : undefined;
   const contacts = asArray(value.contacts);
@@ -156,6 +161,7 @@ function messageFrom(
     waMessageId: message.id,
     text,
     selectionId,
+    buttonPayload,
     profileName,
     mediaId,
     voice: Boolean(mediaId || message.type === "audio"),

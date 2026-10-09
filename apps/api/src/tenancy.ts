@@ -60,6 +60,8 @@ export interface ResolvedWorkspace {
   greetingAr: string | null;
   optOutEn: string | null;
   optOutAr: string | null;
+  disclosureEn: string | null;
+  disclosureAr: string | null;
   agentHint: boolean;
   reportRecipients: ReportRecipient[];
   businessHours: BusinessHours;
@@ -106,6 +108,8 @@ type WorkspaceRow = {
   greetingAr?: string | null;
   optOutEn?: string | null;
   optOutAr?: string | null;
+  disclosureEn?: string | null;
+  disclosureAr?: string | null;
   agentHint?: boolean;
   reportRecipients?: unknown;
 };
@@ -174,6 +178,8 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     greetingAr: null,
     optOutEn: null,
     optOutAr: null,
+    disclosureEn: null,
+    disclosureAr: null,
     agentHint: false,
     reportRecipients: [],
     businessHours: DEMO_BUSINESS_HOURS,
@@ -227,6 +233,8 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     greetingAr: row.greetingAr ?? null,
     optOutEn: row.optOutEn ?? null,
     optOutAr: row.optOutAr ?? null,
+    disclosureEn: row.disclosureEn ?? null,
+    disclosureAr: row.disclosureAr ?? null,
     agentHint: row.agentHint === true,
     reportRecipients: normalizeReportRecipients(row.reportRecipients),
     businessHours: hours,

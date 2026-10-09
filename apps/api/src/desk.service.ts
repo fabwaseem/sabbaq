@@ -11,6 +11,8 @@ import {
   defaultMetricsChannel,
   hasDealValue,
   inclusiveRangeDays,
+  consentCsv,
+  isMarketingConsent,
   leadExportWhere,
   LEAD_EXPORT_CAP,
   leadLeakCsv,
@@ -117,6 +119,7 @@ interface Inbound {
   phone: string;
   text: string;
   selectionId?: string | null;
+  buttonPayload?: string | null;
   profileName?: string;
   waMessageId?: string;
   channel: Channel;
@@ -398,6 +401,8 @@ export class DeskService implements OnModuleInit {
     const greetingAr = optionalText(patch.greetingAr);
     const optOutEn = optionalText(patch.optOutEn);
     const optOutAr = optionalText(patch.optOutAr);
+    const disclosureEn = optionalText(patch.disclosureEn);
+    const disclosureAr = optionalText(patch.disclosureAr);
     const agentHint = typeof patch.agentHint === "boolean" ? patch.agentHint : undefined;
     const reportRecipients = Array.isArray(patch.reportRecipients) ? normalizeReportRecipients(patch.reportRecipients) : undefined;
     const complaintKeywords = Array.isArray(patch.complaintKeywords)
@@ -459,6 +464,8 @@ export class DeskService implements OnModuleInit {
           ...(greetingAr !== undefined ? { greetingAr } : {}),
           ...(optOutEn !== undefined ? { optOutEn } : {}),
           ...(optOutAr !== undefined ? { optOutAr } : {}),
+          ...(disclosureEn !== undefined ? { disclosureEn } : {}),
+          ...(disclosureAr !== undefined ? { disclosureAr } : {}),
           ...(agentHint !== undefined ? { agentHint } : {}),
           ...(reportRecipients !== undefined ? { reportRecipients: reportRecipients as unknown as Prisma.InputJsonValue } : {}),
         },
@@ -701,6 +708,7 @@ export class DeskService implements OnModuleInit {
             : null;
         })(),
         deliveryWarning: deliveryWarning(row.messages),
+        optedOut: state.optedOut === true,
         updatedAt: row.updatedAt,
       };
     });
@@ -852,6 +860,32 @@ export class DeskService implements OnModuleInit {
     });
     const truncated = rows.length > LEAD_EXPORT_CAP;
     const csv = leadsCsv(rows.slice(0, LEAD_EXPORT_CAP).map((row) => leadExportRecord(row)));
+    return { csv, truncated };
+  }
+
+  async exportConsent(workspaceId?: string | null) {
+    const settings = await this.getSettings(workspaceId);
+    const where = settings.legacy ? {} : { workspaceId: settings.id };
+    const rows = await withWorkspace(settings.id, async () => {
+      if (typeof this.prisma.consentEvent?.findMany !== "function") return [];
+      return await this.prisma.consentEvent.findMany({
+        where,
+        orderBy: { createdAt: "asc" },
+        take: LEAD_EXPORT_CAP + 1,
+      });
+    });
+    const truncated = rows.length > LEAD_EXPORT_CAP;
+    const csv = consentCsv(
+      rows.slice(0, LEAD_EXPORT_CAP).map((row) => ({
+        createdAt: row.createdAt,
+        phone: row.phone,
+        purpose: row.purpose,
+        action: row.action,
+        source: row.source,
+        language: row.language,
+        conversationId: row.conversationId,
+      })),
+    );
     return { csv, truncated };
   }
 
@@ -1229,6 +1263,7 @@ export class DeskService implements OnModuleInit {
     if (!conversation) throw new NotFoundException("Lead not found");
     assertWorkspaceMatch(workspace, (conversation as { workspaceId?: string }).workspaceId);
     const state = asState(conversation.state);
+    if (state.optedOut) throw new BadRequestException(OPTED_OUT_MESSAGE);
     state.agentAcknowledged = true;
     await this.persistState(conversation.id, state, { agentAckAt: conversation.agentAckAt ?? new Date() });
     const delivered = await this.deliver({
@@ -1241,7 +1276,6 @@ export class DeskService implements OnModuleInit {
       workspaceId: workspace.id,
       source: "human",
     });
-    if (state.optedOut) throw new BadRequestException(OPTED_OUT_MESSAGE);
     await this.prisma.message.create({
       data: {
         conversationId: conversation.id,
@@ -1494,7 +1528,19 @@ export class DeskService implements OnModuleInit {
         }),
       );
       if (!stored) return null;
+      const opened = !conversation.firstInboundAt;
       await this.touchInbound(conversation.id, conversation.firstInboundAt);
+      if (opened) {
+        await this.recordConsent({
+          workspaceId: settings.id,
+          conversationId: conversation.id,
+          phone: input.phone,
+          purpose: "service",
+          action: "granted",
+          source: input.channel,
+          language: null,
+        });
+      }
       const ask = settings.brokerageName;
       await this.deliver({
         conversationId: conversation.id,
@@ -1529,7 +1575,20 @@ export class DeskService implements OnModuleInit {
       }),
     );
     if (!inboundStored) return null;
+    const opened = !conversation.firstInboundAt;
+    const priorActivity = opened || !conversation.updatedAt ? null : new Date(conversation.updatedAt);
     await this.touchInbound(conversation.id, conversation.firstInboundAt);
+    if (opened) {
+      await this.recordConsent({
+        workspaceId: settings.id,
+        conversationId: conversation.id,
+        phone: input.phone,
+        purpose: "service",
+        action: "granted",
+        source: input.channel,
+        language: null,
+      });
+    }
 
     const state = asState(conversation.state);
     const exportBefore = {
@@ -1562,7 +1621,7 @@ export class DeskService implements OnModuleInit {
     }
     const turnArgs = (next: DeskState) => ({
       state: next,
-      input: { text, selectionId: input.selectionId, voice },
+      input: { text, selectionId: input.selectionId, buttonPayload: input.buttonPayload, voice },
       listings,
       agents: routeAgents,
       rrCursor: settings.rrCursor,
@@ -1581,6 +1640,10 @@ export class DeskService implements OnModuleInit {
       optOutEn: settings.optOutEn,
       optOutAr: settings.optOutAr,
       agentHint: settings.agentHint,
+      disclosureEn: settings.disclosureEn,
+      disclosureAr: settings.disclosureAr,
+      disclosureRequired: productMode(),
+      lastActivityAt: priorActivity,
     });
     const extractPromise =
       allowLlm && !input.selectionId && this.llm.configured
@@ -1697,6 +1760,13 @@ export class DeskService implements OnModuleInit {
     }
 
     if (await this.dropped(conversation.id)) return null;
+    await this.recordTurnConsent({
+      workspaceId: settings.id,
+      conversationId: conversation.id,
+      phone: input.phone,
+      language: turned.result.state.language,
+      events: turned.result.events,
+    });
     const agent = turned.result.state.agentId
       ? agents.find((item) => item.id === turned.result.state.agentId)
       : undefined;
@@ -2000,6 +2070,63 @@ export class DeskService implements OnModuleInit {
       orderBy: { createdAt: "desc" },
     });
     return message?.createdAt ?? null;
+  }
+
+  /** Inserts one ledger row. Consent rows are never updated or deleted here. */
+  private async recordConsent(input: {
+    workspaceId: string;
+    conversationId: string;
+    phone: string;
+    purpose: "service" | "marketing";
+    action: "granted" | "withdrawn";
+    source: string;
+    language: string | null;
+  }) {
+    if (typeof this.prisma.consentEvent?.create !== "function") return;
+    await this.prisma.consentEvent.create({
+      data: {
+        workspaceId: input.workspaceId,
+        conversationId: input.conversationId,
+        phone: input.phone,
+        purpose: input.purpose,
+        action: input.action,
+        source: input.source,
+        language: input.language,
+      },
+    });
+  }
+
+  private async recordTurnConsent(input: {
+    workspaceId: string;
+    conversationId: string;
+    phone: string;
+    language: string;
+    events: string[];
+  }) {
+    if (input.events.includes("opt_out")) {
+      await this.recordConsent({
+        ...input,
+        purpose: "service",
+        action: "withdrawn",
+        source: input.events.includes("opt_out_button") ? "button" : "keyword",
+      });
+    }
+    if (input.events.includes("opt_in")) {
+      await this.recordConsent({
+        ...input,
+        purpose: "service",
+        action: "granted",
+        source: input.events.includes("opt_in_button") ? "button" : "keyword",
+      });
+    }
+    if (input.events.includes("marketing_consent")) {
+      await this.recordConsent({
+        ...input,
+        purpose: "marketing",
+        action: "granted",
+        source: "explicit",
+      });
+    }
   }
 
   private async leadOptedOut(conversationId: string): Promise<boolean> {

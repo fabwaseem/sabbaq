@@ -65,7 +65,7 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   if (verb === "POST" && /^\/users\/[^/]+\/reset$/.test(path)) return "users";
   if (verb === "DELETE" && /^\/users\/[^/]+$/.test(path)) return "users";
   if (verb === "POST" && /^\/conversations\/[^/]+\/(reply|approve|agent)$/.test(path)) return "reply";
-  if (verb === "GET" && path === "/leads/export") return "inbox";
+  if (verb === "GET" && (path === "/leads/export" || path === "/consent/export")) return "inbox";
   if (path === "/conversations" || path.startsWith("/conversations/")) return "inbox";
   if (
     path === "/settings" ||

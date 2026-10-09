@@ -94,6 +94,8 @@ export interface Settings {
   greetingAr?: string | null;
   optOutEn?: string | null;
   optOutAr?: string | null;
+  disclosureEn?: string | null;
+  disclosureAr?: string | null;
   agentHint?: boolean;
   reportRecipients?: Array<{ name: string; contact: string; weekday: number; time: string }>;
 }
@@ -118,6 +120,7 @@ export interface ConversationSummary {
   agentAckAt: string | null;
   lastMessage: { body: string; direction: string; audience: string; createdAt: string } | null;
   deliveryWarning?: { status: string; reason: string } | null;
+  optedOut?: boolean;
   updatedAt: string;
 }
 

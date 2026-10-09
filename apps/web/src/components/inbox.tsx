@@ -236,6 +236,11 @@ export function Inbox() {
                       <td className="px-1">
                         <div className="flex flex-wrap items-center gap-1">
                           <StatusBadge status={lead.status} locale={locale} />
+                          {lead.optedOut ? (
+                            <span className="inline-flex h-[22px] items-center rounded-full bg-surface-sunken px-2 text-[12px] font-medium text-text">
+                              {t.optedOut}
+                            </span>
+                          ) : null}
                           {lead.deliveryWarning ? (
                             <span
                               className="inline-flex h-[22px] items-center rounded-full bg-danger-tint px-2 text-[12px] font-medium text-danger"

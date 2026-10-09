@@ -243,6 +243,38 @@ describe("coexistence webhooks", () => {
       profileName: "Noor",
     });
   });
+
+  it("reads Meta's opt-out quick-reply payload", () => {
+    const events = parseCloudWebhook({
+      entry: [
+        {
+          changes: [
+            {
+              field: "messages",
+              value: {
+                metadata: { phone_number_id: phoneNumberId },
+                messages: [
+                  {
+                    from: "971551000001",
+                    id: "wamid.opt.1",
+                    timestamp: "1760000100",
+                    type: "button",
+                    button: { payload: "Stop promotions", text: "Stop promotions" },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    });
+    expect(events[0]).toMatchObject({
+      kind: "message",
+      text: "Stop promotions",
+      buttonPayload: "Stop promotions",
+      selectionId: null,
+    });
+  });
 });
 
 describe("lead tools", () => {

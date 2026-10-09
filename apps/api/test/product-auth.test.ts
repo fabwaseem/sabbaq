@@ -322,6 +322,7 @@ describe("role enforcement per endpoint", () => {
     ["POST", "/v1/listings/import", "manager", true],
     ["POST", "/v1/listings/import-url", "manager", true],
     ["GET", "/v1/leads/export", "manager", true],
+    ["GET", "/v1/consent/export", "manager", true],
     ["GET", "/v1/metrics", "manager", true],
     ["GET", "/v1/metrics/export", "manager", true],
     ["GET", "/v1/whatsapp/connection", "manager", true],

@@ -24,7 +24,8 @@ import { resolveReplyLanguage, shouldPersistLanguage } from "./conversation-lang
 import { assistantPaused, leadTurnReachesAssistant } from "./handoff-policy";
 import { detectLanguage } from "./language";
 import { faqAnswer, type FaqEntry } from "./faq";
-import { isOptIn, isOptOut, optInConfirmation, optOutConfirmation } from "./opt-out";
+import { disclosureDue, disclosureLine, type DisclosureCopy } from "./disclosure";
+import { isMarketingConsent, isOptInSignal, isOptOutSignal, optInConfirmation, optInSource, optOutConfirmation, optOutSource } from "./opt-out";
 import { applyPatch, applySelection, isQualified, nextQuestion, type QuestionStep } from "./qualification";
 import { pickAgent } from "./routing";
 import type { WorkspaceArea } from "./areas";
@@ -64,6 +65,11 @@ export interface TurnArgs {
   optOutEn?: string | null;
   optOutAr?: string | null;
   agentHint?: boolean;
+  disclosureEn?: string | null;
+  disclosureAr?: string | null;
+  disclosureRequired?: boolean;
+  /** Last message time before this turn. Used for the 30-day disclosure gap. */
+  lastActivityAt?: Date | null;
 }
 
 export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: number } {
@@ -79,8 +85,11 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
   }
 
   const detected = args.input.selectionId ? null : detectLanguage(text);
+  // A new thread's language is "en" only as a placeholder. The first Arabic
+  // word, including STOP, is the lead's language. Later short replies stay put.
+  const freshArabic = !state.greeted && state.language === "en" && detected === "ar";
   const resolved = resolveReplyLanguage({
-    established: state.language,
+    established: freshArabic ? null : state.language,
     detected,
     text: args.input.selectionId ? "" : text,
   });
@@ -93,20 +102,31 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     events.push(`language:${resolved}`);
   }
 
-  if (!args.input.selectionId && state.optedOut && isOptIn(text)) {
+  const finish = (
+    next: DeskState,
+    nextLead: Outbound[],
+    nextAgent: Outbound[],
+    nextEvents: string[],
+    cursor: number,
+  ) => stampDisclosure(done(next, nextLead, nextAgent, nextEvents, cursor), args);
+
+  if (state.optedOut && isOptInSignal(text, args.input.selectionId, args.input.buttonPayload)) {
     state.optedOut = false;
     lead.push({ text: optInConfirmation(state.language), verbatim: true });
     events.push("opt_in");
-    return done(state, lead, [], events, rrCursor);
+    events.push(optInSource(text, args.input.selectionId, args.input.buttonPayload) === "button" ? "opt_in_button" : "opt_in_keyword");
+    return finish(state, lead, [], events, rrCursor);
   }
-  if (state.optedOut) return done(state, [], [], events, rrCursor);
-  if (!args.input.selectionId && isOptOut(text)) {
+  if (state.optedOut) return finish(state, [], [], events, rrCursor);
+  if (isOptOutSignal(text, args.input.selectionId, args.input.buttonPayload)) {
     state.optedOut = true;
     const custom = state.language === "ar" ? args.optOutAr : args.optOutEn;
     lead.push({ text: optOutConfirmation(state.language, custom, args.brokerageName), verbatim: true });
     events.push("opt_out");
-    return done(state, lead, [], events, rrCursor);
+    events.push(optOutSource(text, args.input.selectionId, args.input.buttonPayload) === "button" ? "opt_out_button" : "opt_out_keyword");
+    return finish(state, lead, [], events, rrCursor);
   }
+  if (isMarketingConsent(args.input.selectionId)) events.push("marketing_consent");
 
   let locked: Array<keyof Qualification> = [];
   if (args.input.selectionId) {
@@ -139,7 +159,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     const slotted = takeSlot(state, args, lead, agent, events);
     if (slotted) {
       rrCursor = slotted.rrCursor;
-      return done(state, lead, agent, events, rrCursor);
+      return finish(state, lead, agent, events, rrCursor);
     }
   }
 
@@ -151,7 +171,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
       agent.push(agentFollowUp(`Lead ${args.leadPhone} said they are not interested.`));
     }
     events.push("lost");
-    return done(state, lead, agent, events, rrCursor);
+    return finish(state, lead, agent, events, rrCursor);
   }
 
   if (guard === "off_topic" && !args.faq) {
@@ -176,7 +196,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
       lead.push(redirect);
     }
     events.push("off_topic");
-    return done(state, lead, agent, events, rrCursor);
+    return finish(state, lead, agent, events, rrCursor);
   }
 
   if (isGuardrailHandoff(guard)) {
@@ -196,7 +216,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     lead.push({ text: withIntro(state, args.brokerageName, reply), verbatim: true });
     state.greeted = true;
     pushHandoff(state, args, agent, events, reason);
-    return done(state, lead, agent, events, rrCursor);
+    return finish(state, lead, agent, events, rrCursor);
   }
 
   if (isIdentityQuestion(text) && !args.input.selectionId) {
@@ -215,7 +235,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     state.pendingQuestion = next;
     if (state.status === "new") state.status = "qualifying";
     events.push("identity");
-    return done(state, lead, agent, events, rrCursor);
+    return finish(state, lead, agent, events, rrCursor);
   }
 
   if (assistantPaused(state.handoffSent) && !leadTurnReachesAssistant(state.handoffSent, args.input.selectionId)) {
@@ -228,7 +248,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
       verbatim: true,
     });
     agent.push(agentFollowUp(`Lead ${args.leadPhone} wrote: ${isolateQuote(text)}`));
-    return done(state, lead, agent, events, rrCursor);
+    return finish(state, lead, agent, events, rrCursor);
   }
 
   const pendingBefore = args.state.pendingQuestion;
@@ -260,7 +280,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     lead.push({ text: withIntro(state, args.brokerageName, textOut), verbatim: true });
     state.greeted = true;
     pushHandoff(state, args, agent, events, "unanswered");
-    return done(state, lead, agent, events, rrCursor);
+    return finish(state, lead, agent, events, rrCursor);
   }
 
   if (upcoming) {
@@ -281,7 +301,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     state.status = state.status === "new" ? "qualifying" : state.status;
     if (state.status === "handed_off") state.status = "qualifying";
     events.push(`ask:${upcoming}`);
-    return done(state, lead, agent, events, rrCursor);
+    return finish(state, lead, agent, events, rrCursor);
   }
 
   const matches = rankListings(state.qualification, args.listings, 3);
@@ -315,7 +335,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
   state.greeted = true;
   events.push("qualified");
   pushHandoff(state, args, agent, events, state.handoffReason);
-  return done(state, lead, agent, events, rrCursor);
+  return finish(state, lead, agent, events, rrCursor);
 }
 
 export function handleAgentAction(args: {
@@ -530,6 +550,31 @@ function copyContext(args: TurnArgs): CopyContext | undefined {
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function stampDisclosure(
+  turned: { result: TurnResult; rrCursor: number },
+  args: TurnArgs,
+): { result: TurnResult; rrCursor: number } {
+  const { state, lead, events } = turned.result;
+  if (events.includes("opt_out") || events.includes("opt_in") || lead.length === 0) return turned;
+  const now = args.now ?? new Date();
+  if (!disclosureDue(state, now, args.lastActivityAt ?? null)) return turned;
+  const line = disclosureLine(state.language, args.brokerageName, disclosureCopy(args));
+  if (!line) return turned;
+  const first = lead[0];
+  if (first && !first.text.includes(line)) lead[0] = { ...first, text: `${line}\n\n${first.text}` };
+  state.disclosedAt = now.toISOString();
+  events.push("disclosure");
+  return turned;
+}
+
+function disclosureCopy(args: TurnArgs): DisclosureCopy {
+  return {
+    disclosureEn: args.disclosureEn,
+    disclosureAr: args.disclosureAr,
+    disclosureRequired: args.disclosureRequired,
+  };
 }
 
 function done(

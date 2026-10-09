@@ -126,6 +126,8 @@ export interface DeskState {
   deflections: number;
   greeted: boolean;
   optedOut?: boolean;
+  /** When the AI disclosure line was last attached. Absent until the first one. */
+  disclosedAt?: string | null;
   offeredListingRefs: string[];
   slotsOffered: boolean;
   viewing: {
@@ -148,6 +150,8 @@ export interface DeskState {
 export interface TurnInput {
   text: string;
   selectionId?: string | null;
+  /** Template quick-reply payload, separate from an in-chat list or button id. */
+  buttonPayload?: string | null;
   voice?: boolean;
 }
 

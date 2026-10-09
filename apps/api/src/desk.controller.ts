@@ -179,6 +179,7 @@ export class DeskController {
         phone: event.from,
         text: event.text,
         selectionId: event.selectionId,
+        buttonPayload: event.buttonPayload,
         profileName: event.profileName,
         waMessageId: event.waMessageId,
         channel: "whatsapp",
@@ -388,6 +389,15 @@ export class DeskController {
     const exported = await this.desk.exportLeads(workspaceId, { from, to, status, agent });
     res.setHeader("content-type", "text/csv; charset=utf-8");
     res.setHeader("content-disposition", 'attachment; filename="leads.csv"');
+    if (exported.truncated) res.setHeader("X-Export-Truncated", "true");
+    res.send(exported.csv);
+  }
+
+  @Get("consent/export")
+  async exportConsent(@Headers("x-workspace-id") workspaceId: string | undefined, @Res() res: Response) {
+    const exported = await this.desk.exportConsent(workspaceId);
+    res.setHeader("content-type", "text/csv; charset=utf-8");
+    res.setHeader("content-disposition", 'attachment; filename="consent.csv"');
     if (exported.truncated) res.setHeader("X-Export-Truncated", "true");
     res.send(exported.csv);
   }
