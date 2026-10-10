@@ -20,6 +20,7 @@ import { embedLatin, isolateQuote } from "./bidi";
 import { answerFromListings, findMentioned, rankListings, sharedFact } from "./listings";
 import { extractFromText, extractionPatch, isLostIntent, isIdentityQuestion } from "./extract";
 import { classifyGuardrail, type GuardrailKind } from "./guardrails";
+import { DEFAULT_SLA_MINUTES } from "./sla";
 import { productMode } from "./product-mode";
 import { resolveReplyLanguage, shouldPersistLanguage } from "./conversation-language";
 import { assistantPaused, leadTurnReachesAssistant } from "./handoff-policy";
@@ -219,7 +220,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
       state.language,
       agentName,
       assignedGender(state, args.agents),
-      args.pauseOnHandoff && reason === "human" ? (args.slaMinutes ?? 10) : null,
+      args.pauseOnHandoff && reason === "human" ? (args.slaMinutes ?? DEFAULT_SLA_MINUTES) : null,
     );
     if (args.pauseOnHandoff && reason === "human") state.humanHeld = true;
     lead.push({ text: withIntro(state, args.brokerageName, reply), verbatim: true });
@@ -282,7 +283,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     state.status = "handed_off";
     state.pendingQuestion = null;
     const agentName = state.agentName ?? "an agent";
-    const wait = args.slaMinutes ?? 10;
+    const wait = args.slaMinutes ?? DEFAULT_SLA_MINUTES;
     const when = args.pauseOnHandoff
       ? state.language === "ar"
         ? ` يرد خلال ${wait} دقيقة.`
@@ -553,6 +554,8 @@ function isGuardrailHandoff(guard: GuardrailKind): boolean {
     guard === "mortgage_advice" ||
     guard === "human" ||
     guard === "viewing_confirm" ||
+    guard === "visa" ||
+    guard === "abuse" ||
     (guard === "id_document" && productMode())
   );
 }

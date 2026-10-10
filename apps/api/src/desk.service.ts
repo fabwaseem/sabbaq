@@ -51,6 +51,7 @@ import {
   leakageAed,
   managerAlert,
   slaDue,
+  DEFAULT_SLA_MINUTES,
   tokenHealth,
   usdToAed,
   whatsAppServiceUsd,
@@ -176,7 +177,7 @@ import { KnowledgeIngest } from "./knowledge-ingest";
 import { KnowledgeSearch, runKnowledgeTool } from "./knowledge-search";
 import { LlmService } from "./llm";
 import { LifecycleMail, type LifecycleKind } from "./lifecycle-mail";
-import { appOrigin, deliverAuthMail, mailConfigured, mailLocale, tokenExpiryMail } from "./mailer";
+import { appOrigin, deliverAuthMail, mailConfigured, mailLocale, tokenExpiryMail, tokenRevokedMail } from "./mailer";
 import { BillingService } from "./billing";
 import type { PaddleEvent } from "./paddle-webhook";
 import { OnboardingService, primaryConnection } from "./onboarding";
@@ -202,7 +203,6 @@ const WINDOW_CLOSED_MESSAGE = "Window closed, template only";
 /** One scheduler tick across API instances. pg_try_advisory_xact_lock(int, int). */
 const SCHEDULER_LOCK_KEY_1 = 8142;
 const SCHEDULER_LOCK_KEY_2 = 1;
-
 /** Shared with the pg-boss scheduler queue so a tick is not expired while its transaction is open. */
 export const SCHEDULER_TICK_TIMEOUT_MS = 60_000;
 
@@ -286,10 +286,10 @@ export class DeskService implements OnModuleInit {
     return this.billing.summary(this.requiredWorkspace(workspaceId));
   }
 
-  /** Starts the 14-day shadow trial and closes the wizard's billing step. */
-  async startTrial(workspaceId?: string | null) {
+  /** Starts the shadow trial and closes the wizard's billing step. Pass `now` from a test so the length does not follow the wall clock. */
+  async startTrial(workspaceId?: string | null, now = new Date()) {
     const id = this.requiredWorkspace(workspaceId);
-    const billing = await this.billing.startTrial(id);
+    const billing = await this.billing.startTrial(id, now);
     const onboarding = await this.progress.complete(id, "billing");
     return { ...billing, onboarding };
   }
@@ -499,7 +499,7 @@ export class DeskService implements OnModuleInit {
         data: {
           id: 1,
           brokerageName: "Meridian Properties",
-          slaMinutes: 10,
+          slaMinutes: DEFAULT_SLA_MINUTES,
           shadowMode: false,
           managerName: SEED_MANAGER.name,
           managerPhone: SEED_MANAGER.phone,
@@ -925,7 +925,7 @@ export class DeskService implements OnModuleInit {
       throw new ConflictException({ code: "duplicate_phone", field: "phone", message: "Another agent already uses that number" });
     }
     const active = input.active !== false;
-    const cap = agentCap(workspace.plan);
+    const cap = agentCap(workspace.plan, workspace);
     if (!options.capChecked && active && cap !== null && existing.filter((agent) => agent.active).length >= cap) {
       throw planLimit(cap);
     }
@@ -970,7 +970,7 @@ export class DeskService implements OnModuleInit {
     if (phone && roster.some((other) => other.id !== id && other.phone === phone)) {
       throw new ConflictException({ code: "duplicate_phone", field: "phone", message: "Another agent already uses that number" });
     }
-    const cap = agentCap(workspace.plan);
+    const cap = agentCap(workspace.plan, workspace);
     const activating = patch.active === true && agent.active === false;
     if (!options.capChecked && activating && cap !== null && roster.filter((other) => other.active).length >= cap) {
       throw planLimit(cap);
@@ -1022,7 +1022,7 @@ export class DeskService implements OnModuleInit {
     const activeNow = existing.filter((agent) => agent.active).length;
     const activeAfter =
       existing.filter((agent) => agent.active && !inFile.has(agent.phone)).length + plan.rows.filter((row) => row.active).length;
-    const cap = agentCap(workspace.plan);
+    const cap = agentCap(workspace.plan, workspace);
     const overCap = cap !== null && activeAfter > cap && activeAfter > activeNow;
     const summary = {
       valid: plan.valid,
@@ -2698,6 +2698,7 @@ export class DeskService implements OnModuleInit {
     if (typeof this.onboarding.refreshAllTokens !== "function") return { checked: false };
     const alerts = await this.onboarding.refreshAllTokens({ oncePerDay: true });
     for (const alert of alerts) {
+      if (alert.health === "invalid" && alert.workspaceId) await this.notifyTokenInvalid(alert.workspaceId);
       if (!alert.managerPhone || !alert.workspaceId) continue;
       this.log.warn(`WhatsApp token ${alert.health} for workspace ${alert.workspaceId}`);
       try {
@@ -4357,11 +4358,9 @@ export class DeskService implements OnModuleInit {
           }
         : {}),
     };
+    const payload = (productMode() ? withoutDemoLeakNumbers(data) : data) as Prisma.WorkspaceUncheckedCreateInput;
     try {
-      return await withSystemScope(async () => await this.prisma.workspace.create({
-          data: (productMode() ? withoutDemoLeakNumbers(data) : data) as Prisma.WorkspaceUncheckedCreateInput,
-        }),
-      );
+      return await withSystemScope(async () => await this.prisma.workspace.create({ data: payload }));
     } catch (error) {
       if (isUniqueViolation(error, "slug")) throw new ConflictException("That slug is already taken");
       throw error;
@@ -4616,9 +4615,47 @@ export class DeskService implements OnModuleInit {
   private async noteTokenInvalid(workspaceId: string, phoneNumberId?: string) {
     try {
       await this.onboarding.markTokenInvalid(workspaceId, phoneNumberId);
+      await this.notifyTokenInvalid(workspaceId, phoneNumberId);
     } catch {
       this.log.warn(`Could not mark the WhatsApp token invalid for workspace ${workspaceId}`);
     }
+  }
+
+  /**
+   * One email per invalid token, until a later check stores a valid token.
+   * Language follows the workspace signup locale. Owners have no separate locale column.
+   */
+  async notifyTokenInvalid(workspaceId: string, phoneNumberId?: string) {
+    if (!workspaceId || typeof this.onboarding.claimTokenInvalidEmail !== "function") return;
+    const claimed = phoneNumberId
+      ? await this.onboarding.claimTokenInvalidEmail(workspaceId, phoneNumberId)
+      : await this.onboarding.claimTokenInvalidEmail(workspaceId);
+    if (!claimed) return;
+    try {
+      const recipients = await this.ownerEmails(workspaceId);
+      const brand = await withWorkspace(workspaceId, async () => (await this.getSettings(workspaceId)).brokerageName);
+      const locale = await this.workspaceMailLocale(workspaceId);
+      const mail = tokenRevokedMail({ brand, link: `${appOrigin()}/settings#whatsapp`, locale });
+      let sent = 0;
+      for (const to of recipients) {
+        if ((await deliverAuthMail({ to, ...mail }, process.env, (line) => this.log.warn(line))).emailed) sent++;
+      }
+      if (sent === 0 && mailConfigured() && recipients.length > 0 && typeof this.onboarding.releaseTokenInvalidEmail === "function") {
+        await this.onboarding.releaseTokenInvalidEmail(claimed);
+      }
+    } catch {
+      if (typeof this.onboarding.releaseTokenInvalidEmail === "function") {
+        await this.onboarding.releaseTokenInvalidEmail(claimed).catch(() => undefined);
+      }
+      this.log.warn(`Token revoked mail failed for workspace ${workspaceId}`);
+    }
+  }
+
+  private async workspaceMailLocale(workspaceId: string) {
+    const row = this.prisma.workspace?.findUnique
+      ? await this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { mailLocale: true } })
+      : null;
+    return mailLocale((row as { mailLocale?: unknown } | null)?.mailLocale);
   }
 
   /** Desk-side alert. A failed WhatsApp line is not asked to deliver this. */

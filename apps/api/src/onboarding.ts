@@ -360,6 +360,7 @@ export class OnboardingService {
       source: "embedded_signup",
       connectedAt: new Date(),
       tokenInvalid: false,
+      tokenInvalidEmailedAt: null,
       tokenReminderStage: null,
       ...(label ? { label } : {}),
     };
@@ -436,6 +437,29 @@ export class OnboardingService {
       data: { tokenInvalid: true, tokenIsValid: false, tokenCheckedAt: new Date() },
     });
     this.log.warn(`WhatsApp token marked invalid for ${row.phoneNumberId} in workspace ${workspaceId}`);
+  }
+
+  /**
+   * Claims the one owner email for this invalid token. A second caller gets null until the token is valid again.
+   */
+  async claimTokenInvalidEmail(workspaceId: string, phoneNumberId?: string | null): Promise<{ id: string; at: Date } | null> {
+    if (!workspaceId || typeof this.prisma.whatsAppConnection?.updateMany !== "function") return null;
+    const row = await this.numberOf(workspaceId, phoneNumberId);
+    if (!row?.tokenInvalid) return null;
+    const at = new Date();
+    const claimed = await this.prisma.whatsAppConnection.updateMany({
+      where: { id: row.id, tokenInvalid: true, tokenInvalidEmailedAt: null },
+      data: { tokenInvalidEmailedAt: at },
+    });
+    return claimed.count === 1 ? { id: row.id, at } : null;
+  }
+
+  async releaseTokenInvalidEmail(claimed: { id: string; at: Date }) {
+    if (typeof this.prisma.whatsAppConnection?.updateMany !== "function") return;
+    await this.prisma.whatsAppConnection.updateMany({
+      where: { id: claimed.id, tokenInvalidEmailedAt: claimed.at },
+      data: { tokenInvalidEmailedAt: null },
+    });
   }
 
   async refreshAllTokens(options?: { oncePerDay?: boolean }): Promise<Array<{ workspaceId: string; health: TokenHealth; managerPhone: string; brandName: string }>> {
@@ -588,6 +612,7 @@ export class OnboardingService {
         tokenExpiresAt: checked.expiresAt,
         tokenIsValid: checked.isValid,
         tokenInvalid: !checked.isValid,
+        ...(checked.isValid ? { tokenInvalidEmailedAt: null } : {}),
         tokenScopes: checked.scopes,
         tokenCheckedAt: new Date(),
       },

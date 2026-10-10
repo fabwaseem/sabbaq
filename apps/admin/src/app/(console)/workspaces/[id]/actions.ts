@@ -11,6 +11,7 @@ export async function workspaceAction(formData: FormData): Promise<void> {
   const action = String(formData.get("action") ?? "");
   if (!token || !id || !action) return;
     const body: Record<string, string | number> = {};
+    if (action === "founding") body.founding = String(formData.get("founding") ?? "");
     if (action === "trial") body.days = Number(formData.get("days") ?? 0);
     if (action === "plan") body.plan = String(formData.get("plan") ?? "");
     if (action === "credits") {

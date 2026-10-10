@@ -42,6 +42,8 @@ export interface ResolvedWorkspace {
   billingStatus: string | null;
   paidUntil: Date | null;
   trialEndsAt: Date | null;
+  /** Self-serve founding spot, or a founding price. Trial length and the agent cap read this. */
+  founding: boolean;
   managerName: string;
   managerPhone: string;
   approverName: string | null;
@@ -109,6 +111,7 @@ type WorkspaceRow = {
   billingStatus?: string | null;
   paidUntil?: Date | null;
   trialEndsAt?: Date | null;
+  founding?: boolean | null;
   managerName: string;
   managerPhone: string;
   approverName?: string | null;
@@ -185,6 +188,7 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     billingStatus: null,
     paidUntil: null,
     trialEndsAt: null,
+    founding: false,
     managerName: row.managerName,
     managerPhone: row.managerPhone,
     approverName: null,
@@ -259,6 +263,7 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     billingStatus: row.billingStatus ?? null,
     paidUntil: row.paidUntil ?? null,
     trialEndsAt: row.trialEndsAt ?? null,
+    founding: row.founding === true,
     managerName: row.managerName,
     managerPhone: row.managerPhone,
     approverName: row.approverName ?? null,

@@ -15,7 +15,7 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
     templates?: { name: string; status: string }[];
     agents?: { name: string; phone?: string | null }[];
     members?: { email: string; role: string }[];
-    flags?: { shadowMode?: boolean; shadowForced?: boolean };
+    flags?: { shadowMode?: boolean; shadowForced?: boolean; founding?: boolean };
     listingFeedStatus?: string | null;
     listingFeedError?: string | null;
     knowledge?: { title: string; status: string; error?: string | null }[];
@@ -83,7 +83,7 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
       </section>
       <section className="rounded-lg border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-sm font-medium">Flags</h2>
-        <p className="text-sm text-text-muted">shadow {body?.flags?.shadowMode ? "on" : "off"} · forced {body?.flags?.shadowForced ? "on" : "off"}</p>
+        <p className="text-sm text-text-muted">shadow {body?.flags?.shadowMode ? "on" : "off"} · forced {body?.flags?.shadowForced ? "on" : "off"} · founding {body?.flags?.founding ? "on" : "off"}</p>
       </section>
       <section className="rounded-lg border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-sm font-medium">Consent</h2>
@@ -101,6 +101,12 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
       <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-sm font-medium">Actions</h2>
         <p className="text-sm text-text-muted">Changing the plan does not update the Paddle price.</p>
+        <form action={workspaceAction} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="action" value="founding" />
+          <button name="founding" value="true" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Mark founding</button>
+          <button name="founding" value="false" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Clear founding</button>
+        </form>
         <form action={workspaceAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={id} />
           <button name="action" value="suspend" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Suspend</button>

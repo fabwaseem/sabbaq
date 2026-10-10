@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_SLA_MINUTES } from "@sabbaq/core";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Star, Trash2 } from "lucide-react";
 import type { Copy } from "@/lib/i18n";
@@ -51,7 +52,7 @@ function peopleOf(settings: Settings): PeopleForm {
     approverName: settings.approverName ?? "",
     approverPhone,
     approverSame: same,
-    sla: String(settings.slaMinutes ?? 10),
+    sla: String(settings.slaMinutes ?? DEFAULT_SLA_MINUTES),
   };
 }
 

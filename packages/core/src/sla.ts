@@ -1,5 +1,8 @@
 import type { LeadStatus } from "./types";
 
+/** New workspaces and turns that do not pass a number. Existing rows keep their stored value. */
+export const DEFAULT_SLA_MINUTES = 5;
+
 export function slaDue(input: {
   status: LeadStatus;
   handedOffAt: Date | null;

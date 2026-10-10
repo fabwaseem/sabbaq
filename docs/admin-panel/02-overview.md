@@ -9,7 +9,7 @@ The first screen after login. It answers “is the product healthy and is the bu
 | Number | Source today | Use it for |
 |---|---|---|
 | Leads, leakage, median first reply | `outcomeReport` and `strictMedian` in `packages/core/src/metrics.ts`. Leak window is `LEAK_WINDOW_MS` (72 hours). Slow is 60 minutes. | Per-workspace rollup, not a live scan. |
-| SLA | `slaDue` in `packages/core/src/sla.ts`. Workspace default is `Workspace.slaMinutes` (10). | A miss is a lead whose first reply is later than `slaDue`, or who has no reply and the due time has passed. |
+| SLA | `slaDue` in `packages/core/src/sla.ts`. Workspace default is `Workspace.slaMinutes` (5). | A miss is a lead whose first reply is later than `slaDue`, or who has no reply and the due time has passed. |
 | AI spend | `CostEvent.usd`, summed in `metrics` as `spendUsd`. | Roll up by workspace, model, and UTC day. |
 | Revenue | `Workspace.plan`, `billingStatus`, `paddlePriceId`. Prices in `PLAN_PRICES`. | MRR from active subscriptions only. |
 | Failed sends | `Message.status` in `failed`, `not_sent`, `window_closed` (`DeskService.deliver`). | Count since midnight Dubai. |

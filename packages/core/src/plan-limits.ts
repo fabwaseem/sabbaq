@@ -120,6 +120,25 @@ export function foundingSpotsLeft(taken: number, now = new Date()): number {
   return Math.max(0, FOUNDING_SPOTS - Math.max(0, Math.floor(taken)));
 }
 
+/** Self-serve signup flag. Counts founding workspaces, not paying FoundingSpot rows. */
+export const FOUNDING_SIGNUP_CAP = FOUNDING_SPOTS;
+export const FOUNDING_SIGNUP_UNTIL = "2026-12-31";
+
+export function dubaiDate(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dubai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+/** True while fewer than 10 founding workspaces exist and the Dubai date is on or before 31 Dec 2026. */
+export function foundingSignupOpen(taken: number, now = new Date()): boolean {
+  if (dubaiDate(now) > FOUNDING_SIGNUP_UNTIL) return false;
+  return Math.max(0, Math.floor(taken)) < FOUNDING_SIGNUP_CAP;
+}
+
 /** Calendar months later, clamped to the last day (31 Jan + 1 month is 28 or 29 Feb). */
 export function addMonths(start: Date, months: number): Date {
   const date = new Date(start.getTime());

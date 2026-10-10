@@ -33,6 +33,12 @@ interface Lead {
   createdAt: Date;
   firstInboundAt: Date | null;
   firstReplyAt: Date | null;
+  sourceReceivedAt?: Date | null;
+  source?: string | null;
+}
+
+function paced(count: number, replyAfterMs: number | null): Lead[] {
+  return Array.from({ length: count }, (_, index) => lead(`p${index}`, new Date(Date.UTC(2026, 9, 2, 8, index)).toISOString(), replyAfterMs));
 }
 
 function lead(id: string, inbound: string, replyAfterMs: number | null, extra: Partial<Lead> = {}): Lead {
@@ -68,17 +74,25 @@ function fakeDb(leads: Lead[] = []) {
           : null,
     },
     conversation: {
-      findMany: async ({ where }: { where: { workspaceId: string; channel: string; firstInboundAt: { gte: Date; lte: Date } } }) =>
-        leads.filter(
-          (row) =>
-            row.workspaceId === where.workspaceId &&
-            row.channel === where.channel &&
-            !row.isTest &&
-            !row.systemThread &&
-            row.firstInboundAt !== null &&
-            row.firstInboundAt >= where.firstInboundAt.gte &&
-            row.firstInboundAt <= where.firstInboundAt.lte,
-        ),
+      findMany: async ({
+        where,
+      }: {
+        where: {
+          workspaceId: string;
+          channel: string;
+          firstInboundAt?: { gte: Date; lte: Date };
+          OR?: Array<{ firstInboundAt?: { gte: Date; lte: Date }; sourceReceivedAt?: { gte: Date; lte: Date } }>;
+        };
+      }) =>
+        leads.filter((row) => {
+          if (row.workspaceId !== where.workspaceId || row.channel !== where.channel || row.isTest || row.systemThread) return false;
+          const ranges = where.OR ?? [{ firstInboundAt: where.firstInboundAt }];
+          return ranges.some((clause) => {
+            const range = clause.sourceReceivedAt ?? clause.firstInboundAt;
+            const at = clause.sourceReceivedAt ? row.sourceReceivedAt : row.firstInboundAt;
+            return Boolean(range && at && at >= range.gte && at <= range.lte);
+          });
+        }),
     },
     auditEvent: {
       create: async ({ data }: { data: Record<string, unknown> }) => {
@@ -130,20 +144,51 @@ describe("guarantee facts", () => {
       "Asia/Dubai",
       LIVE,
     );
-    expect(facts).toMatchObject({ leads: 3, answered: 2, unanswered: 1, medianFirstReplyMs: 2 * minute, medianUnanswered: false, verdict: "keep" });
+    expect(facts).toMatchObject({ leads: 3, answered: 2, unanswered: 1, medianFirstReplyMs: 2 * minute, medianUnanswered: false, verdict: "keep", applies: false });
   });
 
-  it("says refund when the median is not under 5 minutes or the median lead was never answered", async () => {
-    const slow = setup([
-      lead("a", "2026-10-03T08:00:00.000Z", GUARANTEE_MEDIAN_MS),
-      lead("b", "2026-10-04T08:00:00.000Z", GUARANTEE_MEDIAN_MS + 1),
-      lead("c", "2026-10-05T08:00:00.000Z", 1000),
-    ]);
-    expect((await slow.billing.guaranteeReport("ws-1", "2026-10")).verdict).toBe("refund");
+  it("says refund when at least 20 leads have a median that is not under 5 minutes, or the median lead was never answered", async () => {
+    const slow = setup(paced(20, GUARANTEE_MEDIAN_MS));
+    expect(await slow.billing.guaranteeReport("ws-1", "2026-10")).toMatchObject({ verdict: "refund", applies: true, leads: 20 });
 
-    const silent = setup([lead("a", "2026-10-03T08:00:00.000Z", 1000), lead("b", "2026-10-04T08:00:00.000Z", null), lead("c", "2026-10-05T08:00:00.000Z", null)]);
+    const silent = setup(paced(20, null));
     const report = await silent.billing.guaranteeReport("ws-1", "2026-10");
-    expect(report).toMatchObject({ verdict: "refund", medianUnanswered: true, medianFirstReplyMs: null });
+    expect(report).toMatchObject({ verdict: "refund", medianUnanswered: true, medianFirstReplyMs: null, applies: true });
+  });
+
+  it("counts an approved email lead from receipt to the first WhatsApp message, once per contact", () => {
+    const received = new Date("2026-10-03T08:00:00.000Z");
+    const blank = {
+      agentId: null,
+      agentName: null,
+      handedOffAt: null,
+      agentAckAt: null,
+      slaAlerted: false,
+      viewingRequested: false,
+      viewingConfirmed: false,
+      handoffReason: null,
+    };
+    const email = {
+      ...lead("email", received.toISOString(), null),
+      ...blank,
+      firstInboundAt: null,
+      firstReplyAt: new Date(received.getTime() + 4 * minute),
+      contactStartedAt: received,
+      source: "property_finder",
+    };
+    expect(guaranteeFacts([email], "2026-10", "Asia/Dubai", LIVE, false).leads).toBe(0);
+    expect(guaranteeFacts([email], "2026-10", "Asia/Dubai", LIVE, true)).toMatchObject({ leads: 1, medianFirstReplyMs: 4 * minute });
+
+    const whatsappAt = new Date(received.getTime() + 10 * minute);
+    const both = {
+      ...lead("both", whatsappAt.toISOString(), null),
+      ...blank,
+      firstReplyAt: new Date(whatsappAt.getTime() + 2 * minute),
+      contactStartedAt: received,
+      source: "bayut",
+    };
+    expect(guaranteeFacts([both], "2026-10", "Asia/Dubai", LIVE, true).medianFirstReplyMs).toBe(12 * minute);
+    expect(guaranteeFacts([both], "2026-10", "Asia/Dubai", LIVE, false).medianFirstReplyMs).toBe(2 * minute);
   });
 
   it("does not qualify a shadow-only month, and ignores test, simulator and out-of-month leads", async () => {

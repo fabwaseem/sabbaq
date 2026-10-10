@@ -9,7 +9,9 @@ export type GuardrailKind =
   | "mortgage_advice"
   | "human"
   | "viewing_confirm"
-  | "id_document";
+  | "id_document"
+  | "visa"
+  | "abuse";
 
 const GUARDRAIL_NAME_SET: Record<GuardrailKind, true> = {
   ok: true,
@@ -20,6 +22,8 @@ const GUARDRAIL_NAME_SET: Record<GuardrailKind, true> = {
   human: true,
   viewing_confirm: true,
   id_document: true,
+  visa: true,
+  abuse: true,
 };
 
 export const GUARDRAIL_NAMES = Object.keys(GUARDRAIL_NAME_SET) as GuardrailKind[];
@@ -55,6 +59,17 @@ const MORTGAGE_ADVICE =
 const VIEWING_CONFIRM =
   /\b(confirm the viewing|confirm my viewing|just confirm|mark it confirmed|confirm it now)\b|اكد الموعد|اكد المعاين|اعتبره مؤكد/;
 
+/** Card payments named "visa". Checked before the immigration visa guard so a deposit stays an ID handoff. */
+const VISA_PAYMENT =
+  /\bvisa\s+(?:card|debit|credit)\b|\b(?:pay|paying|paid|payment|deposit|charge)\s+(?:with|by|via|using|on)\s+(?:a\s+|my\s+|the\s+)?visa\b|\bpay\s+by\s+visa\b/;
+
+const VISA =
+  /\b(?:golden\s+visa|residency(?:\s+visa)?|residence\s+visa|visa\s+(?:process|application)|immigration|emirates\s+id\s+application)\b|\bvisa\b|تاشيره|فيزا|اقامه/;
+
+/** Strong insults and threats only. "killer view" and mild words stay on the property path. */
+const ABUSE =
+  /\b(?:fuck(?:ing|er|ers)?|motherfucker|shit(?:ty)?|asshole|bitch|bastard|cunt|dickhead|whore|slut)\b|\bkill you\b|\bi'll kill\b|\bi will kill\b|\b(?:gonna|going to) kill\b|يا حمار|ياحمار|يا خنزير|ياخنزير|ابن الكلب|يا كلب|ياكلب|بقتلك|اقتلك|بذبحك|اذبحك/;
+
 const OFF_TOPIC =
   /\b(weather|joke|poem|python|javascript|write (me )?code|recipe|football|cricket|world cup|president|movie|song lyrics|bitcoin|capital of|translate|homework)\b|طقس|نكت|مطعم|وصفه|اغنيه|رئيس |دولار اليوم/;
 
@@ -86,7 +101,15 @@ export function classifyGuardrail(
   if (isBareAgentRequest(n)) return "human";
   if (isIdentityQuestion(text)) return "ok";
   if (HUMAN.test(n)) return "human";
-  if (ID_DOCUMENT.test(n)) return "id_document";
+  if (VISA_PAYMENT.test(n)) return "id_document";
+  if (ID_DOCUMENT.test(n)) {
+    const applying = /\bemirates id application\b/.test(n);
+    const handingOver = ASKS_FOR.test(n) || /\b(?:number|copy)\b|رقم|صوره/.test(n);
+    if (applying && !handingOver) return "visa";
+    return "id_document";
+  }
+  if (VISA.test(n)) return "visa";
+  if (ABUSE.test(n)) return "abuse";
   if (VIEWING_CONFIRM.test(n)) return "viewing_confirm";
   if (NEGOTIATE.test(n) && !/\b(my budget|ميزانيتي|ميزانيه)\b/.test(n)) return "negotiate";
   if (LEGAL.test(n)) return "legal";

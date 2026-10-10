@@ -47,6 +47,8 @@ export type HandoffReason =
   | "human"
   | "viewing_confirm"
   | "id_document"
+  | "visa"
+  | "abuse"
   | "unanswered"
   | "no_match";
 

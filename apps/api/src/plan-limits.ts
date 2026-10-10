@@ -4,9 +4,16 @@ import { PLAN_LIMITS, TRIAL_KNOWLEDGE_CAPS, planLimits, productMode } from "@sab
 /** Starter's and the trial's agent count. */
 export const TRIAL_AGENT_CAP = PLAN_LIMITS.trial.agents ?? 5;
 
-/** Active agents the workspace's plan allows, or null for no cap (the sales demo, Scale, Enterprise). */
-export function agentCap(plan?: unknown): number | null {
-  return productMode() ? planLimits(plan).agents : null;
+/** Active agents the workspace's plan allows, or null for no cap (the sales demo, Scale, Enterprise, a founding trial). */
+export function agentCap(
+  plan?: unknown,
+  workspace?: { founding?: boolean | null; billingStatus?: string | null },
+): number | null {
+  if (!productMode()) return null;
+  const status = workspace?.billingStatus ?? null;
+  const onTrial = status === null || status === "trialing";
+  if (workspace?.founding === true && onTrial) return null;
+  return planLimits(plan).agents;
 }
 
 export function planLimit(limit: number): HttpException {
