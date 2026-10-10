@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { cookies } from "next/headers";
 import { geist, geistMono, readex } from "@/fonts";
+import { ADMIN_THEME_COOKIE, parseAdminTheme } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,9 +18,10 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const theme = parseAdminTheme((await cookies()).get(ADMIN_THEME_COOKIE)?.value);
   return (
-    <html lang="en" className={`${geist.variable} ${geistMono.variable} ${readex.variable}`}>
+    <html lang="en" className={cn(geist.variable, geistMono.variable, readex.variable, theme === "dark" && "dark")} suppressHydrationWarning>
       <body>{children}</body>
     </html>
   );
