@@ -198,6 +198,7 @@ const ENDPOINTS: Array<{ template: string; path: string; call: (controllers: Con
   { template: "/v1/admin/reports/channels", path: "/v1/admin/reports/channels", call: (c) => c.reports.channels() },
   { template: "/v1/admin/reports/leak", path: "/v1/admin/reports/leak", call: (c) => c.reports.leak() },
   { template: "/v1/admin/reports/weekly", path: "/v1/admin/reports/weekly", call: (c) => c.reports.weekly("ws-1") },
+  { template: "/v1/admin/reports/agents", path: "/v1/admin/reports/agents", call: (c) => c.reports.agents("ws-1") },
   { template: "/v1/admin/security/sessions", path: "/v1/admin/security/sessions", call: (c) => c.security.sessions() },
   { template: "/v1/admin/security/requests", path: "/v1/admin/security/requests", call: (c) => c.security.requests() },
   { template: "/v1/admin/security/dpa", path: "/v1/admin/security/dpa", call: (c) => c.security.dpa() },
@@ -228,6 +229,7 @@ function buildControllers() {
     listWorkspaces: async () => [],
     weeklyReport: async () => ({}),
     conversationUsage: async () => ({ month: "2026-10", usage: 0, cap: 100, overageBlocks: 0 }),
+    agentReplyReport: async () => ({}),
     guarantee: {
       guaranteeReport: async () => ({}),
       guaranteeRefunds: async () => [],

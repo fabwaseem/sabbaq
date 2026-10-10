@@ -22,6 +22,7 @@ import {
   Settings,
   Smartphone,
   Sun,
+  Timer,
   Users,
 } from "lucide-react";
 import { DEFAULT_SLA_MINUTES, canPerform } from "@sabbaq/core";
@@ -173,12 +174,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
     { href: "/settings#agents", id: "agents", label: t.agents, icon: Users, count: 0, live: false },
     { href: "/metrics", id: "leak", label: t.leak, icon: LineChart, count: 0, live: false },
     { href: "/reports", id: "weekly", label: t.weeklyReport, icon: BarChart3, count: 0, live: false },
+    { href: "/reports/agents", id: "agentReply", label: t.agentReply, icon: Timer, count: 0, live: false },
     { href: "/costs", id: "costs", label: t.costsTitle, icon: Receipt, count: 0, live: false },
   ].filter(
     (link) =>
       !(product && link.id === "simulator") &&
       !(link.id === "costs" && !showBilling) &&
-      !((link.id === "agents" || link.id === "leak" || link.id === "weekly") && !showSettings),
+!((link.id === "agents" || link.id === "leak" || link.id === "weekly" || link.id === "agentReply") && !showSettings),
   );
 
   function active(id: string) {
@@ -188,7 +190,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     if (id === "conversations") return path.startsWith("/conversations") || path.startsWith("/leads");
     if (id === "simulator") return path.startsWith("/simulator");
     if (id === "leak") return path.startsWith("/metrics");
-    if (id === "weekly") return path.startsWith("/reports");
+    if (id === "weekly") return path === "/reports";
+    if (id === "agentReply") return path.startsWith("/reports/agents");
     if (id === "costs") return path.startsWith("/costs");
     return false;
   }
@@ -570,6 +573,7 @@ function sectionLabel(path: string, tab: string | null, t: ReturnType<typeof cop
   if (path.startsWith("/conversations") || path.startsWith("/leads")) return t.sectionConversations;
   if (path.startsWith("/simulator")) return t.sectionSimulator;
   if (path.startsWith("/metrics")) return t.sectionLeak;
+  if (path.startsWith("/reports/agents")) return t.agentReply;
   if (path.startsWith("/reports")) return t.weeklyReport;
   if (path.startsWith("/viewings")) return t.todaysViewings;
   if (path.startsWith("/costs")) return t.costsTitle;

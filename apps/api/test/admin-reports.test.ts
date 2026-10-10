@@ -1,4 +1,4 @@
-import { ConflictException } from "@nestjs/common";
+import { BadRequestException, ConflictException } from "@nestjs/common";
 import { adminCan } from "@sabbaq/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { AdminReportsController } from "../src/admin/reports-admin.controller";
@@ -117,5 +117,22 @@ describe("admin reports", () => {
     } finally {
       globalThis.fetch = original;
     }
+  });
+
+  it("loads one workspace for the agent reply report and refuses a missing id", async () => {
+    let query: { from?: string; to?: string; source?: string } | undefined;
+    const controller = new AdminReportsController(
+      {} as never,
+      {
+        agentReplyReport: async (_workspaceId: string, input: { from?: string; to?: string; source?: string }) => {
+          query = input;
+          return { agents: [], totals: { agentName: "Total" }, note: "Sabbaq's own figures" };
+        },
+      } as never,
+    );
+    await expect(controller.agents()).rejects.toBeInstanceOf(BadRequestException);
+    const body = await controller.agents("ws-1", "2026-10-01", "2026-10-10", "bayut");
+    expect(body?.report?.note).toContain("Sabbaq");
+    expect(query).toEqual({ from: "2026-10-01", to: "2026-10-10", source: "bayut" });
   });
 });

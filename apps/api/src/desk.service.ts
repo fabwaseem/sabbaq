@@ -158,6 +158,8 @@ import {
   type CrmEvent,
   type CrmLeadData,
   type CrmLeadSnap,
+  agentReplyReport,
+  parseAgentReportSource,
   type StateSyncEvent,
 } from "@sabbaq/core";
 import { compare, hash } from "bcryptjs";
@@ -1743,6 +1745,25 @@ export class DeskService implements OnModuleInit {
   private async releaseWeeklyRecipient(workspaceId: string, week: string, recipient: string) {
     await this.prisma.reportSend?.deleteMany?.({
       where: { workspaceId, week, actorEmail: WEEKLY_REPORT_ACTOR, recipient: recipient.trim().toLowerCase() },
+    });
+  }
+
+  async agentReplyReport(
+    workspaceId?: string | null,
+    query: { from?: string; to?: string; source?: string } = {},
+  ) {
+    const source = parseAgentReportSource(query.source);
+    if (!source) throw new BadRequestException("source must be all, whatsapp, property_finder, bayut, or dubizzle");
+    const settings = await this.getSettings(workspaceId);
+    const rows = await this.prisma.conversation.findMany({
+      where: settings.legacy ? undefined : { workspaceId: settings.id },
+      include: { assignedAgent: true },
+    });
+    const leads = rows.filter((row) => row.systemThread !== true).map((row) => this.outcomeLead(row));
+    return agentReplyReport(leads, {
+      from: parseMetricBound(query.from, false),
+      to: parseMetricBound(query.to, true),
+      source,
     });
   }
 

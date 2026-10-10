@@ -1,6 +1,6 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Header, Inject, Optional, Post, Query, Req, UseGuards } from "@nestjs/common";
-import { normalizeReportRecipients, weeklyReportMail } from "@sabbaq/core";
-import type { Request } from "express";
+import { BadRequestException, Body, ConflictException, Controller, Get, Header, Inject, Optional, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
+import { agentReplyCsv, normalizeReportRecipients, weeklyReportMail } from "@sabbaq/core";
+import type { Request, Response } from "express";
 import { AuditLog } from "../audit";
 import { DeskService } from "../desk.service";
 import { deliverAuthMail, mailLocale, type OutboundMail } from "../mailer";
@@ -80,6 +80,38 @@ export class AdminReportsController {
     if (!workspaceId?.trim()) throw new BadRequestException({ ok: false, error: "workspace" });
     const report = await this.desk?.weeklyReport(workspaceId.trim(), week);
     return { ok: true as const, report };
+  }
+
+  @Get("agents")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("billing.read")
+  async agents(
+    @Query("workspaceId") workspaceId?: string,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
+    @Query("source") source?: string,
+    @Query("format") format?: string,
+    @Res() res?: Response,
+  ) {
+    if (!workspaceId?.trim()) throw new BadRequestException({ ok: false, error: "workspace" });
+    const report = await this.desk?.agentReplyReport(workspaceId.trim(), { from, to, source });
+    if (format === "csv") {
+      if (!report) throw new BadRequestException({ ok: false, error: "workspace" });
+      res?.setHeader("content-type", "text/csv; charset=utf-8");
+      res?.setHeader("content-disposition", 'attachment; filename="agent-reply.csv"');
+      res?.setHeader("cache-control", "no-store");
+      if (res) {
+        res.send(agentReplyCsv(report));
+        return;
+      }
+    }
+    const body = { ok: true as const, report };
+    if (res && format !== "csv") {
+      res.setHeader("cache-control", "no-store");
+      res.json(body);
+      return;
+    }
+    return body;
   }
 
   @Post("weekly/send")
