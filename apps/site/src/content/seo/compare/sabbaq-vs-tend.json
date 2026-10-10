@@ -88,21 +88,21 @@
         {
           "label": "Inventory answers",
           "cells": [
-            "Answers from your listings CSV (Growth and above)",
+            "Answers from your listings CSV",
             "Answers from your listings and projects, incl. off-plan units, payment plans and handover dates"
           ]
         },
         {
           "label": "Viewings",
           "cells": [
-            "Assistant offers slots; an agent confirms every viewing (Growth and above)",
+            "Assistant offers slots; an agent confirms every viewing",
             "Books viewings into Tend's calendar, with reminders to the buyer"
           ]
         },
         {
           "label": "Routing and response clock",
           "cells": [
-            "Routing by area, language or listing (Growth and above); SLA alarm if no agent picks up in 5:00 (all plans)",
+            "Routing by area, language or listing; SLA alarm if no agent picks up in 5:00",
             "Agent assignment with a response clock"
           ]
         },
@@ -130,7 +130,7 @@
         {
           "label": "Mobile app",
           "cells": [
-            "Web dashboard and multi-agent inbox (Growth and above)",
+            "Web dashboard and multi-agent inbox",
             "iPhone and Android app; not yet on the public App Store or Google Play"
           ]
         },
@@ -161,7 +161,7 @@
       {
         "h2": "What it costs by team size",
         "paragraphs": [
-          "Monthly licence, excluding VAT and Meta's WhatsApp fees, from each company's published prices (checked 10 Oct 2026): at 3 agents, Tend Starter AED 499 vs Sabbaq Starter AED 790. At 10 agents, Tend Team AED 1,494 (999 + 5 × 99) vs Sabbaq Growth AED 1,490. At 15 agents, Tend Team AED 1,989 (Tend's own example) vs Sabbaq Growth AED 1,490. At 20 agents, Tend Growth AED 1,999 plus AED 1,500 one-time onboarding vs Sabbaq Growth AED 1,490. Features differ by plan, so compare what each plan includes, not only the price."
+          "Monthly licence, excluding VAT and Meta's WhatsApp fees, from each company's published prices (checked 10 Oct 2026): at 3 agents, Tend Starter AED 499 vs Sabbaq Starter AED 790. At 10 agents, Tend Team AED 1,494 (999 + 5 × 99) vs Sabbaq Growth AED 1,490. At 15 agents, Tend Team AED 1,989 (Tend's own example) vs Sabbaq Growth AED 1,490. At 20 agents, Tend Growth AED 1,999 plus AED 1,500 one-time onboarding vs Sabbaq Growth AED 1,490. Tend's features differ by plan, so compare what each Tend plan includes, not only the price."
         ]
       },
       {
