@@ -4,6 +4,8 @@ import { CONSOLE_LIMITS, normalizeSlug } from "./admin-console";
 /** Bump when the terms or DPA text changes. The client never chooses what gets stored. */
 export const TERMS_VERSION = "2026-10-09";
 export const DPA_VERSION = "2026-10-09";
+/** Version stored on the user when they accept the Terms and Privacy Policy at signup. */
+export const USER_TERMS_VERSION = "1.0";
 
 export const ACCOUNT_LIMITS = {
   passwordMin: 8,
@@ -79,6 +81,7 @@ export function parseSignup(body: unknown): SignupInput {
   const email = normalizeEmail(row.email);
   if (!emailShapeOk(email)) throw accountError("invalid_email", "Enter an email address");
   if (!passwordOk(row.password)) throw accountError("weak_password", "Use 8 to 200 characters");
+  if (row.acceptTerms !== true) throw accountError("terms_required", "Accept the Terms and Privacy Policy to continue");
   return { email, password: row.password, locale: accountLocale(row.locale) };
 }
 

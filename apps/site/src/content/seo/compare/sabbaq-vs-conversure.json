@@ -71,7 +71,7 @@
         {
           "label": "Free trial",
           "cells": [
-            "14 days in shadow mode after a 15-minute demo call; live in shadow mode in as little as a day (up to a week if your number must first be released from another provider)",
+            "14 days in shadow mode, started when the owner presses Start shadow trial; shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider)",
             "3 days on every plan"
           ]
         },
@@ -92,7 +92,7 @@
         {
           "label": "CRM",
           "cells": [
-            "Leads in Google Sheets; webhook to any system today; CRM push set up on request",
+            "Webhook to any system today; CRM push set up on request",
             "Two-way Bitrix24 sync (Growth and above); n8n and custom webhooks"
           ]
         },
@@ -174,16 +174,16 @@
       },
       {
         "q": "Which has the longer trial?",
-        "a": "Sabbaq: 14 days free in shadow mode, after a demo call. Conversure: 3 days on every plan, with an AED 5 activation fee."
+        "a": "Sabbaq: 14 days free in shadow mode. The owner starts it by pressing Start shadow trial. Conversure: 3 days on every plan, with an AED 5 activation fee."
       }
     ],
     "cta": {
       "h2": "Try Sabbaq on your own leads",
       "paragraphs": [
-        "Start a free 14-day trial in shadow mode: the assistant drafts every reply and your agent approves it, so nothing reaches a buyer you haven't seen. Setup is free, the trial never converts automatically, and after a 15-minute demo call you can be live in shadow mode in as little as a day (up to a week if your number must first be released from another provider)."
+        "Start a free 14-day trial in shadow mode: the assistant drafts every reply and your agent approves it, so nothing reaches a buyer you haven't seen. Setup is free, the trial never converts automatically, and once the owner presses Start shadow trial, shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider)."
       ],
       "links": [
-        { "label": "Start my free 14-day trial", "href": "/en#request" },
+        { "label": "Start my free 14-day trial", "href": "https://app.getsabbaq.com/signup?locale=en" },
         { "label": "See pricing", "href": "/en/pricing" }
       ]
     },

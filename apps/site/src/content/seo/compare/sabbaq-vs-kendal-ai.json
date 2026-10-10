@@ -20,7 +20,7 @@
       {
         "h2": "The short answer",
         "paragraphs": [
-          "Choose Kendal AI if you want one platform for CRM, WhatsApp lead nurturing, listing syndication to Property Finder, Bayut and Dubizzle, websites and brochures. Choose Sabbaq if you want to keep your current CRM or sheets and add a WhatsApp desk that answers every portal lead in seconds, with published prices, a free 14-day trial and a reply-time guarantee."
+          "Choose Kendal AI if you want one platform for CRM, WhatsApp lead nurturing, listing syndication to Property Finder, Bayut and Dubizzle, websites and brochures. Choose Sabbaq if you want to keep your current CRM and add a WhatsApp desk that answers every portal lead in seconds, with published prices, a free 14-day trial and a reply-time guarantee."
         ]
       }
     ],
@@ -46,7 +46,7 @@
         {
           "label": "Free trial",
           "cells": [
-            "14 days in shadow mode after a 15-minute demo call; live in shadow mode in as little as a day (up to a week if your number must first be released from another provider)",
+            "14 days in shadow mode, started when the owner presses Start shadow trial; shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider)",
             "Not stated publicly"
           ]
         },
@@ -74,7 +74,7 @@
         {
           "label": "CRM",
           "cells": [
-            "Keep your CRM: Google Sheets, webhook to any system today, CRM push set up on request",
+            "Keep your CRM: webhook to any system today, CRM push set up on request",
             "Is a CRM (deal pipeline, tasks, roles); also says it can plug into your existing technology"
           ]
         },
@@ -130,7 +130,7 @@
         "h2": "Choose Sabbaq if…",
         "paragraphs": [],
         "items": [
-          "You're happy with your CRM or sheets and only want the first reply fixed, without a CRM migration.",
+          "You're happy with your CRM and only want the first reply fixed, without a CRM migration.",
           "You want to see the price before a call: plans start at AED 790 a month, setup free.",
           "You want buyers answered in Arabic or English, including voice notes, with real-estate guardrails in code.",
           "You want a free 14-day shadow-mode trial and a written reply-time guarantee."
@@ -141,7 +141,7 @@
     "faqs": [
       {
         "q": "Is Kendal AI a CRM?",
-        "a": "Yes. Kendal describes itself as an AI-powered CRM, with a deal pipeline, listing syndication to Property Finder, Bayut and Dubizzle, a website builder and a WhatsApp lead assistant. Sabbaq is not a CRM; it's the WhatsApp desk that answers and routes leads, and sends them to your sheet or system."
+        "a": "Yes. Kendal describes itself as an AI-powered CRM, with a deal pipeline, listing syndication to Property Finder, Bayut and Dubizzle, a website builder and a WhatsApp lead assistant. Sabbaq is not a CRM; it's the WhatsApp desk that answers and routes leads, and sends them on to your system."
       },
       {
         "q": "How much does Kendal AI cost?",
@@ -149,7 +149,7 @@
       },
       {
         "q": "Can I use Sabbaq with my current CRM?",
-        "a": "Yes. Leads are logged in Google Sheets and can be sent to any system by webhook today. A CRM push and a custom integration (AED 1,500 once) are set up on request."
+        "a": "Yes. Leads can be sent to any system by webhook today. A CRM push and a custom integration (AED 1,500 once) are set up on request."
       },
       {
         "q": "Does Kendal AI reply in Arabic?",
@@ -163,10 +163,10 @@
     "cta": {
       "h2": "Try Sabbaq on your own leads",
       "paragraphs": [
-        "Start a free 14-day trial in shadow mode: the assistant drafts every reply and your agent approves it, so nothing reaches a buyer you haven't seen. Setup is free, the trial never converts automatically, and after a 15-minute demo call you can be live in shadow mode in as little as a day (up to a week if your number must first be released from another provider)."
+        "Start a free 14-day trial in shadow mode: the assistant drafts every reply and your agent approves it, so nothing reaches a buyer you haven't seen. Setup is free, the trial never converts automatically, and once the owner presses Start shadow trial, shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider)."
       ],
       "links": [
-        { "label": "Start my free 14-day trial", "href": "/en#request" },
+        { "label": "Start my free 14-day trial", "href": "https://app.getsabbaq.com/signup?locale=en" },
         { "label": "See pricing", "href": "/en/pricing" }
       ]
     },

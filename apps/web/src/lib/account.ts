@@ -105,15 +105,17 @@ export function slugPreview(value: string): string {
 
 export function legalLinks(
   locale: "en" | "ar",
-  env: { NEXT_PUBLIC_TERMS_URL?: string; NEXT_PUBLIC_DPA_URL?: string } = {
+  env: { NEXT_PUBLIC_TERMS_URL?: string; NEXT_PUBLIC_PRIVACY_URL?: string; NEXT_PUBLIC_DPA_URL?: string } = {
     NEXT_PUBLIC_TERMS_URL: process.env.NEXT_PUBLIC_TERMS_URL,
+    NEXT_PUBLIC_PRIVACY_URL: process.env.NEXT_PUBLIC_PRIVACY_URL,
     NEXT_PUBLIC_DPA_URL: process.env.NEXT_PUBLIC_DPA_URL,
   },
 ) {
   const site = `https://getsabbaq.com/${locale}`;
   return {
     terms: env.NEXT_PUBLIC_TERMS_URL?.trim() || `${site}/terms`,
-    dpa: env.NEXT_PUBLIC_DPA_URL?.trim() || `${site}/privacy`,
+    privacy: env.NEXT_PUBLIC_PRIVACY_URL?.trim() || `${site}/privacy`,
+    dpa: env.NEXT_PUBLIC_DPA_URL?.trim() || `${site}/dpa`,
   };
 }
 

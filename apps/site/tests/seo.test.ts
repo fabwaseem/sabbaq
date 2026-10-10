@@ -184,14 +184,15 @@ describe("indexing files", () => {
     expect(home).toContain('href="/en/pricing"');
   });
 
-  it("lists pricing with hreflang and drops placeholder legal pages", () => {
+  it("lists pricing and published legal pages with hreflang", () => {
     const entries = sitemap();
     const urls = entries.map((entry) => entry.url);
     expect(urls.some((url) => url.endsWith("/en/pricing"))).toBe(true);
     expect(urls.some((url) => url.endsWith("/ar/pricing"))).toBe(true);
-    expect(urls.some((url) => url.includes("/privacy"))).toBe(false);
-    expect(urls.some((url) => url.includes("/terms"))).toBe(false);
-    expect(urls.some((url) => url.includes("/refund"))).toBe(false);
+    for (const kind of ["privacy", "terms", "refund", "dpa", "cookies"]) {
+      expect(urls.some((url) => url.endsWith(`/en/${kind}`))).toBe(true);
+      expect(urls.some((url) => url.endsWith(`/ar/${kind}`))).toBe(true);
+    }
     for (const entry of entries) expect(entry.lastModified).toBeInstanceOf(Date);
     const pricing = entries.find((entry) => entry.url.endsWith("/en/pricing"));
     expect(pricing?.alternates?.languages).toMatchObject({
@@ -201,19 +202,24 @@ describe("indexing files", () => {
     });
   });
 
-  it("shows draft legal text only off the production host, and links the refund policy from the footer", () => {
+  it("publishes every legal page and links all five from the footer", () => {
+    expect(legalMode()).toBe("published");
     const refund = legalDoc("refund", "en");
-    expect(refund.sections.length).toBeGreaterThan(0);
-    expect(legalMode(refund, { allowIndexing: true, contentPreview: false })).toBe("stub");
-    expect(legalMode(refund, { allowIndexing: false, contentPreview: false })).toBe("draft");
-    expect(legalMode(refund, { allowIndexing: true, contentPreview: true })).toBe("draft");
-    expect(legalMode({ ...refund, status: "published" }, { allowIndexing: true, contentPreview: false })).toBe("published");
-    expect(legalMode(legalDoc("terms", "ar"), { allowIndexing: false, contentPreview: true })).toBe("stub");
+    expect(refund.title).toBe("Guarantee & Refund Terms");
+    expect(refund.effective).toBe("2026-10-11");
+    expect(refund.html).toContain('id="guarantee"');
+    expect(refund.html).toContain("Email leads count only once Meta has approved");
+    expect(refund.html).toContain("<ul><li>");
+    expect(refund.toc.length).toBeGreaterThan(3);
+    expect(legalDoc("refund", "ar").html).toContain("ولا يُحتسب العملاء المحتملون عبر البريد الإلكتروني إلا بعد أن توافق Meta");
+    expect(legalDoc("terms", "ar").html.length).toBeGreaterThan(0);
     for (const locale of ["en", "ar"] as const) {
       const foot = renderToStaticMarkup(createElement(Footer, { locale, copy: getCopy(locale) }));
-      expect(foot).toContain(`href="/${locale}/refund"`);
-      expect(foot).toContain(`href="/${locale}/terms"`);
-      expect(foot).toContain(`href="/${locale}/privacy"`);
+      for (const kind of ["refund", "terms", "privacy", "dpa", "cookies"]) {
+        expect(foot).toContain(`href="/${locale}/${kind}"`);
+      }
+      expect(foot).toContain(locale === "ar" ? "ويُدار من لاهور" : "operated from Lahore, Pakistan");
+      expect(foot).toContain('href="/llms.txt"');
     }
   });
 
@@ -339,7 +345,11 @@ describe("indexing files", () => {
     expect(text).toContain(brand.nameAr);
     expect(text).toContain(brand.description);
     expect(text).toContain(brand.audience);
-    expect(text).toContain(brand.location);
+    expect(text).toContain("operated from Lahore, Pakistan");
+    expect(text).toContain("/en/refund");
+    expect(text).toContain("/ar/cookies");
+    expect(text).not.toContain("Google Sheets");
+    expect(text).not.toContain("Dubai, United Arab Emirates");
     expect(text).toContain("/en/faq/does-meta-charge-for-ai-replies-whatsapp");
     expect(text).not.toContain("is-ai-whatsapp-assistant-legal");
     expect(text).not.toContain("[VERIFY]");
@@ -354,6 +364,11 @@ describe("indexing files", () => {
       "https://www.facebook.com/getsabbaq",
     ]);
     expect(org?.sameAs).toEqual([...brand.sameAs]);
+    expect(org?.areaServed).toBe("Dubai, United Arab Emirates");
+    expect(org).not.toHaveProperty("address");
+    expect(JSON.stringify(org)).not.toContain("Dubai Marina");
+    expect(text).toContain("operated from Lahore, Pakistan");
+    expect(text).not.toContain("Location: Dubai");
   });
 
   it("indexes the production origin and stays closed on every other host", () => {

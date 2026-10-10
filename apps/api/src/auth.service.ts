@@ -5,7 +5,7 @@ import { hash } from "bcryptjs";
 import { createHash, randomBytes } from "crypto";
 import { secretsEqual } from "./admin-demo";
 import { PrismaService } from "./prisma.service";
-import { MAGIC_TTL_MS, VERIFY_TTL_MS, accountError, emailShapeOk, type AccountLocale, type SignupInput } from "./account";
+import { MAGIC_TTL_MS, USER_TERMS_VERSION, VERIFY_TTL_MS, accountError, emailShapeOk, type AccountLocale, type SignupInput } from "./account";
 import { isUniqueViolation } from "./prisma-errors";
 import {
   addedMail,
@@ -483,6 +483,8 @@ export class AuthService {
             sessionVersion: 0,
             workspaceId: null,
             emailVerifiedAt: null,
+            termsAcceptedAt: this.now(),
+            termsVersion: USER_TERMS_VERSION,
           },
         });
         userId = created.id;
@@ -492,7 +494,10 @@ export class AuthService {
       }
     } else {
       // A second signup for an unverified address replaces the pending password. The new link is the only one that can apply it.
-      await this.prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { passwordHash, termsAcceptedAt: this.now(), termsVersion: USER_TERMS_VERSION },
+      });
     }
     return this.issueVerify({ email: input.email, userId, locale: input.locale, passwordHash });
   }
@@ -589,7 +594,7 @@ export class AuthService {
    * unverified local login is refused so a Google account cannot claim a squatted row;
    * a new address gets a verified login with a password nobody knows.
    */
-  async googleSignIn(identity: GoogleIdentity) {
+  async googleSignIn(identity: GoogleIdentity, options?: { termsAccepted?: boolean }) {
     if (!identity.emailVerified) throw accountError("google_unverified", "Google has not verified this email address");
     const email = normalizeEmail(identity.email);
     if (!emailShapeOk(email)) throw accountError("google_failed", "Google sign-in failed. Try again.");
@@ -622,6 +627,9 @@ export class AuthService {
       }
       const saved = await readSettingMap(this.prisma);
       if (!signupOpen(process.env, { open: saved["signup.open"] })) throw signupUnavailable();
+      if (options?.termsAccepted !== true) {
+        throw accountError("terms_required", "Accept the Terms and Privacy Policy to continue");
+      }
       try {
         await this.prisma.user.create({
           data: {
@@ -633,6 +641,8 @@ export class AuthService {
             workspaceId: null,
             emailVerifiedAt: this.now(),
             googleSub: identity.sub,
+            termsAcceptedAt: this.now(),
+            termsVersion: USER_TERMS_VERSION,
           },
         });
       } catch (error) {

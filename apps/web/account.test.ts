@@ -97,8 +97,13 @@ test("locale query and legal links", () => {
   assert.equal(localeParam("ar"), "ar");
   assert.equal(localeParam("fr"), null);
   assert.equal(localeParam(null), null);
-  assert.deepEqual(legalLinks("ar", {}), { terms: "https://getsabbaq.com/ar/terms", dpa: "https://getsabbaq.com/ar/privacy" });
+  assert.deepEqual(legalLinks("ar", {}), {
+    terms: "https://getsabbaq.com/ar/terms",
+    privacy: "https://getsabbaq.com/ar/privacy",
+    dpa: "https://getsabbaq.com/ar/dpa",
+  });
   assert.equal(legalLinks("en", { NEXT_PUBLIC_DPA_URL: "https://getsabbaq.com/en/dpa" }).dpa, "https://getsabbaq.com/en/dpa");
+  assert.equal(legalLinks("en", {}).privacy, "https://getsabbaq.com/en/privacy");
 });
 
 test("google button needs product mode and a client id; callback paths stay on the login page", () => {
@@ -115,6 +120,7 @@ test("google button needs product mode and a client id; callback paths stay on t
   assert.equal(googleErrorPath(400, { code: "invalid_slug" }), "/login?error=google_failed");
   assert.equal(googleErrorPath(429, {}), "/login?error=rate_limited");
   assert.equal(googleErrorPath(503, { code: "signup_unavailable" }), "/signup");
+  assert.equal(googleErrorPath(400, { code: "terms_required" }), "/signup?error=terms_required");
   assert.equal(loginErrorCode("google_state"), "google_state");
   assert.equal(loginErrorCode("<script>"), null);
   assert.equal(isOpenAppPath("/auth/google"), true);

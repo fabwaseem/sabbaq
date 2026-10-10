@@ -107,7 +107,7 @@ export function organizationNode(siteUrl: string): GraphNode {
     logo: absolute(siteUrl, "/icon-512.png"),
     slogan: brand.slogan,
     description: brand.description,
-    areaServed: brand.location,
+    areaServed: brand.areaServed,
     knowsLanguage: ["en", "ar"],
     sameAs: [...brand.sameAs],
   };

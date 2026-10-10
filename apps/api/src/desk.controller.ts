@@ -1138,7 +1138,7 @@ export class DeskController {
   /** Returns session claims; the dashboard signs the cookie. */
   @Post("auth/google/callback")
   async finishGoogle(
-    @Body() body: { code?: unknown; state?: unknown; stateBlob?: unknown },
+    @Body() body: { code?: unknown; state?: unknown; stateBlob?: unknown; termsAccepted?: unknown },
     @Headers("x-forwarded-for") forwarded?: string,
     @Req() req?: Request,
     @Res({ passthrough: true }) res?: Response,
@@ -1151,7 +1151,7 @@ export class DeskController {
     try {
       const identity = await this.google.finish({ code: body?.code, state: body?.state, stateBlob: body?.stateBlob });
       if (this.abuse.deniedEmail(identity.email)) throw accountError("google_failed", "Use a work email address");
-      return await this.authService().googleSignIn(identity);
+      return await this.authService().googleSignIn(identity, { termsAccepted: body?.termsAccepted === true });
     } catch (error) {
       // One line per refusal so a failed Google sign-in can be diagnosed. No email or token is logged.
       const response = error instanceof HttpException ? error.getResponse() : null;

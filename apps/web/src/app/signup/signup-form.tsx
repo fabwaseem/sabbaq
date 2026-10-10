@@ -9,7 +9,7 @@ import { PasswordField } from "@/components/password-field";
 import { takeTurnstileToken, useTurnstile } from "@/components/turnstile";
 import { GoogleSignIn, OrDivider } from "@/components/google-button";
 import { btnPrimary, inputClass } from "@/components/ui";
-import { authErrorCode } from "@/lib/account";
+import { authErrorCode, legalLinks } from "@/lib/account";
 import { copy } from "@/lib/i18n";
 import { rememberSignup } from "@/lib/signup-memory";
 import { cn } from "@/lib/utils";
@@ -49,14 +49,23 @@ export function SignupClosed({
   );
 }
 
-export function SignupForm({ requestedLocale, google = false }: { requestedLocale: "en" | "ar" | null; google?: boolean }) {
+export function SignupForm({
+  requestedLocale,
+  google = false,
+  noticeCode = null,
+}: {
+  requestedLocale: "en" | "ar" | null;
+  google?: boolean;
+  noticeCode?: "terms_required" | null;
+}) {
   const router = useRouter();
   const { locale, setLocale } = usePrefs();
   const t = copy(locale);
   const applied = useRef(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [accepted, setAccepted] = useState(false);
+  const [error, setError] = useState(noticeCode ? t.authErrors.terms_required : "");
   const [busy, setBusy] = useState(false);
   const human = useTurnstile("signup", locale);
 
@@ -69,6 +78,10 @@ export function SignupForm({ requestedLocale, google = false }: { requestedLocal
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
+    if (!accepted) {
+      setError(t.authErrors.terms_required);
+      return;
+    }
     setBusy(true);
     setError("");
     const taken = await takeTurnstileToken(human);
@@ -81,7 +94,7 @@ export function SignupForm({ requestedLocale, google = false }: { requestedLocal
       const response = await fetch("/api/signup", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password, locale, turnstileToken: taken.token }),
+        body: JSON.stringify({ email: email.trim(), password, locale, acceptTerms: true, turnstileToken: taken.token }),
       });
       const payload = (await response.json().catch(() => ({}))) as { link?: unknown };
       if (!response.ok) {
@@ -103,7 +116,7 @@ export function SignupForm({ requestedLocale, google = false }: { requestedLocal
       <form onSubmit={(event) => void submit(event)} className="space-y-3" noValidate>
         {google ? (
           <>
-            <GoogleSignIn />
+            <GoogleSignIn requireTerms accepted={accepted} />
             <OrDivider />
           </>
         ) : null}
@@ -130,6 +143,27 @@ export function SignupForm({ requestedLocale, google = false }: { requestedLocal
           maxLength={200}
           hint={t.passwordHint}
         />
+        <label className="flex items-start gap-2.5 text-sm">
+          <input
+            type="checkbox"
+            name="acceptTerms"
+            checked={accepted}
+            onChange={(event) => setAccepted(event.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0"
+            required
+          />
+          <span>
+            {t.signupConsentBefore}
+            <a href={legalLinks(locale).terms} target="_blank" rel="noreferrer" className="underline">
+              {t.signupConsentTerms}
+            </a>
+            {t.signupConsentAnd}
+            <a href={legalLinks(locale).privacy} target="_blank" rel="noreferrer" className="underline">
+              {t.signupConsentPrivacy}
+            </a>
+            {t.signupConsentAfter}
+          </span>
+        </label>
         {human.slot}
         {error ? (
           <p role="alert" className="text-sm text-danger">
