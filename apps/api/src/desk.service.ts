@@ -1,4 +1,4 @@
-import { randomUUID } from "crypto";
+import { randomBytes, randomUUID } from "crypto";
 import {
   BadRequestException,
   ConflictException,
@@ -118,6 +118,12 @@ import {
   takeoverMessage,
   templateBody,
   templateParams,
+  inboundEmailAddress,
+  portalDisplayName,
+  portalIntroPlan,
+  portalIntroSendAt,
+  PORTAL_INTRO_TEMPLATE,
+  type PortalLeadFields,
   type TemplateDetails,
   type TemplateRole,
   type AgentGender,
@@ -151,7 +157,9 @@ import {
   fromWorkspace,
   hasWorkspaceModel,
   newWorkspaceLeakInputs,
-  parseAreas,
+  checkedAreas,
+  checkedFaqs,
+  fieldErrors,
   withoutDemoLeakNumbers,
   type ResolvedWorkspace,
 } from "./tenancy";
@@ -194,6 +202,25 @@ const SCHEDULER_LOCK_KEY_2 = 1;
 
 /** Shared with the pg-boss scheduler queue so a tick is not expired while its transaction is open. */
 export const SCHEDULER_TICK_TIMEOUT_MS = 60_000;
+
+export interface ForwardingConfirmation {
+  id: string;
+  receivedAt: Date;
+  requester: string | null;
+  code: string | null;
+  link: string | null;
+}
+
+export interface InboundReview {
+  id: string;
+  subject: string;
+  fromAddress: string;
+  receivedAt: Date;
+  parseStatus: string;
+  status: string;
+  portal: string | null;
+  conversationId: string | null;
+}
 
 interface Inbound {
   phone: string;
@@ -340,6 +367,10 @@ export class DeskService implements OnModuleInit {
 
   confirmKnowledgePlan(workspaceId: string | null | undefined, id: string) {
     return this.knowledgeOrThrow().confirmPaymentPlan(this.requiredWorkspace(workspaceId), id);
+  }
+
+  retryKnowledgeSource(workspaceId: string | null | undefined, id: string) {
+    return this.knowledgeOrThrow().retry(this.requiredWorkspace(workspaceId), id);
   }
 
   saveKnowledgeWebsite(workspaceId: string | null | undefined, input: { url?: unknown }) {
@@ -759,7 +790,11 @@ export class DeskService implements OnModuleInit {
     const questionSteps = Array.isArray(patch.questionSteps)
       ? normalizeQuestionSteps(patch.questionSteps as QuestionStep[])
       : undefined;
-    const faqs = Array.isArray(patch.faqs) ? incomingFaqs(patch.faqs) : undefined;
+    const areaCheck = patch.areas !== undefined ? checkedAreas(patch.areas) : null;
+    const faqCheck = patch.faqs !== undefined ? checkedFaqs(patch.faqs) : null;
+    const payloadErrors = [...(areaCheck?.errors ?? []), ...(faqCheck?.errors ?? [])];
+    if (payloadErrors.length) throw fieldErrors(payloadErrors);
+    const faqs = faqCheck?.faqs;
     const greetingEn = optionalText(patch.greetingEn);
     const greetingAr = optionalText(patch.greetingAr);
     const optOutEn = optionalText(patch.optOutEn);
@@ -788,7 +823,7 @@ export class DeskService implements OnModuleInit {
           : null
         : undefined;
     const profile = profilePatch(patch, workspace.closedDates);
-    const nextAreas = Array.isArray(patch.areas) ? parseAreas(patch.areas) : workspace.areas;
+    const nextAreas = areaCheck ? areaCheck.areas : workspace.areas;
     const nextShadow = typeof patch.shadowMode === "boolean" ? patch.shadowMode : workspace.shadowMode;
     const leavingShadow = workspace.shadowMode && nextShadow === false;
     const clearingWhileLive = !nextShadow && Array.isArray(patch.areas) && nextAreas.length === 0;
@@ -798,7 +833,7 @@ export class DeskService implements OnModuleInit {
     }
     if (productMode() && !workspace.legacy && (leavingShadow || markingLive)) await this.assertCanGoLive(workspace.id);
     if (!workspace.legacy) {
-      const areas = Array.isArray(patch.areas) ? parseAreas(patch.areas) : undefined;
+      const areas = areaCheck?.areas;
       await this.prisma.workspace.update({
         where: { id: workspace.id },
         data: {
@@ -835,6 +870,7 @@ export class DeskService implements OnModuleInit {
           ...(disclosureAr !== undefined ? { disclosureAr } : {}),
           ...(agentHint !== undefined ? { agentHint } : {}),
           ...(reportRecipients !== undefined ? { reportRecipients: reportRecipients as unknown as Prisma.InputJsonValue } : {}),
+          ...(productMode() && typeof patch.portalEmailEnabled === "boolean" ? { portalEmailEnabled: patch.portalEmailEnabled } : {}),
         },
       });
       if (workspace.slug === "demo" && !productMode()) {
@@ -1235,16 +1271,15 @@ export class DeskService implements OnModuleInit {
     const now = new Date();
     return rows.filter((row) => row.systemThread !== true).map((row) => {
       const state = asState(row.state);
-      const waitMs = row.firstInboundAt ? now.getTime() - row.firstInboundAt.getTime() : null;
-      const replyMs =
-        row.firstInboundAt && row.firstReplyAt
-          ? row.firstReplyAt.getTime() - row.firstInboundAt.getTime()
-          : null;
+      const contactAt = row.sourceReceivedAt ?? row.firstInboundAt;
+      const waitMs = contactAt ? now.getTime() - contactAt.getTime() : null;
+      const replyMs = contactAt && row.firstReplyAt ? row.firstReplyAt.getTime() - contactAt.getTime() : null;
       return {
         id: row.id,
         leadPhone: row.leadPhone,
         leadName: row.leadName,
         channel: row.channel,
+        source: row.source ?? null,
         status: row.status,
         language: row.language,
         agent: row.assignedAgent ? { id: row.assignedAgent.id, name: row.assignedAgent.name, phone: row.assignedAgent.phone } : null,
@@ -1347,7 +1382,8 @@ export class DeskService implements OnModuleInit {
     const usd = row.costs.reduce((sum, cost) => sum + cost.usd, 0);
     const lastInbound =
       row.lastInboundAt ??
-      [...row.messages].reverse().find((message) => message.audience === "lead" && message.direction === "in")?.createdAt ??
+      [...row.messages].reverse().find((message) => message.audience === "lead" && message.direction === "in" && message.kind !== "email")
+        ?.createdAt ??
       null;
     return {
       ...row,
@@ -1467,8 +1503,9 @@ export class DeskService implements OnModuleInit {
     });
     const month = monthBounds(dayKey(new Date(), "Asia/Dubai").slice(0, 7), "Asia/Dubai");
     const conversationsThisMonth = rows.filter((row) => {
-      if (row.systemThread === true || row.isTest === true || !row.firstInboundAt) return false;
-      return row.firstInboundAt >= month.start && row.firstInboundAt < month.end;
+      const started = row.sourceReceivedAt ?? row.firstInboundAt;
+      if (row.systemThread === true || row.isTest === true || !started) return false;
+      return started >= month.start && started < month.end;
     }).length;
     const leads = rows.filter((row) => row.systemThread !== true).map((row) => this.weeklyLead(row, settings));
     return weeklyClientReport(
@@ -1696,6 +1733,8 @@ export class DeskService implements OnModuleInit {
     systemThread?: boolean;
     assignedAgentId?: string | null;
     assignedAgent?: { id: string; name: string } | null;
+    source?: string | null;
+    sourceReceivedAt?: Date | null;
   }): OutcomeLead {
     const state = asState(row.state);
     const viewing = state.viewing;
@@ -1715,6 +1754,8 @@ export class DeskService implements OnModuleInit {
       handoffReason: state.handoffReason,
       agentId: row.assignedAgent?.id ?? row.assignedAgentId ?? state.agentId,
       agentName: row.assignedAgent?.name ?? state.agentName,
+      source: row.source ?? null,
+      contactStartedAt: row.sourceReceivedAt ?? null,
     };
   }
 
@@ -1753,6 +1794,254 @@ export class DeskService implements OnModuleInit {
       managerPhone: settings.managerPhone,
       costUsd: conversation.costs.reduce((sum, cost) => sum + cost.usd, 0),
     };
+  }
+
+  /**
+   * A portal email is not a WhatsApp inbound. The lead is stored, consent is the enquiry,
+   * and the first WhatsApp message is the approved intro template. Quiet hours wait until 08:00 Dubai.
+   */
+  async acceptPortalLead(
+    input: PortalLeadFields & {
+      workspaceId: string;
+      receivedAt: Date;
+      inboundEmailId: string;
+      deferSend: boolean;
+    },
+  ): Promise<{ conversationId: string | null; status: string; retryAt: Date | null }> {
+    if (!productMode()) return { conversationId: null, status: "demo", retryAt: null };
+    const phone = normalizePhone(input.phone ?? "");
+    if (!toWhatsappNumber(phone)) return { conversationId: null, status: "unparsed", retryAt: null };
+    return withWorkspace(input.workspaceId, async () => {
+      const settings = await this.getSettings(input.workspaceId);
+      return this.withLock(`${settings.id}:${phone}`, async () => this.acceptPortalLeadLocked(settings, phone, input));
+    });
+  }
+
+  async inboundEmailView(workspaceId?: string | null) {
+    if (!productMode()) {
+      return {
+        address: null as string | null,
+        portalEmailEnabled: false,
+        review: [] as InboundReview[],
+        forwardingConfirmations: [] as ForwardingConfirmation[],
+      };
+    }
+    const settings = await this.getSettings(workspaceId);
+    const token = await this.ensureInboundToken(settings.id);
+    return {
+      address: inboundEmailAddress(settings.slug, token),
+      portalEmailEnabled: settings.portalEmailEnabled,
+      review: await this.listInboundReview(settings.id),
+      forwardingConfirmations: await this.listForwardingConfirmations(settings.id),
+    };
+  }
+
+  /** Gmail forwarding confirmations from the last 14 days, newest first, so the agent can finish Gmail setup. */
+  private async listForwardingConfirmations(workspaceId: string, now = new Date()): Promise<ForwardingConfirmation[]> {
+    if (typeof this.prisma.inboundEmail?.findMany !== "function") return [];
+    const rows = await this.prisma.inboundEmail.findMany({
+      where: {
+        workspaceId,
+        parseStatus: "forwarding_confirmation",
+        receivedAt: { gte: new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000) },
+      },
+      orderBy: { receivedAt: "desc" },
+      take: 5,
+      select: { id: true, receivedAt: true, parsed: true },
+    });
+    return rows.map((row) => {
+      const parsed = row.parsed && typeof row.parsed === "object" && !Array.isArray(row.parsed) ? (row.parsed as Record<string, unknown>) : {};
+      const text = (key: string) => (typeof parsed[key] === "string" ? (parsed[key] as string) : null);
+      return { id: row.id, receivedAt: row.receivedAt, requester: text("requester"), code: text("code"), link: text("link") };
+    });
+  }
+
+  async rotateInboundEmail(workspaceId?: string | null) {
+    if (!productMode()) throw new ForbiddenException("Portal email is unavailable");
+    const settings = await this.getSettings(workspaceId);
+    const token = randomBytes(6).toString("hex");
+    await this.prisma.workspace.update({ where: { id: settings.id }, data: { inboundEmailToken: token } });
+    return { address: inboundEmailAddress(settings.slug, token), portalEmailEnabled: settings.portalEmailEnabled };
+  }
+
+  private async ensureInboundToken(workspaceId: string): Promise<string> {
+    const current = await this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { inboundEmailToken: true } });
+    if (current?.inboundEmailToken) return current.inboundEmailToken;
+    const token = randomBytes(6).toString("hex");
+    const claimed = await this.prisma.workspace.updateMany({
+      where: { id: workspaceId, inboundEmailToken: null },
+      data: { inboundEmailToken: token },
+    });
+    if (claimed.count === 1) return token;
+    const again = await this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { inboundEmailToken: true } });
+    if (again?.inboundEmailToken) return again.inboundEmailToken;
+    return token;
+  }
+
+  private async listInboundReview(workspaceId: string): Promise<InboundReview[]> {
+    if (typeof this.prisma.inboundEmail?.findMany !== "function") return [];
+    const rows = await this.prisma.inboundEmail.findMany({
+      where: { workspaceId, parseStatus: { in: ["unparsed", "low_confidence"] } },
+      orderBy: { receivedAt: "desc" },
+      take: 50,
+      select: {
+        id: true,
+        subject: true,
+        fromAddress: true,
+        receivedAt: true,
+        parseStatus: true,
+        status: true,
+        portal: true,
+        conversationId: true,
+      },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      subject: row.subject,
+      fromAddress: row.fromAddress,
+      receivedAt: row.receivedAt,
+      parseStatus: row.parseStatus,
+      status: row.status,
+      portal: row.portal,
+      conversationId: row.conversationId,
+    }));
+  }
+
+  private async acceptPortalLeadLocked(
+    settings: ResolvedWorkspace,
+    phone: string,
+    input: PortalLeadFields & { receivedAt: Date; inboundEmailId: string; deferSend: boolean },
+  ): Promise<{ conversationId: string | null; status: string; retryAt: Date | null }> {
+    let conversation = await this.findByPhone(settings, phone);
+    const prior = conversation ? asState(conversation.state) : null;
+    const hasIntro = conversation ? await this.portalIntroAlreadySent(conversation.id) : false;
+    const plan = portalIntroPlan(
+      conversation ? { optedOut: prior?.optedOut === true, hasIntro, hasLeadReply: Boolean(conversation.lastInboundAt) } : null,
+    );
+    const match = await this.matchListingRef(settings, input.listingRef);
+    const label = match ? `${match.bedrooms} bed in ${match.building || match.community}` : portalListingLabel(input);
+    if (!conversation) {
+      conversation = await this.prisma.conversation.create({
+        data: {
+          workspaceId: settings.id,
+          leadPhone: phone,
+          leadName: input.name,
+          channel: "whatsapp",
+          source: input.portal,
+          sourceReceivedAt: input.receivedAt,
+          listingRef: match?.ref ?? input.listingRef,
+          listingLabel: label,
+          state: emptyState() as unknown as Prisma.InputJsonValue,
+          status: "new",
+        },
+      });
+    } else {
+      const data: Prisma.ConversationUpdateInput = {};
+      if (!conversation.source) data.source = input.portal;
+      if (!conversation.firstInboundAt && !conversation.sourceReceivedAt) data.sourceReceivedAt = input.receivedAt;
+      if (!conversation.listingRef && (match?.ref || input.listingRef)) data.listingRef = match?.ref ?? input.listingRef;
+      if (!conversation.listingLabel && label) data.listingLabel = label;
+      if (!conversation.leadName && input.name) data.leadName = input.name;
+      if (Object.keys(data).length > 0) {
+        conversation = await this.prisma.conversation.update({ where: { id: conversation.id }, data });
+      }
+    }
+    if (match) await this.rememberOfferedRef(conversation.id, conversation.state, match.ref);
+    const noted = await this.portalEmailNoted(conversation.id, input.inboundEmailId);
+    if (!noted) {
+      const body = [input.message, input.listingRef ? `Ref ${input.listingRef}` : "", input.location ?? "", input.listingUrl ?? ""]
+        .filter(Boolean)
+        .join("\n")
+        .slice(0, 4000);
+      await this.prisma.message.create({
+        data: {
+          conversationId: conversation.id,
+          audience: "lead",
+          phone,
+          direction: "in",
+          body: body || "Portal enquiry",
+          kind: "email",
+          status: "received",
+          meta: {
+            inboundEmailId: input.inboundEmailId,
+            portal: input.portal,
+            leadType: input.leadType,
+            confidence: input.confidence,
+            listingUrl: input.listingUrl,
+          } as Prisma.InputJsonValue,
+        },
+      });
+      if (plan !== "skip_opt_out") {
+        await this.recordConsent({
+          workspaceId: settings.id,
+          conversationId: conversation.id,
+          phone,
+          purpose: "service",
+          action: "granted",
+          source: "portal_email",
+          language: null,
+        });
+      }
+    }
+    if (plan === "skip_opt_out") return { conversationId: conversation.id, status: "opted_out", retryAt: null };
+    if (plan === "attach_only") return { conversationId: conversation.id, status: "attached", retryAt: null };
+    if (input.deferSend) {
+      const quiet = portalIntroSendAt(new Date());
+      return { conversationId: conversation.id, status: "deferred", retryAt: quiet.at };
+    }
+    const language = conversation.language === "ar" ? "ar" : "en";
+    const details = await this.templateDetails(conversation.id, language);
+    const template = templateBody(PORTAL_INTRO_TEMPLATE, language) ?? "";
+    const text = fillTemplate(template, templateParams(PORTAL_INTRO_TEMPLATE, details));
+    const sent = await this.deliver({
+      conversationId: conversation.id,
+      audience: "lead",
+      phone,
+      outbound: { text },
+      channel: "whatsapp",
+      shadow: settings.shadowMode,
+      workspaceId: settings.id,
+      templateRole: "portal_intro",
+      meta: { portalIntro: true, templateRole: "portal_intro" },
+    });
+    return { conversationId: conversation.id, status: sent.status, retryAt: null };
+  }
+
+  private async matchListingRef(settings: ResolvedWorkspace, ref: string | null): Promise<Listing | null> {
+    const wanted = ref?.trim().toLowerCase();
+    if (!wanted || typeof this.prisma.listing?.findMany !== "function") return null;
+    try {
+      const listings = (await this.listListings(settings.id)) as Listing[];
+      return listings.find((item) => item.ref.trim().toLowerCase() === wanted) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async rememberOfferedRef(conversationId: string, raw: unknown, ref: string) {
+    const state = asState(raw);
+    const refs = state.offeredListingRefs ?? [];
+    if (refs.includes(ref)) return;
+    state.offeredListingRefs = [ref, ...refs];
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { state: state as unknown as Prisma.InputJsonValue },
+    });
+  }
+
+  private async portalEmailNoted(conversationId: string, inboundEmailId: string): Promise<boolean> {
+    if (typeof this.prisma.message.findMany !== "function") return false;
+    const rows = await this.prisma.message.findMany({ where: { conversationId, kind: "email" } });
+    return rows.some((row) => asMeta(row.meta).inboundEmailId === inboundEmailId);
+  }
+
+  private async portalIntroAlreadySent(conversationId: string): Promise<boolean> {
+    if (typeof this.prisma.message.findMany !== "function") return false;
+    const rows = await this.prisma.message.findMany({ where: { conversationId, audience: "lead", direction: "out" } });
+    return rows.some((row) => {
+      if (asMeta(row.meta).portalIntro !== true) return false;
+      return row.status === "sent" || row.status === "draft" || row.status === "delivered" || row.status === "read";
+    });
   }
 
   async ingest(input: Inbound) {
@@ -2780,16 +3069,14 @@ export class DeskService implements OnModuleInit {
     const routeAgents = agents.map((agent) => routeAgent(agent, openLeads.get(agent.id) ?? 0));
     const listingCounts: Record<string, number> = {};
     for (const listing of listings) listingCounts[listing.community] = (listingCounts[listing.community] ?? 0) + 1;
-    let faq = input.selectionId ? null : matchFaq(text, settings.faqs);
+    let faq: FaqEntry | null = null;
     let knowledgeMeta: Record<string, unknown> | null = null;
     let queryTokens = 0;
-    if (!faq && !input.selectionId) {
-      const found = await this.knowledgeTurn({ settings, text, listings, state, allowLlm, clip, conversationId: conversation.id, noteUsage });
-      if (found) {
-        faq = found.faq;
-        knowledgeMeta = found.meta;
-        queryTokens = found.queryTokens;
-      }
+    if (!input.selectionId) {
+      const found = await this.matchedFaq({ settings, text, listings, state, allowLlm, clip, conversationId: conversation.id, noteUsage });
+      faq = found.faq;
+      knowledgeMeta = found.meta;
+      queryTokens = found.queryTokens;
     }
     if (!faq && !input.selectionId && settings.faqs?.length && allowLlm && this.llm.configured) {
       try {
@@ -3080,17 +3367,10 @@ export class DeskService implements OnModuleInit {
     const turnStarted = Date.now();
     const clip = (capMs: number) => clipGeminiTimeout(turnStarted, capMs);
 
-    let faq = matchFaq(text, settings.faqs);
-    let knowledgeMeta: Record<string, unknown> | null = null;
-    let queryTokens = 0;
-    if (!faq) {
-      const found = await this.knowledgeTurn({ settings, text, listings, state, allowLlm, clip, conversationId: "playground", noteUsage });
-      if (found) {
-        faq = found.faq;
-        knowledgeMeta = found.meta;
-        queryTokens = found.queryTokens;
-      }
-    }
+    const found = await this.matchedFaq({ settings, text, listings, state, allowLlm, clip, conversationId: "playground", noteUsage });
+    let faq = found.faq;
+    const knowledgeMeta = found.meta;
+    const queryTokens = found.queryTokens;
     if (!faq && settings.faqs?.length && allowLlm && this.llm.configured) {
       const classified = await this.llm.classifyFaq(text, settings.faqs.map((entry) => entry.label), clip(this.llm.extractTimeoutMs)).catch(() => null);
       noteUsage(classified?.usage);
@@ -3184,10 +3464,37 @@ export class DeskService implements OnModuleInit {
   }
 
   /**
-   * Retrieval for a question the keyword FAQs did not catch. A retrieved FAQ chunk answers with
-   * the brokerage's own FAQ text. Other chunks go through the model, and the draft is checked
-   * against this turn's listings and chunks before it can be used. Guardrail handoffs and
-   * named off-topic subjects never reach retrieval.
+   * Product mode prefers retrieval. A retrieved FAQ chunk wins over a keyword, including a short
+   * shared word such as "fee". Demo mode keeps the loose first-keyword match and does not retrieve.
+   */
+  private async matchedFaq(args: {
+    settings: ResolvedWorkspace;
+    text: string;
+    listings: Listing[];
+    state: DeskState;
+    allowLlm: boolean;
+    clip: (capMs: number) => number;
+    conversationId: string;
+    noteUsage: (usage: LlmUsage | null | undefined) => void;
+  }): Promise<{ faq: FaqEntry | null; meta: Record<string, unknown> | null; queryTokens: number }> {
+    if (productMode()) {
+      const found = await this.knowledgeTurn(args);
+      if (found?.faq) return found;
+      const strict = matchFaq(args.text, args.settings.faqs, { strict: true });
+      if (strict) return { faq: strict, meta: null, queryTokens: found?.queryTokens ?? 0 };
+      return found ?? { faq: null, meta: null, queryTokens: 0 };
+    }
+    const loose = matchFaq(args.text, args.settings.faqs);
+    if (loose) return { faq: loose, meta: null, queryTokens: 0 };
+    const found = await this.knowledgeTurn(args);
+    return found ?? { faq: null, meta: null, queryTokens: 0 };
+  }
+
+  /**
+   * Retrieval for a question. A retrieved FAQ chunk answers with the brokerage's own FAQ text.
+   * Other chunks go through the model, and the draft is checked against this turn's listings
+   * and chunks before it can be used. Guardrail handoffs and named off-topic subjects never
+   * reach retrieval. Demo mode returns null.
    */
   private async knowledgeTurn(args: {
     settings: ResolvedWorkspace;
@@ -3517,8 +3824,9 @@ export class DeskService implements OnModuleInit {
       include: { assignedAgent: true },
     });
     const state = asState(row?.state);
-    let listing = missing;
-    const ref = state.offeredListingRefs?.[0];
+    const savedLabel = row?.listingLabel?.trim();
+    let listing = savedLabel || missing;
+    const ref = savedLabel ? null : state.offeredListingRefs?.[0];
     if (ref) {
       try {
         const listings = (await this.listListings((row as { workspaceId?: string } | null)?.workspaceId)) as Listing[];
@@ -3540,6 +3848,7 @@ export class DeskService implements OnModuleInit {
       agentName: row?.assignedAgent?.name || state.agentName || (language === "ar" ? "الوكيل" : "your agent"),
       leadLink: `${appOrigin()}/leads/${conversationId}`,
       when: formatConfirmedViewingTime(state.viewing, language) ?? "",
+      portal: portalDisplayName(row?.source),
       language,
     };
   }
@@ -3700,7 +4009,7 @@ export class DeskService implements OnModuleInit {
     if (row?.lastInboundAt) return new Date(row.lastInboundAt);
     if (typeof this.prisma.message.findFirst !== "function") return null;
     const message = await this.prisma.message.findFirst({
-      where: { conversationId, audience: "lead", direction: "in" },
+      where: { conversationId, audience: "lead", direction: "in", kind: { not: "email" } },
       orderBy: { createdAt: "desc" },
     });
     return message?.createdAt ? new Date(message.createdAt) : null;
@@ -4477,7 +4786,7 @@ export class DeskService implements OnModuleInit {
     row: Parameters<DeskService["outcomeLead"]>[0] & { qualifiedAt?: Date | null },
     settings: { businessHours: ResolvedWorkspace["businessHours"]; timezone: string; closedDates: ResolvedWorkspace["closedDates"] },
   ): WeeklyLead {
-    const at = row.firstInboundAt ?? row.createdAt;
+    const at = row.sourceReceivedAt ?? row.firstInboundAt ?? row.createdAt;
     return {
       ...this.outcomeLead(row),
       afterHours: isAfterHours(at, settings.businessHours, settings.timezone, settings.closedDates),
@@ -4841,6 +5150,8 @@ function leadExportRecord(row: {
   assignedAgent: { id: string; name: string } | null;
   state: unknown;
   isTest: boolean;
+  source?: string | null;
+  sourceReceivedAt?: Date | null;
 }): LeadExportRecord {
   const state = asState(row.state);
   return {
@@ -4861,6 +5172,8 @@ function leadExportRecord(row: {
     budgetMaxAed: state.qualification.budgetMaxAed,
     bedrooms: state.qualification.bedrooms,
     isTest: row.isTest === true,
+    source: row.source ?? null,
+    sourceReceivedAt: row.sourceReceivedAt ?? null,
   };
 }
 
@@ -4877,21 +5190,6 @@ function optionalText(value: unknown): string | null | undefined {
   if (typeof value !== "string") return undefined;
   const trimmed = value.trim();
   return trimmed || null;
-}
-
-function incomingFaqs(value: unknown[]): FaqEntry[] {
-  const faqs: FaqEntry[] = [];
-  for (const item of value) {
-    if (!item || typeof item !== "object") continue;
-    const row = item as { label?: unknown; answerEn?: unknown; answerAr?: unknown; keywords?: unknown };
-    if (typeof row.label !== "string" || !row.label.trim()) continue;
-    if (typeof row.answerEn !== "string" || typeof row.answerAr !== "string") continue;
-    const keywords = Array.isArray(row.keywords)
-      ? row.keywords.filter((word): word is string => typeof word === "string").map((word) => word.trim()).filter(Boolean)
-      : [];
-    faqs.push({ label: row.label.trim(), answerEn: row.answerEn.trim(), answerAr: row.answerAr.trim(), keywords });
-  }
-  return faqs;
 }
 
 async function leadExportUrlPatch(value: unknown): Promise<string | null | undefined> {
@@ -4938,12 +5236,21 @@ function agentSpecialities(value: unknown): string[] {
 }
 
 /** Newest included inbound when the column is still null. Messages are already newest-first. */
+function portalListingLabel(input: Pick<PortalLeadFields, "bedrooms" | "propertyType" | "location" | "listingRef" | "portal">): string {
+  if (input.bedrooms != null && input.location) return `${input.bedrooms} bed in ${input.location}`;
+  if (input.propertyType && input.location) return `${input.propertyType} in ${input.location}`;
+  if (input.listingRef) return input.listingRef;
+  return portalDisplayName(input.portal);
+}
+
 function listedInboundAt(
   lastInboundAt: Date | string | null | undefined,
-  messages: Array<{ audience: string; direction: string; createdAt: Date | string }> | null | undefined,
+  messages: Array<{ audience: string; direction: string; kind?: string; createdAt: Date | string }> | null | undefined,
 ): Date | null {
   if (lastInboundAt) return new Date(lastInboundAt);
-  const inbound = (messages ?? []).find((message) => message.audience === "lead" && message.direction === "in");
+  const inbound = (messages ?? []).find(
+    (message) => message.audience === "lead" && message.direction === "in" && message.kind !== "email",
+  );
   return inbound?.createdAt ? new Date(inbound.createdAt) : null;
 }
 

@@ -3,6 +3,7 @@ import { productMode } from "@sabbaq/core";
 import { decideDeskProxy, isDocumentNavigation } from "@/lib/desk-workspace";
 import { readSession } from "@/lib/session";
 import { forwardedFor } from "@/lib/session-cookie";
+import { publicUrl } from "@/lib/public-url";
 
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
@@ -38,7 +39,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     document: isDocumentNavigation(request.headers),
   });
   if (decision.kind === "redirect") {
-    return NextResponse.redirect(new URL(decision.location, request.url), decision.status);
+    return NextResponse.redirect(publicUrl(decision.location, request), decision.status);
   }
   if (decision.kind === "json") {
     return new NextResponse(decision.body, {

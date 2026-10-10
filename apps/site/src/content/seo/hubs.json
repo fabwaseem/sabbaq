@@ -23,11 +23,17 @@
   },
   "compare": {
     "en": {
-      "status": "draft",
-      "title": "Sabbaq compared with other ways to answer WhatsApp leads",
-      "description": "Fair comparisons with a night-shift hire, a chatbot builder, a CRM auto-reply, team inboxes, a custom build, and personal WhatsApp. Each page says when the other option is the better choice.",
-      "h1": "Other ways to answer a WhatsApp lead",
-      "lede": "Each comparison says who each option suits, and when the other choice is the better one. Competitor prices that are not on the vendor's own page are left as \"check with the vendor\"."
+      "status": "published",
+      "title": "Compare Sabbaq: WhatsApp AI for Dubai Real Estate",
+      "description": "Every Property Finder and Bayut lead answered in seconds, in Arabic or English, on your existing WhatsApp number. Fair, sourced comparisons.",
+      "h1": "How Sabbaq compares",
+      "lede": "Every Property Finder and Bayut lead answered in seconds, in Arabic or English, on your existing WhatsApp number. Median under 5 minutes, or your month back. These pages compare Sabbaq with one alternative at a time, using each company's public pages on the date shown, and each one says when the other option is the better fit. We build Sabbaq, so we're not neutral; if something is wrong or out of date, email us and we'll correct it.",
+      "dateModified": "2026-10-10",
+      "closing": "Ready to see it on your own leads?",
+      "links": [
+        { "label": "Start a free 14-day trial", "href": "/en#request" },
+        { "label": "See pricing", "href": "/en/pricing" }
+      ]
     },
     "ar": {
       "status": "draft",

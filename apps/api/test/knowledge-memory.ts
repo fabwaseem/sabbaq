@@ -1,5 +1,5 @@
 import { EMBEDDING_DIMS } from "@sabbaq/core";
-import { EmbeddingError, KnowledgeIngest, type Embedder, type IngestOptions, type VectorStore } from "../src/knowledge-ingest";
+import { EmbeddingError, KnowledgeIngest, clearEmbeddingCache, type Embedder, type IngestOptions, type VectorStore } from "../src/knowledge-ingest";
 import type { PrismaService } from "../src/prisma.service";
 
 export type Row = Record<string, unknown>;
@@ -25,6 +25,7 @@ function matches(row: Row, where: Row | undefined, db: { documents: Row[] }): bo
 }
 
 export function memory(options: IngestOptions = {}) {
+  clearEmbeddingCache();
   let seq = 0;
   const id = (prefix: string) => `${prefix}-${++seq}`;
   const db = {
@@ -36,7 +37,12 @@ export function memory(options: IngestOptions = {}) {
   };
   let clock = new Date("2026-10-11T09:00:00Z").getTime();
   const tick = () => new Date((clock += 1000));
+  const control = { failTransaction: false, failVectorWrites: 0 };
   const prisma = {
+    $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
+      if (control.failTransaction) throw new Error("transaction rolled back");
+      return fn(prisma);
+    },
     workspace: {
       findUnique: async ({ where }: { where: { id: string } }) => db.workspaces.find((row) => row.id === where.id) ?? null,
       findMany: async () => db.workspaces.map((row) => ({ ...row })),
@@ -115,6 +121,10 @@ export function memory(options: IngestOptions = {}) {
       return found;
     },
     write: async (_tx, workspaceId, rows) => {
+      if (control.failVectorWrites > 0) {
+        control.failVectorWrites -= 1;
+        throw new Error("vector write failed");
+      }
       for (const row of rows) {
         const chunk = db.chunks.find((item) => item.id === row.id && item.workspaceId === workspaceId);
         if (chunk) stored.set(row.id, row.vector);
@@ -131,7 +141,7 @@ export function memory(options: IngestOptions = {}) {
     },
   };
   const ingest = new KnowledgeIngest(prisma as unknown as PrismaService, embedder, vectors, () => new Date(clock), options);
-  return { db, ingest, calls, embedder, stored, advance: (ms: number) => (clock += ms) };
+  return { db, ingest, calls, embedder, stored, control, advance: (ms: number) => (clock += ms) };
 }
 
 export async function rejection(fn: () => Promise<unknown>) {

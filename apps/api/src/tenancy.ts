@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import {
   DEMO_AREAS,
   DEMO_BUSINESS_HOURS,
@@ -6,6 +6,7 @@ import {
   SEED_MANAGER,
   areaLabels,
   effectiveShadow,
+  inboundEmailAddress,
   isTone,
   normalizeReportRecipients,
   parseClosedDates,
@@ -86,6 +87,10 @@ export interface ResolvedWorkspace {
   logoKey: string | null;
   tone: Tone | null;
   doNotSay: string[];
+  /** Product mode. Off until the brokerage turns portal email on. */
+  portalEmailEnabled: boolean;
+  /** Present once a token exists. Reading settings does not create one. */
+  inboundEmailAddress: string | null;
 }
 
 type WorkspaceRow = {
@@ -143,6 +148,8 @@ type WorkspaceRow = {
   logoKey?: string | null;
   tone?: string | null;
   doNotSay?: unknown;
+  portalEmailEnabled?: boolean;
+  inboundEmailToken?: string | null;
 };
 
 type SettingsRow = {
@@ -227,6 +234,8 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     logoKey: null,
     tone: null,
     doNotSay: [],
+    portalEmailEnabled: false,
+    inboundEmailAddress: null,
   };
 }
 
@@ -300,6 +309,8 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     logoKey: row.logoKey ?? null,
     tone: isTone(row.tone) ? row.tone : null,
     doNotSay: parseDoNotSay(row.doNotSay) ?? [],
+    portalEmailEnabled: row.portalEmailEnabled === true,
+    inboundEmailAddress: row.inboundEmailToken ? inboundEmailAddress(row.slug, row.inboundEmailToken) : null,
   };
 }
 
@@ -385,6 +396,108 @@ function finiteOrNull(value: unknown): number | null {
 export function assertWorkspaceMatch(workspace: ResolvedWorkspace, rowWorkspaceId: string | null | undefined) {
   if (workspace.legacy) return;
   if (rowWorkspaceId && rowWorkspaceId !== workspace.id) throw new NotFoundException("Lead not found");
+}
+
+export interface FieldError {
+  field: string;
+  code: string;
+  message: string;
+}
+
+export function fieldErrors(errors: FieldError[]): BadRequestException {
+  const first = errors[0] ?? { field: null, code: "invalid", message: "Check the form" };
+  return new BadRequestException({ code: first.code, field: first.field, message: first.message, errors });
+}
+
+/** Write-path areas. A bad item is a 400, not a dropped row. Reading stored JSON stays on `parseAreas`. */
+export function checkedAreas(value: unknown): { areas: WorkspaceArea[]; errors: FieldError[] } {
+  if (!Array.isArray(value)) {
+    return { areas: [], errors: [{ field: "areas", code: "invalid_area", message: "Areas must be a list" }] };
+  }
+  const areas: WorkspaceArea[] = [];
+  const errors: FieldError[] = [];
+  value.forEach((item, index) => {
+    const field = `areas.${index}`;
+    const before = errors.length;
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      errors.push({ field, code: "invalid_area", message: "Each area must be an object" });
+      return;
+    }
+    const row = item as { name?: unknown; nameAr?: unknown; aliases?: unknown };
+    if (typeof row.name !== "string" || !row.name.trim()) {
+      errors.push({ field: `${field}.name`, code: "invalid_area", message: "Area name is required" });
+    }
+    if (row.nameAr !== undefined && row.nameAr !== null && typeof row.nameAr !== "string") {
+      errors.push({ field: `${field}.nameAr`, code: "invalid_area", message: "Arabic name must be text" });
+    }
+    const aliases: string[] = [];
+    if (row.aliases !== undefined && row.aliases !== null) {
+      if (!Array.isArray(row.aliases)) {
+        errors.push({ field: `${field}.aliases`, code: "invalid_area", message: "Aliases must be a list" });
+      } else {
+        row.aliases.forEach((alias, aliasIndex) => {
+          if (typeof alias !== "string") {
+            errors.push({ field: `${field}.aliases.${aliasIndex}`, code: "invalid_area", message: "Each alias must be text" });
+          } else if (alias.trim()) {
+            aliases.push(alias.trim());
+          }
+        });
+      }
+    }
+    if (errors.length === before && typeof row.name === "string") {
+      areas.push({
+        name: row.name.trim(),
+        nameAr: typeof row.nameAr === "string" && row.nameAr.trim() ? row.nameAr.trim() : undefined,
+        aliases,
+      });
+    }
+  });
+  return { areas, errors };
+}
+
+/** Write-path FAQs. Blank answers stay valid here so the profile check can ask for one. */
+export function checkedFaqs(value: unknown): { faqs: FaqEntry[]; errors: FieldError[] } {
+  if (!Array.isArray(value)) {
+    return { faqs: [], errors: [{ field: "faqs", code: "invalid_faq", message: "Questions must be a list" }] };
+  }
+  const faqs: FaqEntry[] = [];
+  const errors: FieldError[] = [];
+  value.forEach((item, index) => {
+    const field = `faqs.${index}`;
+    const before = errors.length;
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      errors.push({ field, code: "invalid_faq", message: "Each question must be an object" });
+      return;
+    }
+    const row = item as { label?: unknown; answerEn?: unknown; answerAr?: unknown; keywords?: unknown };
+    if (typeof row.label !== "string" || !row.label.trim()) {
+      errors.push({ field: `${field}.label`, code: "invalid_faq", message: "Question label is required" });
+    }
+    if (typeof row.answerEn !== "string") {
+      errors.push({ field: `${field}.answerEn`, code: "invalid_faq", message: "English answer must be text" });
+    }
+    if (typeof row.answerAr !== "string") {
+      errors.push({ field: `${field}.answerAr`, code: "invalid_faq", message: "Arabic answer must be text" });
+    }
+    const keywords: string[] = [];
+    if (row.keywords !== undefined && row.keywords !== null) {
+      if (!Array.isArray(row.keywords)) {
+        errors.push({ field: `${field}.keywords`, code: "invalid_faq", message: "Match words must be a list" });
+      } else {
+        row.keywords.forEach((word, wordIndex) => {
+          if (typeof word !== "string") {
+            errors.push({ field: `${field}.keywords.${wordIndex}`, code: "invalid_faq", message: "Each match word must be text" });
+          } else if (word.trim()) {
+            keywords.push(word.trim());
+          }
+        });
+      }
+    }
+    if (errors.length === before && typeof row.label === "string" && typeof row.answerEn === "string" && typeof row.answerAr === "string") {
+      faqs.push({ label: row.label.trim(), answerEn: row.answerEn.trim(), answerAr: row.answerAr.trim(), keywords });
+    }
+  });
+  return { faqs, errors };
 }
 
 export function parseAreas(value: unknown): WorkspaceArea[] {

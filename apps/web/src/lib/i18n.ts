@@ -604,6 +604,8 @@ const en = {
         empty: "Nothing added yet. Start with what leads ask most: service charges, payment plans, or how viewings work. Until then the assistant hands those questions to an agent.",
         remove: "Remove",
         removing: "Removing…",
+        retry: "Retry",
+        retrying: "Retrying…",
         passages: "{count} passages",
         pages: "{count} pages",
         scanned: "scanned",
@@ -709,6 +711,7 @@ const en = {
         payment: "A payment method is added to the WhatsApp Business Account.",
       },
       ownership: "The number stays in your own Meta account. You can disconnect it here or remove our access in Meta at any time.",
+      portalHint: "Portal leads: in Settings, copy the inbound address and forward Property Finder, Bayut, and Dubizzle emails there. The first WhatsApp reply uses an approved template.",
       question: "Do leads already message this number in the WhatsApp Business app?",
       coexistence: "Yes, keep using the app",
       coexistenceHint: "The app keeps working on your phone. We reply on the same number.",
@@ -904,6 +907,10 @@ const en = {
       approver_phone_required: "Add the approver's WhatsApp number first.",
       listing_required: "Add at least one listing, or skip this step.",
       knowledge_required: "Save at least one answer, or skip this step.",
+      knowledge_failed: "A document failed to read. Retry it, or skip this step.",
+      knowledge_pending: "Wait until a document is ready, or skip this step.",
+      invalid_area: "Check the areas. Each one needs a name.",
+      invalid_faq: "Check the questions. Each one needs a label and text answers.",
       whatsapp_required: "Connect a WhatsApp number first.",
       step_unavailable: "This step is not available yet.",
       golive_blocked: "Finish the checklist first.",
@@ -989,6 +996,13 @@ const en = {
   todaysViewings: "Today's viewings",
   todaysViewingsHelp: "Confirmed viewings for today, by agent.",
   noViewingsToday: "No viewings today",
+  forwardingConfirmTitle: "Gmail forwarding confirmation",
+  forwardingConfirmHelp: "Gmail sent a confirmation to this address. Enter the code in Gmail forwarding settings, or open the link while signed in to that Gmail account.",
+  forwardingConfirmCode: "Code",
+  forwardingConfirmOpen: "Open Gmail confirmation link",
+  forwardingConfirmFrom: "Requested by",
+  portalEmailHelp:
+    "Forward Property Finder, Bayut, and Dubizzle notifications to this address. The first WhatsApp message is an approved template. During quiet hours (21:00–08:00 Dubai) it waits until 08:00.",
 };
 
 const ar: typeof en = {
@@ -1593,6 +1607,8 @@ const ar: typeof en = {
         empty: "لم تُضف شيئًا بعد. ابدأ بما يسأل عنه العملاء أكثر: رسوم الخدمة، خطط الدفع، أو طريقة المعاينات. حتى ذلك الحين يحيل المساعد هذه الأسئلة إلى وكيل.",
         remove: "إزالة",
         removing: "جارٍ الإزالة…",
+        retry: "إعادة المحاولة",
+        retrying: "جارٍ إعادة المحاولة…",
         passages: "{count} مقطع",
         pages: "{count} صفحة",
         scanned: "ممسوح ضوئيًا",
@@ -1698,6 +1714,7 @@ const ar: typeof en = {
         payment: "وسيلة دفع مضافة إلى حساب واتساب للأعمال.",
       },
       ownership: "يبقى الرقم في حسابك على ميتا. يمكنك فصله من هنا أو سحب صلاحيتنا من ميتا في أي وقت.",
+      portalHint: "عملاء البوابات: من الإعدادات انسخ عنوان الاستلام وحوّل إليه رسائل بروبرتي فايندر وبيوت ودوبيزل. أول رد على واتساب يستخدم قالباً معتمداً.",
       question: "هل يراسلك العملاء على هذا الرقم في تطبيق واتساب للأعمال؟",
       coexistence: "نعم، أواصل استخدام التطبيق",
       coexistenceHint: "يبقى التطبيق يعمل على هاتفك، ونرد نحن على الرقم نفسه.",
@@ -1893,6 +1910,10 @@ const ar: typeof en = {
       approver_phone_required: "أضف رقم واتساب المعتمد أولًا.",
       listing_required: "أضف عقارًا واحدًا على الأقل، أو تخطَّ هذه الخطوة.",
       knowledge_required: "احفظ إجابة واحدة على الأقل، أو تخطَّ هذه الخطوة.",
+      knowledge_failed: "تعذّرت قراءة أحد المستندات. أعد المحاولة، أو تخطَّ هذه الخطوة.",
+      knowledge_pending: "انتظر حتى يجهز مستند واحد، أو تخطَّ هذه الخطوة.",
+      invalid_area: "تحقق من المناطق. كل منطقة تحتاج إلى اسم.",
+      invalid_faq: "تحقق من الأسئلة. كل سؤال يحتاج إلى عنوان وإجابات نصية.",
       whatsapp_required: "اربط رقم واتساب أولًا.",
       step_unavailable: "هذه الخطوة غير متاحة بعد.",
       golive_blocked: "أكمل القائمة أولًا.",
@@ -1978,6 +1999,13 @@ const ar: typeof en = {
   todaysViewings: "معاينات اليوم",
   todaysViewingsHelp: "المعاينات المؤكدة لليوم، حسب الوكيل.",
   noViewingsToday: "لا معاينات اليوم",
+  forwardingConfirmTitle: "تأكيد إعادة التوجيه في Gmail",
+  forwardingConfirmHelp: "أرسل Gmail رسالة تأكيد إلى هذا العنوان. أدخل الرمز في إعدادات إعادة التوجيه في Gmail، أو افتح الرابط وأنت مسجّل الدخول إلى حساب Gmail نفسه.",
+  forwardingConfirmCode: "الرمز",
+  forwardingConfirmOpen: "افتح رابط التأكيد من Gmail",
+  forwardingConfirmFrom: "طلبه",
+  portalEmailHelp:
+    "حوّل إشعارات بروبرتي فايندر وبيوت ودوبيزل إلى هذا العنوان. أول رسالة واتساب قالب معتمد. خلال ساعات الهدوء (21:00–08:00 بتوقيت دبي) تنتظر حتى 08:00.",
 };
 
 export type Copy = typeof en;

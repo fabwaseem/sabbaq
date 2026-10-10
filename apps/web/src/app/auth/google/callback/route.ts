@@ -3,9 +3,10 @@ import { landingFor, memberClaims } from "@/lib/account";
 import { secureRequest } from "@/lib/enter";
 import { GOOGLE_COOKIE_PATH, GOOGLE_STATE_COOKIE, googleEnabled, googleErrorPath } from "@/lib/google";
 import { apiUrl, forwardedFor, setMemberSession } from "@/lib/session-cookie";
+import { publicUrl } from "@/lib/public-url";
 
 function redirect(request: NextRequest, path: string): NextResponse {
-  const response = NextResponse.redirect(new URL(path, request.url), 303);
+  const response = NextResponse.redirect(publicUrl(path, request), 303);
   response.cookies.set(GOOGLE_STATE_COOKIE, "", {
     httpOnly: true,
     sameSite: "lax",

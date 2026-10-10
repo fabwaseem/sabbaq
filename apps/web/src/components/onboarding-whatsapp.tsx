@@ -10,6 +10,7 @@ import { usePoll } from "@/lib/use-poll";
 import { cn } from "@/lib/utils";
 import type { FieldError } from "./onboarding-profile";
 import { deskJson } from "./onboarding-request";
+import { useProductMode } from "./product-mode";
 import { btnSecondary } from "./ui";
 
 export interface WhatsAppConnection {
@@ -68,6 +69,7 @@ export function WhatsAppTestSend({ t, phoneNumberId, className }: { t: Copy; pho
 /** Pre-checks, the one coexistence question, and Embedded Signup. The wizard's Complete button finishes the step. */
 export function WhatsAppStep({ t, allowed, onConnected }: { t: Copy; allowed: boolean; onConnected?: (status: WhatsAppConnection) => void }) {
   const w = t.onboarding.whatsapp;
+  const product = useProductMode();
   const config = usePoll<EmbeddedSignupConfig>("/api/desk/whatsapp/signup", 60000);
   const poll = usePoll<WhatsAppConnection>("/api/desk/whatsapp/connection", 15000);
   const { sdkReady, launch } = useEmbeddedSignup(config.data ?? undefined);
@@ -144,6 +146,7 @@ export function WhatsAppStep({ t, allowed, onConnected }: { t: Copy; allowed: bo
 
   return (
     <div className="flex flex-col gap-4">
+      {product ? <p className="text-sm text-text-muted">{w.portalHint}</p> : null}
       {poll.error && !connection ? (
         <p role="alert" className="text-sm text-danger">{w.loadFailed}</p>
       ) : null}

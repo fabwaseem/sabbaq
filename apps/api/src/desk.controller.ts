@@ -19,10 +19,12 @@ import {
   Req,
   Res,
   UnauthorizedException,
+  HttpException,
 } from "@nestjs/common";
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { parseCloudWebhook, productMode, resolveSessionSecret, weeklyReportCsv } from "@sabbaq/core";
+import { checkInboundSignature, InboundEmailService } from "./inbound-email";
 import {
   ACCOUNT_LIMITS,
   DPA_VERSION,
@@ -80,6 +82,7 @@ export class DeskController {
     @Optional() private readonly audit?: AuditLog,
     @Optional() @Inject(SIGNUP_ABUSE) abuse?: SignupAbuse,
     @Optional() @Inject(GOOGLE_AUTH) google?: GoogleAuth,
+    @Optional() private readonly inboundEmail?: InboundEmailService,
   ) {
     this.abuse = abuse ?? SignupAbuse.fromEnv();
     this.google = google ?? GoogleAuth.fromEnv();
@@ -347,6 +350,55 @@ export class DeskController {
     return this.desk.disconnectWhatsapp(workspaceId, typeof phoneNumberId === "string" ? phoneNumberId : undefined);
   }
 
+  @Post("webhooks/inbound-email")
+  async inboundEmailWebhook(@Req() req: RawBodyRequest<Request>, @Res() res: Response) {
+    const forwarded = typeof req.header === "function" ? req.header("x-forwarded-for") : undefined;
+    const decision = await take(
+      this.rates,
+      `webhook:ip:${clientIp(forwarded, req.ip, typeof req.header === "function" ? req.header("cf-connecting-ip") : undefined)}`,
+      PUBLIC_LIMITS.webhookIp,
+      PUBLIC_LIMITS.webhookWindowMs,
+    );
+    if (!decision.allowed) {
+      if (typeof res.setHeader === "function") res.setHeader("Retry-After", String(decision.retryAfterSeconds));
+      res.status(429).json({ message: "Too many requests. Try again shortly." });
+      return;
+    }
+    const raw = req.rawBody;
+    const secret = process.env.INBOUND_EMAIL_SECRET?.trim() ?? "";
+    const header = (name: string) => (typeof req.header === "function" ? req.header(name) : undefined);
+    const verified = raw
+      ? checkInboundSignature(raw, {
+          sabbaq: header("x-sabbaq-signature"),
+          envelopeTo: header("x-sabbaq-envelope-to"),
+          envelopeFrom: header("x-sabbaq-envelope-from"),
+          svixId: header("svix-id"),
+          svixTimestamp: header("svix-timestamp"),
+          svixSignature: header("svix-signature"),
+        }, secret)
+      : { ok: false as const };
+    if (!raw || !verified.ok) {
+      res.status(401).send("Invalid signature");
+      return;
+    }
+    if (!this.inboundEmail) {
+      res.status(404).json({ ok: false });
+      return;
+    }
+    const result = await this.inboundEmail.accept(raw, header("content-type") ?? "", verified.envelope);
+    res.status(result.status).json({ ok: result.status === 200 });
+  }
+
+  @Get("inbound-email")
+  inboundEmailView(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.inboundEmailView(workspaceId);
+  }
+
+  @Post("inbound-email/rotate")
+  rotateInboundEmail(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.rotateInboundEmail(workspaceId);
+  }
+
   @Get("settings")
   settings(@Headers("x-workspace-id") workspaceId?: string) {
     return this.desk.getSettings(workspaceId);
@@ -582,6 +634,12 @@ export class DeskController {
   confirmKnowledgePlan(@Param("id") id: string, @Headers("x-workspace-id") workspaceId?: string) {
     this.assertProduct();
     return this.desk.confirmKnowledgePlan(workspaceId, id);
+  }
+
+  @Post("knowledge/:id/retry")
+  retryKnowledgeSource(@Param("id") id: string, @Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.retryKnowledgeSource(workspaceId, id);
   }
 
   @Delete("knowledge/:id")
@@ -1071,9 +1129,17 @@ export class DeskController {
     await this.rejectWhenLimited(res, [
       { key: `google-callback:ip:${clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"))}`, limit: PUBLIC_LIMITS.verifyIp, windowMs: PUBLIC_LIMITS.authWindowMs },
     ]);
-    const identity = await this.google.finish({ code: body?.code, state: body?.state, stateBlob: body?.stateBlob });
-    if (this.abuse.deniedEmail(identity.email)) throw accountError("google_failed", "Use a work email address");
-    return this.authService().googleSignIn(identity);
+    try {
+      const identity = await this.google.finish({ code: body?.code, state: body?.state, stateBlob: body?.stateBlob });
+      if (this.abuse.deniedEmail(identity.email)) throw accountError("google_failed", "Use a work email address");
+      return await this.authService().googleSignIn(identity);
+    } catch (error) {
+      // One line per refusal so a failed Google sign-in can be diagnosed. No email or token is logged.
+      const response = error instanceof HttpException ? error.getResponse() : null;
+      const detail = response && typeof response === "object" ? (response as { code?: unknown; message?: unknown }) : {};
+      this.log.warn(`Google callback refused: ${String(detail.code ?? "error")} (${String(detail.message ?? (error instanceof Error ? error.message : "")).slice(0, 120)})`);
+      throw error;
+    }
   }
 
   /** Returns session claims; the dashboard signs the cookie. */

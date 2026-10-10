@@ -154,6 +154,55 @@ describe("knowledge ingest", () => {
     expect(await rejection(() => ingest.remove("ws-2", note.id))).toBeInstanceOf(NotFoundException);
     expect(await ingest.remove("ws-1", note.id)).toEqual({ ok: true });
   });
+
+  it("a transaction that rolls back never calls the embeddings API", async () => {
+    const { db, ingest, calls, control } = memory();
+    const note = await ingest.createNote("ws-1", { title: "Fees", text: "DLD fee is 4%." });
+    control.failTransaction = true;
+    expect(await ingest.process(note.id, "ws-1")).toMatchObject({ status: "error", code: "ingest_failed" });
+    expect(calls).toEqual([]);
+    expect(db.chunks).toEqual([]);
+    expect(db.costs).toEqual([]);
+  });
+
+  it("a failed vector write is reused from the workspace cache and is not shared with another workspace", async () => {
+    const { db, ingest, calls, stored, control } = memory();
+    const note = await ingest.createNote("ws-1", { title: "Fees", text: "DLD fee is 4%." });
+    control.failVectorWrites = 1;
+    expect(await ingest.process(note.id, "ws-1")).toMatchObject({ status: "error", code: "ingest_failed" });
+    expect(calls).toHaveLength(1);
+    expect(db.costs).toHaveLength(1);
+    expect([...stored.keys()]).toEqual([]);
+
+    expect(await ingest.process(note.id, "ws-1")).toMatchObject({ status: "ready", embedded: 0 });
+    expect(calls).toHaveLength(1);
+    expect(db.costs).toHaveLength(1);
+    expect(db.chunks.every((chunk) => stored.has(String(chunk.id)))).toBe(true);
+
+    const other = await ingest.createNote("ws-2", { title: "Fees", text: "DLD fee is 4%." });
+    expect(await ingest.process(other.id, "ws-2")).toMatchObject({ status: "ready", embedded: 1 });
+    expect(calls).toHaveLength(2);
+  });
+
+  it("retry requeues an exhausted source and the backoff exponent stays capped", async () => {
+    const { db, ingest } = memory();
+    const note = await ingest.createNote("ws-1", { title: "Fees", text: "DLD fee is 4%." });
+    db.sources[0]!.status = "error";
+    db.sources[0]!.attempts = MAX_INGEST_ATTEMPTS;
+    db.sources[0]!.error = "ingest_failed";
+    db.sources[0]!.nextAttemptAt = new Date("2026-10-11T12:00:00Z");
+    const queued: string[] = [];
+    ingest.attach(async (sourceId) => {
+      queued.push(sourceId);
+    });
+    expect(await ingest.retry("ws-1", note.id)).toMatchObject({ id: note.id, status: "queued", error: null });
+    expect(db.sources[0]).toMatchObject({ status: "queued", attempts: 0, error: null, nextAttemptAt: null });
+    expect(queued).toEqual([note.id]);
+    expect(await rejection(() => ingest.retry("ws-2", note.id))).toBeInstanceOf(NotFoundException);
+    expect(retryDelaySeconds(1)).toBe(30);
+    expect(retryDelaySeconds(4)).toBe(240);
+    expect(retryDelaySeconds(100)).toBe(240);
+  });
 });
 
 describe("vector helpers", () => {

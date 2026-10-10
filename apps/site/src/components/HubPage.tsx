@@ -35,6 +35,8 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
       path,
       name: hub.title,
       description: hub.description,
+      dateModified: hub.dateModified,
+      aboutApp: kind === "compare",
     }),
     breadcrumbNode(site.siteUrl, locale, crumbs),
   ];
@@ -89,14 +91,28 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
             {items.map((doc) => (
               <li key={doc.slug}>
                 <a href={`/${locale}${pathFor(doc)}`}>
-                  <Rich html={doc[locale].h1} />
+                  <Rich html={doc[locale].cardTitle || doc[locale].h1} />
                 </a>
                 <p>
-                  <Rich html={doc[locale].answer} />
+                  <Rich html={doc[locale].card || doc[locale].answer} />
                 </p>
               </li>
             ))}
           </ul>
+        ) : null}
+        {hub.closing ? (
+          <p>
+            <Rich html={hub.closing} />
+            {hub.links?.length
+              ? hub.links.map((link, index) => (
+                  <span key={link.href}>
+                    {index === 0 ? " " : null}
+                    {index > 0 ? <span aria-hidden="true"> · </span> : null}
+                    <a href={link.href}>{link.label}</a>
+                  </span>
+                ))
+              : null}
+          </p>
         ) : null}
         {items.length === 0 ? <p className="stub">{ui.empty}</p> : null}
       </main>

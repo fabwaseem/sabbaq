@@ -11,7 +11,7 @@ import {
   pathFor,
   relatedFaqs,
 } from "@/content/seo";
-import type { SeoDocument } from "@/content/seo/types";
+import type { Section, SeoDocument } from "@/content/seo/types";
 import { getCopy } from "@/lib/copy";
 import type { Locale } from "@/lib/config";
 import { site } from "@/lib/config";
@@ -57,7 +57,7 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
   const crumbs = [
     { name: ui.home, path: "" },
     ...(hubVisible ? [{ name: doc.kind === "faq" ? ui.faq : ui.compare, path: doc.kind === "faq" ? "/faq" : "/compare" }] : []),
-    { name: plainTitle(copy.h1), path: pathFor(doc) },
+    { name: copy.crumb || plainTitle(copy.h1), path: pathFor(doc) },
   ];
   const related = relatedFaqs(doc, locale);
   const comparison = doc.kind === "faq" ? linkedComparison(doc, locale) : undefined;
@@ -71,6 +71,7 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
       name: copy.title,
       description: copy.description,
       dateModified: doc.lastChecked,
+      aboutApp: doc.kind === "compare",
     }),
     breadcrumbNode(site.siteUrl, locale, crumbs),
   ];
@@ -81,6 +82,16 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
         locale,
         path: pathFor(doc),
         questions: [{ name: plainTitle(copy.h1), text: answerText(doc, locale) }],
+      }),
+    );
+  }
+  if (doc.kind === "compare" && copy.faqs?.length) {
+    graph.push(
+      faqNode({
+        siteUrl: site.siteUrl,
+        locale,
+        path: pathFor(doc),
+        questions: copy.faqs.map((item) => ({ name: plainTitle(item.q), text: plainTitle(item.a) })),
       }),
     );
   }
@@ -106,11 +117,12 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
         <p className="answer">
           <Rich html={copy.answer} />
         </p>
-        {doc.lastChecked ? (
+        {copy.checkedNote || doc.lastChecked ? (
           <p className="checked">
-            <Rich html={lastCheckedLine(locale, doc.lastChecked)} />
+            <Rich html={copy.checkedNote || lastCheckedLine(locale, doc.lastChecked!)} />
           </p>
         ) : null}
+        {blocks(copy.beforeTable)}
         {copy.table ? (
           <div className="table-wrap">
             <table>
@@ -141,20 +153,14 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
                 ))}
               </tbody>
             </table>
+            {copy.table.note ? (
+              <p>
+                <Rich html={copy.table.note} />
+              </p>
+            ) : null}
           </div>
         ) : null}
-        {copy.sections.map((section) => (
-          <section key={section.h2}>
-            <h2>
-              <Rich html={section.h2} />
-            </h2>
-            {section.paragraphs.map((paragraph) => (
-              <p key={paragraph}>
-                <Rich html={paragraph} />
-              </p>
-            ))}
-          </section>
-        ))}
+        {blocks(copy.sections)}
         {copy.fair ? (
           <section>
             <h2>
@@ -165,11 +171,91 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
                 <Rich html={paragraph} />
               </p>
             ))}
+            {copy.fair.items?.length ? (
+              <ul className="points">
+                {copy.fair.items.map((item) => (
+                  <li key={item}>
+                    <Rich html={item} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
+        ) : null}
+        {copy.faqs?.length ? (
+          <section>
+            <h2>{copy.faqHeading || (locale === "ar" ? "أسئلة" : "Questions brokerages ask")}</h2>
+            {copy.faqs.map((item) => (
+              <div key={item.q}>
+                <h3>
+                  <Rich html={item.q} />
+                </h3>
+                <p>
+                  <Rich html={item.a} />
+                </p>
+              </div>
+            ))}
+          </section>
+        ) : null}
+        {copy.cta ? (
+          <section className="cta">
+            <h2>
+              <Rich html={copy.cta.h2} />
+            </h2>
+            {copy.cta.paragraphs.map((paragraph) => (
+              <p key={paragraph}>
+                <Rich html={paragraph} />
+              </p>
+            ))}
+            <p>
+              {copy.cta.links.map((link, index) => (
+                <span key={link.href}>
+                  {index > 0 ? <span aria-hidden="true"> · </span> : null}
+                  <TrackedLink href={link.href} event="cta_book_demo" eventParams={{ section: "doc", locale }}>
+                    {link.label}
+                  </TrackedLink>
+                </span>
+              ))}
+            </p>
+          </section>
+        ) : (
+          <section className="cta">
+            <h2>{ui.demo}</h2>
+            <p>
+              {site.videoUrl ? (
+                <TrackedLink href={site.videoUrl} event="cta_watch_video" eventParams={{ section: "doc", locale }}>
+                  {ui.watch}
+                </TrackedLink>
+              ) : null}
+              {site.videoUrl ? <span aria-hidden="true"> · </span> : null}
+              <TrackedLink href={`/${locale}#request`} event="cta_book_demo" eventParams={{ section: "doc", locale }}>
+                {ui.request}
+              </TrackedLink>
+            </p>
+          </section>
+        )}
+        {copy.links?.length ? (
+          <section>
+            <h2>{copy.linksHeading || ui.related}</h2>
+            <ul className="sources">
+              {copy.links.map((link) => (
+                <li key={link.href}>
+                  <a href={link.href}>
+                    <Rich html={link.label} />
+                  </a>
+                </li>
+              ))}
+            </ul>
           </section>
         ) : null}
         {copy.sources.length ? (
           <section>
-            <h2>{ui.sources}</h2>
+            <h2>{copy.sourcesHeading || ui.sources}</h2>
+            {copy.sourcesIntro ? (
+              <p>
+                <Rich html={copy.sourcesIntro} />
+              </p>
+            ) : null}
             <ul className="sources">
               {copy.sources.map((source) => (
                 <li key={source.href}>
@@ -179,23 +265,14 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
                 </li>
               ))}
             </ul>
+            {copy.disclaimer ? (
+              <p className="disclaimer">
+                <Rich html={copy.disclaimer} />
+              </p>
+            ) : null}
           </section>
         ) : null}
-        <section className="cta">
-          <h2>{ui.demo}</h2>
-          <p>
-            {site.videoUrl ? (
-              <TrackedLink href={site.videoUrl} event="cta_watch_video" eventParams={{ section: "doc", locale }}>
-                {ui.watch}
-              </TrackedLink>
-            ) : null}
-            {site.videoUrl ? <span aria-hidden="true"> · </span> : null}
-            <TrackedLink href={`/${locale}#request`} event="cta_book_demo" eventParams={{ section: "doc", locale }}>
-              {ui.request}
-            </TrackedLink>
-          </p>
-        </section>
-        {related.length ? (
+        {copy.links?.length ? null : related.length ? (
           <section>
             <h2>{ui.related}</h2>
             <ul className="sources">
@@ -222,6 +299,31 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
       </main>
     </Shell>
   );
+}
+
+function blocks(sections: Section[] | undefined) {
+  if (!sections?.length) return null;
+  return sections.map((section) => (
+    <section key={section.h2}>
+      <h2>
+        <Rich html={section.h2} />
+      </h2>
+      {section.paragraphs.map((paragraph) => (
+        <p key={paragraph}>
+          <Rich html={paragraph} />
+        </p>
+      ))}
+      {section.items?.length ? (
+        <ul className="points">
+          {section.items.map((item) => (
+            <li key={item}>
+              <Rich html={item} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  ));
 }
 
 function plainTitle(value: string): string {

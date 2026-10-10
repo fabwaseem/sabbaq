@@ -35,6 +35,14 @@ describe("question steps and verbatim FAQs", () => {
     };
     expect(matchFaq("what is the commission?", [faq])?.label).toBe("Commission");
     expect(matchFaq("hello there", [faq])).toBeNull();
+    const viewing = { label: "Viewing fee", answerEn: "Viewings are free.", answerAr: "المعاينة مجانية.", keywords: ["fee", "viewing fee"] };
+    const agency = { label: "Agency fee", answerEn: "The agency fee is 2%.", answerAr: "رسوم الوكالة ٢٪.", keywords: ["agency fee", "agency"] };
+    const parking = { label: "Parking", answerEn: "Parking is included.", answerAr: "الموقف مشمول.", keywords: ["parking"] };
+    const fees = [viewing, agency, parking];
+    expect(matchFaq("What is the parking and agency fee?", fees)?.label).toBe("Viewing fee");
+    expect(matchFaq("What is the parking and agency fee?", fees, { strict: true })?.label).toBe("Agency fee");
+    expect(matchFaq("Do you charge a viewing fee?", fees, { strict: true })?.label).toBe("Viewing fee");
+    expect(matchFaq("Is parking included?", fees, { strict: true })?.label).toBe("Parking");
     const turned = handleTurn({
       state: emptyState(),
       input: { text: "what is the commission?" },

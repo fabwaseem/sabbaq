@@ -1,6 +1,43 @@
+import { AsyncLocalStorage } from "async_hooks";
 import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { PrismaClient } from "@prisma/client";
 import { runScopedOperation, type QueryArgs } from "./workspace-scope";
+
+/**
+ * The interactive transaction client, while a `$transaction` callback is running.
+ * Parent checks must read through this client: the base client is a different
+ * connection and cannot see rows created in the same transaction.
+ */
+type TransactionRaw = {
+  $queryRawUnsafe<T = unknown>(query: string, ...values: unknown[]): Promise<T>;
+};
+
+const transactionStorage = new AsyncLocalStorage<TransactionRaw>();
+
+/**
+ * Flat `{ id, workspaceId }` lookups used to prove a parent row belongs to the
+ * signed workspace. The table name is this map, never caller input. Raw SQL on
+ * the transaction client does not re-enter the query extension.
+ */
+const OWNER_LOOKUP_SQL: Record<string, string> = {
+  KnowledgeSource: `SELECT id FROM "KnowledgeSource" WHERE id = $1 AND "workspaceId" = $2 LIMIT 1`,
+  KnowledgeDocument: `SELECT id FROM "KnowledgeDocument" WHERE id = $1 AND "workspaceId" = $2 LIMIT 1`,
+  Conversation: `SELECT id FROM "Conversation" WHERE id = $1 AND "workspaceId" = $2 LIMIT 1`,
+};
+
+function flatOwnerLookup(args: QueryArgs): { id: string; workspaceId: string } | null {
+  const where = args.where;
+  if (!where || args.include) return null;
+  const keys = Object.keys(where);
+  if (keys.length !== 2 || typeof where.id !== "string" || !where.id || typeof where.workspaceId !== "string" || !where.workspaceId) {
+    return null;
+  }
+  const select = args.select;
+  if (!select || typeof select !== "object" || Array.isArray(select)) return null;
+  const selected = select as Record<string, unknown>;
+  if (Object.keys(selected).length !== 1 || selected.id !== true) return null;
+  return { id: where.id, workspaceId: where.workspaceId };
+}
 
 const DELEGATES = [
   "settings",
@@ -25,6 +62,7 @@ const DELEGATES = [
   "usageNotice",
   "mailLog",
   "consentEvent",
+  "inboundEmail",
 ] as const;
 
 const DELEGATE_BY_MODEL: Record<string, (typeof DELEGATES)[number]> = {
@@ -50,6 +88,7 @@ const DELEGATE_BY_MODEL: Record<string, (typeof DELEGATES)[number]> = {
   UsageNotice: "usageNotice",
   MailLog: "mailLog",
   ConsentEvent: "consentEvent",
+  InboundEmail: "inboundEmail",
 };
 
 type ModelDelegate = {
@@ -78,7 +117,14 @@ function extensionFor(originals: Record<string, ModelDelegate>) {
             operation,
             args,
             query,
-            read: (target, op, readArgs) => {
+            read: async (target, op, readArgs) => {
+              const sql = OWNER_LOOKUP_SQL[target];
+              const lookup = op === "findFirst" ? flatOwnerLookup(readArgs) : null;
+              const tx = transactionStorage.getStore();
+              if (tx && sql && lookup) {
+                const rows = await tx.$queryRawUnsafe<Array<{ id: string }>>(sql, lookup.id, lookup.workspaceId);
+                return rows[0] ?? null;
+              }
               const delegate = originals[DELEGATE_BY_MODEL[target] ?? ""];
               const fn = delegate?.[op];
               if (!fn) return Promise.reject(new Error("Workspace scope could not read " + target));
@@ -91,11 +137,22 @@ function extensionFor(originals: Record<string, ModelDelegate>) {
   };
 }
 
+function bindTransactionScope(client: PrismaClient): void {
+  const run = client.$transaction.bind(client) as (arg: unknown, options?: unknown) => Promise<unknown>;
+  const wrapped = ((arg: unknown, options?: unknown) => {
+    if (typeof arg !== "function") return run(arg, options);
+    return run(async (tx: TransactionRaw) => transactionStorage.run(tx, async () => await arg(tx)), options);
+  }) as PrismaClient["$transaction"];
+  Object.defineProperty(client, "$transaction", { configurable: true, value: wrapped });
+}
+
 function scopedClient(base: PrismaClient): PrismaClient {
   const originals: Record<string, ModelDelegate> = {};
   const raw = base as unknown as Record<string, ModelDelegate>;
   for (const name of DELEGATES) originals[name] = raw[name];
-  return base.$extends(extensionFor(originals)) as unknown as PrismaClient;
+  const extended = base.$extends(extensionFor(originals)) as unknown as PrismaClient;
+  bindTransactionScope(extended);
+  return extended;
 }
 
 /**

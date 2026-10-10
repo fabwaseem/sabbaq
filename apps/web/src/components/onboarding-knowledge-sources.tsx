@@ -142,6 +142,16 @@ export function KnowledgeSources({ t }: { t: Copy }) {
     setSources((current) => (current ?? []).filter((item) => item.id !== id));
   };
 
+  const retry = async (id: string) => {
+    setError(null);
+    setPending(id);
+    const result = await deskJson<KnowledgeSourceItem>(`/api/desk/knowledge/${encodeURIComponent(id)}/retry`, "POST");
+    if (!mounted.current) return;
+    setPending(null);
+    if (!result.ok) return setError(result.error);
+    upsert(result.data);
+  };
+
   const confirmPlan = async (id: string) => {
     setError(null);
     setPending(id);
@@ -309,7 +319,14 @@ export function KnowledgeSources({ t }: { t: Copy }) {
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
-                  {source.status === "error" ? <p className="mt-0.5 text-[12px] text-danger">{sourceFailure(source.error, m.failures)}</p> : null}
+                  {source.status === "error" ? (
+                    <p className="mt-0.5 text-[12px] text-danger">
+                      {sourceFailure(source.error, m.failures)}{" "}
+                      <button type="button" className="underline" disabled={pending === source.id} onClick={() => void retry(source.id)}>
+                        {pending === source.id ? m.retrying : m.retry}
+                      </button>
+                    </p>
+                  ) : null}
                   {source.status !== "error" && source.site?.warning ? <p className="mt-0.5 text-[12px] text-text-muted">{m.siteWarnings[source.site.warning]}</p> : null}
                 </div>
                 <span

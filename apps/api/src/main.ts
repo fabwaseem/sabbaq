@@ -1,13 +1,24 @@
 import "reflect-metadata";
 import { existsSync, readFileSync } from "fs";
 import { resolve } from "path";
+import { json, raw, type NextFunction, type Request, type Response } from "express";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
+import { INBOUND_EMAIL_MAX_BYTES } from "@sabbaq/core";
 import { AppModule } from "./app.module";
 import { loadConfig } from "./config";
 import { adminDemoCorsMiddleware, adminDemoCorsOverride } from "./admin-demo";
 import { demoRequestCorsMiddleware, demoRequestCorsOverride } from "./demo-request";
 import { securityHeadersMiddleware } from "./security-headers";
+
+function inboundEmailPath(req: Request): boolean {
+  const path = (req.originalUrl || req.url || "").split("?")[0] ?? "";
+  return path === "/v1/webhooks/inbound-email";
+}
+
+function rememberRaw(req: Request, _res: unknown, buf: Buffer) {
+  (req as Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf);
+}
 
 function loadEnvFile() {
   for (const file of [resolve(process.cwd(), ".env"), resolve(process.cwd(), "../../.env")]) {
@@ -34,8 +45,24 @@ loadEnvFile();
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (!inboundEmailPath(req)) return next();
+    const length = Number(req.headers["content-length"] ?? 0);
+    if (Number.isFinite(length) && length > INBOUND_EMAIL_MAX_BYTES) {
+      res.status(413).json({ ok: false });
+      return;
+    }
+    const type = String(req.headers["content-type"] ?? "").toLowerCase();
+    if (type.includes("application/json")) {
+      return json({ limit: INBOUND_EMAIL_MAX_BYTES, verify: rememberRaw })(req, res, next);
+    }
+    return raw({ limit: INBOUND_EMAIL_MAX_BYTES, type: () => true, verify: rememberRaw })(req, res, next);
+  });
   // Listing files may be 5 MB. Routes check their own smaller caps after parsing.
-  app.useBodyParser("json", { limit: "6mb" });
+  app.useBodyParser("json", {
+    limit: "6mb",
+    type: (req: Request) => !inboundEmailPath(req) && /^application\/json/i.test(String(req.headers["content-type"] ?? "")),
+  });
   // Knowledge uploads arrive as raw bytes. The service checks the 20 MB cap and the file's magic bytes.
   app.useBodyParser("raw", {
     limit: "21mb",

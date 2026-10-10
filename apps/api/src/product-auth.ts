@@ -2,7 +2,15 @@ import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { canPerform, productMode, type DeskAction } from "@sabbaq/core";
 import { readDeskSession, type DeskSessionClaims } from "./signed-session";
 import { secretsEqual } from "./admin-demo";
-import { isAdminKeyPath, isHealthPath, isPaddleWebhookPath, isPublicDemoPath, isPublicSignupStatusPath, requestPath } from "./desk.guard";
+import {
+  isAdminKeyPath,
+  isHealthPath,
+  isInboundEmailWebhookPath,
+  isPaddleWebhookPath,
+  isPublicDemoPath,
+  isPublicSignupStatusPath,
+  requestPath,
+} from "./desk.guard";
 import { membershipForSession, type MemberUser } from "./membership";
 
 export type DeskPermission = DeskAction | "session";
@@ -41,7 +49,7 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   const path = stripPrefix(requestPath(rawPath));
   const verb = method.toUpperCase();
   if (isHealthPath(requestPath(rawPath)) || path.includes("/webhooks/whatsapp")) return "public";
-  if (verb === "POST" && isPaddleWebhookPath(path)) return "public";
+  if (verb === "POST" && (isPaddleWebhookPath(path) || isInboundEmailWebhookPath(path))) return "public";
   if (isPublicDemoPath(requestPath(rawPath)) || isPublicDemoPath(path)) return "public";
   if (verb === "GET" && (isPublicSignupStatusPath(requestPath(rawPath)) || isPublicSignupStatusPath(path))) return "public";
   if (isAdminKeyPath(requestPath(rawPath)) || isAdminKeyPath(path)) return "public";
@@ -91,6 +99,8 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   if (verb === "PUT" && path === "/onboarding") return "settings";
   if (verb === "POST" && path === "/playground/turn") return "settings";
   if (verb === "POST" && /^\/onboarding\/[^/]+\/(complete|skip|viewed)$/.test(path)) return "settings";
+  if (verb === "GET" && path === "/inbound-email") return "inbox";
+  if (verb === "POST" && path === "/inbound-email/rotate") return "settings";
   if (verb === "GET" && (path === "/leads/export" || path === "/consent/export" || path === "/viewings/today" || path === "/reports/weekly")) return "inbox";
   if (path === "/conversations" || path.startsWith("/conversations/")) return "inbox";
   if (

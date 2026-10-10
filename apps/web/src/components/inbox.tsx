@@ -108,7 +108,7 @@ export function Inbox() {
 
   const channelMix = Object.entries(
     ticking.reduce<Record<string, number>>((acc, { lead }) => {
-      const key = lead.channel;
+      const key = lead.source || lead.channel;
       acc[key] = (acc[key] ?? 0) + 1;
       return acc;
     }, {}),
@@ -239,7 +239,7 @@ export function Inbox() {
                         </div>
                       </td>
                       <td className="px-1">
-                        <SourceChip source={sourceLabel(lead.channel, locale).text} latin={sourceLabel(lead.channel, locale).latin} />
+                        <SourceChip source={sourceLabel(lead.source || lead.channel, locale).text} latin={sourceLabel(lead.source || lead.channel, locale).latin} />
                       </td>
                       <td className="max-w-0 overflow-hidden px-1 text-[13px] text-text-muted">
                         <NeedLine q={lead.qualification} locale={locale} />

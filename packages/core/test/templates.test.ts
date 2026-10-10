@@ -34,6 +34,13 @@ describe("window templates", () => {
     expect(roleForClosedWindow("lead", "viewing reminder for tomorrow")).toBe("viewing_reminder");
     expect(roleForClosedWindow("lead", "تذكير بالمعاينة غداً")).toBe("viewing_reminder");
     expect(roleForClosedWindow("lead", "Are you looking to buy or rent?")).toBeNull();
+    expect(roleForClosedWindow("lead", "Thanks for your enquiry about Marina Gate on Property Finder. Reply here and we will help.")).toBe(
+      "portal_intro",
+    );
+    expect(roleForClosedWindow("lead", "شكراً لاستفساركم عن مارينا جيت على Property Finder. ردّوا هنا وسنساعدكم.")).toBe(
+      "portal_intro",
+    );
+    expect(closedWindowTemplates("portal_intro")).toEqual(["portal_lead_intro_v1"]);
     expect(closedWindowTemplates("assignment")[0]).toBe("lead_assigned_v2");
     expect(closedWindowTemplates("viewing_reminder")).toEqual(["viewing_reminder_v2"]);
 
@@ -65,6 +72,12 @@ describe("window templates", () => {
     expect(realDetail("  ", "ar")).toBe("لم يُذكر");
     const reminder = templateParams("viewing_reminder_v2", details);
     expect(reminder[3]).toBe("Saturday at 11:00 GST");
+    const intro = templateParams("portal_lead_intro_v1", { ...details, listing: "2 bed in Marina Gate", portal: "Property Finder" });
+    expect(intro).toEqual(["2 bed in Marina Gate", "Property Finder"]);
+    const introFilled = fillTemplate(templateBody("portal_lead_intro_v1", "en") ?? "", intro);
+    expect(introFilled.startsWith("Thanks")).toBe(true);
+    expect(introFilled.endsWith("help.")).toBe(true);
+    expect(introFilled).not.toMatch(/^\{\{|\{\{\d+\}\}$/);
     const arabic = fillTemplate(
       templateBody("viewing_reminder_v2", "ar") ?? "",
       templateParams("viewing_reminder_v2", { ...details, language: "ar", when: "السبت الساعة 11:00 صباحاً" }),
@@ -84,6 +97,8 @@ describe("window templates", () => {
       "sla_alert_v1/ar": "هناك عميل تجاوز وقت الرد.",
       "viewing_confirmed_v1/en": "Your viewing is confirmed. The chat has the time.",
       "viewing_confirmed_v1/ar": "تم تأكيد المعاينة. تفاصيل الموعد في المحادثة.",
+      "portal_lead_intro_v1/en": "Thanks for your enquiry about {{1}} on {{2}}. Reply here and we will help.",
+      "portal_lead_intro_v1/ar": "شكراً لاستفساركم عن {{1}} على {{2}}. ردّوا هنا وسنساعدكم.",
     };
     const v1 = DEFAULT_TEMPLATES.filter((row) => row.name.endsWith("_v1"));
     expect(v1.map((row) => `${row.name}/${row.language}`).sort()).toEqual(Object.keys(pinned).sort());

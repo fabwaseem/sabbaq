@@ -80,15 +80,38 @@ export function lastCheckedLine(locale: Locale, iso: string): string {
   return `Last checked: ${Number(day)} ${MONTHS_EN[index]} ${year}`;
 }
 
+function sectionParts(sections: { h2: string; paragraphs: string[]; items?: string[] }[] | undefined): string[] {
+  const parts: string[] = [];
+  for (const section of sections ?? []) parts.push(section.h2, ...section.paragraphs, ...(section.items ?? []));
+  return parts;
+}
+
 export function renderedBlob(doc: SeoDocument, locale: Locale): string {
   const copy = doc[locale];
-  const parts = [copy.title, copy.description, copy.h1, copy.answer];
-  for (const section of copy.sections) parts.push(section.h2, ...section.paragraphs);
+  const parts = [
+    copy.title,
+    copy.description,
+    copy.h1,
+    copy.answer,
+    copy.crumb,
+    copy.cardTitle,
+    copy.card,
+    copy.checkedNote,
+    copy.faqHeading,
+    copy.linksHeading,
+    copy.sourcesHeading,
+    copy.sourcesIntro,
+    copy.disclaimer,
+  ];
+  parts.push(...sectionParts(copy.beforeTable), ...sectionParts(copy.sections));
   for (const source of copy.sources) parts.push(source.label);
   if (copy.table) {
-    parts.push(copy.table.caption, ...copy.table.columns);
+    parts.push(copy.table.caption, copy.table.note, ...copy.table.columns);
     for (const row of copy.table.rows) parts.push(row.label, ...row.cells);
   }
-  if (copy.fair) parts.push(copy.fair.h2, ...copy.fair.paragraphs);
-  return parts.join("\n");
+  if (copy.fair) parts.push(copy.fair.h2, ...copy.fair.paragraphs, ...(copy.fair.items ?? []));
+  for (const faq of copy.faqs ?? []) parts.push(faq.q, faq.a);
+  for (const link of copy.links ?? []) parts.push(link.label);
+  if (copy.cta) parts.push(copy.cta.h2, ...copy.cta.paragraphs, ...copy.cta.links.map((link) => link.label));
+  return parts.filter((part): part is string => Boolean(part)).join("\n");
 }
