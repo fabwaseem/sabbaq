@@ -6,6 +6,8 @@ import { GOOGLE_AUTH, GoogleAuth } from "./google-auth";
 import { DeskController } from "./desk.controller";
 import { AdminDemoDeskController } from "./admin-demo.controller";
 import { AdminConsoleController } from "./admin-console.controller";
+import { AdminSessionController } from "./admin/admin-session.controller";
+import { AdminUsers } from "./admin/admin-users";
 import { AuditLog } from "./audit";
 import { DemoRequestAdminController, PublicDemoController } from "./public-demo.controller";
 import { AuthService } from "./auth.service";
@@ -27,7 +29,7 @@ import { WebhookJobs } from "./webhook-jobs";
 import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
 
 @Module({
-  controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController, AdminConsoleController],
+  controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController, AdminConsoleController, AdminSessionController],
   providers: [
     PrismaService,
     AuditLog,
@@ -50,6 +52,7 @@ import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
     },
     DeskService,
     AuthService,
+    AdminUsers,
     {
       provide: WebhookInbox,
       useFactory: (prisma: PrismaService, desk: DeskService) => new WebhookInbox(new PrismaWebhookStore(prisma), desk),

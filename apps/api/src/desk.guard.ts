@@ -69,7 +69,12 @@ export function isAdminConsolePath(path: string): boolean {
   return /^(\/v1)?\/admin\/console(\/[A-Za-z0-9_-]+)+$/.test(path);
 }
 
+/** Password login for the console. The admin server calls it with ADMIN_API_KEY. */
+export function isAdminSessionPath(path: string): boolean {
+  return path === "/v1/admin/session" || path === "/admin/session";
+}
+
 /** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */
 export function isAdminKeyPath(path: string): boolean {
-  return isAdminDemoDeskPath(path) || isAdminConsolePath(path);
+  return isAdminDemoDeskPath(path) || isAdminConsolePath(path) || isAdminSessionPath(path);
 }

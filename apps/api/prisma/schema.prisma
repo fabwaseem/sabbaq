@@ -681,3 +681,16 @@ model RateLimitCounter {
   @@id([key, windowStart])
   @@index([windowStart])
 }
+
+/// Internal console login. Not a brokerage user and not a tenant model.
+model AdminUser {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  passwordHash   String
+  /// owner | ops | support | finance | readonly
+  role           String
+  sessionVersion Int       @default(0)
+  disabledAt     DateTime?
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+}
