@@ -39,6 +39,7 @@ export const AUDIT_ACTIONS = [
   "ai.config",
   "ai.prompt",
   "ai.flag",
+  "ai.cap",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

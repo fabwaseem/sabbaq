@@ -123,6 +123,22 @@ describe("gemini timeouts and fallback", () => {
     expect(result.usage?.model).toBe("gemini-3.5-flash-lite");
   });
 
+  it("does not call the fallback model when fallback is off", async () => {
+    process.env.GEMINI_REPLY_MODEL = "gemini-3.7-flash";
+    process.env.GEMINI_REPLY_FALLBACK_MODEL = "gemini-3.5-flash-lite";
+    const gemini = service();
+    gemini.allowFallback(false);
+    const models: string[] = [];
+    globalThis.fetch = async (input) => {
+      models.push(String(input));
+      return json(503, { error: { message: "high demand" } });
+    };
+    const result = await gemini.polish({ text: "Are you looking to buy or rent?" }, "en", []);
+    expect(models).toHaveLength(1);
+    expect(models[0]).toContain("gemini-3.7-flash");
+    expect(result.text).toBe("Are you looking to buy or rent?");
+  });
+
   it("logs a safety rejection without the model text", async () => {
     const gemini = service();
     const notes = notesOf(gemini);

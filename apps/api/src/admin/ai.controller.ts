@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Header, NotFoundException, Param, Post, Put, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Get, Header, NotFoundException, Param, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { activeProvider } from "../llm";
 import { geminiUsable } from "../llm-gate";
@@ -7,9 +7,10 @@ import { PrismaService } from "../prisma.service";
 import { killOn } from "./flags";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
 import { effectiveProvider, parseAiOverride } from "./ai-config";
+import { GUARDRAIL_NAMES, monthBounds } from "@sabbaq/core";
+import { groupMonthCosts, parseCap } from "./ai-costs";
 import { flagNote, scoreEval, type EvalFixture } from "./eval-run";
 import { parseFaqs } from "../tenancy";
-import { GUARDRAIL_NAMES } from "@sabbaq/core";
 
 @Controller("admin/ai")
 @UseGuards(AdminSessionGuard)
@@ -24,6 +25,7 @@ export class AdminAiController {
   @AdminPerm("ai.read")
   async show() {
     const setting = await this.prisma.platformSetting.findUnique({ where: { key: "llm.provider" } });
+    const fallback = await this.prisma.platformSetting.findUnique({ where: { key: "llm.fallback" } });
     const killed = await killOn(this.prisma, "kill.llm");
     return {
       ok: true as const,
@@ -34,6 +36,7 @@ export class AdminAiController {
       }),
       geminiDisclosed: geminiUsable(),
       killLlm: killed,
+      fallback: fallback?.value !== "off",
       guards: GUARDRAIL_NAMES,
     };
   }
@@ -146,6 +149,49 @@ export class AdminAiController {
     });
     await this.audit.record({ actorEmail: authorEmail, action: "ai.flag", workspaceId, targetId: messageId, meta: { rating } });
     return { ok: true as const, id: saved.id, rating: saved.rating };
+  }
+
+  @Get("costs")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("ai.read")
+  async costs(@Query("month") month?: string) {
+    let bounds: { start: Date; end: Date };
+    try {
+      bounds = monthBounds(month ?? "", "Asia/Dubai");
+    } catch {
+      throw new BadRequestException({ ok: false, error: "month" });
+    }
+    const events = await this.prisma.costEvent.findMany({
+      where: { createdAt: { gte: bounds.start, lt: bounds.end } },
+      select: { workspaceId: true, model: true, usd: true, inputTokens: true, outputTokens: true, createdAt: true },
+    });
+    const workspaces = await this.prisma.workspace.findMany({ select: { id: true, llmMonthlyCapUsd: true } });
+    const caps = new Map(workspaces.map((row: { id: string; llmMonthlyCapUsd: number | null }) => [row.id, row.llmMonthlyCapUsd]));
+    return { ok: true as const, month, rows: groupMonthCosts(events, month ?? "", caps) };
+  }
+
+  @Put("workspaces/:id/cap")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("ai.write")
+  async cap(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string, @Body() body: { llmMonthlyCapUsd?: unknown }) {
+    const parsed = parseCap(body.llmMonthlyCapUsd);
+    if (!parsed.ok) throw new BadRequestException({ ok: false, error: parsed.error });
+    const row = await this.prisma.workspace.findUnique({ where: { id }, select: { id: true } });
+    if (!row) throw new NotFoundException({ ok: false, error: "not_found" });
+    await this.prisma.workspace.update({ where: { id }, data: { llmMonthlyCapUsd: parsed.cap } });
+    await this.audit.record({ actorEmail: req.adminActor?.email ?? "", action: "ai.cap", workspaceId: id, targetId: id, meta: { cap: parsed.cap } });
+    return { ok: true as const, cap: parsed.cap };
+  }
+
+  @Put("fallback")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("ai.write")
+  async fallback(@Req() req: Request & { adminActor?: AdminActor }, @Body() body: { enabled?: boolean }) {
+    const value = body.enabled === false ? "off" : "on";
+    const actor = req.adminActor?.email ?? "";
+    await this.saveSetting("llm.fallback", value, actor);
+    await this.audit.record({ actorEmail: actor, action: "flag.set", targetId: "llm.fallback", meta: { key: "llm.fallback", value } });
+    return { ok: true as const, enabled: value === "on" };
   }
 
   private parsed(body: { provider?: string; model?: string }) {

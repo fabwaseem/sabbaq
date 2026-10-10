@@ -3,6 +3,7 @@ import { readFileSync } from "fs";
 import { GUARDRAIL_NAMES, matchFaq } from "@sabbaq/core";
 import { describe, expect, it } from "vitest";
 import { AdminAiController } from "../src/admin/ai.controller";
+import { groupMonthCosts } from "../src/admin/ai-costs";
 import { flagNote, scoreEval } from "../src/admin/eval-run";
 import { effectiveProvider, parseAiOverride } from "../src/admin/ai-config";
 
@@ -71,5 +72,25 @@ describe("admin ai config", () => {
     await flags.flag(actor, { messageId: "m_1", workspaceId: "ws_1", rating: "down", note: "too long a pitch" });
     await flags.flag(actor, { messageId: "m_1", workspaceId: "ws_1", rating: "up", note: "" });
     expect(writes).toEqual(["down", "up"]);
+  });
+
+  it("keeps September spend out of October and rejects a cap above 1000", async () => {
+    const rows = groupMonthCosts(
+      [
+        { workspaceId: "ws_1", model: "gpt", usd: 4, inputTokens: 1, outputTokens: 1, createdAt: "2026-09-15T12:00:00.000Z" },
+        { workspaceId: "ws_1", model: "gpt", usd: 70, inputTokens: 10, outputTokens: 2, createdAt: "2026-10-15T12:00:00.000Z" },
+      ],
+      "2026-10",
+      new Map([["ws_1", 60]]),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.usd).toBe(70);
+    expect(rows[0]?.cap).toBe(60);
+    expect(rows[0]?.percent).toBeGreaterThan(100);
+    const controller = new AdminAiController(
+      { workspace: { findUnique: async () => ({ id: "ws_1" }), update: async () => ({}) } } as never,
+      { record: async () => undefined } as never,
+    );
+    await expect(controller.cap({ adminActor: { email: "ops@getsabbaq.com" } } as never, "ws_1", { llmMonthlyCapUsd: 1001 })).rejects.toBeInstanceOf(BadRequestException);
   });
 });

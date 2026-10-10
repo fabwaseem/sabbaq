@@ -146,13 +146,24 @@ export class LlmService implements OnModuleInit {
     persona: PersonaPrompt | null = null,
   ): Promise<{ text: string; usage: LlmUsage | null }> {
     if (outbound.verbatim) return Promise.resolve({ text: outbound.text, usage: null });
-    return this.live().then((client) => {
+    return this.live().then(async (client) => {
       if (!client) return { text: outbound.text, usage: null };
+      if (client === this.gemini) await this.applyFallbackSetting();
       return client
         .polish(outbound, language, allowedAmounts, timeoutMs, agentGender, protectedNames, persona)
         .then((result) => guardDoNotSay(outbound.text, result, persona?.doNotSay ?? []))
         .then((result) => guardIdRequest(outbound.text, result));
     });
+  }
+
+  private async applyFallbackSetting() {
+    if (!this.prisma) return;
+    try {
+      const setting = await this.prisma.platformSetting.findUnique({ where: { key: "llm.fallback" } });
+      this.gemini.allowFallback(setting?.value !== "off");
+    } catch {
+      this.gemini.allowFallback(true);
+    }
   }
 
   transcribe(
