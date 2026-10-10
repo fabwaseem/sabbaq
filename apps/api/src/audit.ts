@@ -54,6 +54,8 @@ export const AUDIT_ACTIONS = [
   "system.backup_attested",
   "settings.put",
   "report.send",
+  "compliance.request",
+  "compliance.retention",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

@@ -993,3 +993,28 @@ model AdminRecoveryCode {
 
   @@index([adminUserId])
 }
+
+/// An export or delete request. Creating a delete request does not delete the workspace.
+model DataRequest {
+  id          String    @id @default(cuid())
+  workspaceId String
+  /// export | delete
+  kind        String
+  /// open | done | rejected
+  status      String    @default("open")
+  requestedBy String
+  note        String    @default("")
+  createdAt   DateTime  @default(now())
+  closedAt    DateTime?
+
+  @@index([workspaceId, status])
+}
+
+/// One retention pass. Consent and audit rows are not deleted.
+model RetentionRun {
+  id                      String    @id @default(cuid())
+  startedAt               DateTime  @default(now())
+  finishedAt              DateTime?
+  conversationsAnonymised Int       @default(0)
+  error                   String    @default("")
+}

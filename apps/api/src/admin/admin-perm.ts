@@ -12,6 +12,7 @@ import { secretsEqual } from "../admin-demo";
 import { ADMIN_COOKIE, readAdminSession, type AdminUserStore } from "./admin-users";
 import { findLiveAdminSession, type AdminSessionStore } from "./admin-session";
 import { PrismaService } from "../prisma.service";
+import { ipAllowed } from "./security-policy";
 
 export const ADMIN_PERM_KEY = "admin:perm";
 export const ADMIN_PUBLIC_KEY = "admin:public";
@@ -24,6 +25,7 @@ export interface AdminActor {
   email: string;
   role: string;
   nav: string[];
+  sid: string;
 }
 
 export function cookieValue(header: string | undefined, name: string): string | undefined {
@@ -73,7 +75,7 @@ export async function authorizeAdmin(input: {
   if (!adminCan(user.role, input.action, input.resource)) {
     throw new ForbiddenException({ ok: false, error: "forbidden" });
   }
-  return { adminUserId: user.id, email: user.email, role: user.role, nav: adminNav(user.role) };
+  return { adminUserId: user.id, email: user.email, role: user.role, nav: adminNav(user.role), sid: claims.sid };
 }
 
 @Injectable()
@@ -88,7 +90,7 @@ export class AdminSessionGuard implements CanActivate {
     if (open) return true;
     const action = this.reflector.get<string>(ADMIN_PERM_KEY, context.getHandler());
     if (!isAdminAction(action)) throw new ForbiddenException({ ok: false, error: "forbidden" });
-    const req = context.switchToHttp().getRequest<{ method?: string; headers?: { cookie?: string }; adminActor?: AdminActor }>();
+    const req = context.switchToHttp().getRequest<{ method?: string; headers?: { cookie?: string; "cf-connecting-ip"?: string }; adminActor?: AdminActor }>();
     req.adminActor = await authorizeAdmin({
       method: req.method ?? "GET",
       cookieHeader: req.headers?.cookie,
@@ -96,6 +98,23 @@ export class AdminSessionGuard implements CanActivate {
       secret: resolveSessionSecret(process.env),
       store: this.prisma,
     });
+    await this.rejectOutsideAllowlist(req);
     return true;
+  }
+
+  private async rejectOutsideAllowlist(req: { headers?: { cookie?: string; "cf-connecting-ip"?: string } }): Promise<void> {
+    const find = this.prisma.platformSetting?.findUnique;
+    if (typeof find !== "function") return;
+    let row: { value?: string } | null = null;
+    try {
+      row = await find({ where: { key: "security.ip_allowlist" } });
+    } catch {
+      return;
+    }
+    const list = row?.value?.trim() ?? "";
+    if (!list) return;
+    if (!ipAllowed(list, req.headers?.["cf-connecting-ip"])) {
+      throw new ForbiddenException({ ok: false, error: "ip" });
+    }
   }
 }

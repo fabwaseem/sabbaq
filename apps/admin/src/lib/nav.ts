@@ -71,7 +71,7 @@ export const consoleNav: ConsoleNavGroup[] = [
     label: "Settings",
     items: [
       { href: "/settings", label: "Defaults", enabled: true },
-      { href: "/security", label: "Security", enabled: false },
+      { href: "/security", label: "Security", enabled: true },
     ],
   },
 ];
