@@ -185,11 +185,17 @@
 .sources p + p { margin-top: 6px; }
 
 .guarantee {
+  display: block;
   margin-top: 28px;
   padding: 28px;
   border-radius: 28px;
   background: var(--sb-c-graphite);
   color: var(--sb-c-chalk);
+}
+/* The older pilot card is a badge beside a paragraph. Home and pricing are a stack. */
+.incl .guarantee {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
 }
 .guarantee .sla-badge {
   display: inline-flex;
