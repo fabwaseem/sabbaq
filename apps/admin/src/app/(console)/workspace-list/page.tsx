@@ -11,7 +11,7 @@ export default async function WorkspaceListPage({ searchParams }: { searchParams
   const search = new URLSearchParams();
   if (billingStatus) search.set("billingStatus", billingStatus);
   if (q) search.set("q", q);
-  const loaded = await adminGet(`/v1/admin/workspaces?${search.toString()}`);
+  const loaded = await adminGet(`/v1/admin/workspaces/index?${search.toString()}`);
   const rows = loaded.ok ? (((loaded.body as { workspaces?: Row[] }).workspaces) ?? []) : [];
   return (
     <section className="flex flex-col gap-4">

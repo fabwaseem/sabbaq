@@ -7,7 +7,7 @@ type Row = { id: string; email: string; role: string; disabledAt: string | null;
 export default async function UsersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q : "";
-  const loaded = await adminGet(`/v1/admin/users?q=${encodeURIComponent(q)}`);
+  const loaded = await adminGet(`/v1/admin/users/index?q=${encodeURIComponent(q)}`);
   const rows = loaded.ok ? ((loaded.body as { users?: Row[] }).users ?? []) : [];
   return (
     <section className="flex flex-col gap-4">

@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 type Item = { id: string; name: string; brokerage: string; whatsapp: string; status: string; utm: Record<string, string> | null };
 
 export default async function SalesPage() {
-  const loaded = await adminGet("/v1/admin/demo-requests");
+  const loaded = await adminGet("/v1/admin/demo-requests/index");
   const items = loaded.ok ? ((loaded.body as { items?: Item[] }).items ?? []) : [];
   return (
     <section className="flex max-w-3xl flex-col gap-4">

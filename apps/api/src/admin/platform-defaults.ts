@@ -120,10 +120,18 @@ function positiveInt(value: string | null | undefined, fallback: number, max: nu
 
 type SettingRow = { key: string; value: string };
 
-export async function readSettingMap(prisma: {
-  platformSetting?: { findMany?: (args: unknown) => Promise<SettingRow[]> };
-}): Promise<Record<string, string>> {
-  const findMany = prisma.platformSetting?.findMany;
+/**
+ * Prisma's `findMany` is generic, so a callback typed as `(args: unknown) => ...`
+ * is not a supertype of it. Callers pass `PrismaService` or a test stub.
+ */
+type SettingReader = {
+  platformSetting?: {
+    findMany?: (args: { where: { key: { in: readonly string[] } } }) => Promise<ReadonlyArray<SettingRow>>;
+  };
+};
+
+export async function readSettingMap(prisma: object): Promise<Record<string, string>> {
+  const findMany = (prisma as SettingReader).platformSetting?.findMany;
   if (typeof findMany !== "function") return {};
   try {
     const rows = await findMany({ where: { key: { in: [...SETTING_KEYS] } } });

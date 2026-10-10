@@ -17,6 +17,9 @@ Names only. Generate values in the secret store. Do not commit them.
 | Name | Notes |
 |---|---|
 | `ADMIN_API_KEY` | Shared with the admin app. At least 32 random characters. The admin server sends it on session and console calls. `GET /v1/admin/me` uses the admin session cookie, not this key. |
+| `ADMIN_BOOTSTRAP_EMAIL` | First console owner. Ignored unless it equals `SUPERADMIN_EMAIL` and the `AdminUser` table is empty. |
+| `ADMIN_BOOTSTRAP_PASSWORD` | Hashed once when that owner row is inserted. Rotate it in the console, then remove it from the secret store. |
+| `SUPERADMIN_EMAIL` | Must match `ADMIN_BOOTSTRAP_EMAIL` or the bootstrap insert is skipped. |
 
 ### Admin service (`apps/admin`)
 
@@ -28,6 +31,8 @@ Names only. Generate values in the secret store. Do not commit them.
 | `CF_ACCESS_AUD` | Access application AUD tag. |
 | `NODE_ENV` | `production` in the image. Do not set `development` on the server. |
 | `PORT` | Container port. The image defaults to `3000`. |
+
+The admin app no longer reads `DEMO_API_URL`, `DEMO_ADMIN_API_KEY`, or `PRODUCT_ADMIN_API_KEY`. `API_URL` is the product API origin. `PRODUCT_API_URL` is used only when `API_URL` is unset. `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` belong on the API, not on this app.
 
 Local only, ignored unless `NODE_ENV` is exactly `development`:
 

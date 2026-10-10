@@ -23,7 +23,7 @@ export class AdminWorkspacesController {
     private readonly prisma: PrismaService,
   ) {}
 
-  @Get()
+  @Get("index")
   @Header("Cache-Control", "no-store")
   @AdminPerm("workspace.read")
   async list(@Query("billingStatus") billingStatus?: string, @Query("q") q?: string, @Query("deleted") deleted?: string) {
@@ -145,7 +145,7 @@ export class AdminWorkspacesController {
     };
   }
 
-  @Post()
+  @Post("index")
   @Header("Cache-Control", "no-store")
   @AdminPerm("workspace.write")
   async create(@Req() req: Request & { adminActor?: AdminActor }, @Body() body: unknown) {

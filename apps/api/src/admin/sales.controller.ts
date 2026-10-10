@@ -24,7 +24,7 @@ export class AdminSalesController {
     private readonly audit: AuditLog,
   ) {}
 
-  @Get()
+  @Get("index")
   @Header("Cache-Control", "no-store")
   @AdminPerm("sales.read")
   async list(

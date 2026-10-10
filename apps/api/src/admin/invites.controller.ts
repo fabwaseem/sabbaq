@@ -13,7 +13,7 @@ export class AdminInvitesController {
     private readonly audit: AuditLog,
   ) {}
 
-  @Get()
+  @Get("index")
   @Header("Cache-Control", "no-store")
   @AdminPerm("user.read")
   async list(@Query("open") open?: string) {

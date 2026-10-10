@@ -607,6 +607,8 @@ model Conversation {
   @@unique([workspaceId, leadPhone])
   @@index([workspaceId])
   @@index([workspaceId, firstInboundAt])
+  @@index([leadPhone])
+  @@index([updatedAt])
 }
 
 model Message {

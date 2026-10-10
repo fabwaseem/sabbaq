@@ -1,4 +1,5 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, Header, Inject, NotFoundException, Optional, Param, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import type { Request } from "express";
 import { activeProvider } from "../llm";
 import { geminiUsable } from "../llm-gate";
@@ -113,7 +114,7 @@ export class AdminAiController {
     if (!faqs) throw new BadRequestException({ ok: false, error: "faqs" });
     const row = await this.prisma.workspace.findUnique({ where: { id }, select: { id: true } });
     if (!row) throw new NotFoundException({ ok: false, error: "not_found" });
-    await this.prisma.workspace.update({ where: { id }, data: { faqs } });
+    await this.prisma.workspace.update({ where: { id }, data: { faqs: faqs as unknown as Prisma.InputJsonValue } });
     return { ok: true as const, count: faqs.length };
   }
 

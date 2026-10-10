@@ -125,18 +125,21 @@ export function isAdminOverviewPath(path: string): boolean {
   return path === "/v1/admin/overview" || path === "/admin/overview";
 }
 
-/** Workspace list, create, and invites. */
+/**
+ * Workspace detail and console actions. The bare `/admin/workspaces` path stays
+ * closed: product sessions are denied there, and the console list lives at `/index`.
+ */
 export function isAdminWorkspacesPath(path: string): boolean {
-  return /^(\/v1)?\/admin\/workspaces(\/[A-Za-z0-9_-]+(\/[a-z0-9/-]+)?)?$/.test(path);
+  return /^(\/v1)?\/admin\/workspaces\/[A-Za-z0-9_-]+(\/[a-z0-9/-]+)?$/.test(path);
 }
 
-/** Brokerage people. */
+/** Brokerage people. The bare `/admin/users` path stays closed. */
 export function isAdminUsersPath(path: string): boolean {
-  return /^(\/v1)?\/admin\/users(\/[A-Za-z0-9_-]+(\/(verify|reset|revoke|disable|enable|logins|limits))?)?$/.test(path) || /^(\/v1)?\/admin\/memberships\/[A-Za-z0-9_-]+\/role$/.test(path);
+  return /^(\/v1)?\/admin\/users\/[A-Za-z0-9_-]+(\/(verify|reset|revoke|disable|enable|logins|limits))?$/.test(path) || /^(\/v1)?\/admin\/memberships\/[A-Za-z0-9_-]+\/role$/.test(path);
 }
 
 export function isAdminInvitesPath(path: string): boolean {
-  return /^(\/v1)?\/admin\/invites(\/[A-Za-z0-9_-]+\/revoke)?$/.test(path);
+  return /^(\/v1)?\/admin\/invites\/(?:index|[A-Za-z0-9_-]+\/revoke)$/.test(path);
 }
 
 export function isAdminSupportPath(path: string): boolean {
@@ -156,7 +159,7 @@ export function isAdminAiPath(path: string): boolean {
 }
 
 export function isAdminSalesPath(path: string): boolean {
-  return /^(\/v1)?\/admin\/demo-requests(\/[A-Za-z0-9]+)?$/.test(path) || /^(\/v1)?\/admin\/sales(\/.*)?$/.test(path);
+  return /^(\/v1)?\/admin\/demo-requests\/[A-Za-z0-9]+$/.test(path) || /^(\/v1)?\/admin\/sales(\/.*)?$/.test(path);
 }
 
 export function isAdminBillingPath(path: string): boolean {

@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 type Row = { id: string; email: string; kind: string; usedAt: string | null; expiresAt: string };
 
 export default async function InvitesPage() {
-  const loaded = await adminGet("/v1/admin/invites");
+  const loaded = await adminGet("/v1/admin/invites/index");
   const rows = loaded.ok ? ((loaded.body as { invites?: Row[] }).invites ?? []) : [];
   return (
     <section className="flex flex-col gap-4">

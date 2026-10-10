@@ -15,7 +15,7 @@ export class AdminUsersController {
     private readonly auth: AuthService,
   ) {}
 
-  @Get()
+  @Get("index")
   @Header("Cache-Control", "no-store")
   @AdminPerm("user.read")
   async list(@Query("q") q?: string) {

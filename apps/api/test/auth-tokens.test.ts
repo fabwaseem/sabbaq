@@ -44,7 +44,7 @@ describe("invite and reset tokens", () => {
     expect(user?.lastWorkspaceId).toBe("ws-1");
     expect(db.memberships).toEqual([{ id: expect.any(String), userId: user?.id, workspaceId: "ws-1", role: "owner" }]);
     const loaded = await service.loadUser("owner@north.example");
-    expect(loaded?.memberships).toEqual([{ id: db.memberships[0]?.id, workspaceId: "ws-1", role: "owner" }]);
+    expect(loaded?.memberships).toEqual([{ id: db.memberships[0]?.id, workspaceId: "ws-1", role: "owner", deleted: false }]);
     expect(loaded?.lastWorkspaceId).toBe("ws-1");
     expect(user?.passwordHash).not.toBe("north-pass");
     expect(await compare("north-pass", user?.passwordHash ?? "")).toBe(true);
