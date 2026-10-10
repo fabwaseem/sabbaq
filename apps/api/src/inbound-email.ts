@@ -3,6 +3,7 @@ import { Injectable, Logger, Optional } from "@nestjs/common";
 import {
   INBOUND_EMAIL_MAX_BYTES,
   inboundRecipients,
+  parseGmailForwardingConfirmation,
   parseInboundRecipient,
   parsePortalEmail,
   portalIntroSendAt,
@@ -26,15 +27,67 @@ export function inboundEmailActive(env: NodeJS.ProcessEnv = process.env): boolea
   return productMode(env) && inboundEmailEnabled(env);
 }
 
+/** The SMTP envelope the Cloudflare worker saw. Trusted only when the v2 signature covers it. */
+export interface SmtpEnvelope {
+  to: string;
+  from: string;
+}
+
+const ENVELOPE_CONTEXT = "sabbaq-inbound-v2";
+
+/** v1: HMAC of the raw bytes only. Accepted only when no envelope header is present. */
 export function signInboundBody(secret: string, body: Buffer): string {
   return createHmac("sha256", secret).update(body).digest("hex");
 }
 
-export function verifySabbaqSignature(body: Buffer, header: string | undefined, secret: string): boolean {
-  if (!secret || !header) return false;
-  const presented = header.trim().replace(/^sha256=/i, "");
-  if (!/^[a-f0-9]{64}$/i.test(presented)) return false;
-  const expected = signInboundBody(secret, body);
+/** v2: HMAC of a context line, envelope recipient, envelope sender, then the raw bytes. Matches infra/email-worker. */
+export function signInboundEnvelope(secret: string, body: Buffer, envelope: SmtpEnvelope): string {
+  return createHmac("sha256", secret)
+    .update(`${ENVELOPE_CONTEXT}\n${envelope.to}\n${envelope.from}\n`)
+    .update(body)
+    .digest("hex");
+}
+
+export type SabbaqSignatureCheck = { ok: false } | { ok: true; envelope: SmtpEnvelope | null };
+
+/**
+ * `v2=<hex>` must come with x-sabbaq-envelope-to (and -from, which may be empty for a null sender).
+ * A bare `<hex>` / `sha256=<hex>` is the legacy body-only signature and is refused when envelope headers are present,
+ * so an attacker cannot add or change the envelope on a captured request.
+ */
+export function checkSabbaqSignature(
+  body: Buffer,
+  header: string | undefined,
+  secret: string,
+  envelope: { to?: string; from?: string } = {},
+): SabbaqSignatureCheck {
+  if (!secret || !header) return { ok: false };
+  const value = header.trim();
+  const hasEnvelope = envelope.to !== undefined || envelope.from !== undefined;
+  const v2 = /^v2=([a-f0-9]{64})$/i.exec(value);
+  if (v2) {
+    const to = envelope.to?.trim() ?? "";
+    const from = envelope.from?.trim() ?? "";
+    if (!to || envelope.from === undefined) return { ok: false };
+    const ok = hexEqual(v2[1], signInboundEnvelope(secret, body, { to, from }));
+    return ok ? { ok: true, envelope: { to, from } } : { ok: false };
+  }
+  if (hasEnvelope) return { ok: false };
+  const presented = value.replace(/^sha256=/i, "");
+  if (!/^[a-f0-9]{64}$/i.test(presented)) return { ok: false };
+  return hexEqual(presented, signInboundBody(secret, body)) ? { ok: true, envelope: null } : { ok: false };
+}
+
+export function verifySabbaqSignature(
+  body: Buffer,
+  header: string | undefined,
+  secret: string,
+  envelope: { to?: string; from?: string } = {},
+): boolean {
+  return checkSabbaqSignature(body, header, secret, envelope).ok;
+}
+
+function hexEqual(presented: string, expected: string): boolean {
   const left = Buffer.from(presented, "hex");
   const right = Buffer.from(expected, "hex");
   return left.length === right.length && timingSafeEqual(left, right);
@@ -61,23 +114,64 @@ export function verifySvixSignature(
   });
 }
 
-export function inboundSignatureOk(
+export interface InboundSignatureHeaders {
+  sabbaq?: string;
+  envelopeTo?: string;
+  envelopeFrom?: string;
+  svixId?: string;
+  svixTimestamp?: string;
+  svixSignature?: string;
+}
+
+/** Verifies the request. The envelope is returned only when the signature covers it; Svix (Resend) never carries one. */
+export function checkInboundSignature(
   body: Buffer,
-  headers: { sabbaq?: string; svixId?: string; svixTimestamp?: string; svixSignature?: string },
+  headers: InboundSignatureHeaders,
   secret: string,
   nowSeconds = Date.now() / 1000,
-): boolean {
-  if (!secret) return false;
-  if (headers.sabbaq) return verifySabbaqSignature(body, headers.sabbaq, secret);
+): SabbaqSignatureCheck {
+  if (!secret) return { ok: false };
+  if (headers.sabbaq) {
+    return checkSabbaqSignature(body, headers.sabbaq, secret, { to: headers.envelopeTo, from: headers.envelopeFrom });
+  }
   if (headers.svixSignature) {
-    return verifySvixSignature(
+    const ok = verifySvixSignature(
       body,
       { id: headers.svixId, timestamp: headers.svixTimestamp, signature: headers.svixSignature },
       secret,
       nowSeconds,
     );
+    return ok ? { ok: true, envelope: null } : { ok: false };
   }
-  return false;
+  return { ok: false };
+}
+
+export function inboundSignatureOk(
+  body: Buffer,
+  headers: InboundSignatureHeaders,
+  secret: string,
+  nowSeconds = Date.now() / 1000,
+): boolean {
+  return checkInboundSignature(body, headers, secret, nowSeconds).ok;
+}
+
+/**
+ * Candidate addresses in lookup order: the signed envelope recipient first, then To, Cc, Delivered-To,
+ * X-Forwarded-To and X-Original-To. Only `leads+<slug>-<token>@in.getsabbaq.com` addresses are kept.
+ */
+export function inboundAddressCandidates(envelopeTo: string | null | undefined, recipients: string[]): Array<{ slug: string; token: string }> {
+  const seen = new Set<string>();
+  const out: Array<{ slug: string; token: string }> = [];
+  for (const value of [...(envelopeTo ? inboundRecipients(envelopeTo) : []), ...recipients]) {
+    const parsed = parseInboundRecipient(value);
+    if (!parsed) continue;
+    const key = `${parsed.slug}-${parsed.token}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(parsed);
+    if (out.length >= 10) break;
+  }
+  return out;
 }
 
 function svixKey(secret: string): Buffer | null {
@@ -157,18 +251,27 @@ export class InboundEmailService {
     this.schedule = schedule;
   }
 
-  async accept(body: Buffer, contentType: string): Promise<{ status: number }> {
+  /**
+   * `envelope` is passed only after its signature was verified. Its recipient is tried first because a Gmail
+   * auto-forward keeps the agent's own address in To:.
+   */
+  async accept(body: Buffer, contentType: string, envelope: SmtpEnvelope | null = null): Promise<{ status: number }> {
     if (!inboundEmailActive()) return { status: 404 };
     if (body.length > INBOUND_EMAIL_MAX_BYTES) return { status: 413 };
     const read = readInboundBody(body.toString("utf8"), contentType);
     if ("error" in read) return { status: read.error === "too_large" ? 413 : 400 };
     const store = new PrismaInboundStore(this.prisma);
-    const recipient = read.to.map((value) => parseInboundRecipient(value)).find((value) => value) ?? null;
-    const workspace = recipient ? await store.workspaceForAddress(recipient.slug, recipient.token) : null;
+    let workspace: { id: string; portalEmailEnabled: boolean } | null = null;
+    for (const candidate of inboundAddressCandidates(envelope?.to, read.recipients ?? read.to)) {
+      workspace = await store.workspaceForAddress(candidate.slug, candidate.token);
+      if (workspace) break;
+    }
+    const toList = [...(envelope?.to ? [envelope.to] : []), ...read.to.filter((value) => value !== envelope?.to)];
+    const confirmation = parseGmailForwardingConfirmation({ from: read.from, subject: read.subject, text: read.text });
     const inserted = await store.insert({
       workspaceId: workspace?.id ?? null,
       messageId: read.messageId,
-      toAddress: read.to.join(", ").slice(0, 500),
+      toAddress: toList.join(", ").slice(0, 500),
       fromAddress: read.from,
       subject: read.subject,
       textBody: read.text,
@@ -177,6 +280,19 @@ export class InboundEmailService {
       receivedAt: new Date(),
     });
     if (inserted.duplicate) return { status: 200 };
+    if (confirmation) {
+      // Not a lead. Kept on the row (visible to the workspace in Settings and to superadmin in the DB) so the agent can confirm.
+      await store.mark(inserted.id, {
+        status: "done",
+        parseStatus: "forwarding_confirmation",
+        portal: "gmail_forwarding",
+        parsed: { kind: "gmail_forwarding_confirmation", ...confirmation } as unknown as Prisma.InputJsonValue,
+        processedAt: new Date(),
+        lastError: workspace ? null : "unknown_recipient",
+      });
+      this.log.log(`Gmail forwarding confirmation stored (${workspace ? "workspace matched" : "no workspace"})`);
+      return { status: 200 };
+    }
     if (!workspace) {
       await store.mark(inserted.id, { status: "done", parseStatus: "unparsed", processedAt: new Date(), lastError: "unknown_recipient" });
       return { status: 200 };

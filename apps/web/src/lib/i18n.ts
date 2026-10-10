@@ -996,6 +996,11 @@ const en = {
   todaysViewings: "Today's viewings",
   todaysViewingsHelp: "Confirmed viewings for today, by agent.",
   noViewingsToday: "No viewings today",
+  forwardingConfirmTitle: "Gmail forwarding confirmation",
+  forwardingConfirmHelp: "Gmail sent a confirmation to this address. Enter the code in Gmail forwarding settings, or open the link while signed in to that Gmail account.",
+  forwardingConfirmCode: "Code",
+  forwardingConfirmOpen: "Open Gmail confirmation link",
+  forwardingConfirmFrom: "Requested by",
   portalEmailHelp:
     "Forward Property Finder, Bayut, and Dubizzle notifications to this address. The first WhatsApp message is an approved template. During quiet hours (21:00–08:00 Dubai) it waits until 08:00.",
 };
@@ -1994,6 +1999,11 @@ const ar: typeof en = {
   todaysViewings: "معاينات اليوم",
   todaysViewingsHelp: "المعاينات المؤكدة لليوم، حسب الوكيل.",
   noViewingsToday: "لا معاينات اليوم",
+  forwardingConfirmTitle: "تأكيد إعادة التوجيه في Gmail",
+  forwardingConfirmHelp: "أرسل Gmail رسالة تأكيد إلى هذا العنوان. أدخل الرمز في إعدادات إعادة التوجيه في Gmail، أو افتح الرابط وأنت مسجّل الدخول إلى حساب Gmail نفسه.",
+  forwardingConfirmCode: "الرمز",
+  forwardingConfirmOpen: "افتح رابط التأكيد من Gmail",
+  forwardingConfirmFrom: "طلبه",
   portalEmailHelp:
     "حوّل إشعارات بروبرتي فايندر وبيوت ودوبيزل إلى هذا العنوان. أول رسالة واتساب قالب معتمد. خلال ساعات الهدوء (21:00–08:00 بتوقيت دبي) تنتظر حتى 08:00.",
 };

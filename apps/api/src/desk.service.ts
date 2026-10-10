@@ -203,6 +203,14 @@ const SCHEDULER_LOCK_KEY_2 = 1;
 /** Shared with the pg-boss scheduler queue so a tick is not expired while its transaction is open. */
 export const SCHEDULER_TICK_TIMEOUT_MS = 60_000;
 
+export interface ForwardingConfirmation {
+  id: string;
+  receivedAt: Date;
+  requester: string | null;
+  code: string | null;
+  link: string | null;
+}
+
 export interface InboundReview {
   id: string;
   subject: string;
@@ -1810,14 +1818,42 @@ export class DeskService implements OnModuleInit {
   }
 
   async inboundEmailView(workspaceId?: string | null) {
-    if (!productMode()) return { address: null as string | null, portalEmailEnabled: false, review: [] as InboundReview[] };
+    if (!productMode()) {
+      return {
+        address: null as string | null,
+        portalEmailEnabled: false,
+        review: [] as InboundReview[],
+        forwardingConfirmations: [] as ForwardingConfirmation[],
+      };
+    }
     const settings = await this.getSettings(workspaceId);
     const token = await this.ensureInboundToken(settings.id);
     return {
       address: inboundEmailAddress(settings.slug, token),
       portalEmailEnabled: settings.portalEmailEnabled,
       review: await this.listInboundReview(settings.id),
+      forwardingConfirmations: await this.listForwardingConfirmations(settings.id),
     };
+  }
+
+  /** Gmail forwarding confirmations from the last 14 days, newest first, so the agent can finish Gmail setup. */
+  private async listForwardingConfirmations(workspaceId: string, now = new Date()): Promise<ForwardingConfirmation[]> {
+    if (typeof this.prisma.inboundEmail?.findMany !== "function") return [];
+    const rows = await this.prisma.inboundEmail.findMany({
+      where: {
+        workspaceId,
+        parseStatus: "forwarding_confirmation",
+        receivedAt: { gte: new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000) },
+      },
+      orderBy: { receivedAt: "desc" },
+      take: 5,
+      select: { id: true, receivedAt: true, parsed: true },
+    });
+    return rows.map((row) => {
+      const parsed = row.parsed && typeof row.parsed === "object" && !Array.isArray(row.parsed) ? (row.parsed as Record<string, unknown>) : {};
+      const text = (key: string) => (typeof parsed[key] === "string" ? (parsed[key] as string) : null);
+      return { id: row.id, receivedAt: row.receivedAt, requester: text("requester"), code: text("code"), link: text("link") };
+    });
   }
 
   async rotateInboundEmail(workspaceId?: string | null) {

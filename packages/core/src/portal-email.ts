@@ -42,9 +42,27 @@ export interface InboundEnvelope {
   messageId: string;
   from: string;
   to: string[];
+  /**
+   * Every address the headers name as a recipient, in lookup order: To, Cc, Delivered-To, X-Forwarded-To, X-Original-To.
+   * A forwarded message keeps the original To:, so the workspace address may only appear in the later headers.
+   */
+  recipients: string[];
   subject: string;
   text: string;
   strippedAttachments: number;
+}
+
+/** Headers that may name the address the message was delivered to, in the order they are tried. */
+export const INBOUND_RECIPIENT_HEADERS = ["to", "cc", "delivered-to", "x-forwarded-to", "x-original-to"] as const;
+
+export const GMAIL_FORWARDING_SENDER = "forwarding-noreply@google.com";
+
+export interface GmailForwardingConfirmation {
+  /** The Gmail address that asked to forward to the workspace address. */
+  requester: string | null;
+  code: string | null;
+  /** Only a Google mail-settings link is kept. Callers must not fetch it. */
+  link: string | null;
 }
 
 /** `leads+<slug>-<12 hex>@in.getsabbaq.com`. The token is the last hyphen segment so a slug may contain hyphens. */
@@ -79,6 +97,48 @@ export function inboundRecipients(value: string): string[] {
     .split(/[,\n]/)
     .map((part) => part.trim())
     .filter(Boolean);
+}
+
+/** The bare lowercase address from `Name <a@b>` or `a@b`. */
+export function bareAddress(value: string | null | undefined): string {
+  const raw = (value ?? "").trim();
+  const angled = /<([^>]*)>/.exec(raw);
+  return (angled ? angled[1] : raw).trim().toLowerCase();
+}
+
+/**
+ * Gmail sends a confirmation to the forwarding address before auto-forwarding starts.
+ * Returns the code and link so the agent can confirm, or null when the mail is not one.
+ */
+export function parseGmailForwardingConfirmation(input: {
+  from?: string | null;
+  subject?: string | null;
+  text?: string | null;
+}): GmailForwardingConfirmation | null {
+  if (bareAddress(input.from) !== GMAIL_FORWARDING_SENDER) return null;
+  const subject = input.subject ?? "";
+  const text = (input.text ?? "").slice(0, INBOUND_EMAIL_MAX_TEXT);
+  if (!/forwarding/i.test(subject) && !/forward/i.test(text)) return null;
+  const code =
+    /confirmation code\s*[:：]\s*(\d{6,12})/i.exec(text)?.[1] ??
+    /\(#(\d{6,12})\)/.exec(subject)?.[1] ??
+    null;
+  const link = googleSettingsLink(text);
+  const requester =
+    /receive mail from\s+([^\s<>()]+@[^\s<>()]+)/i.exec(subject)?.[1] ??
+    /([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})\s+has requested/i.exec(text)?.[1] ??
+    null;
+  if (!code && !link) return null;
+  return { requester: requester ? requester.toLowerCase().slice(0, 320) : null, code, link };
+}
+
+function googleSettingsLink(text: string): string | null {
+  for (const match of text.matchAll(/https:\/\/([^\s<>"'\/?#]+)[^\s<>"']*/gi)) {
+    const host = match[1].toLowerCase();
+    if (host !== "mail-settings.google.com" && host !== "mail.google.com" && host !== "isolated.mail.google.com") continue;
+    return match[0].replace(/[).,]+$/, "").slice(0, 2000);
+  }
+  return null;
 }
 
 /**
@@ -319,11 +379,14 @@ function readJsonMail(raw: string): InboundEnvelope | { error: "unreadable" } {
   if (!body && typeof data.subject !== "string") return { error: "unreadable" };
   const toRaw = data.to;
   const to = Array.isArray(toRaw) ? toRaw.filter((item): item is string => typeof item === "string") : typeof toRaw === "string" ? inboundRecipients(toRaw) : [];
+  const ccRaw = data.cc;
+  const cc = Array.isArray(ccRaw) ? ccRaw.filter((item): item is string => typeof item === "string") : typeof ccRaw === "string" ? inboundRecipients(ccRaw) : [];
   const messageId = firstString(data, ["message_id", "messageId", "email_id"]) || hashMessage(`${to.join(",")}\n${body}`);
   return {
     messageId: normalMessageId(messageId),
     from: typeof data.from === "string" ? data.from.slice(0, 320) : "",
     to,
+    recipients: [...to, ...cc],
     subject: typeof data.subject === "string" ? data.subject.slice(0, 300) : "",
     text: body,
     strippedAttachments: Array.isArray(data.attachments) ? data.attachments.length : 0,
@@ -336,6 +399,7 @@ function readMime(raw: string): InboundEnvelope | { error: "unreadable" } {
   const headerBlob = raw.slice(0, splitAt);
   const body = raw.slice(splitAt).replace(/^\r?\n\r?\n/, "");
   const headers = parseHeaders(headerBlob);
+  const recipients = recipientHeaders(headerBlob);
   const contentType = headers.get("content-type") ?? "text/plain";
   const decoded = decodeBody(body, headers.get("content-transfer-encoding") ?? "");
   let text = "";
@@ -372,6 +436,7 @@ function readMime(raw: string): InboundEnvelope | { error: "unreadable" } {
     messageId: normalMessageId(messageId),
     from: (headers.get("from") ?? "").slice(0, 320),
     to: inboundRecipients(headers.get("to") ?? ""),
+    recipients,
     subject: (headers.get("subject") ?? "").slice(0, 300),
     text: text.slice(0, INBOUND_EMAIL_MAX_TEXT),
     strippedAttachments: stripped,
@@ -387,6 +452,22 @@ function parseHeaders(blob: string): Map<string, string> {
     headers.set(line.slice(0, colon).trim().toLowerCase(), line.slice(colon + 1).trim());
   }
   return headers;
+}
+
+/** Every occurrence of the recipient headers (Delivered-To is often repeated), To first. */
+function recipientHeaders(blob: string): string[] {
+  const folded = blob.replace(/\r?\n[ \t]+/g, " ");
+  const found = new Map<string, string[]>();
+  for (const line of folded.split(/\r?\n/)) {
+    const colon = line.indexOf(":");
+    if (colon < 1) continue;
+    const name = line.slice(0, colon).trim().toLowerCase();
+    if (!(INBOUND_RECIPIENT_HEADERS as readonly string[]).includes(name)) continue;
+    const list = found.get(name) ?? [];
+    list.push(...inboundRecipients(line.slice(colon + 1).trim()));
+    found.set(name, list);
+  }
+  return INBOUND_RECIPIENT_HEADERS.flatMap((name) => found.get(name) ?? []).slice(0, 50);
 }
 
 function decodeBody(body: string, encoding: string): string {

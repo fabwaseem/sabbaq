@@ -24,7 +24,7 @@ import {
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { parseCloudWebhook, productMode, resolveSessionSecret, weeklyReportCsv } from "@sabbaq/core";
-import { inboundSignatureOk, InboundEmailService } from "./inbound-email";
+import { checkInboundSignature, InboundEmailService } from "./inbound-email";
 import {
   ACCOUNT_LIMITS,
   DPA_VERSION,
@@ -367,12 +367,17 @@ export class DeskController {
     const raw = req.rawBody;
     const secret = process.env.INBOUND_EMAIL_SECRET?.trim() ?? "";
     const header = (name: string) => (typeof req.header === "function" ? req.header(name) : undefined);
-    if (!raw || !inboundSignatureOk(raw, {
-      sabbaq: header("x-sabbaq-signature"),
-      svixId: header("svix-id"),
-      svixTimestamp: header("svix-timestamp"),
-      svixSignature: header("svix-signature"),
-    }, secret)) {
+    const verified = raw
+      ? checkInboundSignature(raw, {
+          sabbaq: header("x-sabbaq-signature"),
+          envelopeTo: header("x-sabbaq-envelope-to"),
+          envelopeFrom: header("x-sabbaq-envelope-from"),
+          svixId: header("svix-id"),
+          svixTimestamp: header("svix-timestamp"),
+          svixSignature: header("svix-signature"),
+        }, secret)
+      : { ok: false as const };
+    if (!raw || !verified.ok) {
       res.status(401).send("Invalid signature");
       return;
     }
@@ -380,7 +385,7 @@ export class DeskController {
       res.status(404).json({ ok: false });
       return;
     }
-    const result = await this.inboundEmail.accept(raw, header("content-type") ?? "");
+    const result = await this.inboundEmail.accept(raw, header("content-type") ?? "", verified.envelope);
     res.status(result.status).json({ ok: result.status === 200 });
   }
 
