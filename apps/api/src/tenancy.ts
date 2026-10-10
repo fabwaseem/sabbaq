@@ -91,6 +91,8 @@ export interface ResolvedWorkspace {
   doNotSay: string[];
   /** Product mode. Off until the brokerage turns portal email on. */
   portalEmailEnabled: boolean;
+  /** Day 1, 3 and 7 follow-ups. Missing means on. */
+  followUpsEnabled: boolean;
   /** Present once a token exists. Reading settings does not create one. */
   inboundEmailAddress: string | null;
 }
@@ -152,6 +154,7 @@ type WorkspaceRow = {
   tone?: string | null;
   doNotSay?: unknown;
   portalEmailEnabled?: boolean;
+  followUpsEnabled?: boolean;
   inboundEmailToken?: string | null;
 };
 
@@ -239,6 +242,7 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     tone: null,
     doNotSay: [],
     portalEmailEnabled: false,
+    followUpsEnabled: true,
     inboundEmailAddress: null,
   };
 }
@@ -315,6 +319,7 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     tone: isTone(row.tone) ? row.tone : null,
     doNotSay: parseDoNotSay(row.doNotSay) ?? [],
     portalEmailEnabled: row.portalEmailEnabled === true,
+    followUpsEnabled: row.followUpsEnabled !== false,
     inboundEmailAddress: row.inboundEmailToken ? inboundEmailAddress(row.slug, row.inboundEmailToken) : null,
   };
 }

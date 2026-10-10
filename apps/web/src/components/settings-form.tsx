@@ -410,6 +410,7 @@ export function SettingsForm() {
   const [disclosureEn, setDisclosureEn] = useState<string | null>(null);
   const [disclosureAr, setDisclosureAr] = useState<string | null>(null);
   const [agentHint, setAgentHint] = useState<boolean | null>(null);
+  const [followUps, setFollowUps] = useState<boolean | null>(null);
   const [recipients, setRecipients] = useState<ReportRecipient[] | null>(null);
   const [recipientDraft, setRecipientDraft] = useState({ name: "", contact: "", weekday: "1", time: "09:00" });
   const [preview, setPreview] = useState<ListingPreview | null>(null);
@@ -437,8 +438,9 @@ export function SettingsForm() {
     if (disclosureEn === null && settingsPoll.data) setDisclosureEn(settingsPoll.data.disclosureEn ?? "");
     if (disclosureAr === null && settingsPoll.data) setDisclosureAr(settingsPoll.data.disclosureAr ?? "");
     if (agentHint === null && settingsPoll.data) setAgentHint(settingsPoll.data.agentHint === true);
+    if (followUps === null && settingsPoll.data) setFollowUps(settingsPoll.data.followUpsEnabled !== false);
     if (recipients === null && settingsPoll.data) setRecipients(settingsPoll.data.reportRecipients ?? []);
-  }, [settingsPoll.data, form, exportUrl, complaintText, vipBudget, steps, faqs, greetingEn, greetingAr, optOutEn, optOutAr, disclosureEn, disclosureAr, agentHint, recipients]);
+  }, [settingsPoll.data, form, exportUrl, complaintText, vipBudget, steps, faqs, greetingEn, greetingAr, optOutEn, optOutAr, disclosureEn, disclosureAr, agentHint, followUps, recipients]);
 
   async function save() {
     if (!form) return;
@@ -464,6 +466,7 @@ export function SettingsForm() {
     if (disclosureEn !== null) payload.disclosureEn = disclosureEn;
     if (disclosureAr !== null) payload.disclosureAr = disclosureAr;
     if (agentHint !== null) payload.agentHint = agentHint;
+    if (followUps !== null) payload.followUpsEnabled = followUps;
     if (recipients) payload.reportRecipients = recipients;
     await deskSend("/api/desk/settings", "PUT", payload);
     setNotice(t.saved);
@@ -556,6 +559,20 @@ export function SettingsForm() {
           <input type="checkbox" checked={agentHint === true} onChange={(event) => setAgentHint(event.target.checked)} />
           Show “Reply AGENT” in the default greeting
         </label>
+        {product ? (
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={followUps !== false}
+              onChange={(event) => setFollowUps(event.target.checked)}
+            />
+            <span>
+              {t.followUps}
+              <span className="mt-1 block text-text-muted">{t.followUpsHelp}</span>
+            </span>
+          </label>
+        ) : null}
         <label className={labelClass}>
           Opt-out confirmation (English)
           <textarea className={cn(inputClass, "mt-1 min-h-16")} value={optOutEn ?? ""} onChange={(event) => setOptOutEn(event.target.value)} />
