@@ -1,14 +1,22 @@
-import { Controller, Get, Header, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Header, Inject, Optional, Post, Query, Req, ServiceUnavailableException, UseGuards } from "@nestjs/common";
+import type { Request } from "express";
+import { parseGuaranteeQuery, parseRefund } from "../admin-console";
+import { AuditLog } from "../audit";
 import { paddleConfig } from "../config";
+import { DeskService } from "../desk.service";
 import { PrismaService } from "../prisma.service";
 import { withSystemScope } from "../workspace-scope";
-import { AdminPerm, AdminSessionGuard } from "./admin-perm";
+import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
 import { presentBillingWorkspace } from "./billing-transactions";
 
 @Controller("admin/billing")
 @UseGuards(AdminSessionGuard)
 export class AdminBillingController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly audit?: AuditLog,
+    @Optional() @Inject(DeskService) private readonly desk?: DeskService,
+  ) {}
 
   @Get("workspaces")
   @Header("Cache-Control", "no-store")
@@ -45,5 +53,37 @@ export class AdminBillingController {
   async transactions() {
     const rows = await this.prisma.billingTransaction.findMany({ orderBy: { occurredAt: "desc" }, take: 200 });
     return { ok: true as const, transactions: rows };
+  }
+
+  @Get("guarantee")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("billing.read")
+  async guarantee(@Query("workspaceId") workspaceId?: string, @Query("month") month?: string) {
+    const parsed = parseGuaranteeQuery({ workspaceId, month });
+    if (!parsed.ok) throw new BadRequestException({ ok: false, errors: parsed.errors });
+    const guarantee = this.desk?.guarantee;
+    if (!guarantee) throw new ServiceUnavailableException({ ok: false, error: "billing_unavailable" });
+    return { ok: true as const, report: await guarantee.guaranteeReport(parsed.value.workspaceId, parsed.value.month) };
+  }
+
+  @Get("refunds")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("billing.read")
+  async refunds() {
+    const guarantee = this.desk?.guarantee;
+    if (!guarantee) throw new ServiceUnavailableException({ ok: false, error: "billing_unavailable" });
+    return { ok: true as const, refunds: await guarantee.guaranteeRefunds() };
+  }
+
+  @Post("refunds")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("billing.write")
+  async recordRefund(@Req() req: Request & { adminActor?: AdminActor }, @Body() body: unknown) {
+    const parsed = parseRefund(body);
+    if (!parsed.ok) throw new BadRequestException({ ok: false, errors: parsed.errors });
+    const guarantee = this.desk?.guarantee;
+    if (!guarantee || !this.audit) throw new ServiceUnavailableException({ ok: false, error: "billing_unavailable" });
+    const refund = await guarantee.recordGuaranteeRefund(parsed.value, req.adminActor?.email ?? "", null, this.audit);
+    return { ok: true as const, refund };
   }
 }

@@ -42,7 +42,7 @@ export const consoleNav: ConsoleNavGroup[] = [
     items: [
       { href: "/billing", label: "Subscriptions", enabled: true },
       { href: "/billing/transactions", label: "Transactions", enabled: true },
-      { href: "/billing/refunds", label: "Refunds", enabled: false },
+      { href: "/billing/refunds", label: "Refunds", enabled: true },
       { href: "/billing/founding", label: "Founding", enabled: false },
       { href: "/billing/catalog", label: "Catalog", enabled: false },
     ],

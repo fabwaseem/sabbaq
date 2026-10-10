@@ -1,4 +1,8 @@
+import { BadRequestException } from "@nestjs/common";
+import { adminCan } from "@sabbaq/core";
 import { describe, expect, it } from "vitest";
+import { parseRefund } from "../src/admin-console";
+import { AdminBillingController } from "../src/admin/billing-admin.controller";
 import { paddleConfig } from "../src/config";
 import { parsePaddleEvent } from "../src/paddle-webhook";
 import { presentBillingWorkspace, projectBillingTransaction, saveBillingTransaction } from "../src/admin/billing-transactions";
@@ -41,5 +45,24 @@ describe("billing transactions", () => {
     expect(await saveBillingTransaction(store, row, "ws_1")).toBe("created");
     expect(await saveBillingTransaction(store, row, "ws_1")).toBe("duplicate");
     expect(created).toEqual(["txn_01"]);
+  });
+
+  it("rejects an adjustment id that does not start with adj_ and keeps billing writes off support", async () => {
+    expect(adminCan("support", "billing.write")).toBe(false);
+    expect(adminCan("finance", "billing.write")).toBe(true);
+    expect(parseRefund({ workspaceId: "ws-1", month: "2026-10", adjustmentId: "not-adj", medianMs: null }).ok).toBe(false);
+    const controller = new AdminBillingController(
+      {} as never,
+      { record: async () => undefined } as never,
+      { guarantee: { recordGuaranteeRefund: async () => ({ adjustmentId: "adj_0123456789" }) } } as never,
+    );
+    await expect(
+      controller.recordRefund({ adminActor: { email: "finance@getsabbaq.com" } } as never, {
+        workspaceId: "ws-1",
+        month: "2026-10",
+        adjustmentId: "not-adj",
+        medianMs: null,
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });
