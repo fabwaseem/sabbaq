@@ -103,6 +103,10 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
           <input type="hidden" name="id" value={id} />
           <button name="action" value="suspend" className="h-9 rounded-md border border-border px-3 text-sm">Suspend</button>
           <button name="action" value="resume" className="h-9 rounded-md border border-border px-3 text-sm">Resume</button>
+          <button name="action" value="onboarding/reset" className="h-9 rounded-md border border-border px-3 text-sm">Reset WhatsApp step</button>
+          <input type="hidden" name="step" value="whatsapp" />
+          <button name="action" value="templates/sync" className="h-9 rounded-md border border-border px-3 text-sm">Sync templates</button>
+          <button name="action" value="token-reminder/reset" className="h-9 rounded-md border border-border px-3 text-sm">Reset token reminder</button>
         </form>
         <form action={workspaceAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={id} />

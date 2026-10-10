@@ -19,6 +19,9 @@ export const AUDIT_ACTIONS = [
   "workspace.trial_extend",
   "workspace.plan",
   "billing.credit",
+  "workspace.onboarding_reset",
+  "whatsapp.templates_sync",
+  "whatsapp.token_reminder_reset",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

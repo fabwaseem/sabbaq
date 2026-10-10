@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import { AdminWorkspacesController } from "../src/admin/admin-workspaces.controller";
-import { adminCreditRow, extendTrial, planUpdate, resumePatch, suspendPatch } from "../src/admin/workspace-actions";
+import { adminCreditRow, extendTrial, planUpdate, resetOnboarding, resumePatch, suspendPatch, tokenReminderClear } from "../src/admin/workspace-actions";
 import { presentWorkspaceContent, presentWorkspaceHistory, presentWorkspaceIdentity, presentWorkspacePeople } from "../src/admin/workspace-detail";
 import { filterWorkspaces } from "../src/admin/workspaces";
 import { isAdminKeyPath } from "../src/desk.guard";
@@ -151,5 +151,35 @@ describe("admin workspaces", () => {
     await expect(controller.trial({ adminActor: { email: "ops@getsabbaq.com" } } as never, "ws_1", { days: 7 })).rejects.toBeInstanceOf(BadRequestException);
     expect(isAdminKeyPath("/v1/admin/workspaces/ws_1/credits")).toBe(true);
     expect(updates).toEqual([]);
+  });
+
+  it("resets one onboarding step without deleting agents and audits the template count", async () => {
+    const reset = resetOnboarding(["profile", "whatsapp"], "whatsapp");
+    expect(reset.ok && reset.data.completed).toEqual(["profile"]);
+    expect(tokenReminderClear()).toEqual({ tokenReminderStage: null });
+    const audits: Array<{ action: string; meta?: { count?: number } }> = [];
+    const deleted: string[] = [];
+    const controller = new AdminWorkspacesController(
+      { syncTemplates: async () => [{ name: "hello" }, { name: "viewing" }] } as never,
+      { record: async (input: { action: string; meta?: { count?: number } }) => { audits.push(input); } } as never,
+      {} as never,
+      {
+        workspace: { findUnique: async () => ({ id: "ws_1", shadowMode: false, billingStatus: "trialing", trialEndsAt: null }) },
+        onboardingState: {
+          findUnique: async () => ({ completed: ["profile", "whatsapp"] }),
+          update: async (args: { data: { completed: string[] } }) => args.data,
+        },
+        agent: { deleteMany: async () => { deleted.push("agent"); } },
+        whatsAppConnection: { updateMany: async (args: { data: unknown }) => args.data },
+      } as never,
+    );
+    const actor = { adminActor: { email: "ops@getsabbaq.com" } } as never;
+    const onboarding = await controller.resetOnboardingStep(actor, "ws_1", { step: "whatsapp" });
+    expect(onboarding.completed).toEqual(["profile"]);
+    expect(deleted).toEqual([]);
+    const synced = await controller.syncTemplates(actor, "ws_1");
+    expect(synced.count).toBe(2);
+    expect(audits.map((row) => row.action)).toEqual(["workspace.onboarding_reset", "whatsapp.templates_sync"]);
+    expect(audits[1]?.meta?.count).toBe(2);
   });
 });

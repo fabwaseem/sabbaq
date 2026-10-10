@@ -29,3 +29,14 @@ export function adminCreditRow(input: { workspaceId: string; amountUsd: number; 
     data: { workspaceId: input.workspaceId, amountUsd: input.amountUsd, reason, actorEmail: input.actorEmail },
   };
 }
+
+const ONBOARDING_STEPS = ["profile", "team", "listings", "knowledge", "whatsapp", "billing", "golive"] as const;
+
+export function resetOnboarding(completed: string[], step: string) {
+  if (!(ONBOARDING_STEPS as readonly string[]).includes(step)) return { ok: false as const, error: "step" };
+  return { ok: true as const, data: { currentStep: step, completed: completed.filter((item) => item !== step) } };
+}
+
+export function tokenReminderClear() {
+  return { tokenReminderStage: null };
+}

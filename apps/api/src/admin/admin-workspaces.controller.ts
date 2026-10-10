@@ -9,7 +9,7 @@ import { PrismaService } from "../prisma.service";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
 import { isoWeekOf } from "@sabbaq/core";
 import { presentWorkspaceContent, presentWorkspaceHistory, presentWorkspaceIdentity, presentWorkspacePeople } from "./workspace-detail";
-import { adminCreditRow, extendTrial, planUpdate, resumePatch, suspendPatch } from "./workspace-actions";
+import { adminCreditRow, extendTrial, planUpdate, resetOnboarding, resumePatch, suspendPatch, tokenReminderClear } from "./workspace-actions";
 import { filterWorkspaces } from "./workspaces";
 
 @Controller("admin/workspaces")
@@ -252,6 +252,41 @@ export class AdminWorkspacesController {
       meta: { amountUsd: next.data.amountUsd },
     });
     return { ok: true as const, credited: true };
+  }
+
+  @Post(":id/onboarding/reset")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("workspace.write")
+  async resetOnboardingStep(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string, @Body() body: { step?: string }) {
+    await this.workspaceRow(id);
+    const state = await this.prisma.onboardingState.findUnique({ where: { workspaceId: id }, select: { completed: true } });
+    if (!state) throw new NotFoundException({ ok: false, error: "not_found" });
+    const next = resetOnboarding(state.completed, body?.step ?? "");
+    if (!next.ok) throw new BadRequestException({ ok: false, error: next.error });
+    await this.prisma.onboardingState.update({ where: { workspaceId: id }, data: next.data });
+    await this.audit.record({ actorEmail: req.adminActor?.email ?? "", action: "workspace.onboarding_reset", workspaceId: id, targetId: id, meta: { step: body?.step ?? "" } });
+    return { ok: true as const, step: next.data.currentStep, completed: next.data.completed };
+  }
+
+  @Post(":id/templates/sync")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("whatsapp.write")
+  async syncTemplates(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string) {
+    await this.workspaceRow(id);
+    const templates = await this.desk.syncTemplates(id);
+    const count = Array.isArray(templates) ? templates.length : 0;
+    await this.audit.record({ actorEmail: req.adminActor?.email ?? "", action: "whatsapp.templates_sync", workspaceId: id, targetId: id, meta: { count } });
+    return { ok: true as const, count };
+  }
+
+  @Post(":id/token-reminder/reset")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("whatsapp.write")
+  async resetTokenReminder(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string) {
+    await this.workspaceRow(id);
+    await this.prisma.whatsAppConnection.updateMany({ where: { workspaceId: id }, data: tokenReminderClear() });
+    await this.audit.record({ actorEmail: req.adminActor?.email ?? "", action: "whatsapp.token_reminder_reset", workspaceId: id, targetId: id });
+    return { ok: true as const, tokenReminderStage: null };
   }
 
   private async workspaceRow(id: string) {
