@@ -38,6 +38,7 @@ export const AUDIT_ACTIONS = [
   "whatsapp.templates_submit",
   "ai.config",
   "ai.prompt",
+  "ai.flag",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

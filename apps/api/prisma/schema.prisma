@@ -849,6 +849,34 @@ model PromptVersion {
   @@index([workspaceId, kind, createdAt])
 }
 
+/// One fixture run. No model call and no API key.
+model EvalRun {
+  id        String   @id @default(cuid())
+  suite     String
+  gitSha    String?
+  passed    Int
+  failed    Int
+  total     Int
+  createdAt DateTime @default(now())
+
+  @@index([suite, createdAt])
+}
+
+/// One rating per message and author. A second save updates the rating.
+model ReplyFlag {
+  id          String   @id @default(cuid())
+  messageId   String
+  workspaceId String
+  /// up | down
+  rating      String
+  note        String   @default("")
+  authorEmail String
+  createdAt   DateTime @default(now())
+
+  @@unique([messageId, authorEmail])
+  @@index([rating, createdAt])
+}
+
 /// Operator credit. No Paddle adjustment and no foreign key, matching AuditEvent.
 model AdminCredit {
   id          String   @id @default(cuid())

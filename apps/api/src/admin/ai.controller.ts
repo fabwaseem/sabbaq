@@ -7,6 +7,7 @@ import { PrismaService } from "../prisma.service";
 import { killOn } from "./flags";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
 import { effectiveProvider, parseAiOverride } from "./ai-config";
+import { flagNote, scoreEval, type EvalFixture } from "./eval-run";
 import { parseFaqs } from "../tenancy";
 import { GUARDRAIL_NAMES } from "@sabbaq/core";
 
@@ -108,6 +109,43 @@ export class AdminAiController {
     if (!row) throw new NotFoundException({ ok: false, error: "not_found" });
     await this.prisma.workspace.update({ where: { id }, data: { faqs } });
     return { ok: true as const, count: faqs.length };
+  }
+
+  @Get("evals")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("ai.read")
+  async evals() {
+    const rows = await this.prisma.evalRun.findMany({ orderBy: { createdAt: "desc" }, take: 30 });
+    return { ok: true as const, runs: rows };
+  }
+
+  @Post("evals/run")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("ai.write")
+  async runEval(@Body() body: { cases?: EvalFixture[] }) {
+    const score = scoreEval(body.cases ?? []);
+    const run = await this.prisma.evalRun.create({ data: { suite: "reply", ...score } });
+    return { ok: true as const, run };
+  }
+
+  @Post("flags")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("ai.write")
+  async flag(@Req() req: Request & { adminActor?: AdminActor }, @Body() body: { messageId?: string; workspaceId?: string; rating?: string; note?: string }) {
+    const note = flagNote(body.note ?? "");
+    if (!note.ok) throw new BadRequestException({ ok: false, error: note.error });
+    const rating = body.rating === "down" ? "down" : "up";
+    const messageId = (body.messageId ?? "").trim();
+    const workspaceId = (body.workspaceId ?? "").trim();
+    if (!messageId || !workspaceId) throw new BadRequestException({ ok: false, error: "message" });
+    const authorEmail = req.adminActor?.email ?? "";
+    const saved = await this.prisma.replyFlag.upsert({
+      where: { messageId_authorEmail: { messageId, authorEmail } },
+      update: { rating, note: note.note, workspaceId },
+      create: { messageId, workspaceId, rating, note: note.note, authorEmail },
+    });
+    await this.audit.record({ actorEmail: authorEmail, action: "ai.flag", workspaceId, targetId: messageId, meta: { rating } });
+    return { ok: true as const, id: saved.id, rating: saved.rating };
   }
 
   private parsed(body: { provider?: string; model?: string }) {

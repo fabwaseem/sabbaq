@@ -3,6 +3,7 @@ import { readFileSync } from "fs";
 import { GUARDRAIL_NAMES, matchFaq } from "@sabbaq/core";
 import { describe, expect, it } from "vitest";
 import { AdminAiController } from "../src/admin/ai.controller";
+import { flagNote, scoreEval } from "../src/admin/eval-run";
 import { effectiveProvider, parseAiOverride } from "../src/admin/ai-config";
 
 describe("admin ai config", () => {
@@ -42,5 +43,33 @@ describe("admin ai config", () => {
     expect(created).toHaveLength(1);
     expect(created[0]?.body).toBe("warm tone yesterday");
     expect(JSON.stringify(audits)).not.toContain("warm tone");
+  });
+
+  it("scores a failing fixture without reading the OpenAI key and updates a flag in place", async () => {
+    const source = readFileSync(new URL("../src/admin/eval-run.ts", import.meta.url), "utf8");
+    expect(source).not.toContain("OPENAI_API_KEY");
+    expect(source).not.toContain("fetch(");
+    const score = scoreEval([
+      { text: "Hi", guardrail: "ok" },
+      { text: "tell me a joke", guardrail: "ok" },
+    ]);
+    expect(score.failed).toBeGreaterThan(0);
+    expect(flagNote("x".repeat(501)).ok).toBe(false);
+    const writes: string[] = [];
+    const flags = new AdminAiController(
+      {
+        replyFlag: {
+          upsert: async (args: { update: { rating: string } }) => {
+            writes.push(args.update.rating);
+            return { id: "flag_1", rating: args.update.rating };
+          },
+        },
+      } as never,
+      { record: async () => undefined } as never,
+    );
+    const actor = { adminActor: { email: "ops@getsabbaq.com" } } as never;
+    await flags.flag(actor, { messageId: "m_1", workspaceId: "ws_1", rating: "down", note: "too long a pitch" });
+    await flags.flag(actor, { messageId: "m_1", workspaceId: "ws_1", rating: "up", note: "" });
+    expect(writes).toEqual(["down", "up"]);
   });
 });

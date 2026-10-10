@@ -25,12 +25,14 @@ export class AdminOverviewController {
     };
     const stale = !latest || Date.now() - new Date(latest.day).getTime() > STALE_MS;
     const canKill = adminCan(req.adminActor?.role ?? "", "kill.write");
+    const latestEval = this.prisma.evalRun?.findFirst ? await this.prisma.evalRun.findFirst({ orderBy: { createdAt: "desc" } }) : null;
     return {
       ok: true as const,
       rollup: latest,
       stale,
       empty: !latest,
       kills,
+      evalFailed: latestEval?.failed ?? 0,
       ...(canKill ? { killUrl: "/v1/admin/kill" } : {}),
     };
   }
