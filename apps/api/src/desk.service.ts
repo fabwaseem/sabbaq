@@ -151,7 +151,9 @@ import {
   fromWorkspace,
   hasWorkspaceModel,
   newWorkspaceLeakInputs,
-  parseAreas,
+  checkedAreas,
+  checkedFaqs,
+  fieldErrors,
   withoutDemoLeakNumbers,
   type ResolvedWorkspace,
 } from "./tenancy";
@@ -340,6 +342,10 @@ export class DeskService implements OnModuleInit {
 
   confirmKnowledgePlan(workspaceId: string | null | undefined, id: string) {
     return this.knowledgeOrThrow().confirmPaymentPlan(this.requiredWorkspace(workspaceId), id);
+  }
+
+  retryKnowledgeSource(workspaceId: string | null | undefined, id: string) {
+    return this.knowledgeOrThrow().retry(this.requiredWorkspace(workspaceId), id);
   }
 
   saveKnowledgeWebsite(workspaceId: string | null | undefined, input: { url?: unknown }) {
@@ -759,7 +765,11 @@ export class DeskService implements OnModuleInit {
     const questionSteps = Array.isArray(patch.questionSteps)
       ? normalizeQuestionSteps(patch.questionSteps as QuestionStep[])
       : undefined;
-    const faqs = Array.isArray(patch.faqs) ? incomingFaqs(patch.faqs) : undefined;
+    const areaCheck = patch.areas !== undefined ? checkedAreas(patch.areas) : null;
+    const faqCheck = patch.faqs !== undefined ? checkedFaqs(patch.faqs) : null;
+    const payloadErrors = [...(areaCheck?.errors ?? []), ...(faqCheck?.errors ?? [])];
+    if (payloadErrors.length) throw fieldErrors(payloadErrors);
+    const faqs = faqCheck?.faqs;
     const greetingEn = optionalText(patch.greetingEn);
     const greetingAr = optionalText(patch.greetingAr);
     const optOutEn = optionalText(patch.optOutEn);
@@ -788,7 +798,7 @@ export class DeskService implements OnModuleInit {
           : null
         : undefined;
     const profile = profilePatch(patch, workspace.closedDates);
-    const nextAreas = Array.isArray(patch.areas) ? parseAreas(patch.areas) : workspace.areas;
+    const nextAreas = areaCheck ? areaCheck.areas : workspace.areas;
     const nextShadow = typeof patch.shadowMode === "boolean" ? patch.shadowMode : workspace.shadowMode;
     const leavingShadow = workspace.shadowMode && nextShadow === false;
     const clearingWhileLive = !nextShadow && Array.isArray(patch.areas) && nextAreas.length === 0;
@@ -798,7 +808,7 @@ export class DeskService implements OnModuleInit {
     }
     if (productMode() && !workspace.legacy && (leavingShadow || markingLive)) await this.assertCanGoLive(workspace.id);
     if (!workspace.legacy) {
-      const areas = Array.isArray(patch.areas) ? parseAreas(patch.areas) : undefined;
+      const areas = areaCheck?.areas;
       await this.prisma.workspace.update({
         where: { id: workspace.id },
         data: {
@@ -2780,16 +2790,14 @@ export class DeskService implements OnModuleInit {
     const routeAgents = agents.map((agent) => routeAgent(agent, openLeads.get(agent.id) ?? 0));
     const listingCounts: Record<string, number> = {};
     for (const listing of listings) listingCounts[listing.community] = (listingCounts[listing.community] ?? 0) + 1;
-    let faq = input.selectionId ? null : matchFaq(text, settings.faqs);
+    let faq: FaqEntry | null = null;
     let knowledgeMeta: Record<string, unknown> | null = null;
     let queryTokens = 0;
-    if (!faq && !input.selectionId) {
-      const found = await this.knowledgeTurn({ settings, text, listings, state, allowLlm, clip, conversationId: conversation.id, noteUsage });
-      if (found) {
-        faq = found.faq;
-        knowledgeMeta = found.meta;
-        queryTokens = found.queryTokens;
-      }
+    if (!input.selectionId) {
+      const found = await this.matchedFaq({ settings, text, listings, state, allowLlm, clip, conversationId: conversation.id, noteUsage });
+      faq = found.faq;
+      knowledgeMeta = found.meta;
+      queryTokens = found.queryTokens;
     }
     if (!faq && !input.selectionId && settings.faqs?.length && allowLlm && this.llm.configured) {
       try {
@@ -3080,17 +3088,10 @@ export class DeskService implements OnModuleInit {
     const turnStarted = Date.now();
     const clip = (capMs: number) => clipGeminiTimeout(turnStarted, capMs);
 
-    let faq = matchFaq(text, settings.faqs);
-    let knowledgeMeta: Record<string, unknown> | null = null;
-    let queryTokens = 0;
-    if (!faq) {
-      const found = await this.knowledgeTurn({ settings, text, listings, state, allowLlm, clip, conversationId: "playground", noteUsage });
-      if (found) {
-        faq = found.faq;
-        knowledgeMeta = found.meta;
-        queryTokens = found.queryTokens;
-      }
-    }
+    const found = await this.matchedFaq({ settings, text, listings, state, allowLlm, clip, conversationId: "playground", noteUsage });
+    let faq = found.faq;
+    const knowledgeMeta = found.meta;
+    const queryTokens = found.queryTokens;
     if (!faq && settings.faqs?.length && allowLlm && this.llm.configured) {
       const classified = await this.llm.classifyFaq(text, settings.faqs.map((entry) => entry.label), clip(this.llm.extractTimeoutMs)).catch(() => null);
       noteUsage(classified?.usage);
@@ -3184,10 +3185,37 @@ export class DeskService implements OnModuleInit {
   }
 
   /**
-   * Retrieval for a question the keyword FAQs did not catch. A retrieved FAQ chunk answers with
-   * the brokerage's own FAQ text. Other chunks go through the model, and the draft is checked
-   * against this turn's listings and chunks before it can be used. Guardrail handoffs and
-   * named off-topic subjects never reach retrieval.
+   * Product mode prefers retrieval. A retrieved FAQ chunk wins over a keyword, including a short
+   * shared word such as "fee". Demo mode keeps the loose first-keyword match and does not retrieve.
+   */
+  private async matchedFaq(args: {
+    settings: ResolvedWorkspace;
+    text: string;
+    listings: Listing[];
+    state: DeskState;
+    allowLlm: boolean;
+    clip: (capMs: number) => number;
+    conversationId: string;
+    noteUsage: (usage: LlmUsage | null | undefined) => void;
+  }): Promise<{ faq: FaqEntry | null; meta: Record<string, unknown> | null; queryTokens: number }> {
+    if (productMode()) {
+      const found = await this.knowledgeTurn(args);
+      if (found?.faq) return found;
+      const strict = matchFaq(args.text, args.settings.faqs, { strict: true });
+      if (strict) return { faq: strict, meta: null, queryTokens: found?.queryTokens ?? 0 };
+      return found ?? { faq: null, meta: null, queryTokens: 0 };
+    }
+    const loose = matchFaq(args.text, args.settings.faqs);
+    if (loose) return { faq: loose, meta: null, queryTokens: 0 };
+    const found = await this.knowledgeTurn(args);
+    return found ?? { faq: null, meta: null, queryTokens: 0 };
+  }
+
+  /**
+   * Retrieval for a question. A retrieved FAQ chunk answers with the brokerage's own FAQ text.
+   * Other chunks go through the model, and the draft is checked against this turn's listings
+   * and chunks before it can be used. Guardrail handoffs and named off-topic subjects never
+   * reach retrieval. Demo mode returns null.
    */
   private async knowledgeTurn(args: {
     settings: ResolvedWorkspace;
@@ -4877,21 +4905,6 @@ function optionalText(value: unknown): string | null | undefined {
   if (typeof value !== "string") return undefined;
   const trimmed = value.trim();
   return trimmed || null;
-}
-
-function incomingFaqs(value: unknown[]): FaqEntry[] {
-  const faqs: FaqEntry[] = [];
-  for (const item of value) {
-    if (!item || typeof item !== "object") continue;
-    const row = item as { label?: unknown; answerEn?: unknown; answerAr?: unknown; keywords?: unknown };
-    if (typeof row.label !== "string" || !row.label.trim()) continue;
-    if (typeof row.answerEn !== "string" || typeof row.answerAr !== "string") continue;
-    const keywords = Array.isArray(row.keywords)
-      ? row.keywords.filter((word): word is string => typeof word === "string").map((word) => word.trim()).filter(Boolean)
-      : [];
-    faqs.push({ label: row.label.trim(), answerEn: row.answerEn.trim(), answerAr: row.answerAr.trim(), keywords });
-  }
-  return faqs;
 }
 
 async function leadExportUrlPatch(value: unknown): Promise<string | null | undefined> {

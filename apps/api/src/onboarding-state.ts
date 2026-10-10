@@ -36,6 +36,10 @@ interface StepFacts {
   /** A licence number is stored, or the owner deferred it to before go-live. */
   licence: boolean;
   faqs: number;
+  /** Product mode. Omitted by older callers; treated as zero. */
+  readySources?: number;
+  failedSources?: number;
+  sourceCount?: number;
   live: boolean;
   activeAgents: number;
   fallbackAgents: number;
@@ -194,7 +198,18 @@ export class OnboardingStates {
 
   private async present(workspaceId: string, row: StateRow): Promise<OnboardingView> {
     const workspace = await this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { onboardingCompletedAt: true } });
-    return onboardingView({ ...row, completedAt: workspace?.onboardingCompletedAt ?? null });
+    const completed = await this.displayedCompleted(workspaceId, row.completed);
+    return onboardingView({ ...row, completed, completedAt: workspace?.onboardingCompletedAt ?? null });
+  }
+
+  /** A stored "done" is hidden while every uploaded source failed or is still waiting. The row is not rewritten. */
+  private async displayedCompleted(workspaceId: string, completed: string[]): Promise<string[]> {
+    if (!productMode() || !onboardingSteps(completed).includes("knowledge")) return completed;
+    const facts = await this.facts(workspaceId);
+    if ((facts.sourceCount ?? 0) > 0 && (facts.readySources ?? 0) === 0) {
+      return onboardingSteps(completed).filter((step) => step !== "knowledge");
+    }
+    return completed;
   }
 
   private async goLiveFacts(workspaceId: string, today = new Date().toISOString().slice(0, 10)): Promise<GoLiveFacts> {
@@ -282,7 +297,7 @@ export class OnboardingStates {
   }
 
   private async facts(workspaceId: string): Promise<StepFacts> {
-    const [workspace, activeAgents, fallbackAgents, listings, numbers] = await Promise.all([
+    const [workspace, activeAgents, fallbackAgents, listings, numbers, sources] = await Promise.all([
       this.prisma.workspace.findUnique({
         where: { id: workspaceId },
         select: {
@@ -303,6 +318,7 @@ export class OnboardingStates {
         where: { workspaceId },
         select: { isPrimary: true, connectedAt: true, tokenExpiresAt: true, tokenIsValid: true, tokenInvalid: true, tokenCheckedAt: true },
       }),
+      this.prisma.knowledgeSource.findMany({ where: { workspaceId }, select: { status: true } }),
     ]);
     if (!workspace) throw new NotFoundException("Workspace not found");
     const connection = primaryConnection(numbers);
@@ -316,6 +332,9 @@ export class OnboardingStates {
       areas: Array.isArray(workspace.areas) ? workspace.areas.length : 0,
       licence: Boolean(workspace.licenceNumber?.trim()) || workspace.licenceDeferred === true,
       faqs: Array.isArray(workspace.faqs) ? workspace.faqs.length : 0,
+      readySources: sources.filter((source) => source.status === "ready").length,
+      failedSources: sources.filter((source) => source.status === "error").length,
+      sourceCount: sources.length,
       live: workspace.liveSince != null,
       activeAgents,
       fallbackAgents,
@@ -350,7 +369,7 @@ export function stepsWithData(facts: StepFacts): OnboardingStep[] {
     if (step === "profile") return facts.areas > 0;
     if (step === "team") return facts.activeAgents > 0;
     if (step === "listings") return facts.listings > 0;
-    if (step === "knowledge") return facts.faqs > 0;
+    if (step === "knowledge") return productMode() ? (facts.readySources ?? 0) > 0 : facts.faqs > 0;
     if (step === "whatsapp") return facts.whatsappReady;
     if (step === "billing") return facts.billingStarted;
     if (step === "golive") return facts.live;
@@ -383,7 +402,17 @@ export function stepFailure(step: OnboardingStep, facts: StepFacts): StepFailure
     case "listings":
       return facts.listings > 0 ? null : { code: "listing_required", field: "listings", message: "Add at least one listing, or skip this step" };
     case "knowledge":
-      return facts.faqs > 0 ? null : { code: "knowledge_required", field: "faqs", message: "Save at least one answer, or skip this step" };
+      if (!productMode()) {
+        return facts.faqs > 0 ? null : { code: "knowledge_required", field: "faqs", message: "Save at least one answer, or skip this step" };
+      }
+      if ((facts.readySources ?? 0) > 0) return null;
+      if ((facts.failedSources ?? 0) > 0) {
+        return { code: "knowledge_failed", field: "knowledge", message: "A document failed to read. Retry it, or skip this step" };
+      }
+      if ((facts.sourceCount ?? 0) > 0 || facts.faqs > 0) {
+        return { code: "knowledge_pending", field: "knowledge", message: "Wait until a document is ready, or skip this step" };
+      }
+      return { code: "knowledge_required", field: "faqs", message: "Save at least one answer, or skip this step" };
     case "whatsapp":
       return facts.whatsappReady ? null : { code: "whatsapp_required", field: "whatsapp", message: "Connect a WhatsApp number" };
     case "billing":

@@ -64,6 +64,7 @@ function memory() {
   const events: Array<{ workspaceId: string; name: string; step: string | null; properties: Record<string, unknown> }> = [];
   const analytics = { fail: false };
   const connections = new Map<string, { tokenExpiresAt: Date | null; tokenIsValid: boolean | null; tokenInvalid: boolean; tokenCheckedAt: Date | null }>();
+  const sources: Array<{ workspaceId: string; status: string }> = [];
   const prisma = {
     onboardingState: {
       findUnique: async ({ where }: { where: { workspaceId: string } }) => {
@@ -127,6 +128,10 @@ function memory() {
         return data;
       },
     },
+    knowledgeSource: {
+      findMany: async ({ where }: { where: { workspaceId: string } }) =>
+        sources.filter((row) => row.workspaceId === where.workspaceId).map((row) => ({ status: row.status })),
+    },
   };
   function workspace(id: string, fields: Partial<WorkspaceRow> = {}) {
     workspaces.set(id, {
@@ -146,7 +151,7 @@ function memory() {
       ...fields,
     });
   }
-  return { prisma: prisma as unknown as PrismaService, states, workspaces, agents, listings, owners, connections, events, analytics, workspace };
+  return { prisma: prisma as unknown as PrismaService, states, workspaces, agents, listings, owners, connections, events, analytics, sources, workspace };
 }
 
 /** A workspace on the shadow trial with every other go-live row passing, on the golive step. */
@@ -312,6 +317,26 @@ describe("onboarding state", () => {
     expect(stepFailure("billing", base)?.code).toBe("trial_required");
     expect(stepFailure("billing", { ...base, billingStatus: "trialing", billingStarted: true })).toBeNull();
     expect(stepFailure("golive", base)?.code).toBe("step_unavailable");
+    expect(stepFailure("knowledge", base)?.code).toBe("knowledge_required");
+    expect(stepFailure("knowledge", { ...base, faqs: 1 })).toBeNull();
+  });
+
+  it("product mode completes knowledge only when a source is ready and shows a stored done as open while every source failed", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const db = memory();
+    db.workspace("ws-1", { faqs: [{ label: "Fees", answerEn: "4%" }] });
+    db.states.set("ws-1", { workspaceId: "ws-1", currentStep: "knowledge", completed: ["knowledge"], skipped: [], review: false });
+    db.sources.push({ workspaceId: "ws-1", status: "error" });
+    const states = new OnboardingStates(db.prisma);
+    expect(body(await failure(() => states.complete("ws-1", "knowledge")))).toMatchObject({ code: "knowledge_failed", field: "knowledge" });
+    const shown = await states.view("ws-1");
+    expect(shown.completed).not.toContain("knowledge");
+    expect(db.states.get("ws-1")?.completed).toContain("knowledge");
+    db.sources[0]!.status = "queued";
+    expect(body(await failure(() => states.complete("ws-1", "knowledge")))).toMatchObject({ code: "knowledge_pending" });
+    db.sources.push({ workspaceId: "ws-1", status: "ready" });
+    expect((await states.complete("ws-1", "knowledge")).completed).toContain("knowledge");
+    expect(stepsWithData({ areas: 0, licence: false, faqs: 2, readySources: 0, live: false, activeAgents: 0, fallbackAgents: 0, managerPhone: false, approverPhone: false, listings: 0, whatsappReady: false, billingStatus: null, billingStarted: false })).toEqual([]);
   });
 
   it("only listings and knowledge can be skipped; knowledge needs listings or a hand-off confirmation", async () => {

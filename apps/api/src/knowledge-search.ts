@@ -122,12 +122,15 @@ export async function searchKnowledge(
           area,
         );
   const [vectorRows, keywordRows] = await Promise.all([vectorPromise, keywordPromise]);
+  // A weak keyword FAQ ("fee") must not outrank a closer vector hit when embeddings exist.
+  const keywordRanked =
+    vectorRows.length > 0 ? keywordRows.filter((row) => row.kind !== "faq" || keywordRelevant(terms, row.text)) : keywordRows;
 
   const rows = new Map<string, ChunkRow>();
-  for (const row of [...vectorRows, ...keywordRows]) if (!rows.has(row.id)) rows.set(row.id, row);
+  for (const row of [...vectorRows, ...keywordRanked]) if (!rows.has(row.id)) rows.set(row.id, row);
   const similarity = new Map(vectorRows.map((row) => [row.id, toNumber(row.similarity)]));
-  const keywordIds = new Set(keywordRows.map((row) => row.id));
-  const hits = fuseRanks([vectorRows.map((row) => row.id), keywordRows.map((row) => row.id)])
+  const keywordIds = new Set(keywordRanked.map((row) => row.id));
+  const hits = fuseRanks([vectorRows.map((row) => row.id), keywordRanked.map((row) => row.id)])
     .slice(0, limit)
     .flatMap(({ id, score }): KnowledgeHit[] => {
       const row = rows.get(id);

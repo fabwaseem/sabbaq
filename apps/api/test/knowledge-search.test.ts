@@ -81,6 +81,15 @@ describe("knowledge search", () => {
     expect(result.hits[3]).toMatchObject({ chunkId: "k1", keyword: false, similarity: null });
   });
 
+  it("drops a weak keyword FAQ when a closer vector FAQ exists", async () => {
+    const viewing = row("viewing", { kind: "faq", text: "Viewing fee\nViewings are free.", similarity: 0.41 });
+    const agency = row("agency", { kind: "faq", text: "Agency fee\nThe agency fee is 2% and parking is separate.", similarity: 0.82 });
+    const { db } = rawDb([agency, viewing], [viewing]);
+    const result = await searchKnowledge(db, embedder, "ws-a", "What is the parking and agency fee?");
+    expect(result.hits[0]?.chunkId).toBe("agency");
+    expect(result.hits.map((hit) => hit.chunkId)).not.toEqual(["viewing", "agency"]);
+  });
+
   it("passes language and area filters as parameters and searches Arabic with the Arabic config", async () => {
     const { db, calls } = rawDb([], []);
     await searchKnowledge(db, embedder, "ws-a", "كم رسوم الخدمة؟", { language: "ar", area: "JVC", limit: 99 });

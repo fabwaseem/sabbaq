@@ -19,6 +19,7 @@ import {
   Req,
   Res,
   UnauthorizedException,
+  HttpException,
 } from "@nestjs/common";
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
@@ -584,6 +585,12 @@ export class DeskController {
     return this.desk.confirmKnowledgePlan(workspaceId, id);
   }
 
+  @Post("knowledge/:id/retry")
+  retryKnowledgeSource(@Param("id") id: string, @Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.retryKnowledgeSource(workspaceId, id);
+  }
+
   @Delete("knowledge/:id")
   removeKnowledgeSource(@Param("id") id: string, @Headers("x-workspace-id") workspaceId?: string) {
     this.assertProduct();
@@ -1071,9 +1078,17 @@ export class DeskController {
     await this.rejectWhenLimited(res, [
       { key: `google-callback:ip:${clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"))}`, limit: PUBLIC_LIMITS.verifyIp, windowMs: PUBLIC_LIMITS.authWindowMs },
     ]);
-    const identity = await this.google.finish({ code: body?.code, state: body?.state, stateBlob: body?.stateBlob });
-    if (this.abuse.deniedEmail(identity.email)) throw accountError("google_failed", "Use a work email address");
-    return this.authService().googleSignIn(identity);
+    try {
+      const identity = await this.google.finish({ code: body?.code, state: body?.state, stateBlob: body?.stateBlob });
+      if (this.abuse.deniedEmail(identity.email)) throw accountError("google_failed", "Use a work email address");
+      return await this.authService().googleSignIn(identity);
+    } catch (error) {
+      // One line per refusal so a failed Google sign-in can be diagnosed. No email or token is logged.
+      const response = error instanceof HttpException ? error.getResponse() : null;
+      const detail = response && typeof response === "object" ? (response as { code?: unknown; message?: unknown }) : {};
+      this.log.warn(`Google callback refused: ${String(detail.code ?? "error")} (${String(detail.message ?? (error instanceof Error ? error.message : "")).slice(0, 120)})`);
+      throw error;
+    }
   }
 
   /** Returns session claims; the dashboard signs the cookie. */

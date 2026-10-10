@@ -479,6 +479,10 @@ describe("workspace isolation", () => {
       [{ doNotSay: ["x".repeat(81)] }, "invalid_do_not_say", "doNotSay"],
       [{ doNotSay: "cheap" }, "invalid_do_not_say", "doNotSay"],
       [{ faqs: [{ label: "Fees", answerEn: " ", answerAr: "" }] }, "faq_answer_required", "faqs.0"],
+      [{ areas: [{ name: "  " }] }, "invalid_area", "areas.0.name"],
+      [{ areas: { name: "Marina" } }, "invalid_area", "areas"],
+      [{ faqs: [{ label: "Fees" }] }, "invalid_faq", "faqs.0.answerEn"],
+      [{ faqs: { label: "Fees" } }, "invalid_faq", "faqs"],
     ];
     for (const [patch, code, field] of cases) {
       const error = await desk.updateSettings({ ...patch, managerName: "Should Not Save" }, other.id).catch((err: unknown) => err);
@@ -486,6 +490,38 @@ describe("workspace isolation", () => {
       expect((error as BadRequestException).getResponse()).toMatchObject({ code, field });
     }
     expect((await desk.getSettings(other.id)).managerName).not.toBe("Should Not Save");
+
+    const malformed = await desk
+      .updateSettings(
+        {
+          areas: [{ name: "", aliases: [1] }, { name: "Marina", aliases: "marina" }],
+          faqs: [null, { label: "", answerEn: 1, answerAr: "ok", keywords: "fee" }],
+          managerName: "Still Not Saved",
+        },
+        other.id,
+      )
+      .catch((err: unknown) => err);
+    expect(malformed).toBeInstanceOf(BadRequestException);
+    const payload = (malformed as BadRequestException).getResponse() as { code: string; errors: Array<{ field: string; code: string }> };
+    expect(payload.code).toBe("invalid_area");
+    expect(payload.errors.map((item) => item.field)).toEqual([
+      "areas.0.name",
+      "areas.0.aliases.0",
+      "areas.1.aliases",
+      "faqs.0",
+      "faqs.1.label",
+      "faqs.1.answerEn",
+      "faqs.1.keywords",
+    ]);
+    expect(payload.errors.every((item) => item.code === "invalid_area" || item.code === "invalid_faq")).toBe(true);
+    expect((await desk.getSettings(other.id)).managerName).not.toBe("Still Not Saved");
+
+    const saved = await desk.updateSettings(
+      { areas: [{ name: "Marina", aliases: null, nameAr: "  " }], faqs: [{ label: "Fees", answerEn: "Four percent.", answerAr: "", keywords: ["", "fee"] }] },
+      other.id,
+    );
+    expect(saved.areas).toEqual([{ name: "Marina", aliases: [] }]);
+    expect(saved.faqs).toEqual([{ label: "Fees", answerEn: "Four percent.", answerAr: "", keywords: ["fee"] }]);
   });
 
   it("saves tone and do-not-say, and has no switch for the built-in guards", async () => {
@@ -2241,6 +2277,45 @@ describe("knowledge in the reply", () => {
     }
   });
 
+  it("a parking and agency-fee question uses the retrieved FAQ, not the viewing-fee keyword", async () => {
+    try {
+      const { desk, workspaceId, searched } = await knowledgeDesk({
+        hits: [
+          {
+            chunkId: "chunk-agency",
+            sourceId: "src-faq",
+            title: "FAQ",
+            text: "Agency fee\nThe agency fee is 2% and is paid by the buyer.",
+            kind: "faq",
+            similarity: 0.84,
+            keyword: true,
+            score: 0.03,
+          },
+        ],
+      });
+      await desk.updateSettings(
+        {
+          faqs: [
+            { label: "Viewing fee", answerEn: "Viewings are free.", answerAr: "المعاينة مجانية.", keywords: ["agency fee", "parking", "fee"] },
+            { label: "Agency fee", answerEn: "The agency fee is 2% and is paid by the buyer.", answerAr: "رسوم الوكالة ٢٪.", keywords: ["agency"] },
+          ],
+        },
+        workspaceId,
+      );
+      const result = await desk.ingest({ phone: "+971501007011", text: "What is the parking and agency fee?", channel: "whatsapp", workspaceId });
+      expect(searched).toEqual([{ workspaceId, query: "What is the parking and agency fee?" }]);
+      const bodies = leadOut(result).map((message) => String(message.body));
+      expect(bodies.some((body) => body.includes("The agency fee is 2%"))).toBe(true);
+      expect(bodies.some((body) => body.includes("Viewings are free"))).toBe(false);
+      const turn = await desk.playgroundTurn(workspaceId, { text: "What is the parking and agency fee?" });
+      expect(turn.replies.some((reply) => reply.text.includes("The agency fee is 2%"))).toBe(true);
+      expect(turn.replies.some((reply) => reply.text.includes("Viewings are free"))).toBe(false);
+      expect(searched).toHaveLength(2);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
   it("a made-up price is replaced by the check-with-agent reply and never stored as a sendable draft", async () => {
     try {
       const { desk, workspaceId, asked } = await knowledgeDesk({
@@ -2905,6 +2980,9 @@ function tenantDb() {
           .sort((a, b) => new Date(String(a.createdAt)).getTime() - new Date(String(b.createdAt)).getTime());
         return typeof take === "number" ? rows.slice(0, take) : rows;
       },
+    },
+    knowledgeSource: {
+      findMany: async () => [],
     },
   };
   return Object.assign(api, { templates, authTokens, costs, conversations, messages });
