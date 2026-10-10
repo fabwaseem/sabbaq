@@ -350,6 +350,8 @@ model User {
   superadmin     Boolean    @default(false)
   /// Bumped to revoke every signed session for this user.
   sessionVersion Int        @default(0)
+  /// Set by an admin disable. Desk login treats it as no user.
+  disabledAt     DateTime?
   /// Null only for a superadmin who is not a member of one brokerage.
   /// Legacy: kept in step with the first Membership until every reader uses Membership.
   workspaceId     String?

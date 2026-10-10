@@ -119,6 +119,11 @@ export function isAdminWorkspacesPath(path: string): boolean {
   return /^(\/v1)?\/admin\/workspaces(\/[A-Za-z0-9_-]+(\/[a-z0-9/-]+)?)?$/.test(path);
 }
 
+/** Brokerage people. */
+export function isAdminUsersPath(path: string): boolean {
+  return /^(\/v1)?\/admin\/users(\/[A-Za-z0-9_-]+)?$/.test(path);
+}
+
 /** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */
 export function isAdminKeyPath(path: string): boolean {
   return (
@@ -132,6 +137,7 @@ export function isAdminKeyPath(path: string): boolean {
     isAdminImpersonatePath(path) ||
     isAdminRollupPath(path) ||
     isAdminOverviewPath(path) ||
-    isAdminWorkspacesPath(path)
+    isAdminWorkspacesPath(path) ||
+    isAdminUsersPath(path)
   );
 }
