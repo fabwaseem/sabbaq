@@ -23,7 +23,7 @@ describe("automated follow-ups", () => {
     const sends = { text: [] as string[], templates: [] as string[] };
     db.add(openLead("c-day1", "Noura"));
     const desk = deskFor(db, sends, { followUpsEnabled: true, shadowMode: false });
-    const at = new Date("2026-10-09T15:00:00Z");
+    const at = new Date("2026-10-21T15:00:00Z");
     vi.useFakeTimers();
     vi.setSystemTime(at);
     await desk.runSchedulerTick(at);
@@ -31,8 +31,8 @@ describe("automated follow-ups", () => {
       "Hello Noura, just checking in. We can continue whenever you are ready. Reply here if you would like to continue.",
     ]);
     expect(sends.templates).toEqual([]);
-    expect(db.conversations[0]?.followUp1At).toEqual(new Date("2026-10-09T15:00:00Z"));
-    await desk.runSchedulerTick(new Date("2026-10-09T15:00:00Z"));
+    expect(db.conversations[0]?.followUp1At).toEqual(new Date("2026-10-21T15:00:00Z"));
+    await desk.runSchedulerTick(new Date("2026-10-21T15:00:00Z"));
     expect(sends.text).toHaveLength(1);
   });
 
@@ -42,46 +42,47 @@ describe("automated follow-ups", () => {
     const sends = { text: [] as string[], templates: [] as string[] };
     db.add({
       ...openLead("c-quiet", "Huda"),
-      firstInboundAt: new Date("2026-10-08T18:30:00Z"),
-      firstReplyAt: new Date("2026-10-08T18:35:00Z"),
-      lastInboundAt: new Date("2026-10-08T18:30:00Z"),
+      firstInboundAt: new Date("2026-10-20T18:30:00Z"),
+      firstReplyAt: new Date("2026-10-20T18:35:00Z"),
+      lastInboundAt: new Date("2026-10-20T18:30:00Z"),
     });
     const desk = deskFor(db, sends, { followUpsEnabled: true, shadowMode: false });
-    await desk.runSchedulerTick(new Date("2026-10-09T17:30:00Z"));
+    await desk.runSchedulerTick(new Date("2026-10-21T17:30:00Z"));
     expect(sends.templates).toEqual([]);
     expect(db.conversations[0]?.followUp1At ?? null).toBeNull();
-    await desk.runSchedulerTick(new Date("2026-10-10T04:00:00Z"));
+    await desk.runSchedulerTick(new Date("2026-10-22T04:00:00Z"));
     expect(sends.text).toEqual([]);
     expect(sends.templates).toEqual(["lead_followup_v2"]);
     expect(db.messages[0]?.body).toContain("Huda");
-    expect(db.conversations[0]?.followUp1At).toEqual(new Date("2026-10-10T04:00:00Z"));
+    expect(db.conversations[0]?.followUp1At).toEqual(new Date("2026-10-22T04:00:00Z"));
   });
 
   it("sends only the latest due day and claims the earlier ones", async () => {
     process.env.PRODUCT_MODE = "1";
     const db = memoryDb();
     const sends = { text: [] as string[], templates: [] as string[] };
-    const opened = new Date("2026-10-01T05:00:00Z");
+    const opened = new Date("2026-10-13T05:00:00Z");
     db.add({
       ...openLead("c-week", "Omar"),
+      createdAt: opened,
       firstInboundAt: opened,
       firstReplyAt: new Date(opened.getTime() + 5 * 60 * 1000),
       lastInboundAt: opened,
     });
     const desk = deskFor(db, sends, { followUpsEnabled: true, shadowMode: false });
-    await desk.runSchedulerTick(new Date("2026-10-08T05:00:00Z"));
+    await desk.runSchedulerTick(new Date("2026-10-20T05:00:00Z"));
     expect(sends.templates).toEqual(["lead_followup_v2"]);
     expect(sends.text).toEqual([]);
     expect(db.conversations[0]).toMatchObject({
-      followUp1At: new Date("2026-10-08T05:00:00Z"),
-      followUp3At: new Date("2026-10-08T05:00:00Z"),
-      followUp7At: new Date("2026-10-08T05:00:00Z"),
+      followUp1At: new Date("2026-10-20T05:00:00Z"),
+      followUp3At: new Date("2026-10-20T05:00:00Z"),
+      followUp7At: new Date("2026-10-20T05:00:00Z"),
     });
   });
 
   it("uses the template on day 3 even while the service window is open", async () => {
     process.env.PRODUCT_MODE = "1";
-    const now = new Date("2026-10-11T16:00:00Z");
+    const now = new Date("2026-10-23T16:00:00Z");
     const db = memoryDb();
     const sends = { text: [] as string[], templates: [] as string[] };
     db.add({
@@ -99,14 +100,14 @@ describe("automated follow-ups", () => {
 
   it("stops on reply, opt-out, handoff, and a closed lead", async () => {
     process.env.PRODUCT_MODE = "1";
-    const now = new Date("2026-10-09T15:00:00Z");
+    const now = new Date("2026-10-21T15:00:00Z");
     const db = memoryDb();
     const sends = { text: [] as string[], templates: [] as string[] };
     const opted = emptyState();
     opted.optedOut = true;
     const held = emptyState();
     held.humanHeld = true;
-    db.add({ ...openLead("c-reply", "A"), lastInboundAt: new Date("2026-10-08T18:00:00Z") });
+    db.add({ ...openLead("c-reply", "A"), lastInboundAt: new Date("2026-10-20T18:00:00Z") });
     db.add({ ...openLead("c-opt", "B"), state: opted });
     db.add({ ...openLead("c-held", "C"), state: held });
     db.add({ ...openLead("c-hand", "D"), status: "handed_off" });
@@ -125,7 +126,7 @@ describe("automated follow-ups", () => {
     failed.add(openLead("c-fail", "Noura"));
     const failSends = { text: [] as string[], templates: [] as string[] };
     const failDesk = deskFor(failed, failSends, { followUpsEnabled: true, shadowMode: false }, { connected: false });
-    await failDesk.runSchedulerTick(new Date("2026-10-09T15:00:00Z"));
+    await failDesk.runSchedulerTick(new Date("2026-10-21T15:00:00Z"));
     expect(failed.conversations[0]?.followUp1At ?? null).toBeNull();
     expect(failed.messages.some((row) => row.status === "not_sent")).toBe(true);
 
@@ -133,7 +134,7 @@ describe("automated follow-ups", () => {
     off.add(openLead("c-off", "Noura", "ws-off"));
     const offSends = { text: [] as string[], templates: [] as string[] };
     const offDesk = deskFor(off, offSends, { followUpsEnabled: false, shadowMode: false });
-    await offDesk.runSchedulerTick(new Date("2026-10-09T15:00:00Z"));
+    await offDesk.runSchedulerTick(new Date("2026-10-21T15:00:00Z"));
     expect(offSends.text).toEqual([]);
     expect(off.conversations[0]?.followUp1At ?? null).toBeNull();
     expect(off.conversations[0]?.followUpsStopped).toBe(false);
@@ -145,7 +146,7 @@ describe("automated follow-ups", () => {
     const sends = { text: [] as string[], templates: [] as string[] };
     db.add(openLead("c-shadow", "Noura"));
     const desk = deskFor(db, sends, { followUpsEnabled: true, shadowMode: true });
-    await desk.runSchedulerTick(new Date("2026-10-09T15:00:00Z"));
+    await desk.runSchedulerTick(new Date("2026-10-21T15:00:00Z"));
     expect(sends.text).toEqual([]);
     expect(db.messages.map((row) => row.status)).toEqual(["draft"]);
     expect(String(db.messages[0]?.body)).toContain("just checking in");
@@ -155,9 +156,37 @@ describe("automated follow-ups", () => {
     demo.add(openLead("c-demo", "Noura"));
     const demoSends = { text: [] as string[], templates: [] as string[] };
     const demoDesk = deskFor(demo, demoSends, { followUpsEnabled: true, shadowMode: false });
-    await demoDesk.runSchedulerTick(new Date("2026-10-09T15:00:00Z"));
+    await demoDesk.runSchedulerTick(new Date("2026-10-21T15:00:00Z"));
     expect(demo.finds).toBe(0);
     expect(demoSends.text).toEqual([]);
+  });
+
+  it("does not backfill a lead created before deploy or older than 8 days", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const now = new Date("2026-10-20T05:00:00Z");
+    const db = memoryDb();
+    const sends = { text: [] as string[], templates: [] as string[] };
+    const due = new Date("2026-10-13T05:00:00Z");
+    db.add({
+      ...openLead("c-before-deploy", "Omar"),
+      createdAt: new Date("2026-10-01T05:00:00Z"),
+      firstInboundAt: due,
+      firstReplyAt: new Date(due.getTime() + 5 * 60 * 1000),
+      lastInboundAt: due,
+    });
+    db.add({
+      ...openLead("c-aged", "Huda"),
+      createdAt: new Date("2026-10-11T04:00:00Z"),
+      firstInboundAt: new Date("2026-10-11T05:00:00Z"),
+      firstReplyAt: new Date("2026-10-11T05:05:00Z"),
+      lastInboundAt: new Date("2026-10-11T05:00:00Z"),
+    });
+    const desk = deskFor(db, sends, { followUpsEnabled: true, shadowMode: false });
+    await desk.runSchedulerTick(now);
+    expect(sends.text).toEqual([]);
+    expect(sends.templates).toEqual([]);
+    expect(db.conversations.map((row) => row.followUp1At ?? null)).toEqual([null, null]);
+    expect(db.conversations.map((row) => row.followUp7At ?? null)).toEqual([null, null]);
   });
 
   it("treats a missing follow-up toggle as on", () => {
@@ -180,12 +209,13 @@ function openLead(id: string, leadName: string, workspaceId = "ws-1") {
     systemThread: false,
     isTest: false,
     followUpsStopped: false,
+    createdAt: new Date("2026-10-20T16:00:00Z"),
     followUp1At: null,
     followUp3At: null,
     followUp7At: null,
-    firstInboundAt: new Date("2026-10-08T16:00:00Z"),
-    firstReplyAt: new Date("2026-10-08T16:05:00Z"),
-    lastInboundAt: new Date("2026-10-08T16:00:00Z"),
+    firstInboundAt: new Date("2026-10-20T16:00:00Z"),
+    firstReplyAt: new Date("2026-10-20T16:05:00Z"),
+    lastInboundAt: new Date("2026-10-20T16:00:00Z"),
     handedOffAt: null,
   };
 }
@@ -223,9 +253,19 @@ function same(left: unknown, right: unknown): boolean {
 function matches(row: Row, where: unknown): boolean {
   if (!where || typeof where !== "object") return true;
   for (const [key, value] of Object.entries(where as Row)) {
-    if (value && typeof value === "object" && !(value instanceof Date) && "not" in (value as Row)) {
-      if (same(row[key] ?? null, (value as { not: unknown }).not)) return false;
-      continue;
+    if (value && typeof value === "object" && !(value instanceof Date)) {
+      const cond = value as { not?: unknown; gte?: unknown };
+      if ("not" in cond) {
+        if (same(row[key] ?? null, cond.not)) return false;
+        continue;
+      }
+      if ("gte" in cond) {
+        const current = row[key];
+        const time = current instanceof Date ? current.getTime() : NaN;
+        const floor = cond.gte instanceof Date ? cond.gte.getTime() : NaN;
+        if (Number.isNaN(time) || Number.isNaN(floor) || time < floor) return false;
+        continue;
+      }
     }
     if (value === null) {
       if (row[key] != null) return false;

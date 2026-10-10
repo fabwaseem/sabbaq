@@ -26,6 +26,25 @@ const OWNER_LOOKUP_SQL: Record<string, string> = {
   Conversation: `SELECT id FROM "Conversation" WHERE id = $1 AND "workspaceId" = $2 LIMIT 1`,
 };
 
+/**
+ * The transaction client's owner check. Returns undefined when this read is not
+ * a flat `{ id, workspaceId }` lookup, null when the row is not in that workspace,
+ * and the id when it is. A signed workspace cannot read another workspace's row.
+ */
+export async function lookupTenantOwner(
+  tx: TransactionRaw,
+  target: string,
+  operation: "findFirst" | "findUnique",
+  args: QueryArgs,
+): Promise<{ id: string } | null | undefined> {
+  const sql = OWNER_LOOKUP_SQL[target];
+  const lookup = operation === "findFirst" ? flatOwnerLookup(args) : null;
+  if (!sql || !lookup) return undefined;
+  assertTenantRawWorkspace(lookup.workspaceId);
+  const rows = await tx.$queryRawUnsafe<Array<{ id: string }>>(sql, lookup.id, lookup.workspaceId);
+  return rows[0] ?? null;
+}
+
 function flatOwnerLookup(args: QueryArgs): { id: string; workspaceId: string } | null {
   const where = args.where;
   if (!where || args.include) return null;
@@ -119,13 +138,10 @@ function extensionFor(originals: Record<string, ModelDelegate>) {
             args,
             query,
             read: async (target, op, readArgs) => {
-              const sql = OWNER_LOOKUP_SQL[target];
-              const lookup = op === "findFirst" ? flatOwnerLookup(readArgs) : null;
               const tx = transactionStorage.getStore();
-              if (tx && sql && lookup) {
-                assertTenantRawWorkspace(lookup.workspaceId);
-                const rows = await tx.$queryRawUnsafe<Array<{ id: string }>>(sql, lookup.id, lookup.workspaceId);
-                return rows[0] ?? null;
+              if (tx) {
+                const owned = await lookupTenantOwner(tx, target, op, readArgs);
+                if (owned !== undefined) return owned;
               }
               const delegate = originals[DELEGATE_BY_MODEL[target] ?? ""];
               const fn = delegate?.[op];

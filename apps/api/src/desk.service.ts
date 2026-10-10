@@ -115,6 +115,7 @@ import {
   calendarDate,
   avoidDubaiQuietHours,
   dubaiQuietHours,
+  followUpCreatedCutoff,
   followUpFreeform,
   planFollowUp,
   formatConfirmedViewingTime,
@@ -2686,6 +2687,7 @@ export class DeskService implements OnModuleInit {
   /**
    * Day 1, 3 and 7 follow-ups. Product mode only, and only while the workspace leaves the toggle on.
    * Quiet hours wait until 08:00 Dubai. A reply, opt-out, handoff, or closed lead is marked and left alone.
+   * Leads created before follow-ups shipped, or more than 8 days ago, are left alone.
    */
   private async sendDueFollowUps(now = new Date()): Promise<void> {
     if (!productMode() || dubaiQuietHours(now)) return;
@@ -2702,6 +2704,7 @@ export class DeskService implements OnModuleInit {
               followUpsStopped: false,
               followUp7At: null,
               firstInboundAt: { not: null },
+              createdAt: { gte: followUpCreatedCutoff(now) },
             },
           }),
       );

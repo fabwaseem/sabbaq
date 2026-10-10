@@ -17,6 +17,18 @@ export const FOLLOW_UP_OFFSET_MS: Record<FollowUpDay, number> = {
   7: 7 * DAY_MS,
 };
 
+/** Day 1/3/7 follow-ups shipped here. Older open leads are not backfilled. */
+export const FOLLOW_UP_DEPLOYED_AT = new Date("2026-10-10T22:15:58.000Z");
+
+/** A day-7 send is due at 7 days, so the scan keeps one extra day of slack. */
+export const FOLLOW_UP_MAX_AGE_MS = 8 * DAY_MS;
+
+/** The later of the deploy instant and `now` minus 8 days. */
+export function followUpCreatedCutoff(now = new Date(), deployedAt = FOLLOW_UP_DEPLOYED_AT): Date {
+  const age = new Date(now.getTime() - FOLLOW_UP_MAX_AGE_MS);
+  return age.getTime() > deployedAt.getTime() ? age : new Date(deployedAt.getTime());
+}
+
 export type FollowUpStopReason = "opt_out" | "handoff" | "closed" | "reply";
 
 export interface FollowUpLead {
