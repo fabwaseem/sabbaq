@@ -908,6 +908,20 @@ model SalesTask {
   @@index([doneAt, dueOn])
 }
 
+/// One global banner. A second row that overlaps in time and locale is refused.
+model Announcement {
+  id        String   @id @default(cuid())
+  body      String
+  /// en | ar | all
+  locale    String
+  startsAt  DateTime
+  endsAt    DateTime
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@index([startsAt, endsAt])
+}
+
 /// Operator credit. No Paddle adjustment and no foreign key, matching AuditEvent.
 model AdminCredit {
   id          String   @id @default(cuid())

@@ -46,6 +46,7 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   if (verb === "POST" && isPaddleWebhookPath(path)) return "public";
   if (isPublicDemoPath(requestPath(rawPath)) || isPublicDemoPath(path)) return "public";
   if (verb === "GET" && (isPublicSignupStatusPath(requestPath(rawPath)) || isPublicSignupStatusPath(path))) return "public";
+  if (verb === "GET" && (requestPath(rawPath) === "/v1/maintenance" || path === "/maintenance")) return "public";
   if (isAdminKeyPath(requestPath(rawPath)) || isAdminKeyPath(path)) return "public";
   if (
     verb === "POST" &&
@@ -89,6 +90,7 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   if (verb === "POST" && /^\/conversations\/[^/]+\/(reply|approve|agent|handoff)$/.test(path)) return "reply";
   // Read-only for anyone who works the inbox: SLA, shadow flag, brand name, and the agent roster.
   if (verb === "GET" && (path === "/settings" || path === "/agents")) return "inbox";
+  if (verb === "GET" && path === "/announcements") return "inbox";
   if (verb === "GET" && (path === "/onboarding" || path === "/onboarding/golive")) return "inbox";
   if (verb === "PUT" && path === "/onboarding") return "settings";
   if (verb === "POST" && path === "/playground/turn") return "settings";

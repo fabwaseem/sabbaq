@@ -18,6 +18,7 @@ export class DeskGuard implements CanActivate {
     if (req.method === "POST" && isPaddleWebhookPath(path)) return true;
     if (req.method === "POST" && isPublicDemoPath(path)) return true;
     if (req.method === "GET" && isPublicSignupStatusPath(path)) return true;
+    if (req.method === "GET" && isPublicMaintenancePath(path)) return true;
     // The admin app routes use ADMIN_API_KEY on their own controllers. They do not accept the desk key.
     if (isAdminKeyPath(path)) return true;
     const presented = req.header("x-desk-key") ?? "";
@@ -52,6 +53,11 @@ export function isPublicDemoPath(path: string): boolean {
 /** Exact signup-status paths only. The dashboard reads this before a session exists. */
 export function isPublicSignupStatusPath(path: string): boolean {
   return path === "/v1/public/signup-status" || path === "/public/signup-status";
+}
+
+/** Dashboard middleware reads this before a session exists. */
+export function isPublicMaintenancePath(path: string): boolean {
+  return path === "/v1/maintenance" || path === "/maintenance";
 }
 
 /** List and update routes for the internal demo desk. Ids are a single path segment. */
@@ -152,6 +158,10 @@ export function isAdminBillingPath(path: string): boolean {
   return /^(\/v1)?\/admin\/billing(\/.*)?$/.test(path);
 }
 
+export function isAdminAnnouncePath(path: string): boolean {
+  return /^(\/v1)?\/admin\/(announcements|maintenance)$/.test(path);
+}
+
 export function isAdminMailPath(path: string): boolean {
   return /^(\/v1)?\/admin\/mail(\/preview)?$/.test(path);
 }
@@ -183,6 +193,7 @@ export function isAdminKeyPath(path: string): boolean {
     isAdminBillingPath(path) ||
     isAdminSalesPath(path) ||
     isAdminSitePath(path) ||
-    isAdminMailPath(path)
+    isAdminMailPath(path) ||
+    isAdminAnnouncePath(path)
   );
 }

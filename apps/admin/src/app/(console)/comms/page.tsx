@@ -1,4 +1,5 @@
 import { adminGet } from "@/lib/admin-fetch";
+import { postAnnouncement, setMaintenance } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,24 @@ export default async function CommsPage() {
       <pre className="whitespace-pre-wrap text-sm text-muted-foreground">{english?.text}</pre>
       <p className="text-sm">{arabic?.subject}</p>
       <pre className="whitespace-pre-wrap text-sm text-muted-foreground">{arabic?.text}</pre>
+      <h2 className="text-sm font-medium">Banner</h2>
+      <form action={postAnnouncement} className="flex flex-col gap-2 text-sm">
+        <input name="body" placeholder="Banner" maxLength={280} className="rounded-md border px-2 py-1" required />
+        <select name="locale" className="rounded-md border px-2 py-1" defaultValue="all">
+          <option value="all">All</option>
+          <option value="en">English</option>
+          <option value="ar">Arabic</option>
+        </select>
+        <input name="startsAt" type="datetime-local" className="rounded-md border px-2 py-1" required />
+        <input name="endsAt" type="datetime-local" className="rounded-md border px-2 py-1" required />
+        <button type="submit" className="w-fit rounded-md border px-2 py-1">Post banner</button>
+      </form>
+      <h2 className="text-sm font-medium">Maintenance</h2>
+      <form action={setMaintenance} className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="enabled" value="on" />
+        <input name="message" placeholder="Message" className="rounded-md border px-2 py-1" />
+        <button type="submit" className="rounded-md border px-2 py-1">Save</button>
+      </form>
     </section>
   );
 }
