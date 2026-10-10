@@ -13,6 +13,7 @@ import { AdminImpersonateController } from "./admin/admin-impersonate.controller
 import { AdminOverviewController } from "./admin/admin-overview.controller";
 import { AdminInvitesController } from "./admin/invites.controller";
 import { AdminSupportController } from "./admin/support.controller";
+import { AdminAiController } from "./admin/ai.controller";
 import { AdminWebhooksController } from "./admin/webhooks.controller";
 import { AdminWhatsappController } from "./admin/whatsapp-admin.controller";
 import { AdminMembershipsController, AdminUsersController } from "./admin/users.controller";
@@ -44,7 +45,7 @@ import { WebhookJobs } from "./webhook-jobs";
 import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
 
 @Module({
-  controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController, AdminConsoleController, AdminSessionController, AdminMeController, AdminTotpController, AdminSavedViewsController, AdminAuditController, AdminFlagsController, AdminImpersonateController, AdminRollupController, AdminOverviewController, AdminWorkspacesController, AdminUsersController, AdminMembershipsController, AdminInvitesController, AdminSupportController, AdminWhatsappController, AdminWebhooksController],
+  controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController, AdminConsoleController, AdminSessionController, AdminMeController, AdminTotpController, AdminSavedViewsController, AdminAuditController, AdminFlagsController, AdminImpersonateController, AdminRollupController, AdminOverviewController, AdminWorkspacesController, AdminUsersController, AdminMembershipsController, AdminInvitesController, AdminSupportController, AdminWhatsappController, AdminWebhooksController, AdminAiController],
   providers: [
     PrismaService,
     AuditLog,

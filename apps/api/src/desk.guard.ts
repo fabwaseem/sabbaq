@@ -140,6 +140,10 @@ export function isAdminWebhooksPath(path: string): boolean {
   return /^(\/v1)?\/admin\/webhooks(\/[A-Za-z0-9_-]+(\/(retry|payload))?)?$/.test(path);
 }
 
+export function isAdminAiPath(path: string): boolean {
+  return /^(\/v1)?\/admin\/ai(\/.*)?$/.test(path);
+}
+
 /** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */
 export function isAdminKeyPath(path: string): boolean {
   return (
@@ -158,6 +162,7 @@ export function isAdminKeyPath(path: string): boolean {
     isAdminInvitesPath(path) ||
     isAdminSupportPath(path) ||
     isAdminWhatsappPath(path) ||
-    isAdminWebhooksPath(path)
+    isAdminWebhooksPath(path) ||
+    isAdminAiPath(path)
   );
 }

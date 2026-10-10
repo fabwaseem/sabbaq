@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit, Optional } from "@nestjs/common";
 import { asksForIdDocument, doNotSayHits, productMode, type AgentGender, type KnowledgeHit, type Outbound, type Qualification } from "@sabbaq/core";
 import { killOn, type FlagStore } from "./admin/flags";
+import { effectiveProvider } from "./admin/ai-config";
 import { GeminiService } from "./gemini";
 import type { PersonaPrompt } from "./llm-prompt";
 import { geminiBlockedWarning, geminiUsable, llmStartupFault, openaiKeyPresent } from "./llm-gate";
@@ -64,11 +65,24 @@ export class LlmService implements OnModuleInit {
     return activeProvider();
   }
 
-  /** The env pick, then kill.llm. Read on each call. */
-  async providerNow(): Promise<LlmProviderName> {
-    const picked = this.provider;
-    if (this.prisma && (await killOn(this.prisma as unknown as FlagStore, "kill.llm"))) return "off";
-    return picked;
+  /** The env pick, then the platform and workspace overrides, then kill.llm. Read on each call. */
+  async providerNow(workspaceId?: string): Promise<LlmProviderName> {
+    const envProvider = this.provider;
+    if (!this.prisma) return envProvider;
+    let platformProvider: string | null = null;
+    let workspaceProvider: string | null = null;
+    try {
+      const setting = await this.prisma.platformSetting.findUnique({ where: { key: "llm.provider" } });
+      platformProvider = setting?.value?.trim() || null;
+      if (workspaceId) {
+        const row = await this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { llmProvider: true } });
+        workspaceProvider = row?.llmProvider ?? null;
+      }
+    } catch {
+      platformProvider = null;
+    }
+    const killed = await killOn(this.prisma as unknown as FlagStore, "kill.llm");
+    return effectiveProvider({ envProvider, platformProvider, workspaceProvider, killed });
   }
 
   private async live(): Promise<GeminiService | OpenAIService | null> {

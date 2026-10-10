@@ -68,6 +68,10 @@ model Workspace {
   /// Set when an operator confirms deletion. Login stops immediately; anonymise waits 14 days.
   deletedAt            DateTime?
   llmMonthlyCapUsd     Float?
+  /// openai | gemini | off. Null uses the process default.
+  llmProvider          String?
+  /// A known reply model, or "default". Null uses the process default.
+  llmReplyModel        String?
   llmCapNotifiedAt     DateTime?
   rrCursor             Int       @default(0)
   /// Null until the brokerage enters them. Unsourced shopper figures are not a default.
