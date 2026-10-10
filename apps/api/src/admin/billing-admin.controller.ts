@@ -1,13 +1,15 @@
-import { BadRequestException, Body, Controller, Get, Header, Inject, Optional, Post, Query, Req, ServiceUnavailableException, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Header, Inject, NotFoundException, Optional, Param, Post, Query, Req, ServiceUnavailableException, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { foundingSpotsLeft } from "@sabbaq/core";
 import { parseGuaranteeQuery, parseRefund } from "../admin-console";
 import { AuditLog } from "../audit";
 import { paddleConfig } from "../config";
 import { DeskService } from "../desk.service";
+import { PaddleClient } from "../paddle";
 import { PrismaService } from "../prisma.service";
 import { withSystemScope } from "../workspace-scope";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
+import { catalogRows, subscriptionMismatches, type RemoteSubscription } from "./billing-catalog";
 import { presentBillingWorkspace, presentDunning } from "./billing-transactions";
 
 @Controller("admin/billing")
@@ -17,6 +19,7 @@ export class AdminBillingController {
     private readonly prisma: PrismaService,
     @Optional() private readonly audit?: AuditLog,
     @Optional() @Inject(DeskService) private readonly desk?: DeskService,
+    @Optional() private readonly subscriptions?: { getSubscription(id: string): Promise<RemoteSubscription> },
   ) {}
 
   @Get("workspaces")
@@ -110,5 +113,59 @@ export class AdminBillingController {
       include: { workspace: { select: { brandName: true, slug: true, priceLockedUntil: true } } },
     });
     return { ok: true as const, spotsLeft: foundingSpotsLeft(spots.length), spots };
+  }
+
+  @Get("catalog")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("billing.read")
+  catalog(@Req() req: Request & { adminActor?: AdminActor }) {
+    return { ok: true as const, rows: catalogRows(paddleConfig(), req.adminActor?.role ?? "") };
+  }
+
+  @Post("charges/:id/retry")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("billing.write")
+  async retryCharge(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string) {
+    const charge = await withSystemScope(async () =>
+      this.prisma.billingCharge.findUnique({ where: { id }, select: { id: true, workspaceId: true, status: true } }),
+    );
+    if (!charge) throw new NotFoundException({ ok: false, error: "not_found" });
+    if (charge.status !== "failed") throw new ConflictException({ ok: false, error: "not_failed" });
+    await withSystemScope(async () =>
+      this.prisma.billingCharge.updateMany({ where: { id, status: "failed" }, data: { status: "pending", attempts: { increment: 1 } } }),
+    );
+    await this.audit?.record({
+      actorEmail: req.adminActor?.email ?? "",
+      action: "billing.charge_retry",
+      workspaceId: charge.workspaceId,
+      targetId: id,
+      meta: { chargeId: id },
+    });
+    return { ok: true as const, id };
+  }
+
+  @Post("reconcile")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("billing.write")
+  async reconcile(@Req() req: Request & { adminActor?: AdminActor }) {
+    if (req.adminActor?.role !== "owner") throw new ForbiddenException({ ok: false, error: "forbidden" });
+    const rows = await this.prisma.workspace.findMany({
+      where: { paddleSubscriptionId: { not: null } },
+      select: { id: true, billingStatus: true, paddlePriceId: true, paddleSubscriptionId: true },
+    });
+    const reader = this.subscriptions ?? (paddleConfig().apiKey ? new PaddleClient() : null);
+    if (!reader) throw new ServiceUnavailableException({ ok: false, error: "paddle_unavailable" });
+    const remote = new Map<string, RemoteSubscription>();
+    for (const row of rows) {
+      if (!row.paddleSubscriptionId) continue;
+      remote.set(row.paddleSubscriptionId, await reader.getSubscription(row.paddleSubscriptionId));
+    }
+    const mismatches = subscriptionMismatches(rows, remote);
+    await this.audit?.record({
+      actorEmail: req.adminActor?.email ?? "",
+      action: "billing.reconcile",
+      meta: { count: mismatches.length },
+    });
+    return { ok: true as const, mismatches };
   }
 }

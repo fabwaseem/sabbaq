@@ -43,6 +43,8 @@ export const AUDIT_ACTIONS = [
   "ai.reprocess",
   "billing.activated",
   "billing.canceled",
+  "billing.charge_retry",
+  "billing.reconcile",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

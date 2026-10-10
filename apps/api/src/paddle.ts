@@ -67,6 +67,13 @@ export class PaddleClient {
     });
   }
 
+  async getSubscription(subscriptionId: string): Promise<{ status: string; priceId: string | null }> {
+    if (!/^sub_[A-Za-z0-9]+$/.test(subscriptionId)) throw new PaddleError(400, "invalid_subscription", "Not a Paddle subscription id");
+    const data = await this.call<{ status?: unknown; items?: Array<{ price?: { id?: unknown } }> }>("GET", `/subscriptions/${subscriptionId}`);
+    const price = data.items?.[0]?.price?.id;
+    return { status: typeof data.status === "string" ? data.status : "", priceId: typeof price === "string" ? price : null };
+  }
+
   private async call<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<T> {
     const response = await (this.fetchImpl ?? fetch)(`${this.config.apiBase}${path}`, {
       method,

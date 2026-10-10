@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { parseRefund } from "../src/admin-console";
 import { AdminBillingController } from "../src/admin/billing-admin.controller";
 import { presentBillingWorkspace, presentDunning, projectBillingTransaction, saveBillingTransaction } from "../src/admin/billing-transactions";
+import { catalogRows } from "../src/admin/billing-catalog";
 import { paddleConfig } from "../src/config";
 import { parsePaddleEvent } from "../src/paddle-webhook";
 
@@ -84,5 +85,43 @@ describe("billing transactions", () => {
     } as never);
     const listed = await controller.founding();
     expect(listed.spotsLeft).toBe(foundingSpotsLeft(spots.length, new Date()));
+  });
+
+  it("retries a failed charge in place, masks price ids for finance, and reconcile does not write the workspace", async () => {
+    process.env.PADDLE_PRICE_GROWTH_MONTH = "pri_growth_secret_m";
+    const finance = JSON.stringify(catalogRows(paddleConfig(), "finance"));
+    expect(finance).not.toContain("pri_growth_secret_m");
+    expect(finance).toContain("et_m");
+    expect(JSON.stringify(catalogRows(paddleConfig(), "owner"))).toContain("pri_growth_secret_m");
+    let creates = 0;
+    let updates = 0;
+    const retry = new AdminBillingController(
+      {
+        billingCharge: {
+          findUnique: async () => ({ id: "chg_1", workspaceId: "ws_1", status: "failed" }),
+          create: async () => { creates += 1; return {}; },
+          updateMany: async () => { updates += 1; return { count: 1 }; },
+        },
+      } as never,
+      { record: async () => undefined } as never,
+    );
+    await retry.retryCharge({ adminActor: { email: "finance@getsabbaq.com", role: "finance" } } as never, "chg_1");
+    expect(creates).toBe(0);
+    expect(updates).toBe(1);
+    let workspaceWrites = 0;
+    const reconcile = new AdminBillingController(
+      {
+        workspace: {
+          findMany: async () => [{ id: "ws_1", billingStatus: "active", paddlePriceId: "pri_growth_m", paddleSubscriptionId: "sub_01" }],
+          update: async () => { workspaceWrites += 1; return {}; },
+        },
+      } as never,
+      { record: async () => undefined } as never,
+      undefined,
+      { getSubscription: async () => ({ status: "past_due", priceId: "pri_other" }) },
+    );
+    const result = await reconcile.reconcile({ adminActor: { email: "owner@getsabbaq.com", role: "owner" } } as never);
+    expect(result.mismatches).toHaveLength(1);
+    expect(workspaceWrites).toBe(0);
   });
 });
