@@ -118,4 +118,24 @@ describe("lead leak math", () => {
       costPerLeadAed: 60,
     })).toBeNull();
   });
+
+  it("measures first contact from email receipt when the lead has not written on WhatsApp", () => {
+    const received = new Date("2026-10-09T10:00:00.000Z");
+    const replied = new Date(received.getTime() + 4 * 60_000);
+    const report = deskMetrics(
+      [
+        timing({
+          firstInboundAt: null,
+          contactStartedAt: received,
+          firstReplyAt: replied,
+          status: "qualifying",
+        }),
+      ],
+      new Date(received.getTime() + 60 * 60_000),
+    );
+    expect(report.replied).toBe(1);
+    expect(report.medianFirstReplyMs).toBe(4 * 60_000);
+    expect(report.leaked).toBe(0);
+    expect(report.answeredUnderFiveMinPct).toBe(100);
+  });
 });

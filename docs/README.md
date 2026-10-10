@@ -3,6 +3,7 @@
 - [Product deploy](product-deploy.md)
 - [Admin desk deploy](admin-deploy.md)
 - [Google Sheet lead export](../apps/api/docs/google-sheet-export.md)
+- [Property Finder leads](integrations/property-finder.md)
 
 ## Self-serve track
 

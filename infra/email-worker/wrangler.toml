@@ -1,0 +1,12 @@
+name = "sabbaq-inbound-email"
+main = "src/index.js"
+compatibility_date = "2026-10-10"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[vars]
+SABBAQ_INBOUND_URL = "https://api.getsabbaq.com/v1/webhooks/inbound-email"

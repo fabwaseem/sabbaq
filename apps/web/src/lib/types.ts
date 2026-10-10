@@ -114,6 +114,8 @@ export interface Settings {
   logoKey?: string | null;
   tone?: "formal" | "warm" | "brief" | null;
   doNotSay?: string[];
+  portalEmailEnabled?: boolean;
+  inboundEmailAddress?: string | null;
 }
 
 export type Weekday = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat";
@@ -123,6 +125,7 @@ export interface ConversationSummary {
   leadPhone: string;
   leadName: string | null;
   channel: string;
+  source?: string | null;
   status: string;
   language: string;
   agent: { id: string; name: string; phone: string } | null;

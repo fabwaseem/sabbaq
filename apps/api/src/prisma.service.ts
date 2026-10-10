@@ -62,6 +62,7 @@ const DELEGATES = [
   "usageNotice",
   "mailLog",
   "consentEvent",
+  "inboundEmail",
 ] as const;
 
 const DELEGATE_BY_MODEL: Record<string, (typeof DELEGATES)[number]> = {
@@ -87,6 +88,7 @@ const DELEGATE_BY_MODEL: Record<string, (typeof DELEGATES)[number]> = {
   UsageNotice: "usageNotice",
   MailLog: "mailLog",
   ConsentEvent: "consentEvent",
+  InboundEmail: "inboundEmail",
 };
 
 type ModelDelegate = {

@@ -1,10 +1,22 @@
 import { csvLine } from "./csv";
+import { isPortalSource } from "./portal-email";
 
 export interface LeadTiming {
   status: string;
   firstInboundAt: Date | null;
   firstReplyAt: Date | null;
   viewingBooked: boolean;
+  /** Email receipt, when the lead has not opened a WhatsApp window yet. */
+  contactStartedAt?: Date | null;
+}
+
+/** Earlier of the email receipt and the first WhatsApp inbound. */
+export function contactStart(lead: { contactStartedAt?: Date | null; firstInboundAt?: Date | null }): Date | null {
+  const times = [lead.contactStartedAt, lead.firstInboundAt].filter(
+    (value): value is Date => value instanceof Date && !Number.isNaN(value.getTime()),
+  );
+  if (times.length === 0) return null;
+  return new Date(Math.min(...times.map((value) => value.getTime())));
 }
 
 /** A lead with no reply inside this window counts as leaked. */
@@ -52,9 +64,10 @@ export function strictMedian(values: number[]): { ms: number | null; unanswered:
 }
 
 export function isLeakedLead(lead: LeadTiming, now: Date): boolean {
-  if (!lead.firstInboundAt) return false;
+  const started = contactStart(lead);
+  if (!started) return false;
   const end = lead.firstReplyAt ?? now;
-  return end.getTime() - lead.firstInboundAt.getTime() > LEAK_WINDOW_MS;
+  return end.getTime() - started.getTime() > LEAK_WINDOW_MS;
 }
 
 export function deskMetrics(leads: LeadTiming[], now: Date = new Date()): DeskMetrics {
@@ -72,14 +85,15 @@ export function deskMetrics(leads: LeadTiming[], now: Date = new Date()): DeskMe
     if (lead.viewingBooked) viewingsBooked += 1;
     if (isLeakedLead(lead, now)) leaked += 1;
     if (lead.firstReplyAt) replied += 1;
-    if (!lead.firstInboundAt) continue;
+    const started = contactStart(lead);
+    if (!started) continue;
     withInbound += 1;
     if (!lead.firstReplyAt) {
       noReply += 1;
       replyMs.push(UNANSWERED_MS);
       continue;
     }
-    const delta = Math.max(0, lead.firstReplyAt.getTime() - lead.firstInboundAt.getTime());
+    const delta = Math.max(0, lead.firstReplyAt.getTime() - started.getTime());
     replyMs.push(delta);
     if (delta <= FIVE_MIN_MS) underFive += 1;
     if (delta > SLOW_REPLY_MS) slow += 1;
@@ -110,6 +124,10 @@ export interface OutcomeLead {
   createdAt: Date;
   firstInboundAt: Date | null;
   firstReplyAt: Date | null;
+  /** Set for a portal email lead. The first-contact clock starts here. */
+  contactStartedAt?: Date | null;
+  /** property_finder, bayut, dubizzle, or unknown. Absent for a WhatsApp inbound. */
+  source?: string | null;
   handedOffAt: Date | null;
   agentAckAt: Date | null;
   slaAlerted: boolean;
@@ -161,6 +179,9 @@ export interface OutcomeReport extends DeskMetrics {
   handoffReasons: Record<string, number>;
   agents: AgentOutcome[];
   days: DayOutcome[];
+  /** Leads whose source is a portal email, including the generic fallback. */
+  portalEmailLeads: number;
+  bySource: Record<string, number>;
 }
 
 /** Non-demo workspaces default to WhatsApp so simulator traffic stays out of the guarantee. */
@@ -172,7 +193,7 @@ export function selectOutcomeLeads<T extends OutcomeLead>(leads: T[], query: Out
   return leads.filter((lead) => {
     if (lead.isTest || lead.systemThread) return false;
     if (query.channel !== "all" && lead.channel !== query.channel) return false;
-    const at = lead.firstInboundAt ?? lead.createdAt;
+    const at = contactStart(lead) ?? lead.createdAt;
     if (query.phase === "live" && (!query.liveSince || at < query.liveSince)) return false;
     if (query.phase === "shadow" && query.liveSince && at >= query.liveSince) return false;
     if (query.from && at < query.from) return false;
@@ -190,6 +211,7 @@ export function outcomeReport(leads: OutcomeLead[], query: OutcomeQuery): Outcom
       firstInboundAt: lead.firstInboundAt,
       firstReplyAt: lead.firstReplyAt,
       viewingBooked: lead.viewingConfirmed,
+      contactStartedAt: lead.contactStartedAt,
     })),
     now,
   );
@@ -200,6 +222,8 @@ export function outcomeReport(leads: OutcomeLead[], query: OutcomeQuery): Outcom
   const handoffReasons: Record<string, number> = {};
   const byAgent = new Map<string, OutcomeLead[]>();
   const byDay = new Map<string, OutcomeLead[]>();
+  const bySource: Record<string, number> = {};
+  let portalEmailLeads = 0;
   for (const lead of selected) {
     if (lead.slaAlerted) slaAlerts += 1;
     if (lead.viewingRequested) viewingsRequested += 1;
@@ -209,9 +233,11 @@ export function outcomeReport(leads: OutcomeLead[], query: OutcomeQuery): Outcom
       if (delta >= 0) pickup.push(delta);
     }
     if (lead.handoffReason) handoffReasons[lead.handoffReason] = (handoffReasons[lead.handoffReason] ?? 0) + 1;
+    if (lead.source) bySource[lead.source] = (bySource[lead.source] ?? 0) + 1;
+    if (isPortalSource(lead.source)) portalEmailLeads += 1;
     const agentKey = lead.agentId ?? "";
     byAgent.set(agentKey, [...(byAgent.get(agentKey) ?? []), lead]);
-    const day = dayKey(lead.firstInboundAt ?? lead.createdAt, query.timeZone);
+    const day = dayKey(contactStart(lead) ?? lead.createdAt, query.timeZone);
     byDay.set(day, [...(byDay.get(day) ?? []), lead]);
   }
   return {
@@ -225,6 +251,8 @@ export function outcomeReport(leads: OutcomeLead[], query: OutcomeQuery): Outcom
     days: [...byDay.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([day, rows]) => dayOutcome(day, rows, now)),
+    portalEmailLeads,
+    bySource,
   };
 }
 
@@ -268,6 +296,10 @@ export function leadLeakCsv(report: OutcomeReport): string {
     [],
     ["handoff_reason", "count"],
     ...Object.entries(report.handoffReasons).map(([reason, count]) => [reason, String(count)]),
+    [],
+    ["portal_email_leads", String(report.portalEmailLeads)],
+    ["source", "leads"],
+    ...Object.entries(report.bySource).map(([source, count]) => [source, String(count)]),
   ];
   return lines.map((row) => csvLine(row)).join("\n") + "\n";
 }
@@ -285,16 +317,18 @@ export function dayKey(date: Date, timeZone: string): string {
   }
 }
 
+function timingOf(lead: OutcomeLead): LeadTiming {
+  return {
+    status: lead.status,
+    firstInboundAt: lead.firstInboundAt,
+    firstReplyAt: lead.firstReplyAt,
+    viewingBooked: lead.viewingConfirmed,
+    contactStartedAt: lead.contactStartedAt,
+  };
+}
+
 function agentOutcome(agentId: string, rows: OutcomeLead[], now: Date): AgentOutcome {
-  const summary = deskMetrics(
-    rows.map((lead) => ({
-      status: lead.status,
-      firstInboundAt: lead.firstInboundAt,
-      firstReplyAt: lead.firstReplyAt,
-      viewingBooked: lead.viewingConfirmed,
-    })),
-    now,
-  );
+  const summary = deskMetrics(rows.map(timingOf), now);
   const pickup = rows
     .filter((lead) => lead.handedOffAt && lead.agentAckAt)
     .map((lead) => lead.agentAckAt!.getTime() - lead.handedOffAt!.getTime())
@@ -311,15 +345,7 @@ function agentOutcome(agentId: string, rows: OutcomeLead[], now: Date): AgentOut
 }
 
 function dayOutcome(day: string, rows: OutcomeLead[], now: Date): DayOutcome {
-  const summary = deskMetrics(
-    rows.map((lead) => ({
-      status: lead.status,
-      firstInboundAt: lead.firstInboundAt,
-      firstReplyAt: lead.firstReplyAt,
-      viewingBooked: lead.viewingConfirmed,
-    })),
-    now,
-  );
+  const summary = deskMetrics(rows.map(timingOf), now);
   return {
     day,
     leads: rows.length,
@@ -424,6 +450,7 @@ export interface WeeklyClientReport {
   optedOut: ReportCount;
   leaked: ReportCount;
   leakagePct: number;
+  portalEmailLeads: ReportCount;
   /** Distinct leads with an inbound message in the current Dubai calendar month. Display only. */
   conversationsThisMonth: number;
 }
@@ -475,15 +502,18 @@ export function weeklyClientReport(
   let handoffs = 0;
   let withInbound = 0;
   let underFive = 0;
+  let portalEmailLeads = 0;
   for (const lead of selected) {
     if (lead.afterHours) afterHours += 1;
     if (lead.qualified) qualified += 1;
     if (lead.optedOut) optedOut += 1;
     if (lead.handedOffAt) handoffs += 1;
-    if (!lead.firstInboundAt) continue;
+    if (isPortalSource(lead.source)) portalEmailLeads += 1;
+    const started = contactStart(lead);
+    if (!started) continue;
     withInbound += 1;
     if (!lead.firstReplyAt) continue;
-    const delta = Math.max(0, lead.firstReplyAt.getTime() - lead.firstInboundAt.getTime());
+    const delta = Math.max(0, lead.firstReplyAt.getTime() - started.getTime());
     if (delta <= FIVE_MIN_MS) underFive += 1;
   }
   const count = (numerator: number, denominator = population): ReportCount => ({ numerator, denominator });
@@ -511,6 +541,7 @@ export function weeklyClientReport(
     optedOut: count(optedOut),
     leaked: count(outcome.leaked),
     leakagePct: outcome.leakagePct,
+    portalEmailLeads: count(portalEmailLeads),
     conversationsThisMonth: extras.conversationsThisMonth,
   };
 }
@@ -535,6 +566,7 @@ export function weeklyReportCsv(report: WeeklyClientReport): string {
     row("handoffs", report.handoffs.numerator, report.handoffs.denominator),
     row("opted_out", report.optedOut.numerator, report.optedOut.denominator),
     row("leaked", report.leaked.numerator, report.leaked.denominator),
+    row("portal_email_leads", report.portalEmailLeads.numerator, report.portalEmailLeads.denominator),
     row("conversations_this_month", report.conversationsThisMonth, ""),
     ["speed_label", report.speedLabel, ""],
     ["week", report.week, ""],

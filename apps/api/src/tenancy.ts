@@ -6,6 +6,7 @@ import {
   SEED_MANAGER,
   areaLabels,
   effectiveShadow,
+  inboundEmailAddress,
   isTone,
   normalizeReportRecipients,
   parseClosedDates,
@@ -86,6 +87,10 @@ export interface ResolvedWorkspace {
   logoKey: string | null;
   tone: Tone | null;
   doNotSay: string[];
+  /** Product mode. Off until the brokerage turns portal email on. */
+  portalEmailEnabled: boolean;
+  /** Present once a token exists. Reading settings does not create one. */
+  inboundEmailAddress: string | null;
 }
 
 type WorkspaceRow = {
@@ -143,6 +148,8 @@ type WorkspaceRow = {
   logoKey?: string | null;
   tone?: string | null;
   doNotSay?: unknown;
+  portalEmailEnabled?: boolean;
+  inboundEmailToken?: string | null;
 };
 
 type SettingsRow = {
@@ -227,6 +234,8 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     logoKey: null,
     tone: null,
     doNotSay: [],
+    portalEmailEnabled: false,
+    inboundEmailAddress: null,
   };
 }
 
@@ -300,6 +309,8 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     logoKey: row.logoKey ?? null,
     tone: isTone(row.tone) ? row.tone : null,
     doNotSay: parseDoNotSay(row.doNotSay) ?? [],
+    portalEmailEnabled: row.portalEmailEnabled === true,
+    inboundEmailAddress: row.inboundEmailToken ? inboundEmailAddress(row.slug, row.inboundEmailToken) : null,
   };
 }
 
