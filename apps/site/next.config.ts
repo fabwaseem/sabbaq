@@ -5,6 +5,21 @@ import { apiOriginFrom, siteSecurityHeaders } from "./src/lib/security-headers";
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.join(__dirname),
+  webpack: (config) => {
+    config.module.rules.push({
+      test: /\.md$/,
+      use: [path.join(__dirname, "md-loader.cjs")],
+    });
+    return config;
+  },
+  turbopack: {
+    rules: {
+      "*.md": {
+        loaders: [path.join(__dirname, "md-loader.cjs")],
+        as: "*.js",
+      },
+    },
+  },
   poweredByHeader: false,
   images: { formats: ["image/avif", "image/webp"] },
   async redirects() {

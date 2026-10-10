@@ -1,7 +1,5 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Locale } from "@/lib/config";
+import { LEGAL_MARKDOWN } from "./legal-sources";
 
 /**
  * The approved pages say "effective on publication". CI build clocks move, so the
@@ -236,8 +234,7 @@ export function loadLegal(kind: LegalKind, locale: Locale): LegalDocument {
   const key = `${kind}:${locale}`;
   const cached = cache.get(key);
   if (cached) return cached;
-  const file = join(dirname(fileURLToPath(import.meta.url)), "legal", `${kind}.${locale}.md`);
-  const { fields, body } = splitFrontMatter(readFileSync(file, "utf8"));
+  const { fields, body } = splitFrontMatter(LEGAL_MARKDOWN[kind][locale]);
   const rendered = renderLegalMarkdown(body, locale);
   const doc: LegalDocument = {
     kind,
