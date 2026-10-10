@@ -19,6 +19,10 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
     listingFeedError?: string | null;
     knowledge?: { title: string; status: string; error?: string | null }[];
     persona?: { tone?: string | null };
+    consent?: { granted?: number; withdrawn?: number };
+    costsUsd?: number;
+    weekId?: string | null;
+    audit?: { action: string }[];
   }) : null;
   return (
     <section className="flex max-w-2xl flex-col gap-4">
@@ -78,6 +82,18 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
       <section>
         <h2 className="text-sm font-medium">Flags</h2>
         <p className="text-sm text-muted-foreground">shadow {body?.flags?.shadowMode ? "on" : "off"} · forced {body?.flags?.shadowForced ? "on" : "off"}</p>
+      </section>
+      <section>
+        <h2 className="text-sm font-medium">Consent</h2>
+        <p className="text-sm text-muted-foreground">{body?.consent?.granted ?? 0} granted · {body?.consent?.withdrawn ?? 0} withdrawn</p>
+      </section>
+      <section>
+        <h2 className="text-sm font-medium">Costs</h2>
+        <p className="text-sm text-muted-foreground">{body?.costsUsd ?? 0} USD · week {body?.weekId ?? "—"}</p>
+      </section>
+      <section>
+        <h2 className="text-sm font-medium">Audit</h2>
+        <p className="text-sm text-muted-foreground">{(body?.audit ?? []).map((row) => row.action).join(", ") || "none"}</p>
       </section>
     </section>
   );

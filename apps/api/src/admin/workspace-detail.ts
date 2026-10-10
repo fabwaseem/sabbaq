@@ -83,6 +83,26 @@ export function presentWorkspaceContent(input: {
   };
 }
 
+export function presentWorkspaceHistory(
+  input: {
+    consent: { granted: number; withdrawn: number };
+    costsUsd: number;
+    audit: Array<{ id: string; action: string; createdAt: string }>;
+    weekId: string | null;
+    report?: unknown;
+  },
+  sections?: string,
+) {
+  const body = {
+    consent: { granted: input.consent.granted, withdrawn: input.consent.withdrawn },
+    costsUsd: input.costsUsd,
+    audit: input.audit.slice(0, 50).map((row) => ({ id: row.id, action: row.action, createdAt: row.createdAt })),
+    weekId: input.weekId,
+  };
+  if (!(sections ?? "").split(",").includes("reports")) return body;
+  return { ...body, report: input.report ?? null };
+}
+
 export function presentWorkspaceIdentity(input: {
   id: string;
   slug: string;

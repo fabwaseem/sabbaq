@@ -7,7 +7,8 @@ import { DeskService } from "../desk.service";
 import { isUniqueViolation } from "../prisma-errors";
 import { PrismaService } from "../prisma.service";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
-import { presentWorkspaceContent, presentWorkspaceIdentity, presentWorkspacePeople } from "./workspace-detail";
+import { isoWeekOf } from "@sabbaq/core";
+import { presentWorkspaceContent, presentWorkspaceHistory, presentWorkspaceIdentity, presentWorkspacePeople } from "./workspace-detail";
 import { filterWorkspaces } from "./workspaces";
 
 @Controller("admin/workspaces")
@@ -31,7 +32,7 @@ export class AdminWorkspacesController {
   @Get(":id")
   @Header("Cache-Control", "no-store")
   @AdminPerm("workspace.read")
-  async detail(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string) {
+  async detail(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string, @Query("sections") sections?: string) {
     const row = await this.prisma.workspace.findUnique({
       where: { id },
       select: {
@@ -54,7 +55,7 @@ export class AdminWorkspacesController {
       },
     });
     if (!row) throw new NotFoundException({ ok: false, error: "not_found" });
-    const [leads, connections, templates, agents, members, sources, listingCounts] = await Promise.all([
+    const [leads, connections, templates, agents, members, sources, listingCounts, consentRows, cost, auditRows] = await Promise.all([
       this.prisma.conversation.count({ where: { workspaceId: id, isTest: false } }),
       this.prisma.whatsAppConnection.findMany({
         where: { workspaceId: id },
@@ -74,10 +75,25 @@ export class AdminWorkspacesController {
       this.prisma.membership.findMany({ where: { workspaceId: id }, select: { role: true, user: { select: { email: true } } } }),
       this.prisma.knowledgeSource.findMany({ where: { workspaceId: id }, select: { id: true, kind: true, status: true, title: true, error: true } }),
       this.prisma.listing.groupBy({ by: ["active"], where: { workspaceId: id }, _count: { _all: true } }),
+      this.prisma.consentEvent.groupBy({ by: ["action"], where: { workspaceId: id }, _count: { _all: true } }),
+      this.prisma.costEvent.aggregate({ where: { workspaceId: id }, _sum: { usd: true } }),
+      this.prisma.auditEvent.findMany({
+        where: { workspaceId: id },
+        orderBy: { createdAt: "desc" },
+        take: 50,
+        select: { id: true, action: true, createdAt: true },
+      }),
     ]);
     const total = listingCounts.reduce((sum, row) => sum + (typeof row._count === "number" ? row._count : row._count._all), 0);
     const activeRow = listingCounts.find((row) => row.active);
     const active = activeRow ? (typeof activeRow._count === "number" ? activeRow._count : activeRow._count._all) : 0;
+    const countOf = (action: string) => {
+      const match = consentRows.find((row) => row.action === action);
+      if (!match) return 0;
+      return typeof match._count === "number" ? match._count : match._count._all;
+    };
+    const wantReport = (sections ?? "").split(",").includes("reports");
+    const report = wantReport ? await this.desk.weeklyReport(id) : undefined;
     return {
       ok: true as const,
       ...presentWorkspaceIdentity({
@@ -114,6 +130,16 @@ export class AdminWorkspacesController {
         listingFeedStatus: row.listingFeedStatus,
         listingFeedError: row.listingFeedError,
       }),
+      ...presentWorkspaceHistory(
+        {
+          consent: { granted: countOf("granted"), withdrawn: countOf("withdrawn") },
+          costsUsd: cost._sum.usd ?? 0,
+          audit: auditRows.map((event) => ({ id: event.id, action: event.action, createdAt: event.createdAt.toISOString() })),
+          weekId: isoWeekOf(new Date(), row.timezone || "Asia/Dubai"),
+          report,
+        },
+        sections,
+      ),
     };
   }
 

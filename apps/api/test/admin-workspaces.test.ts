@@ -1,7 +1,7 @@
 import { ConflictException, NotFoundException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import { AdminWorkspacesController } from "../src/admin/admin-workspaces.controller";
-import { presentWorkspaceContent, presentWorkspaceIdentity, presentWorkspacePeople } from "../src/admin/workspace-detail";
+import { presentWorkspaceContent, presentWorkspaceHistory, presentWorkspaceIdentity, presentWorkspacePeople } from "../src/admin/workspace-detail";
 import { filterWorkspaces } from "../src/admin/workspaces";
 
 describe("admin workspaces", () => {
@@ -90,5 +90,34 @@ describe("admin workspaces", () => {
     expect(content.knowledge[0]?.status).toBe("error");
     expect(content.listingFeedError).toBe("http_500");
     expect(JSON.stringify(content)).not.toContain("secret chunk body");
+  });
+
+  it("returns consent counts and the last 50 audit rows, and skips the report unless asked", () => {
+    const audit = Array.from({ length: 51 }, (_, index) => ({
+      id: `ev_${index}`,
+      action: index === 0 ? "billing.refund" : "admin.login",
+      createdAt: "2026-10-10T00:00:00.000Z",
+      phone: "+971501112233",
+    }));
+    const history = presentWorkspaceHistory({
+      consent: { granted: 3, withdrawn: 1 },
+      costsUsd: 1.5,
+      audit,
+      weekId: "2026-W41",
+      report: { leads: [{ phone: "+971501112233" }] },
+    });
+    expect(history.consent).toEqual({ granted: 3, withdrawn: 1 });
+    expect(history.audit).toHaveLength(50);
+    expect(history.audit.some((row) => row.action === "billing.refund")).toBe(true);
+    expect(history).not.toHaveProperty("report");
+    expect(JSON.stringify(history)).not.toContain("+971");
+    const expanded = presentWorkspaceHistory({
+      consent: { granted: 0, withdrawn: 0 },
+      costsUsd: 0,
+      audit: [],
+      weekId: "2026-W41",
+      report: { week: "2026-W41" },
+    }, "reports");
+    expect(expanded.report).toEqual({ week: "2026-W41" });
   });
 });
