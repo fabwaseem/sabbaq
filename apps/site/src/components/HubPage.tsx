@@ -7,6 +7,7 @@ import type { SeoKind } from "@/content/seo/types";
 import { getCopy } from "@/lib/copy";
 import type { Locale } from "@/lib/config";
 import { site } from "@/lib/config";
+import { applySiteNumbers } from "@/lib/site-numbers";
 import { breadcrumbNode, faqNode, languageSwitchHref, organizationNode, webPageNode, websiteNode } from "@/lib/seo";
 
 const LABELS = {
@@ -47,7 +48,7 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
         siteUrl: site.siteUrl,
         locale,
         path,
-        questions: items.map((doc) => ({ name: plain(doc[locale].h1), text: plain(doc[locale].answer) })),
+        questions: items.map((doc) => ({ name: plain(doc[locale].h1), text: plain(applySiteNumbers(doc[locale].answer)) })),
       }),
     );
   }
@@ -78,7 +79,7 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
                           <Rich html={doc[locale].h1} />
                         </AppLink>
                         <p>
-                          <Rich html={doc[locale].answer} />
+                          <Rich html={applySiteNumbers(doc[locale].answer)} />
                         </p>
                       </li>
                     ))}
@@ -95,7 +96,7 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
                   <Rich html={doc[locale].cardTitle || doc[locale].h1} />
                 </AppLink>
                 <p>
-                  <Rich html={doc[locale].card || doc[locale].answer} />
+                  <Rich html={applySiteNumbers(doc[locale].card || doc[locale].answer)} />
                 </p>
               </li>
             ))}

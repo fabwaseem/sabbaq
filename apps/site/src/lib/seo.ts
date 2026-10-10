@@ -1,5 +1,6 @@
 import type { Metadata, MetadataRoute } from "next";
 import { brand } from "./brand-facts";
+import { pricingFaqs, slot } from "./deck";
 import { PLAN_PRICE, pricingCopy } from "./plans";
 import type { Locale } from "./config";
 import { site } from "./config";
@@ -126,12 +127,20 @@ export function websiteNode(siteUrl: string): GraphNode {
   };
 }
 
+const PLAN_NAME = {
+  starter: "pricing.d1.starter.name",
+  growth: "pricing.d1.growth.name",
+  scale: "pricing.d1.scale.name",
+  enterprise: "pricing.d1.ent.name",
+} as const;
+
 export function planOffer(locale: Locale, id: keyof typeof PLAN_PRICE): GraphNode {
   const plan = pricingCopy(locale).plans.find((item) => item.id === id)!;
   const price = PLAN_PRICE[id];
+  const name = slot(locale, PLAN_NAME[id]) || plan.name;
   return {
     "@type": "Offer",
-    name: plan.name,
+    name,
     price: price.price,
     priceCurrency: "AED",
     description:
@@ -232,17 +241,18 @@ export function homeGraph(siteUrl: string, locale: Locale = "en"): GraphNode[] {
 export function pricingGraph(siteUrl: string, locale: Locale): GraphNode[] {
   const copy = pricingCopy(locale);
   const path = "/pricing";
+  const faqs = pricingFaqs(locale);
   return [
     softwareNode(siteUrl, locale),
     breadcrumbNode(siteUrl, locale, [
       { name: copy.home, path: "" },
-      { name: copy.h1, path },
+      { name: slot(locale, "home.s02.nav.pricing") || copy.h1, path },
     ]),
     faqNode({
       siteUrl,
       locale,
       path,
-      questions: copy.faq.map((item) => ({ name: item.q, text: item.a.replace(/<[^>]+>/g, "") })),
+      questions: faqs.map((item) => ({ name: item.q, text: item.a })),
     }),
   ];
 }

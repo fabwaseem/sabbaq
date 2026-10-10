@@ -4,7 +4,7 @@ import Script from "next/script";
 import { notFound } from "next/navigation";
 import { ConsentBar } from "@/components/ConsentBar";
 import { MotionRoot } from "@/components/MotionRoot";
-import { jakarta, plexArabic, plexMono } from "@/fonts";
+import { geist, geistMono, readex } from "@/fonts";
 import { gaBootstrapScript, publicAnalytics } from "@/lib/analytics";
 import { isLocale, site } from "@/lib/config";
 import { UMAMI_DOMAIN } from "../../../site.config";
@@ -15,6 +15,7 @@ import "@/styles/form.css";
 import "@/styles/pages.css";
 import "@/styles/motion.css";
 import "@/styles/consent.css";
+import "@/styles/revamp.css";
 
 export const dynamicParams = false;
 
@@ -49,7 +50,7 @@ export default async function LocaleLayout({
     <html
       lang={locale}
       dir={locale === "ar" ? "rtl" : "ltr"}
-      className={`${jakarta.variable} ${plexMono.variable}${locale === "ar" ? ` ${plexArabic.variable}` : ""}`}
+      className={`${geist.variable} ${geistMono.variable}${locale === "ar" ? ` ${readex.variable}` : ""}`}
       suppressHydrationWarning
     >
       <body>

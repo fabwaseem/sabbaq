@@ -15,6 +15,7 @@ import type { Section, SeoDocument } from "@/content/seo/types";
 import { getCopy } from "@/lib/copy";
 import type { Locale } from "@/lib/config";
 import { site } from "@/lib/config";
+import { withNumbers } from "@/lib/site-numbers";
 import { breadcrumbNode, faqNode, languageSwitchHref, organizationNode, webPageNode, websiteNode } from "@/lib/seo";
 
 const UI = {
@@ -47,7 +48,7 @@ const UI = {
 } as const;
 
 export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
-  const copy = doc[locale];
+  const copy = withNumbers(doc[locale]);
   const ui = UI[locale];
   const siteCopy = getCopy(locale);
   const other: Locale = locale === "en" ? "ar" : "en";
@@ -227,7 +228,7 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
                 </TrackedLink>
               ) : null}
               {site.videoUrl ? <span aria-hidden="true"> · </span> : null}
-              <TrackedLink href={`/${locale}#request`} event="cta_book_demo" eventParams={{ section: "doc", locale }}>
+              <TrackedLink href={`/${locale}/book`} event="cta_book_demo" eventParams={{ section: "doc", locale }}>
                 {ui.request}
               </TrackedLink>
             </p>

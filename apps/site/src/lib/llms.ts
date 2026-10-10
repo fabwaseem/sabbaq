@@ -1,4 +1,5 @@
 import { brand } from "./brand-facts";
+import { aed, siteNumbers } from "./site-numbers";
 import { LEGAL_KINDS, legalDoc } from "@/content/legal";
 import { allDocuments, hubCopy, pathFor, publishedIn } from "@/content/seo";
 import type { Locale } from "./config";
@@ -47,6 +48,10 @@ export function llmsText(siteUrl: string): string {
     `- Audience: ${brand.audience}`,
     `- Location: ${brand.location}`,
     `- Contact: ${brand.contact}`,
+    `- SLA default: ${siteNumbers.sla}`,
+    `- Plans, AED excluding VAT: Starter ${aed(siteNumbers.plans.starter.price)} (${siteNumbers.plans.starter.agents} agents, ${siteNumbers.plans.starter.numbers} number, ${aed(siteNumbers.plans.starter.conversations)} conversations); Growth ${aed(siteNumbers.plans.growth.price)} (${siteNumbers.plans.growth.agents} agents, ${siteNumbers.plans.growth.numbers} number, ${aed(siteNumbers.plans.growth.conversations)} conversations); Scale ${aed(siteNumbers.plans.scale.price)} (unlimited agents, ${siteNumbers.plans.scale.numbers} numbers, ${aed(siteNumbers.plans.scale.conversations ?? 0)} conversations); Enterprise from ${aed(siteNumbers.plans.enterprise.price)} (unlimited agents, up to ${siteNumbers.plans.enterprise.numbers} numbers, custom conversations).`,
+    `- Trial: ${siteNumbers.trialDays} days, or ${siteNumbers.foundingTrialDays} for the first ${siteNumbers.founding.total} brokerages or until ${siteNumbers.founding.endsLabel.en}.`,
+    `- Extra conversations: AED ${siteNumbers.overage.aed} per ${siteNumbers.overage.per}, billed after the month closes, paid plans only.`,
     "",
     "## Pages",
     ...pageLines(siteUrl, false),
@@ -66,6 +71,8 @@ export function llmsFullText(siteUrl: string): string {
     `- Audience: ${brand.audience}`,
     `- Location: ${brand.location}`,
     `- Contact: ${brand.contact}`,
+    `- SLA default: ${siteNumbers.sla}`,
+    `- Plans, AED excluding VAT: Starter ${aed(siteNumbers.plans.starter.price)}, Growth ${aed(siteNumbers.plans.growth.price)}, Scale ${aed(siteNumbers.plans.scale.price)}, Enterprise from ${aed(siteNumbers.plans.enterprise.price)}.`,
     "",
     "## Pages",
     ...pageLines(siteUrl, true),

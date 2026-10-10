@@ -1,308 +1,268 @@
 import { AppLink } from "./AppLink";
-import { Arrow, Check } from "./Icons";
-import { FaqList } from "./FaqList";
+import { BillingToggle } from "./BillingToggle";
+import { FoundingBar } from "./FoundingBar";
 import { JsonLd } from "./JsonLd";
-import { Reveal } from "./Reveal";
-import { Rich } from "./Rich";
 import { Shell } from "./Shell";
 import { TrackedLink } from "./TrackedLink";
 import { getCopy } from "@/lib/copy";
-import { legalHref, signupHref, site, type Locale } from "@/lib/config";
-import { META_PRICING_URL, PLAN_PRICE, pricingCopy, type PricingPlan } from "@/lib/plans";
+import { signupHref, site, type Locale } from "@/lib/config";
+import { pricingFaqs, slot, slotList } from "@/lib/deck";
+import type { FoundingState } from "@/lib/founding";
+import { META_PRICING_URL } from "@/lib/plans";
 import { pricingGraph } from "@/lib/seo";
+import { aed, siteNumbers, usdFromAed } from "@/lib/site-numbers";
 
-function money(locale: Locale, id: PricingPlan["id"], from: boolean): string {
-  const price = PLAN_PRICE[id].display;
-  if (locale === "ar") {
-    const amount = `<bdi dir="ltr">${price}</bdi>`;
-    return from ? `ابتداءً من ${amount} درهماً` : `${amount} درهماً`;
-  }
-  return from ? `From AED ${price}` : `AED ${price}`;
+const PLANS = ["starter", "growth", "scale", "enterprise"] as const;
+
+const quiet: FoundingState = { open: true, spotsLeft: null, total: siteNumbers.founding.total };
+
+function planSlot(id: (typeof PLANS)[number], leaf: string): string {
+  return id === "enterprise" ? `pricing.d1.ent.${leaf}` : `pricing.d1.${id}.${leaf}`;
 }
 
-export function Pricing({ locale }: { locale: Locale }) {
-  const page = pricingCopy(locale);
+export function Pricing({ locale, founding = quiet }: { locale: Locale; founding?: FoundingState }) {
   const copy = getCopy(locale);
-  const booking = site.bookingUrl;
-  const trialHref = signupHref(locale);
-  const demoHref = booking ?? `/${locale}#request`;
-  const demoExternal = Boolean(booking);
-  const plans = page.plans.filter((plan) => plan.id !== "enterprise");
-  const enterprise = page.plans.find((plan) => plan.id === "enterprise");
-
-  const cta = (plan: PricingPlan, className: string) => {
-    const href = plan.cta === "demo" ? demoHref : trialHref;
-    const event = plan.cta === "demo" ? "cta_pricing_demo" : "cta_pricing_trial";
-    return (
-      <TrackedLink
-        className={className}
-        href={href}
-        event={event}
-        eventParams={{ section: "plan", locale, plan: plan.id }}
-        {...(plan.cta === "demo" && demoExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-      >
-        <Rich html={plan.cta === "demo" ? page.demoCta : page.trialCta} />
-        <span className="ic-nest">
-          <Arrow />
-        </span>
-      </TrackedLink>
-    );
-  };
-
+  const href = (path: string) => `/${locale}${path}`;
+  const faqs = pricingFaqs(locale);
+  const vals = slotList(locale, "pricing.d1.cmp.vals");
+  const [free, upTo5, upTo20, unlimited, upTo10, custom, agreed, crm, over] = vals;
+  const chip = founding.open && founding.spotsLeft != null ? slot(locale, "home.s01.chip", { x: founding.spotsLeft }) : null;
+  const rows: { label: string; cells: string[] }[] = [
+    {
+      label: slot(locale, "pricing.d1.cmp.r1"),
+      cells: PLANS.map((id) => {
+        const cap = siteNumbers.plans[id].conversations;
+        if (cap == null) return custom || agreed;
+        return aed(cap);
+      }),
+    },
+    {
+      label: slot(locale, "pricing.d1.cmp.r2"),
+      cells: PLANS.map((id) => (id === "enterprise" ? upTo10 : String(siteNumbers.plans[id].numbers))),
+    },
+    {
+      label: slot(locale, "pricing.d1.cmp.r3"),
+      cells: PLANS.map((id) => {
+        if (siteNumbers.plans[id].agents == null) return unlimited;
+        return id === "starter" ? upTo5 : upTo20;
+      }),
+    },
+    { label: slot(locale, "pricing.d1.cmp.r4"), cells: PLANS.map(() => slot(locale, "pricing.d1.included.h")) },
+    { label: slot(locale, "pricing.d1.cmp.r5"), cells: PLANS.map(() => crm) },
+    { label: slot(locale, "pricing.d1.cmp.r6"), cells: PLANS.map(() => over) },
+    { label: slot(locale, "pricing.d1.cmp.r7"), cells: PLANS.map(() => free) },
+  ];
   return (
-    <Shell locale={locale} copy={copy} suffix="/pricing">
+    <Shell
+      locale={locale}
+      copy={copy}
+      suffix="/pricing"
+      sticky
+      banner={
+        founding.open ? (
+          <FoundingBar
+            bar={slot(locale, "home.s01.bar")}
+            chip={chip}
+            linkLabel={slot(locale, "home.s01.link")}
+            href="#founding"
+            closeLabel={slot(locale, "home.s01.close")}
+          />
+        ) : null
+      }
+    >
       <JsonLd graph={pricingGraph(site.siteUrl, locale)} />
-      <main id="content" className="pricing">
-        <header className="sec pricing-top">
+      <main id="content" className="pricing revamp">
+        <section className="sec pricing-top">
           <div className="wrap">
-            <nav className="crumbs" aria-label={locale === "ar" ? "مسار الصفحة" : "Breadcrumb"}>
-              <AppLink href={`/${locale}`}>{page.home}</AppLink>
-              <span aria-hidden="true">/</span>
-              <span>{page.h1}</span>
+            <nav className="crumbs" aria-label={locale === "ar" ? "مسار التنقل" : "Breadcrumb"}>
+              <AppLink href={href("")}>Sabbaq</AppLink>
+              <span aria-hidden="true"> · </span>
+              <span>{slot(locale, "home.s02.nav.pricing")}</span>
             </nav>
-            <h1 id="pricing-h">{page.h1}</h1>
-            <p className="lede">
-              <Rich html={page.sub} />
-            </p>
-            <p className="fine">
-              <Rich html={page.currency} />
-            </p>
-          </div>
-        </header>
-
-        <section className="sec plans" aria-labelledby="pricing-h">
-          <div className="wrap">
-            <div className="plan-grid">
-              {plans.map((plan, index) => {
-                const price = PLAN_PRICE[plan.id];
-                return (
-                  <Reveal key={plan.id} className={plan.id === "growth" ? "plan is-popular" : "plan"} delay={index * 90}>
-                    <p className="plan-badge">{plan.id === "growth" ? page.popular : ""}</p>
-                    <h3>{plan.name}</h3>
-                    <p className="who">
-                      <Rich html={plan.who} />
-                    </p>
-                    <p className="amt">
-                      <Rich html={money(locale, plan.id, plan.from)} />
-                    </p>
-                    <p className="per">
-                      {page.per}
-                      {" · "}
-                      <Rich html={page.usd(price.usd)} />
-                      {plan.from ? "+" : ""}
-                    </p>
-                    <ul>
-                      {plan.features.map((feature) => (
-                        <li key={feature}>
-                          <Check />
-                          <span>
-                            <Rich html={feature} />
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                    {cta(plan, "btn btn-primary")}
-                  </Reveal>
-                );
-              })}
-            </div>
-            {enterprise ? (
-              <Reveal className="plan-enterprise" delay={120}>
-                <div className="pe-head">
-                  <h3>{enterprise.name}</h3>
-                  <p className="who">
-                    <Rich html={enterprise.who} />
-                  </p>
-                </div>
-                <div className="pe-price">
-                  <p className="amt">
-                    <Rich html={money(locale, enterprise.id, enterprise.from)} />
-                  </p>
-                  <p className="per">
-                    {page.per}
-                    {" · "}
-                    <Rich html={page.usd(PLAN_PRICE[enterprise.id].usd)} />
-                    {enterprise.from ? "+" : ""}
-                  </p>
-                </div>
-                <ul>
-                  {enterprise.features.map((feature) => (
-                    <li key={feature}>
-                      <Check />
-                      <span>
-                        <Rich html={feature} />
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                {cta(enterprise, "btn btn-dark")}
-              </Reveal>
-            ) : null}
-          </div>
-        </section>
-
-        <section className="sec pricing-block" aria-labelledby="included-h">
-          <div className="wrap">
-            <Reveal className="incl card">
-              <div className="incl-head">
-                <h2 id="included-h">{page.includedH}</h2>
-                <p className="lede">
-                  <Rich html={page.includedLede} />
-                </p>
+            <h1>{slot(locale, "pricing.d1.h1")}</h1>
+            <p className="lede">{slot(locale, "pricing.d1.sub")}</p>
+            <p className="fine">{slot(locale, "pricing.d1.vat")}</p>
+            <BillingToggle monthly={slot(locale, "pricing.d1.toggle.m")} annual={slot(locale, "pricing.d1.toggle.y")}>
+              <div className="plan-tease">
+                {PLANS.map((id) => {
+                  const amount = siteNumbers.plans[id].price;
+                  const yearly = amount * siteNumbers.annual.payMonths;
+                  const cta = id === "enterprise" ? slot(locale, "pricing.d1.ent.cta") : slot(locale, "pricing.d1.card.cta");
+                  const ctaHref = id === "enterprise" ? href("/book") : signupHref(locale, undefined, { plan: id, src: "pricing-card" });
+                  return (
+                    <article key={id} className={id === "growth" ? "is-popular" : undefined}>
+                      <span className="pop">{id === "growth" ? slot(locale, "home.s11.popular") : ""}</span>
+                      <strong>{slot(locale, planSlot(id, "name"))}</strong>
+                      <p>{slot(locale, planSlot(id, "team"))}</p>
+                      <p className="price-m tnum">
+                        {id === "enterprise" ? (locale === "ar" ? "ابتداءً من " : "From ") : ""}
+                        {slot(locale, "pricing.d1.price.m", { price: aed(amount), usd: usdFromAed(amount) })}
+                      </p>
+                      <p className="price-y tnum">
+                        {slot(locale, "pricing.d1.price.y", {
+                          price: aed(amount),
+                          "price×10": aed(yearly),
+                          usd: usdFromAed(yearly),
+                        })}
+                      </p>
+                      <ul>
+                        {slotList(locale, planSlot(id, "f")).map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                      <TrackedLink className="btn btn-primary" href={ctaHref} event={id === "enterprise" ? "cta_book_demo" : "cta_start_trial"} eventParams={{ section: "pricing", locale, plan: id }}>
+                        {cta}
+                      </TrackedLink>
+                    </article>
+                  );
+                })}
               </div>
-              <ul>
-                {page.included.map((item) => (
-                  <li key={item}>
-                    <Check />
-                    <span>
-                      <Rich html={item} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </Reveal>
+            </BillingToggle>
+            <p className="fine">{slot(locale, "pricing.d1.annual.note")}</p>
+            <p className="fine">{slot(locale, "pricing.d1.annual.terms")}</p>
+            <p className="fine">{slot(locale, "pricing.d1.f.invoice")}</p>
           </div>
         </section>
 
-        <Section id="trial-h" title={page.trialH} lede={page.trialLede} items={page.trial} />
-
-        <section className="sec pricing-block" aria-labelledby="meta-h">
-          <div className="wrap pb-grid">
-            <Reveal className="pb-head">
-              <h2 id="meta-h">{page.metaH}</h2>
-            </Reveal>
-            <Reveal className="pb-body" delay={100}>
-              {page.meta.map((paragraph) => (
-                <p key={paragraph}>
-                  <Rich html={paragraph} />
-                </p>
+        <section className="sec">
+          <div className="wrap">
+            <h2 className="h2">{slot(locale, "pricing.d1.included.h")}</h2>
+            <ul className="points">
+              {slotList(locale, "pricing.d1.included").map((item) => (
+                <li key={item}>{item}</li>
               ))}
-              <p>
-                <a href={META_PRICING_URL} rel="noopener noreferrer">
-                  <Rich html={page.metaLink} />
-                </a>
-              </p>
-            </Reveal>
+            </ul>
           </div>
         </section>
 
-        <Section id="setup-h" title={page.setupH} lede={page.setupLede} items={page.setup} />
-
-        <section className="sec pricing-block" aria-labelledby="annual-h">
-          <div className="wrap split">
-            <Reveal>
-              <h2 id="annual-h">{page.annualH}</h2>
-              <p>
-                <Rich html={page.annual} />
-              </p>
-            </Reveal>
-            <Reveal delay={100}>
-              <h2 id="overage-h">{page.overageH}</h2>
-              <p>
-                <Rich html={page.overage} />
-              </p>
-            </Reveal>
-          </div>
-        </section>
-
-        <section className="sec pricing-block" aria-labelledby="guarantee-h">
+        <section className="sec">
           <div className="wrap">
-            <Reveal className="guarantee">
-              <div className="badge">
-                <b className="ltr">5:00</b>
-                <small>{locale === "ar" ? "ضمان" : "guarantee"}</small>
-              </div>
-              <div>
-                <h2 id="guarantee-h">{page.guaranteeH}</h2>
-                <p>
-                  <Rich html={page.guarantee} />
-                </p>
-                <p>
-                  <AppLink href={legalHref(locale, site.refundUrl)}>{locale === "ar" ? "سياسة الاسترداد" : "Refund policy"}</AppLink>
-                </p>
-              </div>
-            </Reveal>
+            <h2 className="h2">{slot(locale, "pricing.d1.cmp.h")}</h2>
+            <div className="cmp-wrap">
+              <table className="cmp">
+                <thead>
+                  <tr>
+                    <th scope="col">{slot(locale, "pricing.d1.cmp.h")}</th>
+                    {PLANS.map((id) => (
+                      <th key={id} scope="col">
+                        {slot(locale, planSlot(id, "name"))}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.label}>
+                      <th scope="row">{row.label}</th>
+                      {row.cells.map((cell, index) => (
+                        <td key={`${row.label}-${index}`} className="tnum">
+                          {cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
 
-        <section className="sec pricing-block" aria-labelledby="founding-h">
-          <div className="wrap pb-grid">
-            <Reveal className="pb-head">
-              <h2 id="founding-h">{page.foundingH}</h2>
-            </Reveal>
-            <Reveal className="pb-body" delay={100}>
-              <p>
-                <Rich html={page.founding} />
-              </p>
-            </Reveal>
+        <section className="sec" id="trial">
+          <div className="wrap">
+            <h2 className="h2">{slot(locale, "pricing.d1.t.h")}</h2>
+            <p className="lede">{slot(locale, "pricing.d1.t.body")}</p>
+            <ol className="timeline">
+              {[1, 2, 3, 4].map((n) => (
+                <li key={n}>{slot(locale, `pricing.d1.t.s${n}`)}</li>
+              ))}
+            </ol>
+            <p className="fine">{slot(locale, "pricing.d1.t.cap")}</p>
+            <p className="fine">{slot(locale, "pricing.d1.t.foot")}</p>
           </div>
         </section>
 
-        <section className="sec pricing-block" aria-labelledby="faq-h">
-          <div className="wrap pb-grid">
-            <Reveal className="pb-head">
-              <h2 id="faq-h">{page.faqH}</h2>
-            </Reveal>
-            <Reveal className="pb-body" delay={100}>
-              <FaqList items={page.faq} />
-            </Reveal>
-          </div>
-        </section>
-
-        <section className="sec cta" aria-labelledby="pricing-cta">
-          <Reveal className="wrap">
-            <h2 className="h2" id="pricing-cta">
-              <Rich html={page.ctaH} />
-            </h2>
-            <p className="lede">
-              <Rich html={page.ctaSub} />
+        <section className="sec">
+          <div className="wrap">
+            <h2 className="h2">{slot(locale, "pricing.d1.m.h")}</h2>
+            <p className="lede">{slot(locale, "pricing.d1.m.body")}</p>
+            <p className="fine">{slot(locale, "pricing.d1.m.note")}</p>
+            <p className="fine">
+              <a href={META_PRICING_URL}>{slot(locale, "pricing.d1.m.src")}</a>
             </p>
-            <div className="ctas">
-              <TrackedLink className="btn btn-primary" href={trialHref} event="cta_pricing_trial" eventParams={{ section: "band", locale }}>
-                <Rich html={page.trialCta} />
-                <span className="ic-nest">
-                  <Arrow />
-                </span>
-              </TrackedLink>
-              <TrackedLink
-                className="btn btn-ghost-dark"
-                href={demoHref}
-                event="cta_pricing_demo"
-                eventParams={{ section: "band", locale }}
-                {...(demoExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              >
-                <Rich html={page.demoCta} />
+          </div>
+        </section>
+
+        <section className="sec">
+          <div className="wrap">
+            <h2 className="h2">{slot(locale, "pricing.d1.x.h")}</h2>
+            <p className="lede">{slot(locale, "pricing.d1.x.setup")}</p>
+            <p className="lede">{slot(locale, "pricing.d1.x.crm")}</p>
+            <p className="lede">{slot(locale, "pricing.d1.x.over")}</p>
+            <p className="lede">{slot(locale, "pricing.d1.x.over2")}</p>
+          </div>
+        </section>
+
+        <section className="sec">
+          <div className="wrap">
+            <article className="guarantee">
+              <bdi className="sla-badge tnum">{slot(locale, "home.s04.g.badge")}</bdi>
+              <h2>{slot(locale, "home.s04.g.title")}</h2>
+              <p>{slot(locale, "home.s04.g.body")}</p>
+              <p>{slot(locale, "pricing.d1.g.annual")}</p>
+              <p>
+                <AppLink href={href("/guarantee")}>{slot(locale, "home.s04.g.page")}</AppLink>
+                {" · "}
+                <AppLink href={href("/refund#guarantee")}>{slot(locale, "home.s04.g.terms")}</AppLink>
+              </p>
+            </article>
+          </div>
+        </section>
+
+        {founding.open ? (
+          <section className="sec" id="founding">
+            <div className="wrap offer">
+              <h2 className="h2">{slot(locale, "pricing.d1.f.h")}</h2>
+              {chip ? <p className="tnum">{chip}</p> : null}
+              <p className="lede">{slot(locale, "pricing.d1.f.body")}</p>
+              <p>{slot(locale, "pricing.d1.f.ask")}</p>
+              <p className="fine">{slot(locale, "pricing.d1.f.foot")}</p>
+              <p className="fine">{slot(locale, "pricing.d1.f.invoice")}</p>
+              <TrackedLink className="btn btn-primary" href={signupHref(locale, undefined, { offer: "founding", src: "pricing-founding" })} event="cta_start_trial" eventParams={{ section: "founding", locale }}>
+                {slot(locale, "pricing.d1.f.cta")}
               </TrackedLink>
             </div>
-          </Reveal>
+          </section>
+        ) : null}
+
+        <section className="sec" id="faq">
+          <div className="wrap">
+            <h2 className="h2">{slot(locale, "pricing.d1.faq.h")}</h2>
+            <div className="faq">
+              {faqs.map((item) => (
+                <details key={item.q}>
+                  <summary>{item.q}</summary>
+                  <p>{item.a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="sec closing">
+          <div className="wrap">
+            <h2 className="h2">{slot(locale, "pricing.d1.close.h")}</h2>
+            <p className="lede">{slot(locale, "pricing.d1.close.body")}</p>
+            <div className="hero-actions">
+              <TrackedLink className="btn btn-primary" href={signupHref(locale, undefined, { src: "pricing-close" })} event="cta_start_trial" eventParams={{ section: "pricing-close", locale }}>
+                {slot(locale, "pricing.d1.card.cta")}
+              </TrackedLink>
+              <TrackedLink className="btn btn-ghost-dark" href={href("/book")} event="cta_book_demo" eventParams={{ section: "pricing-close", locale }}>
+                {slot(locale, "pricing.d1.ent.cta")}
+              </TrackedLink>
+            </div>
+          </div>
         </section>
       </main>
     </Shell>
-  );
-}
-
-function Section({ id, title, lede, items }: { id: string; title: string; lede: string; items: string[] }) {
-  return (
-    <section className="sec pricing-block" aria-labelledby={id}>
-      <div className="wrap pb-grid">
-        <Reveal className="pb-head">
-          <h2 id={id}>
-            <Rich html={title} />
-          </h2>
-          <p className="lede">
-            <Rich html={lede} />
-          </p>
-        </Reveal>
-        <Reveal className="pb-body" delay={100}>
-          <ul className="pricing-points">
-            {items.map((item) => (
-              <li key={item}>
-                <Rich html={item} />
-              </li>
-            ))}
-          </ul>
-        </Reveal>
-      </div>
-    </section>
   );
 }

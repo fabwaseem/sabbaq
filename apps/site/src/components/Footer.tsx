@@ -1,138 +1,115 @@
 import { AppLink } from "./AppLink";
 import { LogoArabic, LogoPrimary } from "./brand/Logo";
 import { CookieSettings } from "./CookieSettings";
-import { Rich } from "./Rich";
-import { TrackedLink } from "./TrackedLink";
-import { hubCopy, isViewable } from "@/content/seo";
-import { brand } from "@/lib/brand-facts";
 import { publicAnalytics } from "@/lib/analytics";
 import { legalHref, type Locale } from "@/lib/config";
 import { site } from "@/lib/config";
-import { waLink } from "@/lib/wa";
-import { text, type Dict } from "@/lib/types";
+import { slot, slotList } from "@/lib/deck";
+
+const PRODUCT = ["/how-it-works", "/pricing", "/guarantee", "/pricing#founding"];
+const RESOURCE = ["/faq", "/compare", "", "", "/llms.txt"];
+const COMPANY = ["", "/security", "/book", "/book"];
+const LEGAL = ["/privacy", "/terms", "/refund", "/dpa", "", "/cookies", "cookies", ""];
 
 export function Footer({
   locale,
-  copy,
   suffix = "",
   langHref,
 }: {
   locale: Locale;
-  copy: Dict;
   suffix?: string;
   langHref?: string;
+  copy?: unknown;
 }) {
-  const foot = copy.foot as Dict;
-  const l1 = foot.l1 as string[];
-  const l2 = foot.l2 as string[];
-  const product = ["#how", "#demo", `/${locale}/pricing`, "#request"];
   const other = locale === "en" ? "ar" : "en";
-  const section = (hash: string) => (hash.startsWith("/") ? hash : suffix ? `/${locale}${hash}` : hash);
-  const wa = waLink(site.whatsappNumber, site.replyKeywordAr);
+  const cols = slotList(locale, "home.s15.cols");
+  const product = slotList(locale, "home.s15.product");
+  const resources = slotList(locale, "home.s15.resources");
+  const company = slotList(locale, "home.s15.company");
+  const legal = slotList(locale, "home.s15.legal");
   const ga = publicAnalytics().gaId;
-  const privacy = legalHref(locale, site.privacyUrl);
-  const terms = legalHref(locale, site.termsUrl);
-  const refund = legalHref(locale, site.refundUrl);
-  const dpa = legalHref(locale, "/dpa");
-  const cookies = legalHref(locale, "/cookies");
-  const operator = locale === "ar" ? brand.operatorAr : brand.operator;
+  const href = (path: string) => (path.startsWith("/llms") ? path : `/${locale}${path}`);
   return (
     <footer className="foot">
-      <div className="wrap top">
-        <div>
-          <AppLink className="logo" href={`/${locale}`} aria-label="Sabbaq">
-            {locale === "ar" ? <LogoArabic /> : <LogoPrimary />}
-          </AppLink>
-          <p className="tag">
-            {text(foot.tag)}
-            <span lang={locale === "ar" ? "en" : "ar"}>
-              <bdi dir={locale === "ar" ? "ltr" : "rtl"}>{text(foot.tag2)}</bdi>
-            </span>
-          </p>
-        </div>
-        <div>
-          <h2 className="foot-h">{text(foot.h1)}</h2>
-          <ul>
-            {l1.map((label, i) => (
-              <li key={product[i]}>
-                {product[i] === "#request" ? (
-                  <TrackedLink href={section(product[i])} event="cta_book_demo" eventParams={{ section: "footer", locale }}>
-                    <Rich html={label} />
-                  </TrackedLink>
-                ) : (
-                  <AppLink href={section(product[i])}>
-                    <Rich html={label} />
-                  </AppLink>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h2 className="foot-h">{text(foot.h2)}</h2>
-          <ul>
-            {wa ? (
-              <li>
-                <TrackedLink href={wa} event="cta_whatsapp" eventParams={{ section: "footer", locale }}>
-                  {l2[0]}
-                </TrackedLink>
-              </li>
-            ) : null}
-            <li>
-              <AppLink href={privacy}>{l2[1]}</AppLink>
-            </li>
-            {ga ? (
-              <li>
-                <CookieSettings locale={locale} />
-              </li>
-            ) : null}
-            <li>
-              <AppLink href={terms}>{l2[2]}</AppLink>
-            </li>
-            <li>
-              <AppLink href={refund}>{locale === "ar" ? "شروط الضمان والاسترداد" : "Guarantee & Refund Terms"}</AppLink>
-            </li>
-            <li>
-              <AppLink href={dpa}>{locale === "ar" ? "اتفاقية معالجة البيانات" : "Data Processing Agreement"}</AppLink>
-            </li>
-            <li>
-              <AppLink href={cookies}>{locale === "ar" ? "سياسة ملفات تعريف الارتباط" : "Cookie Policy"}</AppLink>
-            </li>
-            <li>
-              <AppLink href={langHref ?? `/${other}${suffix}`} hrefLang={other}>
-                {l2[3]}
-              </AppLink>
-            </li>
-            {isViewable(hubCopy("faq", locale).status) ? (
-              <li>
-                <AppLink href={`/${locale}/faq`}>{locale === "ar" ? "الأسئلة الشائعة" : "FAQ"}</AppLink>
-              </li>
-            ) : null}
-            {isViewable(hubCopy("compare", locale).status) ? (
-              <li>
-                <AppLink href={`/${locale}/compare`}>{locale === "ar" ? "المقارنة" : "Compare"}</AppLink>
-              </li>
-            ) : null}
-            <li>
-              <a href="/llms.txt">llms.txt</a>
-            </li>
-          </ul>
-        </div>
-      </div>
       <div className="wrap">
+        <div className="foot-grid">
+          <div>
+            <AppLink className="logo" href={`/${locale}`} aria-label="Sabbaq">
+              {locale === "ar" ? <LogoArabic /> : <LogoPrimary />}
+            </AppLink>
+            <p className="tag">{slot(locale, "home.s15.slogan")}</p>
+          </div>
+          <div>
+            <h2>{cols[0]}</h2>
+            <ul>
+              {product.map((label, index) => (
+                <li key={label}>
+                  <AppLink href={href(PRODUCT[index])}>{label}</AppLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h2>{cols[1]}</h2>
+            <ul>
+              {resources.map((label, index) => {
+                const path = RESOURCE[index];
+                if (!path) return null;
+                return (
+                  <li key={label}>
+                    {path.startsWith("/llms") ? <a href={path}>{label}</a> : <AppLink href={href(path)}>{label}</AppLink>}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <div>
+            <h2>{cols[2]}</h2>
+            <ul>
+              {company.map((label, index) => {
+                const path = COMPANY[index];
+                if (!path || index === 0) return null;
+                if (index === 3 && path === COMPANY[2]) return null;
+                return (
+                  <li key={label}>
+                    <AppLink href={href(path)}>{label}</AppLink>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <div>
+            <h2>{cols[3]}</h2>
+            <ul>
+              {legal.map((label, index) => {
+                const path = LEGAL[index];
+                if (!path) return null;
+                if (path === "cookies") {
+                  return ga ? (
+                    <li key={label}>
+                      <CookieSettings locale={locale} />
+                    </li>
+                  ) : null;
+                }
+                return (
+                  <li key={label}>
+                    <AppLink href={legalHref(locale, path)}>{label}</AppLink>
+                  </li>
+                );
+              })}
+              <li>
+                <AppLink href={langHref ?? `/${other}${suffix}`} hrefLang={other}>
+                  {slot(locale, "home.s02.lang")}
+                </AppLink>
+              </li>
+            </ul>
+          </div>
+        </div>
         <div className="bot">
-          <span>
-            <Rich html={text(foot.copy)} />
-            {" · "}
-            <span>{operator}</span>
-            {site.hostname ? (
-              <>
-                {" · "}
-                <span className="ltr">{site.hostname}</span>
-              </>
-            ) : null}
-          </span>
-          <span>{text(foot.vat)}</span>
+          <span>{slot(locale, "home.s15.operator")}</span>
+          {site.hostname ? <span className="ltr">{site.hostname}</span> : null}
+          <span>{slot(locale, "home.s15.vat")}</span>
+          <span>{slot(locale, "home.s15.tm")}</span>
         </div>
       </div>
       <div className="band" />
