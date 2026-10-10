@@ -291,36 +291,137 @@ export class OnboardingService {
 
   async complete(input: EmbeddedSignupInput, workspaceId?: string): Promise<ConnectionStatus> {
     workspaceId = this.workspaceIdOrDemo(workspaceId);
+    this.assertSignupConfigured();
+    const parsed = this.parseSignup(input);
+    if (parsed.phoneNumberId) await this.assertOwnedByWorkspace(parsed.phoneNumberId, parsed.wabaId, workspaceId);
+    const accessToken = await this.exchangeCode(parsed.code);
+    const phoneNumberId = parsed.phoneNumberId || (await this.resolvePhoneNumberId(parsed.wabaId, accessToken));
+    if (!parsed.phoneNumberId) await this.assertOwnedByWorkspace(phoneNumberId, parsed.wabaId, workspaceId);
+    return this.activateConnection({
+      workspaceId,
+      phoneNumberId,
+      wabaId: parsed.wabaId,
+      businessId: parsed.businessId,
+      label: parsed.label,
+      accessToken,
+      source: "embedded_signup",
+      systemUser: false,
+    });
+  }
+
+  /**
+   * Admin path when Embedded Signup is not approved yet.
+   * The system-user token is checked with debug_token, then stored with the same encryption as signup.
+   */
+  async connectManual(
+    input: { wabaId?: string; phoneNumberId?: string; token?: string; label?: string },
+    workspaceId?: string,
+  ): Promise<ConnectionStatus> {
+    workspaceId = this.workspaceIdOrDemo(workspaceId);
+    if (!this.config.metaAppId || !this.config.whatsappAppSecret) {
+      throw new ServiceUnavailableException({
+        code: "signup_unavailable",
+        message: "Set META_APP_ID and WHATSAPP_APP_SECRET before connecting a number",
+      });
+    }
+    this.assertEncryption();
+    const field = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+    const phoneNumberId = field(input?.phoneNumberId);
+    const wabaId = field(input?.wabaId);
+    const token = field(input?.token);
+    const label = field(input?.label).replace(/\s+/g, " ");
+    if (!META_ID.test(phoneNumberId) || !META_ID.test(wabaId) || token.length < 20 || token.length > 4096) {
+      throw new BadRequestException({
+        code: "signup_invalid",
+        message: "Manual connect needs a WABA id, a phone number id, and a system-user token",
+      });
+    }
+    if (label.length > NUMBER_LABEL_MAX) {
+      throw new BadRequestException({ code: "invalid_label", field: "label", limit: NUMBER_LABEL_MAX, message: `Keep the label under ${NUMBER_LABEL_MAX} characters` });
+    }
+    const checked = await this.whatsapp.debugToken(token);
+    if (!checked?.isValid) {
+      throw new BadRequestException({ code: "credentials_rejected", message: "Meta rejected this system-user token" });
+    }
+    await this.assertOwnedByWorkspace(phoneNumberId, wabaId, workspaceId);
+    return this.activateConnection({
+      workspaceId,
+      phoneNumberId,
+      wabaId,
+      businessId: "",
+      label,
+      accessToken: token,
+      source: "manual",
+      systemUser: true,
+    });
+  }
+
+  private assertSignupConfigured() {
     if (!this.config.metaAppId || !this.config.metaEsConfigId) {
       throw new ServiceUnavailableException({ code: "signup_unavailable", message: "Embedded Signup is not configured — set META_APP_ID and META_ES_CONFIG_ID" });
     }
     if (!this.config.whatsappAppSecret) {
       throw new ServiceUnavailableException({ code: "signup_unavailable", message: "Set WHATSAPP_APP_SECRET before exchanging a signup code" });
     }
+    this.assertEncryption();
+  }
+
+  private assertEncryption() {
     if (productMode() && !v2Configured()) {
       throw new ServiceUnavailableException({ code: "encryption_required", message: "Set ENCRYPTION_KEY_V2 and ENCRYPTION_SALT_V2 before connecting a number" });
     }
+  }
+
+  private parseSignup(input: EmbeddedSignupInput) {
     const field = (value: unknown) => (typeof value === "string" ? value.trim() : "");
     const phoneNumberId = field(input?.phoneNumberId);
     const wabaId = field(input?.wabaId);
     const code = field(input?.code);
     const businessId = field(input?.businessId);
-    if (!META_ID.test(phoneNumberId) || !META_ID.test(wabaId) || !code || code.length > 4096 || (businessId && !META_ID.test(businessId))) {
-      throw new BadRequestException({ code: "signup_invalid", message: "Signup needs a code, a phone number id, and a WABA id" });
+    if (!META_ID.test(wabaId) || !code || code.length > 4096 || (phoneNumberId && !META_ID.test(phoneNumberId)) || (businessId && !META_ID.test(businessId))) {
+      throw new BadRequestException({ code: "signup_invalid", message: "Signup needs a code and a WABA id" });
     }
     const label = field(input?.label).replace(/\s+/g, " ");
     if (label.length > NUMBER_LABEL_MAX) {
       throw new BadRequestException({ code: "invalid_label", field: "label", limit: NUMBER_LABEL_MAX, message: `Keep the label under ${NUMBER_LABEL_MAX} characters` });
     }
+    return { phoneNumberId, wabaId, code, businessId, label };
+  }
 
-    await this.assertOwnedByWorkspace(phoneNumberId, wabaId, workspaceId);
+  /** Coexistence can finish with only a WABA id. The first phone on that WABA is the one we register. */
+  private async resolvePhoneNumberId(wabaId: string, accessToken: string): Promise<string> {
+    let ids: string[] = [];
+    try {
+      ids = await this.whatsapp.listPhoneNumberIds(wabaId, accessToken);
+    } catch (err) {
+      const detail = redactTokens(err instanceof Error ? err.message : "phone list failed");
+      throw new BadRequestException({ code: "signup_invalid", message: `Meta did not list a phone number for this account: ${detail ?? "no number"}` });
+    }
+    const phoneNumberId = ids.find((id) => META_ID.test(id)) ?? "";
+    if (!phoneNumberId) {
+      throw new BadRequestException({ code: "signup_invalid", message: "Signup finished without a WhatsApp number. Add the number in WhatsApp Manager, then connect again." });
+    }
+    if (ids.length > 1) this.log.warn(`WABA ${wabaId} has ${ids.length} phone numbers; connecting ${phoneNumberId}`);
+    return phoneNumberId;
+  }
+
+  private async activateConnection(input: {
+    workspaceId: string;
+    phoneNumberId: string;
+    wabaId: string;
+    businessId: string;
+    label: string;
+    accessToken: string;
+    source: "embedded_signup" | "manual";
+    systemUser: boolean;
+  }): Promise<ConnectionStatus> {
+    const { workspaceId, phoneNumberId, wabaId, accessToken, label } = input;
     const rows = await this.numbersOf(workspaceId);
     // Demo mode keeps one settings row, so a new number replaces it as before.
     const existing = rows.find((row) => row.phoneNumberId === phoneNumberId) ?? (productMode() ? null : primaryConnection(rows));
     if (!existing) this.assertRoomForNumber(rows, label, await this.numberCap(workspaceId));
     if (existing && label) this.assertLabelFree(rows, label, existing.id);
 
-    const accessToken = await this.exchangeCode(code);
     let profile: { number: string; verifiedName: string | null };
     try {
       profile = await this.whatsapp.verifyNumber(phoneNumberId, accessToken);
@@ -349,18 +450,20 @@ export class OnboardingService {
     const pin = existing?.pinEnc ? this.crypto.decrypt(existing.pinEnc) : String(randomInt(100_000, 1_000_000));
     await this.registerNumber(phoneNumberId, accessToken, pin);
 
+    const last4 = accessToken.slice(-4);
     const data = {
       phoneNumberId,
       wabaId,
-      businessId: businessId || null,
+      businessId: input.businessId || null,
       accessTokenEnc: this.crypto.encrypt(accessToken),
       pinEnc: this.crypto.encrypt(pin),
       displayNumber: profile.number,
       verifiedName: profile.verifiedName,
-      source: "embedded_signup",
+      source: input.source,
       connectedAt: new Date(),
       tokenInvalid: false,
       tokenReminderStage: null,
+      ...(input.systemUser ? { systemUserTokenEnc: this.crypto.encrypt(accessToken), systemUserTokenLast4: last4 } : {}),
       ...(label ? { label } : {}),
     };
     let rowId: string;
@@ -383,7 +486,7 @@ export class OnboardingService {
       if (!isUniqueViolation(error, "phoneNumberId") && !isUniqueViolation(error, "workspaceId")) throw error;
       throw new ConflictException({ code: "signup_conflict", message: "Another signup for this workspace finished at the same time. Refresh and try again." });
     }
-    this.log.log(`WhatsApp ${existing ? "reconnected" : "connected"} ${phoneNumberId} for workspace ${workspaceId} via Embedded Signup`);
+    this.log.log(`WhatsApp ${existing ? "reconnected" : "connected"} ${phoneNumberId} for workspace ${workspaceId} via ${input.source}`);
     await this.recordTokenHealth(rowId, workspaceId, accessToken);
     return this.status(workspaceId);
   }

@@ -9,21 +9,26 @@ const PADDLE_CHECKOUT = ["https://buy.paddle.com", "https://sandbox-buy.paddle.c
 const PERMISSIONS = `camera=(), microphone=(), geolocation=(), payment=(self ${PADDLE_CHECKOUT.map((origin) => `"${origin}"`).join(" ")}), usb=()`;
 const TURNSTILE = "https://challenges.cloudflare.com";
 const PADDLE_JS = "https://cdn.paddle.com";
+/** Facebook JS SDK for WhatsApp Embedded Signup. Frames are the login dialog. */
+const FACEBOOK_JS = "https://connect.facebook.net";
+const FACEBOOK_FRAMES = ["https://www.facebook.com", "https://web.facebook.com"];
+const FACEBOOK_GRAPH = "https://graph.facebook.com";
 
 /**
  * Enforced CSP. Next.js injects inline bootstrap scripts, so script-src allows
  * 'unsafe-inline'. A nonce policy can blank the page, so this stays enforced
  * rather than report-only. The browser talks to this origin (/api), which
  * proxies the API. Fonts are self-hosted. Paddle.js loads from its CDN and
- * renders checkout in a frame on buy.paddle.com.
+ * renders checkout in a frame on buy.paddle.com. Facebook hosts are only what
+ * Embedded Signup loads: the SDK script, the login frames, and the Graph API.
  */
 export function dashboardSecurityHeaders(nodeEnv: string = process.env.NODE_ENV ?? "production"): Header[] {
-  const script = ["'self'", "'unsafe-inline'", "https://static.cloudflareinsights.com", TURNSTILE, PADDLE_JS];
+  const script = ["'self'", "'unsafe-inline'", "https://static.cloudflareinsights.com", TURNSTILE, PADDLE_JS, FACEBOOK_JS];
   if (nodeEnv === "development") script.push("'unsafe-eval'");
-  const connect = ["'self'", "https://cloudflareinsights.com", "https://static.cloudflareinsights.com", TURNSTILE, PADDLE_JS, ...PADDLE_CHECKOUT];
+  const connect = ["'self'", "https://cloudflareinsights.com", "https://static.cloudflareinsights.com", TURNSTILE, PADDLE_JS, ...PADDLE_CHECKOUT, FACEBOOK_GRAPH, ...FACEBOOK_FRAMES];
   const csp = [
     "default-src 'self'",
-    `frame-src ${[TURNSTILE, ...PADDLE_CHECKOUT].join(" ")}`,
+    `frame-src ${[TURNSTILE, ...PADDLE_CHECKOUT, ...FACEBOOK_FRAMES].join(" ")}`,
     "img-src 'self' data: blob:",
     `style-src 'self' 'unsafe-inline' ${PADDLE_JS}`,
     `script-src ${script.join(" ")}`,

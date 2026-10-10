@@ -1,5 +1,6 @@
 import { adminGet } from "@/lib/admin-fetch";
 import { workspaceAction } from "./actions";
+import { connectWhatsappManual } from "./whatsapp-action";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
     onboarding?: { step?: string | null; completed?: string[] };
     usage?: { leads?: number };
     connections?: { phoneNumberId: string; displayNumber?: string | null; tokenHealth?: string }[];
-    templates?: { name: string; status: string }[];
+    templates?: { name: string; language?: string; status: string; error?: string | null }[];
     agents?: { name: string; phone?: string | null }[];
     members?: { email: string; role: string }[];
     flags?: { shadowMode?: boolean; shadowForced?: boolean };
@@ -56,10 +57,23 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
             <li key={row.phoneNumberId}>{row.displayNumber ?? row.phoneNumberId} · {row.tokenHealth}</li>
           ))}
         </ul>
+        <form action={connectWhatsappManual} className="mt-3 flex flex-col gap-2">
+          <p className="text-sm text-text-muted">Manual connect when Embedded Signup is not approved. The token is encrypted and is not shown again.</p>
+          <input type="hidden" name="id" value={id} />
+          <input name="wabaId" placeholder="WABA id" aria-label="WABA id" autoComplete="off" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+          <input name="phoneNumberId" placeholder="Phone number id" aria-label="Phone number id" autoComplete="off" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+          <input name="token" type="password" placeholder="System-user token" aria-label="System-user token" autoComplete="off" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+          <input name="label" placeholder="Label (optional)" aria-label="Number label" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+          <button className="inline-flex h-9 w-fit items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Connect manually</button>
+        </form>
       </section>
       <section className="rounded-lg border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-sm font-medium">Templates</h2>
-        <p className="text-sm text-text-muted">{(body?.templates ?? []).map((row) => `${row.name} (${row.status})`).join(", ") || "none"}</p>
+        <ul className="text-sm text-text-muted">
+          {(body?.templates ?? []).length ? (body?.templates ?? []).map((row) => (
+            <li key={`${row.name}/${row.language ?? ""}`}>{row.name} {row.language ?? ""} ({row.status}{row.error ? `: ${row.error}` : ""})</li>
+          )) : <li>none</li>}
+        </ul>
       </section>
       <section className="rounded-lg border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-sm font-medium">Agents</h2>

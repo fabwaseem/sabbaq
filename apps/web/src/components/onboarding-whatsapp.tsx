@@ -27,6 +27,23 @@ interface TemplateRow {
   name: string;
   language: string;
   status: string;
+  error?: string | null;
+}
+
+export function TemplateStatusList({ rows }: { rows: readonly TemplateRow[] }) {
+  if (!rows.length) return null;
+  return (
+    <ul className="mt-3 flex flex-col gap-1 text-sm">
+      {rows.map((row) => (
+        <li key={`${row.name}/${row.language}`} className="flex flex-wrap items-baseline gap-x-2">
+          <span className="font-medium">{row.name}</span>
+          <span className="text-text-muted" dir="ltr">{row.language}</span>
+          <span>{row.status}</span>
+          {row.error ? <span className="text-danger">{row.error}</span> : null}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 interface TemplateSubmit {
@@ -190,6 +207,7 @@ export function WhatsAppStep({ t, allowed, onConnected }: { t: Copy; allowed: bo
                 ? fill(w.templatesStatus, { approved: progress.approved, total: progress.total })
                 : w.templatesNone}
           </p>
+          {templateRows?.length ? <TemplateStatusList rows={templateRows} /> : null}
           {failed.length ? (
             <p role="alert" className="mt-2 text-sm text-danger">
               {fill(w.templatesFailed, { names: failed.map((row) => `${row.name} (${row.language})`).join(", ") })}

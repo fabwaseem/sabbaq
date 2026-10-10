@@ -107,6 +107,59 @@ describe("embedded signup", () => {
     expect(await onboarding.approvedTemplate("demo", "lead_assigned_v1", "en")).toBe(true);
   });
 
+  it("lists the WABA phone when coexistence omits the phone number id", async () => {
+    signupEnv();
+    const db = signupDb();
+    const calls: string[] = [];
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      calls.push(`${init?.method ?? "GET"} ${url.split("?")[0]}`);
+      if (url.includes("oauth/access_token")) return json({ access_token: "exchanged-not-real" });
+      if (url.includes("/phone_numbers")) return json({ data: [{ id: "pn-9", display_phone_number: "+971500000009" }, { id: "pn-other" }] });
+      if (url.includes("pn-9?")) return json({ display_phone_number: "+971 50 000 0009", verified_name: "Desk" });
+      if (url.includes("debug_token")) return json({ data: { is_valid: true, expires_at: 0, scopes: ["whatsapp_business_messaging"] } });
+      return json({ success: true });
+    };
+    const onboarding = new OnboardingService(db as unknown as PrismaService, new CryptoService(), new WhatsAppService());
+    const status = await onboarding.complete({ code: "unit-code", phoneNumberId: "", wabaId: "waba-1" }, "demo");
+    expect(calls.slice(0, 3)).toEqual([
+      "GET https://graph.facebook.com/v21.0/oauth/access_token",
+      "GET https://graph.facebook.com/v21.0/waba-1/phone_numbers",
+      "GET https://graph.facebook.com/v21.0/pn-9",
+    ]);
+    expect(calls).toContain("POST https://graph.facebook.com/v21.0/pn-9/register");
+    expect(status.phoneNumberId).toBe("pn-9");
+    expect(db.connections.find((row) => row.phoneNumberId === "pn-9")?.source).toBe("embedded_signup");
+  });
+
+  it("stores a pasted system-user token encrypted without the Embedded Signup config", async () => {
+    signupEnv();
+    delete process.env.META_ES_CONFIG_ID;
+    const db = signupDb();
+    const token = "EAAmanual-token-not-real-0001";
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes("debug_token")) return json({ data: { is_valid: true, expires_at: 0, scopes: ["whatsapp_business_management"] } });
+      if (url.includes("pn-manual?")) return json({ display_phone_number: "+971 50 111 2222", verified_name: "Manual" });
+      if (url.includes("subscribed_apps") && init?.method === "POST") return json({ success: true });
+      if (url.includes("/register")) return json({ success: true });
+      return json({ success: true });
+    };
+    const crypto = new CryptoService();
+    const onboarding = new OnboardingService(db as unknown as PrismaService, crypto, new WhatsAppService());
+    const status = await onboarding.connectManual({ wabaId: "waba-manual", phoneNumberId: "pn-manual", token, label: "Main" }, "demo");
+    const saved = db.connections.find((row) => row.phoneNumberId === "pn-manual");
+    expect(status.connected).toBe(true);
+    expect(status.wabaId).toBe("waba-manual");
+    expect(saved?.source).toBe("manual");
+    expect(saved?.systemUserTokenLast4).toBe("0001");
+    expect(crypto.decrypt(String(saved?.accessTokenEnc))).toBe(token);
+    expect(crypto.decrypt(String(saved?.systemUserTokenEnc))).toBe(token);
+    expect(JSON.stringify(status)).not.toContain(token);
+    const rejected = await failure(() => onboarding.connectManual({ wabaId: "waba-manual", phoneNumberId: "pn-manual", token: "short" }, "demo"));
+    expect(rejected.getResponse()).toMatchObject({ code: "signup_invalid" });
+  });
+
   it("keeps submitting after one template fails, records the error, and reports it", async () => {
     signupEnv();
     const db = signupDb();

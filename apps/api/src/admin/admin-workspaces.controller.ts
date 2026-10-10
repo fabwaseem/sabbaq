@@ -72,7 +72,7 @@ export class AdminWorkspacesController {
           tokenCheckedAt: true,
         },
       }),
-      this.prisma.whatsAppTemplate.findMany({ where: { workspaceId: id }, select: { name: true, language: true, status: true } }),
+      this.prisma.whatsAppTemplate.findMany({ where: { workspaceId: id }, select: { name: true, language: true, status: true, error: true } }),
       this.prisma.agent.findMany({ where: { workspaceId: id }, select: { id: true, name: true, phone: true, active: true } }),
       this.prisma.membership.findMany({ where: { workspaceId: id }, select: { role: true, user: { select: { email: true } } } }),
       this.prisma.knowledgeSource.findMany({ where: { workspaceId: id }, select: { id: true, kind: true, status: true, title: true, error: true } }),
