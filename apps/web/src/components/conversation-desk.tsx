@@ -158,8 +158,8 @@ export function ConversationDesk({
   const quick = latestQuick(leadMessages);
 
   return (
-    <div className="grid h-full grid-cols-1 overflow-hidden lg:grid-cols-[252px_minmax(0,1fr)] xl:grid-cols-[252px_minmax(0,1fr)_260px]">
-      <aside className="hidden overflow-auto border-e border-border bg-surface lg:block">
+    <div className="grid h-full grid-cols-1 overflow-hidden lg:grid-cols-[272px_minmax(0,1fr)] xl:grid-cols-[272px_minmax(0,1fr)_280px]">
+      <aside className="hidden overflow-auto border-e border-border bg-surface/80 lg:block">
         {(leads ?? []).map((lead) => {
           const preview = lead.lastMessage?.body ? previewText(lead.lastMessage.body) : "";
           const rowSla = slaOf({ ...lead, slaMinutes: settings?.slaMinutes ?? 10, shadowMode: settings?.shadowMode });
@@ -169,8 +169,8 @@ export function ConversationDesk({
               type="button"
               onClick={() => router.push(`/leads/${lead.id}`)}
               className={cn(
-                "flex w-full gap-2 border-b border-border px-3 py-2.5 text-start transition duration-fast",
-                lead.id === selected ? "bg-accent-tint" : "hover:bg-surface-sunken",
+                "flex w-full gap-2.5 border-b border-border px-3.5 py-3 text-start transition duration-base ease-standard",
+                lead.id === selected ? "bg-accent-tint" : "hover:bg-surface-sunken/80",
               )}
             >
               <LeadAvatar name={lead.leadName} size="sm" />
@@ -297,7 +297,7 @@ export function ConversationDesk({
                     {item.draft ? (
                       <div className="flex w-[var(--sb-chat-max-width)] flex-col gap-2 self-end">
                         <textarea
-                          className="min-h-[72px] w-full rounded-md border border-border-strong bg-surface p-2 text-sm disabled:opacity-60"
+                          className="min-h-[72px] w-full rounded-xl border border-border-strong bg-surface p-3 text-sm transition duration-base disabled:opacity-60"
                           value={drafts[item.message.id] ?? item.message.body}
                           disabled={optedOut || windowClosed}
                           onChange={(event) => setDrafts((prev) => ({ ...prev, [item.message.id]: event.target.value }))}
@@ -360,7 +360,7 @@ export function ConversationDesk({
       </section>
       <aside className="hidden flex-col gap-4 overflow-auto border-s border-border bg-surface p-[18px] xl:flex">
         {sla ? (
-          <div className={cn("flex items-center gap-3.5 rounded-lg p-3.5", panelTint(sla.state))}>
+          <div className={cn("flex items-center gap-3.5 rounded-2xl p-3.5", panelTint(sla.state))}>
             <div>
               <div className="sb-label">{t.agentSla}</div>
               <div className="mt-1 font-mono text-[26px] font-semibold leading-none tabular-nums" dir="ltr">
@@ -376,7 +376,7 @@ export function ConversationDesk({
               <QualifyGrid q={data.state.qualification} language={data.language} />
             </div>
             {offered ? (
-              <div className="rounded-lg border border-border p-3">
+              <div className="rounded-2xl border border-border bg-surface p-3.5 shadow-sm">
                 <div className="sb-label">{t.listing}</div>
                 <p className="mt-1 text-sm font-medium">
                   <TextParts parts={listingTitleParts(offered.bedrooms, offered.building, locale)} />
@@ -393,7 +393,7 @@ export function ConversationDesk({
             ) : null}
             <div
               className={cn(
-                "rounded-lg p-3",
+                "rounded-2xl p-3.5",
                 data.state.viewing?.status === "confirmed"
                   ? "bg-[var(--sb-c-graphite)] text-[var(--sb-c-chalk)]"
                   : "border border-border bg-surface text-text",
@@ -449,7 +449,7 @@ export function ConversationDesk({
         ) : null}
       </aside>
       {toast ? (
-        <div className="fixed bottom-4 end-4 z-30 w-[360px] max-w-[calc(100vw-2rem)] rounded-lg bg-inverse p-3 text-inverse-fg shadow-lg" role="status">
+        <div className="fixed bottom-4 end-4 z-30 w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl bg-inverse p-3.5 text-inverse-fg shadow-lg" role="status">
           <div className="text-sm font-semibold">{toast}</div>
           <button type="button" className="mt-1 text-[12px] opacity-70" onClick={() => setToast(null)}>
             OK

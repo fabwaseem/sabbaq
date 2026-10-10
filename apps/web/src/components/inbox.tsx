@@ -115,13 +115,13 @@ export function Inbox() {
   ).map(([channel, count]) => ({ ...sourceLabel(channel, locale), count }));
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-auto p-5 sm:p-6">
+    <div className="flex h-full flex-col gap-5 overflow-auto p-5 sm:p-6">
       <KpiRow metrics={metrics.data} channelMix={channelMix} locale={locale} t={t} />
       <LeadExportBar />
-      <section className="overflow-hidden rounded-lg border border-border bg-surface">
-        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
-          <h2 className="text-[15px] font-semibold">{t.leads}</h2>
-          <div className="ms-2 flex flex-wrap gap-0.5">
+      <section className="overflow-hidden rounded-2xl bg-surface shadow-bezel">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3.5 sm:px-5">
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em]">{t.leads}</h2>
+          <div className="sb-seg ms-2">
             {(
               [
                 ["all", t.all, counts.all],
@@ -137,10 +137,7 @@ export function Inbox() {
                   setTab(id);
                   router.replace(id === "booked" ? "/?tab=booked" : "/");
                 }}
-                className={cn(
-                  "rounded-md px-2.5 py-1 text-[13px] text-text-muted transition duration-fast",
-                  tab === id && "bg-surface-sunken font-medium text-text",
-                )}
+                className={cn(tab === id && "is-on")}
               >
                 {label}
                 <span className="ms-1.5 font-mono text-[11px] tabular-nums opacity-80">{count}</span>
@@ -150,11 +147,11 @@ export function Inbox() {
           <div className="flex-1" />
           <div className="relative">
             <button type="button" className={cn(btnSecondary, btnSm)} onClick={() => setFilterOpen((open) => !open)}>
-              <Filter className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <Filter className="h-3.5 w-3.5" strokeWidth={1.6} />
               {t.filter}
             </button>
             {filterOpen ? (
-              <div className="absolute end-0 z-10 mt-2 w-44 rounded-lg border border-border bg-surface-raised p-3 shadow-md">
+              <div className="absolute end-0 z-10 mt-2 w-44 rounded-2xl border border-border bg-surface-raised p-3.5 shadow-md">
                 <div className="sb-label mb-2">{t.filterLanguage}</div>
                 {(["any", "en", "ar"] as const).map((value) => (
                   <label key={value} className="flex items-center gap-2 py-1 text-sm">
@@ -214,7 +211,7 @@ export function Inbox() {
                     <tr
                       key={lead.id}
                       onClick={() => router.push(`/leads/${lead.id}`)}
-                      className={cn("h-14 cursor-pointer border-b border-border transition duration-fast", index === 0 ? "bg-accent-tint" : "hover:bg-surface-sunken")}
+                      className={cn("h-14 cursor-pointer border-b border-border transition duration-base ease-standard", index === 0 ? "bg-accent-tint" : "hover:bg-surface-sunken/80")}
                     >
                       <td className={cn("h-14 px-1", sla.state === "breached" && "shadow-[inset_3px_0_0_var(--sb-danger)] rtl:shadow-[inset_-3px_0_0_var(--sb-danger)]")}>
                         <div className="flex items-center gap-2.5">
@@ -331,7 +328,7 @@ function KpiRow({
       : null;
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-      <article className="relative overflow-hidden rounded-lg border border-inverse bg-inverse p-4 text-inverse-fg">
+      <article className="relative overflow-hidden rounded-2xl bg-inverse p-5 text-inverse-fg shadow-bezel">
         <div className="sb-label pe-20 leading-4 text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">{t.median}</div>
         <div className="mt-1 font-mono text-[30px] font-semibold leading-[34px] tracking-tight tabular-nums">
           <bdi dir="ltr">
@@ -413,7 +410,7 @@ function Kpi({
   spark?: { from: number; to: number } | null;
 }) {
   return (
-    <article className="relative overflow-hidden rounded-lg border border-border bg-surface p-4">
+    <article className="sb-row-card relative overflow-hidden p-5">
       <div className="sb-label">{label}</div>
       <div className="mt-1 text-[30px] font-semibold leading-[34px] tracking-tight tabular-nums">
         <bdi dir="ltr">

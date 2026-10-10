@@ -332,7 +332,7 @@ export function Simulator() {
           subtitle={selectedAgent?.phone ?? ""}
           initials={workspaceInitials(selectedAgent?.name ?? "AG")}
           extra={
-            <select className="mt-1 rounded-md border border-border bg-surface px-2 py-1 text-xs text-text" value={selectedAgent?.id ?? ""} onChange={(event) => setAgentId(event.target.value)}>
+            <select className="mt-1 rounded-xl border border-border bg-surface px-2 py-1 text-xs text-text" value={selectedAgent?.id ?? ""} onChange={(event) => setAgentId(event.target.value)}>
               {(data?.agents ?? []).map((agent) => (
                 <option key={agent.id} value={agent.id}>
                   {agent.name}
