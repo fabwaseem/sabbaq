@@ -15,7 +15,7 @@
   "en": {
     "status": "draft",
     "title": "Sabbaq vs a custom WhatsApp AI build",
-    "description": "A published Dubai case study put a custom build at AED 22,000 up front and AED 3,400 a month, plus Meta's fees. Sabbaq starts with a 14-day free trial, then plans from AED 790 a month, and setup is free. A custom build wins when the workflow is unusual and you have a team to maintain it.",
+    "description": "A published Dubai case study put a custom build at AED 22,000 up front and AED 3,400 a month, plus Meta's fees. Sabbaq starts with a 14-day trial, or a founding 30-day trial (no card*), then plans from AED 790 a month, and setup is free. A custom build wins when the workflow is unusual and you have a team to maintain it.",
     "h1": "Sabbaq vs a custom WhatsApp AI build: what a Dubai brokerage pays either way",
     "answer": "A custom build is the better choice when the workflow is unusual, the integrations are deep, and a technical team will keep it current. Sabbaq is the better choice when you want the lead desk that is already built: a 14-day free trial, then plans from AED 790 a month, with Growth at AED 1,490. The custom figure below is one vendor's case study, not a market rate.",
     "sections": [
@@ -83,7 +83,7 @@
         {
           "label": "Reporting",
           "cells": [
-            "Lead Leak report in the dashboard today. Automatic email <span class=\"soon\">coming soon</span>",
+            "Lead Leak report in the dashboard today. Self-serve <span class=\"soon\">coming soon</span>",
             "Whatever the project included"
           ]
         },
@@ -111,7 +111,7 @@
         {
           "label": "Exit",
           "cells": [
-            "Month to month. Founding prices lock for 12 months. Your number stays in your Meta account",
+            "Month to month with 30 days' notice. Founding prices lock for 12 months. Your number stays in your Meta account",
             "Whatever the contract says"
           ]
         },
@@ -135,7 +135,7 @@
   "ar": {
     "status": "draft",
     "title": "سبّاق مقابل بناء خاص لواتساب بالذكاء الاصطناعي",
-    "description": "وضعت دراسة حالة منشورة في دبي بناءً خاصاً عند <bdi dir=\"ltr\">22000</bdi> درهم مقدماً و<bdi dir=\"ltr\">3400</bdi> درهم شهرياً، إضافة إلى رسوم Meta. يبدأ سبّاق بتجربة مجانية لمدة <bdi dir=\"ltr\">14</bdi> يوماً، ثم باقات من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً، والإعداد مجاني. البناء الخاص أنسب إذا كان العمل غير معتاد ولديكم فريق يصونه.",
+    "description": "وضعت دراسة حالة منشورة في دبي بناءً خاصاً عند <bdi dir=\"ltr\">22000</bdi> درهم مقدماً و<bdi dir=\"ltr\">3400</bdi> درهم شهرياً، إضافة إلى رسوم Meta. يبدأ سبّاق بتجربة <bdi dir=\"ltr\">14</bdi> يوماً، أو تجربة تأسيس <bdi dir=\"ltr\">30</bdi> يوماً دون بطاقة*، ثم باقات من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً، والإعداد مجاني. البناء الخاص أنسب إذا كان العمل غير معتاد ولديكم فريق يصونه.",
     "h1": "سبّاق مقابل بناء خاص لواتساب بالذكاء الاصطناعي: ماذا تدفع وكالة في دبي في الحالين",
     "answer": "البناء الخاص أنسب إذا كان مسار العمل غير معتاد، والربط عميقاً، وفريق تقني سيبقيه محدثاً. سبّاق أنسب إذا أردتم مكتب الاستقبال المبني أصلاً: تجربة مجانية لمدة <bdi dir=\"ltr\">14</bdi> يوماً، ثم باقات من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً، والنمو <bdi dir=\"ltr\">1,490</bdi>. الرقم الخاص أدناه من دراسة حالة لمزوّد واحد، وليس سعر السوق.",
     "sections": [
@@ -203,7 +203,7 @@
         {
           "label": "التقارير",
           "cells": [
-            "تقرير تسرب العملاء في اللوحة اليوم. والإرسال الأسبوعي بالبريد <span class=\"soon\">قريباً</span>",
+            "تقرير تسرب العملاء في اللوحة اليوم. والخدمة الذاتية <span class=\"soon\">قريباً</span>",
             "ما شمله المشروع"
           ]
         },
@@ -231,7 +231,7 @@
         {
           "label": "الخروج",
           "cells": [
-            "شهرياً بلا التزام. يُثبَّت سعر العرض التأسيسي <bdi dir=\"ltr\">12</bdi> شهراً. ويبقى رقمكم في حسابكم لدى <bdi dir=\"ltr\">Meta</bdi>",
+            "شهراً بشهر مع إشعار <bdi dir=\"ltr\">30</bdi> يوماً. يُثبَّت سعر العرض التأسيسي <bdi dir=\"ltr\">12</bdi> شهراً. ويبقى رقمكم في حسابكم لدى <bdi dir=\"ltr\">Meta</bdi>",
             "ما يقوله العقد"
           ]
         },

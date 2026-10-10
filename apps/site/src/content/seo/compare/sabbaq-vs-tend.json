@@ -144,7 +144,7 @@
         {
           "label": "Contract",
           "cells": [
-            "Month to month; annual = pay 10 months, get 12",
+            "Month to month with 30 days' notice; annual = pay 10 months, get 12",
             "Monthly; cancel any time, no notice period or cancellation fee"
           ]
         },
@@ -418,7 +418,7 @@
         {
           "label": "العقد",
           "cells": [
-            "شهرياً؛ والسنوي = ادفعوا 10 أشهر واحصلوا على 12",
+            "شهراً بشهر مع إشعار 30 يوماً؛ والسنوي = ادفعوا 10 أشهر واحصلوا على 12",
             "شهري؛ والإلغاء في أي وقت، بلا مدة إشعار ولا رسوم إلغاء"
           ]
         },

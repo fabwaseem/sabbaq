@@ -95,7 +95,7 @@
         {
           "label": "Contract",
           "cells": [
-            "Month to month; annual = pay 10 months, get 12",
+            "Month to month with 30 days' notice; annual = pay 10 months, get 12",
             "Ask: minimum term and exit terms"
           ]
         },
@@ -139,7 +139,7 @@
         "items": [
           "Your main gap is first replies to Property Finder, Bayut and Dubizzle enquiries on WhatsApp, and you'd rather start with a trial than a build project.",
           "You want to try it on your own leads for 14 days before paying anything, with setup free.",
-          "You want predictable monthly pricing, month to month, with Meta fees at cost.",
+          "You want predictable monthly pricing, month to month with 30 days' notice, with Meta fees at cost.",
           "You want real-estate guardrails built in, and a reply-time guarantee on your first paid month.",
           "You'd still like custom pieces later: bespoke flows are quoted, and leads go to any system by webhook."
         ]
@@ -161,7 +161,7 @@
       },
       {
         "q": "Can I start with Sabbaq and build later?",
-        "a": "Yes. Plans are month to month, your number stays in your Meta account and you can export your data any time."
+        "a": "Yes. Plans are month to month with 30 days' notice, your number stays in your Meta account and you can export your data any time."
       },
       {
         "q": "Does Sabbaq work with an agency's existing setup?",
@@ -307,7 +307,7 @@
         {
           "label": "العقد",
           "cells": [
-            "شهرياً؛ والسنوي = ادفعوا 10 أشهر واحصلوا على 12",
+            "شهراً بشهر مع إشعار 30 يوماً؛ والسنوي = ادفعوا 10 أشهر واحصلوا على 12",
             "اسألوا: الحد الأدنى للمدة وشروط الخروج"
           ]
         },
@@ -351,7 +351,7 @@
         "items": [
           "الفجوة الأساسية هي الرد الأول على استفسارات بروبرتي فايندر وبيوت ودوبيزل على واتساب، وتفضلون تجربة على مشروع بناء.",
           "تريدون تجربته على عملائكم لمدة 14 يوماً قبل أن تدفعوا شيئاً، والإعداد مجاني.",
-          "تريدون سعراً شهرياً واضحاً، وشهراً بشهر، ورسوم Meta بالكلفة.",
+          "تريدون سعراً شهرياً واضحاً، وشهراً بشهر مع إشعار 30 يوماً، ورسوم Meta بالكلفة.",
           "تريدون ضوابط عقارية مبنية، وضمان زمن رد على أول شهر مدفوع.",
           "وما زلتم تريدون قطعاً مخصصة لاحقاً: المسارات الخاصة بعرض سعر، والعملاء يذهبون إلى أي نظام عبر webhook."
         ]
@@ -373,7 +373,7 @@
       },
       {
         "q": "هل أبدأ بسبّاق وأبني لاحقاً؟",
-        "a": "نعم. الباقات شهر بشهر، ويبقى رقمكم في حسابكم لدى Meta، ويمكنكم تصدير بياناتكم في أي وقت."
+        "a": "نعم. الباقات شهراً بشهر مع إشعار 30 يوماً، ويبقى رقمكم في حسابكم لدى Meta، ويمكنكم تصدير بياناتكم في أي وقت."
       },
       {
         "q": "هل يعمل سبّاق مع إعداد قائم بنته وكالة؟",

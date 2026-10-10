@@ -12,7 +12,7 @@
   "en": {
     "status": "published",
     "title": "What is shadow mode for an AI WhatsApp assistant?",
-    "description": "Shadow mode: the assistant drafts every reply and nothing reaches the buyer until an agent approves it. Sabbaq's trial (no card for Sabbaq) runs this way.",
+    "description": "Shadow mode: an agent approves every draft. 14-day trial, or a founding 30-day trial (no card*).",
     "h1": "What is shadow mode for an AI WhatsApp assistant?",
     "answer": "Shadow mode means the assistant drafts every reply but nothing reaches the buyer until one of your agents approves it. You see exactly how it writes, in Arabic and English, on your real leads, before you let it reply alone. Sabbaq's trial runs this way: 14 days, or 30 days for founding brokerages, with no card for Sabbaq.",
     "sections": [
@@ -40,7 +40,7 @@
   "ar": {
     "status": "draft",
     "title": "ما هو «وضع الظل» لمساعد واتساب الذكي؟",
-    "description": "وضع الظل يعني أن المساعد يكتب المسودة ولا يصل شيء إلى المشتري حتى يعتمدها وكيل. تجربة سبّاق لمدة <bdi dir=\"ltr\">14</bdi> يوماً تسير هكذا.",
+    "description": "وضع الظل: لا يصل شيء حتى يعتمد الوكيل المسودة. تجربة <bdi dir=\"ltr\">14</bdi> يوماً، أو تجربة تأسيس <bdi dir=\"ltr\">30</bdi> يوماً دون بطاقة*.",
     "h1": "ما هو «وضع الظل» لمساعد واتساب الذكي؟",
     "answer": "وضع الظل يعني أن المساعد يكتب كل رد، لكن لا يصل شيء إلى المشتري حتى يعتمده أحد وكلائكم. ترون كيف يكتب، بالعربية والإنجليزية، على استفساراتكم الحقيقية، قبل أن يرد وحده. تجربة سبّاق لمدة <bdi dir=\"ltr\">14</bdi> يوماً تسير على هذا النحو.",
     "sections": [
