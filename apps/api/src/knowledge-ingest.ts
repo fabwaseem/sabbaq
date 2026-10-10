@@ -33,6 +33,7 @@ import { CrawlError, DEFAULT_CRAWL_PAGES, HttpSiteCrawler, crawlText, seedUrl, t
 import { ObjectStoreError, knowledgeObjectKey, type ObjectStore } from "./object-store";
 import { knowledgeCaps, knowledgeLimit } from "./plan-limits";
 import type { PrismaService } from "./prisma.service";
+import { assertTenantRawWorkspace } from "./raw-sql-scope";
 import { checkedAddress, defaultLookup, SafeUrlError, type HostLookup } from "./safe-url";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
 
@@ -157,6 +158,7 @@ export class PgVectorStore implements VectorStore {
 
   async existing(workspaceId: string, hashes: string[]): Promise<Map<string, number[]>> {
     const found = new Map<string, number[]>();
+    assertTenantRawWorkspace(workspaceId);
     if (hashes.length === 0) return found;
     const rows = await this.prisma.$queryRaw<Array<{ contentHash: string; embedding: string }>>`
       SELECT DISTINCT ON ("contentHash") "contentHash", embedding::text AS embedding
@@ -170,6 +172,7 @@ export class PgVectorStore implements VectorStore {
   }
 
   async write(tx: PrismaService, workspaceId: string, rows: Array<{ id: string; vector: number[] }>): Promise<void> {
+    assertTenantRawWorkspace(workspaceId);
     for (const row of rows) {
       await tx.$executeRaw`UPDATE "KnowledgeChunk" SET embedding = ${vectorLiteral(row.vector)}::vector WHERE id = ${row.id} AND "workspaceId" = ${workspaceId}`;
     }

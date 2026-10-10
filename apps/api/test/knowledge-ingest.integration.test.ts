@@ -56,13 +56,13 @@ describe.skipIf(!enabled)("knowledge ingest against postgres", () => {
     expect(rows).toHaveLength(2);
     expect(rows.every((row) => row.embedded)).toBe(true);
 
-    const hours = await searchKnowledge(prisma, queryEmbedder, northId, "When does the marina office open?");
+    const hours = await withWorkspace(northId, async () => await searchKnowledge(prisma, queryEmbedder, northId, "When does the marina office open?"));
     expect(hours.vectorError).toBeNull();
     expect(hours.hits.some((hit) => hit.text.includes("marina office"))).toBe(true);
-    const parking = await searchKnowledge(prisma, queryEmbedder, northId, "Is parking included with the apartment?");
+    const parking = await withWorkspace(northId, async () => await searchKnowledge(prisma, queryEmbedder, northId, "Is parking included with the apartment?"));
     expect(parking.hits.some((hit) => hit.text.includes("Parking is included"))).toBe(true);
 
-    const southHours = await searchKnowledge(prisma, queryEmbedder, southId, "When does the marina office open?");
+    const southHours = await withWorkspace(southId, async () => await searchKnowledge(prisma, queryEmbedder, southId, "When does the marina office open?"));
     expect(southHours.hits.map((hit) => hit.chunkId)).not.toEqual(expect.arrayContaining(rows.map((row) => row.id)));
     expect(southHours.hits.some((hit) => rows.some((row) => row.id === hit.chunkId))).toBe(false);
 

@@ -151,7 +151,7 @@ describe.skipIf(!enabled)("product scope against postgres", () => {
     await prisma.$executeRaw`UPDATE "KnowledgeChunk" SET embedding = ${`[${vector.join(",")}]`}::vector WHERE id = ${chunk.id} AND "workspaceId" = ${northId}`;
     const [row] = await prisma.$queryRaw<Array<{ embedding: string; dims: number; en: string; ar: string }>>`
       SELECT embedding::text AS embedding, vector_dims(embedding) AS dims, "searchEn"::text AS en, "searchAr"::text AS ar
-      FROM "KnowledgeChunk" WHERE id = ${chunk.id}`;
+      FROM "KnowledgeChunk" WHERE id = ${chunk.id} AND "workspaceId" = ${northId}`;
     expect(row?.dims).toBe(1024);
     expect((JSON.parse(row?.embedding ?? "[]") as number[]).map((value) => Math.round(value * 10) / 10)).toEqual(vector);
     expect(row?.en).toContain("'charge'");
@@ -191,13 +191,13 @@ describe.skipIf(!enabled)("product scope against postgres", () => {
     const northChunk = await seed(northId, "north");
     const southChunk = await seed(southId, "south");
     const embedder = { embedQuery: async () => ({ vector, inputTokens: 3 }) };
-    const found = await searchKnowledge(prisma, embedder, northId, "agency fee office");
+    const found = await withWorkspace(northId, async () => await searchKnowledge(prisma, embedder, northId, "agency fee office"));
     const ids = found.hits.map((hit) => hit.chunkId);
     expect(found.vectorError).toBeNull();
     expect(ids).toContain(northChunk);
     expect(ids).not.toContain(southChunk);
     expect(found.hits.find((hit) => hit.chunkId === northChunk)).toMatchObject({ keyword: true, title: "Office north" });
-    const injected = await searchKnowledge(prisma, embedder, northId, `x' OR "workspaceId" = '${southId}' --`);
+    const injected = await withWorkspace(northId, async () => await searchKnowledge(prisma, embedder, northId, `x' OR "workspaceId" = '${southId}' --`));
     expect(injected.hits.map((hit) => hit.chunkId)).not.toContain(southChunk);
   });
 
