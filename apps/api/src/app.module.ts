@@ -50,6 +50,7 @@ import { WhatsAppService } from "./whatsapp";
 import { PrismaWebhookStore, WebhookInbox } from "./webhook-inbox";
 import { InboundEmailService } from "./inbound-email";
 import { WebhookJobs } from "./webhook-jobs";
+import { AdminSystemScopeInterceptor } from "./admin-system-scope.interceptor";
 import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
 
 @Module({
@@ -88,6 +89,7 @@ import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
     { provide: APP_GUARD, useClass: DeskGuard },
     { provide: APP_GUARD, useClass: ProductAuthGuard },
     { provide: APP_INTERCEPTOR, useClass: WorkspaceScopeInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: AdminSystemScopeInterceptor },
     {
       provide: RATE_LIMIT_STORE,
       useFactory: (prisma: PrismaService) =>
