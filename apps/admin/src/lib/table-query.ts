@@ -103,3 +103,16 @@ export function tableQueryHref(path: string, query: TableQuery, patch: Partial<T
   const search = params.toString();
   return search ? `${path}?${search}` : path;
 }
+
+/** CSV uses the same filter and sort. page and pageSize are left off so they cannot raise the cap. */
+export function tableExportHref(path: string, query: TableQuery): string {
+  const params = new URLSearchParams();
+  params.set("format", "csv");
+  if (query.sort) {
+    params.set("sort", query.sort);
+    params.set("dir", query.dir);
+  }
+  if (query.q) params.set("q", query.q);
+  if (Object.keys(query.filters).length > 0) params.set("filters", JSON.stringify(query.filters));
+  return `${path}?${params.toString()}`;
+}

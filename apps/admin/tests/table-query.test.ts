@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTableQuery } from "../src/lib/table-query";
+import { parseTableQuery, tableExportHref } from "../src/lib/table-query";
 
 const options = { sortKeys: ["createdAt", "name"], filterKeys: ["status", "plan"] };
 
@@ -35,5 +35,16 @@ describe("table query", () => {
     const result = parseTableQuery({ filters }, options);
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.value.filters).toEqual({ status: "active", plan: "growth" });
+  });
+
+  it("exports the filter without a page size that could raise the cap", () => {
+    const parsed = parseTableQuery({ q: "marina", pageSize: "100", page: "4", sort: "name", dir: "asc" }, options);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const href = tableExportHref("/workspaces", parsed.value);
+    expect(href).toContain("format=csv");
+    expect(href).toContain("q=marina");
+    expect(href).not.toContain("pageSize");
+    expect(href).not.toContain("page=");
   });
 });

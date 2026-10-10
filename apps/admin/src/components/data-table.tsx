@@ -3,7 +3,8 @@
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { TABLE_PAGE_SIZES, tableQueryHref, type TableQuery } from "@/lib/table-query";
+import { TABLE_PAGE_SIZES, tableExportHref, tableQueryHref, type TableQuery } from "@/lib/table-query";
+import { saveAdminView } from "@/lib/saved-views";
 import { cn } from "@/lib/utils";
 
 export function DataTable<T>({
@@ -12,12 +13,14 @@ export function DataTable<T>({
   query,
   total,
   empty = "Nothing to show",
+  resource,
 }: {
   columns: ColumnDef<T, unknown>[];
   rows: T[];
   query: TableQuery;
   total: number;
   empty?: string;
+  resource?: string;
 }) {
   const path = usePathname();
   const table = useReactTable({
@@ -93,6 +96,19 @@ export function DataTable<T>({
           {from}–{to} of {total}
         </p>
         <div className="flex flex-wrap items-center gap-2">
+          {resource ? (
+            <form action={saveAdminView} className="flex items-center gap-2">
+              <input type="hidden" name="resource" value={resource} />
+              <input type="hidden" name="query" value={JSON.stringify(query)} />
+              <input name="name" required maxLength={80} placeholder="View name" aria-label="View name" className="h-8 rounded-md border border-input bg-card px-2 text-sm text-foreground" />
+              <button type="submit" className="rounded-md border border-border bg-card px-2 py-1 text-foreground">
+                Save view
+              </button>
+            </form>
+          ) : null}
+          <Link href={tableExportHref(path, query)} className="rounded-md border border-border bg-card px-2 py-1 text-foreground no-underline">
+            Export
+          </Link>
           {TABLE_PAGE_SIZES.map((size) => (
             <Link
               key={size}

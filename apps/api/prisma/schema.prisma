@@ -697,6 +697,7 @@ model AdminUser {
   createdAt       DateTime  @default(now())
   recoveryCodes   AdminRecoveryCode[]
   sessions        AdminSession[]
+  savedViews      AdminSavedView[]
 }
 
 /// One signed-in console browser. Deleting the row signs that browser out.
@@ -710,6 +711,19 @@ model AdminSession {
   createdAt   DateTime  @default(now())
 
   @@index([adminUserId])
+}
+
+/// A private table filter. One admin cannot read another's rows.
+model AdminSavedView {
+  id          String   @id @default(cuid())
+  adminUserId String
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  resource    String
+  name        String
+  query       Json
+  createdAt   DateTime @default(now())
+
+  @@index([adminUserId, resource])
 }
 
 /// Single-use TOTP recovery codes. Only the SHA-256 hash is stored.

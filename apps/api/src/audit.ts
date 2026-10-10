@@ -10,6 +10,7 @@ export const AUDIT_ACTIONS = [
   "impersonate.exit",
   "legal.accept",
   "billing.refund",
+  "export.csv",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
