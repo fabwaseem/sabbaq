@@ -89,7 +89,12 @@ export function isAdminSavedViewPath(path: string): boolean {
   return /^(\/v1)?\/admin\/saved-views(\/[A-Za-z0-9_-]+)?$/.test(path);
 }
 
+/** Audit list. */
+export function isAdminAuditPath(path: string): boolean {
+  return path === "/v1/admin/audit" || path === "/admin/audit";
+}
+
 /** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */
 export function isAdminKeyPath(path: string): boolean {
-  return isAdminDemoDeskPath(path) || isAdminConsolePath(path) || isAdminSessionPath(path) || isAdminTotpPath(path) || isAdminSavedViewPath(path);
+  return isAdminDemoDeskPath(path) || isAdminConsolePath(path) || isAdminSessionPath(path) || isAdminTotpPath(path) || isAdminSavedViewPath(path) || isAdminAuditPath(path);
 }

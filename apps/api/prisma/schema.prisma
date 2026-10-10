@@ -670,6 +670,7 @@ model AuditEvent {
 
   @@index([workspaceId, createdAt])
   @@index([action, createdAt])
+  @@index([actorEmail, createdAt])
 }
 
 /// Shared fixed-window counters for public POST limits. Not brokerage data.

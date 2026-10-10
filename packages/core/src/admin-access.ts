@@ -38,6 +38,7 @@ const READ_NAV: { group: string; action: AdminAction }[] = [
   { group: "WhatsApp", action: "whatsapp.read" },
   { group: "AI", action: "ai.read" },
   { group: "Billing", action: "billing.read" },
+  { group: "Audit", action: "audit.read" },
   { group: "Sales", action: "sales.read" },
   { group: "System", action: "system.read" },
   { group: "Settings", action: "settings.write" },

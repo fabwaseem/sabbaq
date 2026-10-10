@@ -37,7 +37,7 @@ describe("admin roles", () => {
 
   it("hides nav groups a role cannot read", () => {
     expect(adminNav("support")).toEqual(["Overview", "Workspaces", "Users", "Support", "WhatsApp", "Sales"]);
-    expect(adminNav("finance")).toEqual(["Overview", "Workspaces", "Billing"]);
+    expect(adminNav("finance")).toEqual(["Overview", "Workspaces", "Billing", "Audit"]);
     expect(adminNav("readonly")).not.toContain("Settings");
     expect(adminNav("owner")).toContain("Settings");
   });

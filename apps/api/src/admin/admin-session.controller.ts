@@ -5,6 +5,8 @@ import { PrismaService } from "../prisma.service";
 import { resolveSessionSecret } from "@sabbaq/core";
 import { AdminPublic, cookieValue } from "./admin-perm";
 import { deleteAdminSession, type AdminSessionStore } from "./admin-session";
+import { AuditLog } from "../audit";
+import { adminLoginFailureMeta } from "./admin-audit";
 import { ADMIN_COOKIE, AdminUsers, clearAdminCookie, readAdminSession, writeAdminCookie } from "./admin-users";
 
 function textField(body: unknown, name: string): string {
@@ -30,6 +32,7 @@ export class AdminSessionController {
   constructor(
     private readonly users: AdminUsers,
     private readonly prisma: PrismaService,
+    private readonly audit?: AuditLog,
   ) {}
 
   @Post("session")
@@ -40,12 +43,18 @@ export class AdminSessionController {
     const password = textField(body, "password");
     const code = textField(body, "code");
     if (!email.trim() || !password) throw new UnauthorizedException({ ok: false, error: "invalid" });
-    const token = await this.users.openSession(email, password, code || undefined, {
-      ip: clientIp(req),
-      userAgent: headerText(req, "user-agent"),
-    });
-    writeAdminCookie(res, token, (process.env.NODE_ENV ?? "") === "production");
-    return { ok: true as const };
+    try {
+      const token = await this.users.openSession(email, password, code || undefined, {
+        ip: clientIp(req),
+        userAgent: headerText(req, "user-agent"),
+      });
+      await this.audit?.record({ actorEmail: email, action: "admin.login", ip: clientIp(req) });
+      writeAdminCookie(res, token, (process.env.NODE_ENV ?? "") === "production");
+      return { ok: true as const };
+    } catch (error) {
+      await this.audit?.record({ actorEmail: email, action: "admin.login_failed", ip: clientIp(req), meta: adminLoginFailureMeta() }).catch(() => undefined);
+      throw error;
+    }
   }
 
   @Post("session/logout")

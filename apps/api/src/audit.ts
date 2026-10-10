@@ -11,6 +11,8 @@ export const AUDIT_ACTIONS = [
   "legal.accept",
   "billing.refund",
   "export.csv",
+  "admin.login",
+  "admin.login_failed",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

@@ -46,6 +46,7 @@ export const consoleNav: ConsoleNavGroup[] = [
       { href: "/billing/catalog", label: "Catalog", enabled: false },
     ],
   },
+  { label: "Audit", items: [{ href: "/audit", label: "Events", enabled: true }] },
   {
     label: "Sales",
     items: [
@@ -61,7 +62,6 @@ export const consoleNav: ConsoleNavGroup[] = [
       { href: "/system", label: "Health", enabled: false },
       { href: "/system/queues", label: "Queues", enabled: false },
       { href: "/reports", label: "Reports", enabled: false },
-      { href: "/audit", label: "Audit", enabled: false },
       { href: "/flags", label: "Flags", enabled: false },
     ],
   },
