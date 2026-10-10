@@ -9,6 +9,7 @@ import {
   type KnowledgeHit,
 } from "@sabbaq/core";
 import { vectorLiteral } from "./knowledge-ingest";
+import { assertTenantRawWorkspace } from "./raw-sql-scope";
 
 export interface RawQueryClient {
   $queryRawUnsafe<T = unknown>(query: string, ...values: unknown[]): Promise<T>;
@@ -87,6 +88,7 @@ export async function searchKnowledge(
   timeoutMs?: number,
 ): Promise<KnowledgeSearchResult> {
   if (typeof workspaceId !== "string" || !workspaceId.trim()) throw new Error("searchKnowledge needs a workspace id");
+  assertTenantRawWorkspace(workspaceId);
   const text = query.trim().slice(0, MAX_KNOWLEDGE_QUERY);
   const limit = Math.min(Math.max(1, Math.floor(filters.limit ?? KNOWLEDGE_RESULT_LIMIT)), KNOWLEDGE_CANDIDATES);
   if (!text) return { hits: [], inputTokens: 0, vectorError: null };

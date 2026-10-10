@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "async_hooks";
 import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { PrismaClient } from "@prisma/client";
+import { assertTenantRawWorkspace } from "./raw-sql-scope";
 import { runScopedOperation, type QueryArgs } from "./workspace-scope";
 
 /**
@@ -122,6 +123,7 @@ function extensionFor(originals: Record<string, ModelDelegate>) {
               const lookup = op === "findFirst" ? flatOwnerLookup(readArgs) : null;
               const tx = transactionStorage.getStore();
               if (tx && sql && lookup) {
+                assertTenantRawWorkspace(lookup.workspaceId);
                 const rows = await tx.$queryRawUnsafe<Array<{ id: string }>>(sql, lookup.id, lookup.workspaceId);
                 return rows[0] ?? null;
               }
