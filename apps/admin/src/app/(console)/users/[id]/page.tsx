@@ -6,7 +6,9 @@ export const dynamic = "force-dynamic";
 export default async function UserDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const loaded = await adminGet(`/v1/admin/users/${encodeURIComponent(id)}`);
+  const logins = await adminGet(`/v1/admin/users/${encodeURIComponent(id)}/logins`);
   const user = loaded.ok ? (loaded.body as { user?: { email?: string; role?: string; disabledAt?: string | null; memberships?: { id: string; workspaceName?: string | null; role: string; roleMismatch?: boolean }[] } }).user : null;
+  const attempts = logins.ok ? ((logins.body as { logins?: { id: string; success: boolean; createdAt: string }[] }).logins ?? []) : [];
   return (
     <section className="flex max-w-2xl flex-col gap-4">
       <div>
@@ -37,6 +39,12 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
         <button name="action" value="disable" className="h-9 rounded-md border border-border px-3 text-sm">Disable</button>
         <button name="action" value="enable" className="h-9 rounded-md border border-border px-3 text-sm">Enable</button>
       </form>
+      <section>
+        <h2 className="text-sm font-medium">Logins</h2>
+        <ul className="text-sm text-muted-foreground">
+          {attempts.length === 0 ? <li>No logins</li> : attempts.map((row) => <li key={row.id}>{row.success ? "success" : "failed"} · {row.createdAt}</li>)}
+        </ul>
+      </section>
     </section>
   );
 }

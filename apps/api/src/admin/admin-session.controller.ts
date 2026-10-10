@@ -7,6 +7,7 @@ import { AdminPublic, cookieValue } from "./admin-perm";
 import { deleteAdminSession, type AdminSessionStore } from "./admin-session";
 import { AuditLog } from "../audit";
 import { adminLoginFailureMeta } from "./admin-audit";
+import { loginEventRow } from "./admin-users-query";
 import { ADMIN_COOKIE, AdminUsers, clearAdminCookie, readAdminSession, writeAdminCookie } from "./admin-users";
 
 function textField(body: unknown, name: string): string {
@@ -49,10 +50,12 @@ export class AdminSessionController {
         userAgent: headerText(req, "user-agent"),
       });
       await this.audit?.record({ actorEmail: email, action: "admin.login", ip: clientIp(req) });
+      await this.prisma.loginEvent?.create({ data: loginEventRow({ email, success: true, ip: clientIp(req) }) })?.catch(() => undefined);
       writeAdminCookie(res, token, (process.env.NODE_ENV ?? "") === "production");
       return { ok: true as const };
     } catch (error) {
       await this.audit?.record({ actorEmail: email, action: "admin.login_failed", ip: clientIp(req), meta: adminLoginFailureMeta() }).catch(() => undefined);
+      await this.prisma.loginEvent?.create({ data: loginEventRow({ email, success: false, ip: clientIp(req), password }) })?.catch(() => undefined);
       throw error;
     }
   }

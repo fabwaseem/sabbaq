@@ -367,6 +367,19 @@ model User {
   @@index([workspaceId])
 }
 
+/// Sign-in attempt. No password. userId is null when the email is unknown.
+model LoginEvent {
+  id        String   @id @default(cuid())
+  userId    String?
+  email     String
+  success   Boolean
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([email, createdAt])
+}
+
 /// One person, many brokerages. Not a tenant model: login reads it before a workspace is known.
 model Membership {
   id          String    @id @default(cuid())

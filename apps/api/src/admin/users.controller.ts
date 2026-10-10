@@ -116,6 +116,29 @@ export class AdminUsersController {
     return { ok: true as const };
   }
 
+  @Get(":id/logins")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("user.read")
+  async logins(@Param("id") id: string) {
+    await this.userRow(id);
+    const rows = await this.prisma.loginEvent.findMany({
+      where: { userId: id },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: { id: true, email: true, success: true, createdAt: true },
+    });
+    return { ok: true as const, logins: rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })) };
+  }
+
+  @Get(":id/limits")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("user.read")
+  async limits(@Param("id") id: string) {
+    const row = await this.prisma.user.findUnique({ where: { id }, select: { email: true } });
+    if (!row) throw new NotFoundException({ ok: false, error: "not_found" });
+    return { ok: true as const, emailKey: `login:email:${row.email.trim().toLowerCase()}` };
+  }
+
   private async userRow(id: string) {
     const row = await this.prisma.user.findUnique({
       where: { id },

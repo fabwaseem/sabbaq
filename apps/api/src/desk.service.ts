@@ -13,6 +13,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { killOn, type FlagStore } from "./admin/flags";
+import { loginEventRow } from "./admin/admin-users-query";
 import { Prisma, type User } from "@prisma/client";
 import {
   SEED_AGENTS,
@@ -4124,7 +4125,11 @@ export class DeskService implements OnModuleInit {
     } catch {
       ok = false;
     }
-    if (!user || !ok || user.disabledAt) return null;
+    if (!user || !ok || user.disabledAt) {
+      await this.recordLogin(email, user?.id ?? null, false);
+      return null;
+    }
+    await this.recordLogin(email, user.id, true);
     // Null means a signup that never clicked its link. Legacy rows without the column pass.
     const emailVerified = user.superadmin || user.emailVerifiedAt !== null;
     const member = defaultMembership(user);
@@ -4148,6 +4153,14 @@ export class DeskService implements OnModuleInit {
       membershipId: member?.id ?? null,
       emailVerified,
     };
+  }
+
+  private async recordLogin(email: string, userId: string | null, success: boolean) {
+    try {
+      await this.prisma.loginEvent.create({ data: loginEventRow({ email, userId, success }) });
+    } catch {
+      // A missed login row must not change the sign-in response.
+    }
   }
 
   private async ensureSuperadmin() {

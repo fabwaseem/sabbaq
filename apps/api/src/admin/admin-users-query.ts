@@ -59,3 +59,12 @@ export function membershipRoleChange(input: {
 export function resetAuditMeta(sent: { emailed: boolean; link?: string }) {
   return { emailed: sent.emailed };
 }
+
+export function loginEventRow(input: { email: string; userId?: string | null; success: boolean; ip?: string | null; password?: string }) {
+  return {
+    email: input.email.trim().toLowerCase(),
+    userId: input.userId ?? null,
+    success: input.success,
+    ip: input.ip ?? null,
+  };
+}
