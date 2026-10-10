@@ -164,9 +164,9 @@ describe.skipIf(!enabled)("self-serve path against postgres", () => {
     expect(stored?.accessTokenEnc).not.toContain("meta-business-token");
     await inWorkspace(() => desk.completeOnboardingStep(workspaceId, "whatsapp"));
 
-    // Trial: no card, 14 days, and the wizard's billing step closes.
+    // First trial while founding places remain: 30 days, no card, and the wizard's billing step closes.
     const trial = await inWorkspace(() => desk.startTrial(workspaceId));
-    expect(trial).toMatchObject({ status: "trialing", plan: "trial", trialDaysLeft: 14, shadowForced: false });
+    expect(trial).toMatchObject({ status: "trialing", plan: "trial", trialDaysLeft: 30, founding: true, shadowForced: false });
     expect(trial.onboarding.completed).toEqual(expect.arrayContaining(["profile", "team", "listings", "whatsapp", "billing"]));
     expect(trial.onboarding.skipped).toEqual(["knowledge"]);
 
@@ -190,7 +190,7 @@ describe.skipIf(!enabled)("self-serve path against postgres", () => {
       sent.push(message.subject);
       return { emailed: true };
     });
-    const threeDaysOut = new Date(Date.now() + 11 * DAY + 60_000);
+    const threeDaysOut = new Date(Date.now() + 27 * DAY + 60_000);
     await mail.run(threeDaysOut);
     await mail.run(threeDaysOut);
     expect(sent.filter((subject) => subject.includes("3"))).toHaveLength(1);
