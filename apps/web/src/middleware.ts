@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { productMode, resolveSessionSecret } from "@sabbaq/core";
 import { linkedLocale } from "./lib/account";
 import { isOpenAppPath, workspaceLessAllows } from "./lib/open-paths";
+import { publicUrl } from "./lib/public-url";
 import { dashboardSecurityHeaders } from "./lib/security-headers";
 
 function withSecurityHeaders(response: NextResponse): NextResponse {
@@ -25,19 +26,14 @@ export async function middleware(request: NextRequest) {
   const claims = await signedSession(got);
   if (claims) {
     if (productMode() && needsWorkspace(claims) && !workspaceLessAllows(pathname)) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/welcome";
-      url.search = "";
-      return withSecurityHeaders(NextResponse.redirect(url));
+      return withSecurityHeaders(NextResponse.redirect(publicUrl("/welcome", request)));
     }
     return withSecurityHeaders(NextResponse.next());
   }
   if (pathname.startsWith("/api/")) {
     return withSecurityHeaders(NextResponse.json({ error: "Sign in required" }, { status: 401 }));
   }
-  const url = request.nextUrl.clone();
-  url.pathname = "/login";
-  return withSecurityHeaders(NextResponse.redirect(url));
+  return withSecurityHeaders(NextResponse.redirect(publicUrl(`/login${request.nextUrl.search}`, request)));
 }
 
 interface EdgeClaims {

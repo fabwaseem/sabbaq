@@ -110,13 +110,46 @@ const EMBED_BATCH = 64;
 const STALE_CLAIM_MS = 10 * 60_000;
 const RETRY_BASE_SECONDS = 30;
 const ERROR_MAX = 200;
+const EMBEDDING_CACHE_LIMIT = 4096;
+
+/** Process-local vectors keyed by workspace and chunk hash. A failed write must not embed the same text again, and one workspace must not reuse another's vectors. */
+const embeddingCache = new Map<string, number[]>();
+
+function embeddingCacheKey(workspaceId: string, hash: string): string {
+  return `${workspaceId}\0${hash}`;
+}
+
+export function clearEmbeddingCache(): void {
+  embeddingCache.clear();
+}
+
+function rememberedEmbedding(workspaceId: string, hash: string): number[] | undefined {
+  const key = embeddingCacheKey(workspaceId, hash);
+  const hit = embeddingCache.get(key);
+  if (!hit) return undefined;
+  embeddingCache.delete(key);
+  embeddingCache.set(key, hit);
+  return hit;
+}
+
+function rememberEmbedding(workspaceId: string, hash: string, vector: number[]): void {
+  const key = embeddingCacheKey(workspaceId, hash);
+  if (embeddingCache.has(key)) embeddingCache.delete(key);
+  embeddingCache.set(key, vector);
+  while (embeddingCache.size > EMBEDDING_CACHE_LIMIT) {
+    const oldest = embeddingCache.keys().next().value;
+    if (oldest === undefined) break;
+    embeddingCache.delete(oldest);
+  }
+}
 
 export function sha256(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
 
 export function retryDelaySeconds(attempt: number): number {
-  return RETRY_BASE_SECONDS * 2 ** Math.max(0, attempt - 1);
+  const exponent = Math.min(Math.max(0, attempt - 1), MAX_INGEST_ATTEMPTS - 2);
+  return RETRY_BASE_SECONDS * 2 ** exponent;
 }
 
 export class PgVectorStore implements VectorStore {
@@ -355,6 +388,23 @@ export class KnowledgeIngest {
           nextAttemptAt: null,
           error: null,
         },
+      });
+    });
+    await this.request(source.id, workspaceId);
+    return view(source, 0);
+  }
+
+  /** Requeue a source that ended in error, including one that already used its automatic attempts. */
+  async retry(workspaceId: string, id: string): Promise<KnowledgeSourceView> {
+    const source = await withWorkspace(workspaceId, async () => {
+      const current = await this.prisma.knowledgeSource.findFirst({ where: { id, workspaceId } });
+      if (!current) throw new NotFoundException("Source not found");
+      if (current.status !== "error") {
+        throw new BadRequestException({ code: "not_failed", field: null, message: "Only a failed source can be retried" });
+      }
+      return await this.prisma.knowledgeSource.update({
+        where: { id },
+        data: { status: "queued", attempts: 0, nextAttemptAt: null, error: null },
       });
     });
     await this.request(source.id, workspaceId);
@@ -684,19 +734,17 @@ export class KnowledgeIngest {
       if (others + drafts.length > caps.chunks) throw new IngestError("plan_limit", false);
     }
     const hashes = drafts.map((draft) => sha256(draft.text));
-    const cached = await this.vectors.existing(source.workspaceId, [...new Set(hashes)]);
-    const missing = [...new Set(hashes.filter((key) => !cached.has(key)))];
-    const textByHash = new Map(drafts.map((draft, index) => [hashes[index]!, draft.text]));
-    let tokens = 0;
-    for (let start = 0; start < missing.length; start += EMBED_BATCH) {
-      const batch = missing.slice(start, start + EMBED_BATCH);
-      const result = await this.embedder.embed(batch.map((key) => textByHash.get(key)!));
-      if (result.vectors.length !== batch.length) throw new EmbeddingError("embedding_shape", true);
-      batch.forEach((key, index) => cached.set(key, result.vectors[index]!));
-      tokens += result.inputTokens;
+    const uniqueHashes = [...new Set(hashes)];
+    const cached = await this.vectors.existing(source.workspaceId, uniqueHashes);
+    for (const key of uniqueHashes) {
+      if (cached.has(key)) continue;
+      const remembered = rememberedEmbedding(source.workspaceId, key);
+      if (remembered) cached.set(key, remembered);
     }
-    if (tokens > 0) await this.recordCost(source, tokens);
+    const missing = uniqueHashes.filter((key) => !cached.has(key));
+    const textByHash = new Map(drafts.map((draft, index) => [hashes[index]!, draft.text]));
 
+    let written: Array<{ id: string; contentHash: string }> = [];
     const write = async (tx: PrismaService) => {
       const previous = await tx.knowledgeDocument.findMany({ where: { sourceId: source.id, workspaceId: source.workspaceId }, select: { id: true, version: true } });
       const version = previous.reduce((max, doc) => Math.max(max, doc.version), 0) + 1;
@@ -736,12 +784,44 @@ export class KnowledgeIngest {
         } as Prisma.InputJsonObject,
       }));
       if (rows.length) await tx.knowledgeChunk.createMany({ data: rows });
-      await this.vectors.write(tx, source.workspaceId, rows.map((row) => ({ id: row.id, vector: cached.get(row.contentHash)! })));
+      written = rows.map((row) => ({ id: row.id, contentHash: row.contentHash }));
+      const known = written.filter((row) => cached.has(row.contentHash));
+      if (known.length) {
+        await this.vectors.write(
+          tx,
+          source.workspaceId,
+          known.map((row) => ({ id: row.id, vector: cached.get(row.contentHash)! })),
+        );
+      }
     };
     if (typeof this.prisma.$transaction === "function") {
       await this.prisma.$transaction(async (tx) => await write(tx as unknown as PrismaService), { timeout: 60_000 });
     } else {
       await write(this.prisma);
+    }
+
+    let tokens = 0;
+    const fresh = new Map<string, number[]>();
+    for (let start = 0; start < missing.length; start += EMBED_BATCH) {
+      const batch = missing.slice(start, start + EMBED_BATCH);
+      const result = await this.embedder.embed(batch.map((key) => textByHash.get(key)!));
+      if (result.vectors.length !== batch.length) throw new EmbeddingError("embedding_shape", true);
+      batch.forEach((key, index) => {
+        const vector = result.vectors[index]!;
+        fresh.set(key, vector);
+        cached.set(key, vector);
+        rememberEmbedding(source.workspaceId, key, vector);
+      });
+      tokens += result.inputTokens;
+    }
+    if (tokens > 0) await this.recordCost(source, tokens);
+    const freshRows = written.filter((row) => fresh.has(row.contentHash));
+    if (freshRows.length) {
+      await this.vectors.write(
+        this.prisma,
+        source.workspaceId,
+        freshRows.map((row) => ({ id: row.id, vector: fresh.get(row.contentHash)! })),
+      );
     }
     return { chunks: drafts.length, embedded: missing.length };
   }

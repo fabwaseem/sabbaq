@@ -585,6 +585,12 @@ export class DeskController {
     return this.desk.confirmKnowledgePlan(workspaceId, id);
   }
 
+  @Post("knowledge/:id/retry")
+  retryKnowledgeSource(@Param("id") id: string, @Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.retryKnowledgeSource(workspaceId, id);
+  }
+
   @Delete("knowledge/:id")
   removeKnowledgeSource(@Param("id") id: string, @Headers("x-workspace-id") workspaceId?: string) {
     this.assertProduct();
