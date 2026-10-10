@@ -20,12 +20,13 @@ const FACEBOOK_GRAPH = "https://graph.facebook.com";
  * rather than report-only. The browser talks to this origin (/api), which
  * proxies the API. Fonts are self-hosted. Paddle.js loads from its CDN and
  * renders checkout in a frame on buy.paddle.com. Facebook hosts are only what
- * Embedded Signup loads: the SDK script, the login frames, and the Graph API.
+ * Embedded Signup loads: the SDK script, its app_config fetch on the same
+ * host, the login frames, and the Graph API.
  */
 export function dashboardSecurityHeaders(nodeEnv: string = process.env.NODE_ENV ?? "production"): Header[] {
   const script = ["'self'", "'unsafe-inline'", "https://static.cloudflareinsights.com", TURNSTILE, PADDLE_JS, FACEBOOK_JS];
   if (nodeEnv === "development") script.push("'unsafe-eval'");
-  const connect = ["'self'", "https://cloudflareinsights.com", "https://static.cloudflareinsights.com", TURNSTILE, PADDLE_JS, ...PADDLE_CHECKOUT, FACEBOOK_GRAPH, ...FACEBOOK_FRAMES];
+  const connect = ["'self'", "https://cloudflareinsights.com", "https://static.cloudflareinsights.com", TURNSTILE, PADDLE_JS, ...PADDLE_CHECKOUT, FACEBOOK_JS, FACEBOOK_GRAPH, ...FACEBOOK_FRAMES];
   const csp = [
     "default-src 'self'",
     `frame-src ${[TURNSTILE, ...PADDLE_CHECKOUT, ...FACEBOOK_FRAMES].join(" ")}`,

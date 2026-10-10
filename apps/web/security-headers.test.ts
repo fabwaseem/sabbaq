@@ -25,6 +25,7 @@ test("dashboard responses carry the security baseline and a Next-compatible CSP"
   assert.match(csp, /frame-src https:\/\/challenges\.cloudflare\.com https:\/\/buy\.paddle\.com https:\/\/sandbox-buy\.paddle\.com https:\/\/www\.facebook\.com https:\/\/web\.facebook\.com(;|$)/);
   assert.match(csp, /script-src[^;]*https:\/\/cdn\.paddle\.com/);
   assert.match(csp, /script-src[^;]*https:\/\/connect\.facebook\.net/);
+  assert.match(csp, /connect-src[^;]*https:\/\/connect\.facebook\.net/);
   assert.match(csp, /connect-src[^;]*https:\/\/graph\.facebook\.com/);
   assert.match(csp, /connect-src[^;]*https:\/\/www\.facebook\.com/);
   assert.match(csp, /connect-src[^;]*https:\/\/web\.facebook\.com/);
