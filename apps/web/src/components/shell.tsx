@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Calendar,
@@ -9,6 +9,7 @@ import {
   CalendarClock,
   Building2,
   Flag,
+  Ellipsis,
   Inbox as InboxIcon,
   BarChart3,
   LineChart,
@@ -76,9 +77,30 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [q, setQ] = useState("");
   const [shadowBusy, setShadowBusy] = useState(false);
   const [shadowError, setShadowError] = useState<OnboardingErrorCode | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const tab = search.get("tab");
 
-  useEffect(() => setShadowError(null), [path]);
+  useEffect(() => {
+    setShadowError(null);
+    setMenuOpen(false);
+  }, [path]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onPointer(event: PointerEvent) {
+      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   const counts = useMemo(() => {
     const rows = leads ?? [];
@@ -173,7 +195,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryContext.Provider value={{ q, setQ }}>
-      <div className="flex h-screen flex-col bg-bg text-text lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="flex h-screen flex-col overflow-x-hidden bg-bg text-text lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
         <aside className="hidden h-screen flex-col border-e border-border bg-surface px-3.5 py-[18px] lg:flex">
           <Link href="/" className="flex items-center px-2 pb-[18px] pt-1" aria-label="Sabbaq">
             <Lockup />
@@ -266,9 +288,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </aside>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex items-center gap-3 border-b border-border bg-surface px-4 py-3 lg:hidden">
-            <Lockup />
-            <nav className="flex gap-1 overflow-auto">
+          <div className="flex min-w-0 items-center gap-3 border-b border-border bg-surface px-4 py-3 lg:hidden">
+            <span className="shrink-0">
+              <Lockup />
+            </span>
+            <nav className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
               {(noWorkspace ? [] : links).map((link) => (
                 <Link key={link.id} href={link.href} className={cn("shrink-0 rounded-md px-2 py-1 text-sm", active(link.id) ? "bg-surface-sunken font-medium" : "text-text-muted")}>
                   {link.label}
@@ -332,8 +356,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
               ) : null}
             </div>
           ) : null}
-          <header className="sb-app-header flex h-[60px] shrink-0 items-center gap-2 border-b border-border bg-bg px-4 sm:px-5">
-            <h1 className="shrink-0 whitespace-nowrap text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">
+          <header className="sb-app-header flex h-[60px] min-w-0 shrink-0 items-center gap-2 border-b border-border bg-bg px-4 sm:px-5">
+            <h1 className="min-w-0 flex-1 truncate text-[18px] font-semibold leading-[26px] tracking-[-0.01em] md:flex-none">
               {name ? (
                 <>
                   <span lang={/[A-Za-z]/.test(name) ? "en" : undefined}>{name}</span>{" "}
@@ -342,10 +366,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
               ) : noWorkspace ? (
                 section
               ) : (
-                <span className="inline-block h-5 w-56 animate-pulse rounded bg-surface-sunken align-middle" />
+                <span className="inline-block h-5 w-32 max-w-full animate-pulse rounded bg-surface-sunken align-middle sm:w-56" />
               )}
             </h1>
-            <div className="flex-1" />
+            <div className="hidden min-w-0 flex-1 md:block" />
             <label className="hidden h-9 min-w-[9.5rem] max-w-[200px] flex-1 items-center gap-2 rounded-md border border-border-strong bg-surface px-2.5 text-text-subtle xl:flex">
               <Search className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
               <input
@@ -377,19 +401,59 @@ export function Shell({ children }: { children: React.ReactNode }) {
               disabled={!showSettings || shadowBusy}
               aria-busy={shadowBusy}
               aria-pressed={Boolean(settings?.shadowMode)}
-              className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-text-muted disabled:cursor-default disabled:opacity-70"
+              className="hidden shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-text-muted disabled:cursor-default disabled:opacity-70 md:flex"
             >
               <span className={cn("relative h-[18px] w-8 shrink-0 rounded-full transition duration-fast", settings?.shadowMode ? "bg-accent" : "bg-border-strong")}>
                 <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-surface transition duration-fast", settings?.shadowMode ? "start-4" : "start-0.5")} />
               </span>
-              <span className="hidden md:inline">{t.shadow}</span>
+              <span>{t.shadow}</span>
             </button>
             {path === "/" && !product ? (
-              <Link href="/simulator" className={cn(btnPrimary, "shrink-0 whitespace-nowrap px-3")}>
+              <Link href="/simulator" className={cn(btnPrimary, "hidden shrink-0 whitespace-nowrap px-3 md:inline-flex")}>
                 <Plus className="h-4 w-4" strokeWidth={1.75} />
                 {t.newLead}
               </Link>
             ) : null}
+            <div className="relative shrink-0 md:hidden" ref={menuRef}>
+              <button
+                type="button"
+                className={btnGhost + " h-9 w-9 px-0"}
+                aria-label={t.more}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((open) => !open)}
+              >
+                <Ellipsis className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+              {menuOpen ? (
+                <div role="menu" className="absolute end-0 z-30 mt-1 w-56 rounded-lg border border-border bg-surface-raised p-1.5 shadow-md">
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={Boolean(settings?.shadowMode)}
+                    disabled={!showSettings || shadowBusy}
+                    onClick={() => void toggleShadow()}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-start text-[13px] text-text disabled:opacity-70"
+                  >
+                    <span className={cn("relative h-[18px] w-8 shrink-0 rounded-full transition duration-fast", settings?.shadowMode ? "bg-accent" : "bg-border-strong")}>
+                      <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-surface transition duration-fast", settings?.shadowMode ? "start-4" : "start-0.5")} />
+                    </span>
+                    {t.shadow}
+                  </button>
+                  {path === "/" && !product ? (
+                    <Link
+                      href="/simulator"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-[13px] font-medium text-text"
+                    >
+                      <Plus className="h-4 w-4" strokeWidth={1.75} />
+                      {t.newLead}
+                    </Link>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           </header>
           {banner?.announcement?.body ? (
             <div className="border-b border-border bg-surface-sunken px-5 py-2 text-[13px]">{banner.announcement.body}</div>

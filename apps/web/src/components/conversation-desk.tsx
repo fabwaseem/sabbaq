@@ -1,8 +1,9 @@
 "use client";
 
 import { paragraphDirection } from "@sabbaq/core/bidi";
-import { Phone, Send } from "lucide-react";
+import { ArrowLeft, Phone, Send } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { ChatMessage, ConversationSummary, Interactive, Listing, Qualification, Settings } from "@/lib/types";
@@ -19,7 +20,7 @@ import { LangChip, LeadAvatar, ReplyBadge, SlaBadge, StatusBadge } from "./badge
 import { ChatBubble, QuickReplies, TypingDots, type BubbleRole, type Tick } from "./chat/chat-bubble";
 import { QualifyGrid } from "./qualify";
 import { Seal } from "./logo";
-import { btnPrimary, btnSecondary, inputClass } from "./ui";
+import { btnGhost, btnPrimary, btnSecondary, inputClass } from "./ui";
 
 interface Detail {
   id: string;
@@ -159,7 +160,7 @@ export function ConversationDesk({
 
   return (
     <div className="grid h-full grid-cols-1 overflow-hidden lg:grid-cols-[252px_minmax(0,1fr)] xl:grid-cols-[252px_minmax(0,1fr)_260px]">
-      <aside className="hidden overflow-auto border-e border-border bg-surface lg:block">
+      <aside className={cn("overflow-auto border-e border-border bg-surface", id ? "hidden lg:block" : "block")}>
         {(leads ?? []).map((lead) => {
           const preview = lead.lastMessage?.body ? previewText(lead.lastMessage.body) : "";
           const rowSla = slaOf({ ...lead, slaMinutes: settings?.slaMinutes ?? 10, shadowMode: settings?.shadowMode });
@@ -202,7 +203,7 @@ export function ConversationDesk({
           </div>
         ) : null}
       </aside>
-      <section className="flex min-w-0 flex-col overflow-hidden bg-bg">
+      <section className={cn("min-w-0 flex-col overflow-hidden bg-bg", id ? "flex" : "hidden lg:flex")}>
         {!data && !error ? (
           <div className="p-6" aria-busy="true">
             <div className="h-8 w-48 animate-pulse rounded bg-surface-sunken" />
@@ -212,7 +213,12 @@ export function ConversationDesk({
         {error ? <p className="p-6 text-sm text-danger">{t.failed}</p> : null}
         {data ? (
           <>
-            <header className="sb-conv-header flex h-[60px] shrink-0 items-center gap-2 overflow-hidden border-b border-border bg-surface px-3">
+            <header className="sb-conv-header flex h-[60px] min-w-0 shrink-0 items-center gap-2 overflow-hidden border-b border-border bg-surface px-3">
+              {id ? (
+                <Link href="/" className={cn(btnGhost, "h-8 w-8 shrink-0 px-0 lg:hidden")} aria-label={t.back}>
+                  <ArrowLeft className="h-4 w-4 rtl:-scale-x-100" strokeWidth={1.75} />
+                </Link>
+              ) : null}
               <LeadAvatar name={data.leadName} />
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 items-center gap-1.5">
@@ -241,15 +247,20 @@ export function ConversationDesk({
                   </span>
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                {replyMs != null ? <ReplyBadge ms={replyMs} label={t.repliedIn} locale={locale} /> : null}
-                <a href={`tel:${data.leadPhone}`} className={cn(btnSecondary, "h-8 whitespace-nowrap px-2.5 text-[13px]")}>
+              <div className="flex min-w-0 shrink items-center gap-1.5">
+                {replyMs != null ? (
+                  <span className="hidden md:inline-flex">
+                    <ReplyBadge ms={replyMs} label={t.repliedIn} locale={locale} />
+                  </span>
+                ) : null}
+                <a href={`tel:${data.leadPhone}`} className={cn(btnSecondary, "h-8 shrink-0 whitespace-nowrap px-2.5 text-[13px]")} aria-label={t.call}>
                   <Phone className="h-4 w-4" strokeWidth={1.75} />
-                  {t.call}
+                  <span className="max-md:sr-only">{t.call}</span>
                 </a>
                 <button
                   type="button"
-                  className={cn(btnPrimary, "h-8 whitespace-nowrap px-2.5 text-[13px]")}
+                  aria-label={humanHeld ? t.handBack : t.takeOver}
+                  className={cn(btnPrimary, "h-8 min-w-0 shrink px-2.5 text-[13px]")}
                   onClick={() => {
                     if (!data) return;
                     void deskSend(`/api/desk/conversations/${data.id}/handoff`, "POST", { action: humanHeld ? "return" : "take" })
@@ -257,7 +268,7 @@ export function ConversationDesk({
                       .catch((error: unknown) => setToast(error instanceof Error && error.message ? error.message : t.failed));
                   }}
                 >
-                  {humanHeld ? t.handBack : t.takeOver}
+                  <span className="block max-w-[5.5rem] truncate md:max-w-none">{humanHeld ? t.handBack : t.takeOver}</span>
                 </button>
               </div>
             </header>

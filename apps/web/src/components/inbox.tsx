@@ -115,10 +115,14 @@ export function Inbox() {
   ).map(([channel, count]) => ({ ...sourceLabel(channel, locale), count }));
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-auto p-5 sm:p-6">
-      <KpiRow metrics={metrics.data} channelMix={channelMix} locale={locale} t={t} />
-      <LeadExportBar />
-      <section className="overflow-hidden rounded-lg border border-border bg-surface">
+    <div className="flex h-full min-h-0 min-w-0 flex-col gap-4 overflow-x-hidden overflow-y-auto p-5 sm:p-6">
+      <div className="order-2 shrink-0 lg:order-none">
+        <KpiRow metrics={metrics.data} channelMix={channelMix} locale={locale} t={t} />
+      </div>
+      <div className="order-3 shrink-0 lg:order-none">
+        <LeadExportBar />
+      </div>
+      <section className="order-1 flex min-h-[320px] shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-surface lg:order-none lg:min-h-0 lg:flex-1 lg:shrink">
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
           <h2 className="text-[15px] font-semibold">{t.leads}</h2>
           <div className="ms-2 flex flex-wrap gap-0.5">
@@ -187,7 +191,7 @@ export function Inbox() {
           </div>
         ) : null}
         {filtered.length > 0 ? (
-          <div className="overflow-auto">
+          <div className="min-h-0 flex-1 overflow-auto max-lg:max-h-[70vh]">
             <table className="w-full table-fixed border-collapse text-[13px]">
               <colgroup>
                 <col className="w-[21%]" />
