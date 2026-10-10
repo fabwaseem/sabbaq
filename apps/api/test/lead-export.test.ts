@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { leadExportBody, postLeadExport, signLeadExport } from "../src/lead-export";
 import { fetchListingCsv } from "../src/listing-csv-url";
-import { isBlockedAddress, type HostLookup } from "../src/safe-url";
+import { isBlockedAddress, recheckedAddress, type HostLookup } from "../src/safe-url";
 
 const publicLookup: HostLookup = async () => ["203.0.113.10"];
 
@@ -275,7 +275,7 @@ describe("blocked relay and benchmark addresses", () => {
     expect(isBlockedAddress(address)).toBe(true);
   });
 
-  it.each(["203.0.113.10", "198.17.0.1", "198.20.0.1", "2001:4860:4860::8888", "64:ff9b:1::1"])(
+  it.each(["203.0.113.10", "198.17.0.1", "198.20.0.1", "223.255.255.255", "2001:4860:4860::8888", "64:ff9b:1::1"])(
     "allows %s",
     (address) => {
       expect(isBlockedAddress(address)).toBe(false);
@@ -298,5 +298,67 @@ describe("blocked relay and benchmark addresses", () => {
       expect(result.error).toBe("blocked");
     }
     expect(called).toBe(false);
+  });
+});
+
+describe("multicast, reserved, and send-time DNS", () => {
+  it.each([
+    "224.0.0.1",
+    "239.255.255.255",
+    "240.0.0.1",
+    "255.255.255.255",
+    "::ffff:224.0.0.1",
+    "::ffff:255.255.255.255",
+    "ff00::1",
+    "ff02::1",
+    "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+    "::",
+    "::1",
+    "fe80::1",
+    "fe80::abcd:1",
+    "fc00::1",
+    "fd12:3456:789a::1",
+  ])("blocks %s", (address) => {
+    expect(isBlockedAddress(address)).toBe(true);
+  });
+
+  it("refuses a hostname that rebinds to a blocked address on the send-time lookup", async () => {
+    let lookups = 0;
+    let fetched = false;
+    await expect(
+      recheckedAddress("https://rebind.test/hook", async () => {
+        lookups += 1;
+        return lookups === 1 ? ["203.0.113.10"] : ["224.0.0.1"];
+      }),
+    ).rejects.toMatchObject({ code: "blocked" });
+    lookups = 0;
+    const result = await postLeadExport({
+      url: "https://rebind.test/hook",
+      secret: null,
+      body: "{}",
+      lookup: async () => {
+        lookups += 1;
+        return lookups === 1 ? ["203.0.113.10"] : ["ff02::1"];
+      },
+      fetchImpl: (async () => {
+        fetched = true;
+        return new Response("ok");
+      }) as typeof fetch,
+    });
+    expect(result.error).toBe("blocked");
+    expect(fetched).toBe(false);
+  });
+
+  it("pins the address from the second lookup when both answers are public", async () => {
+    const checked = await recheckedAddress("https://example.test/hook", async () => {
+      return ["203.0.113.10", "203.0.113.11"];
+    });
+    expect(checked.address).toBe("203.0.113.10");
+    let lookups = 0;
+    const checkedAgain = await recheckedAddress("https://example.test/hook", async () => {
+      lookups += 1;
+      return lookups === 1 ? ["203.0.113.10"] : ["198.51.100.20"];
+    });
+    expect(checkedAgain.address).toBe("198.51.100.20");
   });
 });

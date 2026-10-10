@@ -1,5 +1,5 @@
 import { Agent } from "undici";
-import { cancelBody, checkedAddress, defaultLookup, pinnedAgent, SafeUrlError, type HostLookup } from "./safe-url";
+import { cancelBody, defaultLookup, pinnedAgent, recheckedAddress, SafeUrlError, type HostLookup } from "./safe-url";
 
 const MAX_BYTES = 1_000_000;
 
@@ -28,7 +28,7 @@ export async function fetchListingCsv(
   for (let hop = 0; hop <= 3; hop += 1) {
     let checked: { url: URL; address: string };
     try {
-      checked = await checkedAddress(current, lookup);
+      checked = await recheckedAddress(current, lookup);
     } catch (error) {
       if (error instanceof SafeUrlError && error.code === "https") throw new ListingFetchError("url_https", "Listing CSV URL must be https");
       if (error instanceof SafeUrlError && error.code === "network") throw fetchFailed();

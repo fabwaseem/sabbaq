@@ -1,6 +1,6 @@
 import { createHmac } from "crypto";
 import { Agent } from "undici";
-import { cancelBody, checkedAddress, defaultLookup, pinnedAgent, SafeUrlError, type HostLookup } from "./safe-url";
+import { cancelBody, defaultLookup, pinnedAgent, recheckedAddress, SafeUrlError, type HostLookup } from "./safe-url";
 
 export const CRM_WEBHOOK_QUEUE = "crm-webhook";
 export const CRM_RETRY_LIMIT = 5;
@@ -34,7 +34,7 @@ export async function postCrmWebhook(input: {
   if (target.protocol !== "https:") return { ok: false, status: null, error: "blocked" };
   let checked: { url: URL; address: string };
   try {
-    checked = await checkedAddress(target.toString(), resolve);
+    checked = await recheckedAddress(target.toString(), resolve);
   } catch (error) {
     if (error instanceof SafeUrlError && error.code === "network") return { ok: false, status: null, error: "network" };
     return { ok: false, status: null, error: "blocked" };

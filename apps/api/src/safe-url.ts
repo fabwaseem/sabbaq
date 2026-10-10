@@ -28,7 +28,7 @@ export function isIpLiteral(hostname: string): boolean {
   return isIP(hostname) !== 0 || /^\d+$/.test(hostname);
 }
 
-/** Private, loopback, link-local, CGNAT, benchmark, NAT64, 6to4, and IPv4-mapped forms of those ranges. */
+/** Private, loopback, link-local, unique-local, multicast, reserved, CGNAT, benchmark, NAT64, 6to4, and IPv4-mapped forms of those ranges. */
 export function isBlockedAddress(address: string): boolean {
   const mapped = ipv4Parts(address);
   if (mapped) return blockedV4(mapped);
@@ -56,6 +56,28 @@ export async function checkedAddress(raw: string, resolve: HostLookup = defaultL
     throw new SafeUrlError("blocked");
   }
   return { url, address: addresses[0] };
+}
+
+/**
+ * Resolve again at send time. A hostname that was public when the URL was saved can be
+ * rebound to a private, multicast, or reserved address before the request. Both answers
+ * must be safe, and the caller pins the address from this second lookup.
+ */
+export async function recheckedAddress(raw: string, resolve: HostLookup = defaultLookup): Promise<{ url: URL; address: string }> {
+  const first = await checkedAddress(raw, resolve);
+  const hostname = bareHost(first.url.hostname);
+  let again: string[];
+  try {
+    again = await resolve(hostname);
+  } catch {
+    throw new SafeUrlError("network");
+  }
+  if (again.length === 0 || again.some((address) => isBlockedAddress(address))) {
+    throw new SafeUrlError("blocked");
+  }
+  const address = again.find((item) => item === first.address) ?? again[0];
+  if (!address || isBlockedAddress(address)) throw new SafeUrlError("blocked");
+  return { url: first.url, address };
 }
 
 type PinnedLookupAddress = { address: string; family: number };
@@ -125,6 +147,8 @@ function blockedV4(parts: number[]): boolean {
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
   if (a === 198 && (b === 18 || b === 19)) return true;
+  // 224.0.0.0/3 is multicast (224/4), reserved (240/4), and limited broadcast.
+  if (a >= 224) return true;
   return false;
 }
 
@@ -134,8 +158,10 @@ function blockedV6(address: string): boolean {
   if (groups.every((part) => part === 0)) return true;
   if (groups.slice(0, 7).every((part) => part === 0) && groups[7] === 1) return true;
   const first = groups[0] ?? 0;
+  // fc00::/7 unique-local, fe80::/10 link-local, ff00::/8 multicast.
   if ((first & 0xfe00) === 0xfc00) return true;
   if ((first & 0xffc0) === 0xfe80) return true;
+  if ((first & 0xff00) === 0xff00) return true;
   if (first === 0x2002) return true;
   const nat64 =
     groups[0] === 0x64 &&

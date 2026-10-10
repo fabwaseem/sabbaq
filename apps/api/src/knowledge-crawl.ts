@@ -1,5 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
-import { cancelBody, checkedAddress, defaultLookup, pinnedAgent, SafeUrlError, type HostLookup } from "./safe-url";
+import { cancelBody, defaultLookup, pinnedAgent, recheckedAddress, SafeUrlError, type HostLookup } from "./safe-url";
 
 export const CRAWL_USER_AGENT = "SabbaqBot/1.0 (+https://getsabbaq.com/bot)";
 export const PAGE_TIMEOUT_MS = 15_000;
@@ -253,7 +253,7 @@ export interface CrawlerOptions {
 }
 
 /**
- * One seed URL, same site only. Every hop of every fetch goes through `checkedAddress` and
+ * One seed URL, same site only. Every hop of every fetch goes through `recheckedAddress` and
  * connects to the checked address, so a redirect or a DNS change cannot reach a private host.
  */
 export class HttpSiteCrawler implements SiteCrawler {
@@ -397,7 +397,7 @@ export class HttpSiteCrawler implements SiteCrawler {
       if (!sameSite(current, seed)) return null;
       let checked: { url: URL; address: string };
       try {
-        checked = await checkedAddress(current.href, this.lookup);
+        checked = await recheckedAddress(current.href, this.lookup);
       } catch (error) {
         if (error instanceof SafeUrlError && error.code === "network") throw new CrawlError("url_fetch_failed", true);
         if (error instanceof SafeUrlError && error.code === "https") throw new CrawlError("url_https", false);
