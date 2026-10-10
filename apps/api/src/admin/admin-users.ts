@@ -1,10 +1,12 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { compare, hash } from "bcryptjs";
-import { Injectable, Logger, type OnModuleInit, UnauthorizedException } from "@nestjs/common";
+import { ForbiddenException, Injectable, Logger, type OnModuleInit, UnauthorizedException } from "@nestjs/common";
 import { resolveSessionSecret } from "@sabbaq/core";
 import { loadConfig } from "../config";
+import { CryptoService } from "../crypto.service";
 import { isUniqueViolation } from "../prisma-errors";
 import { PrismaService } from "../prisma.service";
+import { acceptSecondFactor, totpGate, type TotpStore, type TotpUser } from "./admin-totp";
 
 export const ADMIN_ROLES = ["owner", "ops", "support", "finance", "readonly"] as const;
 export type AdminRole = (typeof ADMIN_ROLES)[number];
@@ -23,6 +25,9 @@ export interface AdminUserRow {
   passwordHash: string;
   role: string;
   sessionVersion: number;
+  totpSecretEnc?: string | null;
+  totpConfirmedAt?: Date | null;
+  createdAt?: Date;
   disabledAt: Date | null;
 }
 
@@ -177,7 +182,10 @@ function fixedEqual(left: string, right: string): boolean {
 export class AdminUsers implements OnModuleInit {
   private readonly log = new Logger(AdminUsers.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly crypto: CryptoService,
+  ) {}
 
   async onModuleInit(): Promise<void> {
     const config = loadConfig();
@@ -190,9 +198,20 @@ export class AdminUsers implements OnModuleInit {
     });
   }
 
-  async openSession(email: string, password: string): Promise<string> {
+  async openSession(email: string, password: string, code?: string): Promise<string> {
     const result = await authenticateAdmin({ store: this.prisma, email, password });
     if (!result.ok) throw new UnauthorizedException({ ok: false, error: result.error });
+    const gate = totpGate(result.user);
+    if (gate === "totp_required") throw new ForbiddenException({ ok: false, error: "totp_required" });
+    if (gate === "code") {
+      const accepted = await acceptSecondFactor({
+        store: this.prisma as unknown as TotpStore,
+        user: result.user as TotpUser,
+        code,
+        decrypt: (payload) => this.crypto.decrypt(payload),
+      });
+      if (!accepted) throw new UnauthorizedException({ ok: false, error: "invalid" });
+    }
     return signAdminSession(result.user, resolveSessionSecret(process.env));
   }
 }

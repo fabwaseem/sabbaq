@@ -74,7 +74,17 @@ export function isAdminSessionPath(path: string): boolean {
   return path === "/v1/admin/session" || path === "/admin/session" || path === "/v1/admin/me" || path === "/admin/me";
 }
 
+/** TOTP enrolment. The admin server calls these with the API key. */
+export function isAdminTotpPath(path: string): boolean {
+  return (
+    path === "/v1/admin/totp/setup" ||
+    path === "/admin/totp/setup" ||
+    path === "/v1/admin/totp/confirm" ||
+    path === "/admin/totp/confirm"
+  );
+}
+
 /** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */
 export function isAdminKeyPath(path: string): boolean {
-  return isAdminDemoDeskPath(path) || isAdminConsolePath(path) || isAdminSessionPath(path);
+  return isAdminDemoDeskPath(path) || isAdminConsolePath(path) || isAdminSessionPath(path) || isAdminTotpPath(path);
 }

@@ -8,6 +8,7 @@ import { AdminDemoDeskController } from "./admin-demo.controller";
 import { AdminConsoleController } from "./admin-console.controller";
 import { AdminSessionController } from "./admin/admin-session.controller";
 import { AdminMeController } from "./admin/admin-me.controller";
+import { AdminTotpController } from "./admin/admin-totp.controller";
 import { AdminSessionGuard } from "./admin/admin-perm";
 import { AdminUsers } from "./admin/admin-users";
 import { AuditLog } from "./audit";
@@ -31,7 +32,7 @@ import { WebhookJobs } from "./webhook-jobs";
 import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
 
 @Module({
-  controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController, AdminConsoleController, AdminSessionController, AdminMeController],
+  controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController, AdminConsoleController, AdminSessionController, AdminMeController, AdminTotpController],
   providers: [
     PrismaService,
     AuditLog,

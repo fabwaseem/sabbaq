@@ -689,8 +689,22 @@ model AdminUser {
   passwordHash   String
   /// owner | ops | support | finance | readonly
   role           String
-  sessionVersion Int       @default(0)
-  disabledAt     DateTime?
-  lastLoginAt    DateTime?
-  createdAt      DateTime  @default(now())
+  sessionVersion  Int       @default(0)
+  totpSecretEnc   String?
+  totpConfirmedAt DateTime?
+  disabledAt      DateTime?
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  recoveryCodes   AdminRecoveryCode[]
+}
+
+/// Single-use TOTP recovery codes. Only the SHA-256 hash is stored.
+model AdminRecoveryCode {
+  id          String    @id @default(cuid())
+  adminUserId String
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  codeHash    String    @unique
+  usedAt      DateTime?
+
+  @@index([adminUserId])
 }
