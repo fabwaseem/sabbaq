@@ -9,6 +9,7 @@ import { PrismaService } from "../prisma.service";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
 import { isoWeekOf } from "@sabbaq/core";
 import { presentWorkspaceContent, presentWorkspaceHistory, presentWorkspaceIdentity, presentWorkspacePeople } from "./workspace-detail";
+import { adminCreditRow, extendTrial, planUpdate, resumePatch, suspendPatch } from "./workspace-actions";
 import { filterWorkspaces } from "./workspaces";
 
 @Controller("admin/workspaces")
@@ -184,5 +185,81 @@ export class AdminWorkspacesController {
       meta: { emailed: invite.emailed },
     });
     return { ok: true as const, invited: true };
+  }
+
+  @Post(":id/suspend")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("workspace.write")
+  async suspend(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string) {
+    const row = await this.workspaceRow(id);
+    await this.prisma.workspace.update({ where: { id }, data: suspendPatch() });
+    await this.audit.record({ actorEmail: req.adminActor?.email ?? "", action: "workspace.suspend", workspaceId: id, targetId: id });
+    return { ok: true as const, shadowForced: true, shadowMode: row.shadowMode };
+  }
+
+  @Post(":id/resume")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("workspace.write")
+  async resume(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string) {
+    const row = await this.workspaceRow(id);
+    await this.prisma.workspace.update({ where: { id }, data: resumePatch() });
+    await this.audit.record({ actorEmail: req.adminActor?.email ?? "", action: "workspace.resume", workspaceId: id, targetId: id });
+    return { ok: true as const, shadowForced: false, shadowMode: row.shadowMode };
+  }
+
+  @Post(":id/trial")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("workspace.write")
+  async trial(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string, @Body() body: { days?: number }) {
+    const row = await this.workspaceRow(id);
+    const next = extendTrial({ billingStatus: row.billingStatus, trialEndsAt: row.trialEndsAt, days: Number(body?.days), now: new Date() });
+    if (!next.ok) throw new BadRequestException({ ok: false, error: next.error });
+    await this.prisma.workspace.update({ where: { id }, data: { trialEndsAt: next.trialEndsAt } });
+    await this.audit.record({ actorEmail: req.adminActor?.email ?? "", action: "workspace.trial_extend", workspaceId: id, targetId: id, meta: { days: Number(body.days) } });
+    return { ok: true as const, trialEndsAt: next.trialEndsAt.toISOString() };
+  }
+
+  @Post(":id/plan")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("workspace.write")
+  async plan(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string, @Body() body: { plan?: string }) {
+    await this.workspaceRow(id);
+    const next = planUpdate(body?.plan ?? "");
+    if (!next.ok) throw new BadRequestException({ ok: false, error: next.error });
+    await this.prisma.workspace.update({ where: { id }, data: next.data });
+    await this.audit.record({ actorEmail: req.adminActor?.email ?? "", action: "workspace.plan", workspaceId: id, targetId: id, meta: { plan: next.data.plan } });
+    return { ok: true as const, plan: next.data.plan, llmMonthlyCapUsd: next.data.llmMonthlyCapUsd, paddle: false };
+  }
+
+  @Post(":id/credits")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("billing.write")
+  async credits(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string, @Body() body: { amountUsd?: number; reason?: string }) {
+    await this.workspaceRow(id);
+    const next = adminCreditRow({
+      workspaceId: id,
+      amountUsd: Number(body?.amountUsd),
+      reason: body?.reason ?? "",
+      actorEmail: req.adminActor?.email ?? "",
+    });
+    if (!next.ok) throw new BadRequestException({ ok: false, error: next.error });
+    await this.prisma.adminCredit.create({ data: next.data });
+    await this.audit.record({
+      actorEmail: req.adminActor?.email ?? "",
+      action: "billing.credit",
+      workspaceId: id,
+      targetId: id,
+      meta: { amountUsd: next.data.amountUsd },
+    });
+    return { ok: true as const, credited: true };
+  }
+
+  private async workspaceRow(id: string) {
+    const row = await this.prisma.workspace.findUnique({
+      where: { id },
+      select: { id: true, shadowMode: true, billingStatus: true, trialEndsAt: true },
+    });
+    if (!row) throw new NotFoundException({ ok: false, error: "not_found" });
+    return row;
   }
 }

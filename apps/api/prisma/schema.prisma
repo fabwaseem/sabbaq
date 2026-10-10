@@ -793,6 +793,18 @@ model PlatformSetting {
   updatedAt DateTime @updatedAt
 }
 
+/// Operator credit. No Paddle adjustment and no foreign key, matching AuditEvent.
+model AdminCredit {
+  id          String   @id @default(cuid())
+  workspaceId String
+  amountUsd   Float
+  reason      String
+  actorEmail  String
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
 /// Single-use TOTP recovery codes. Only the SHA-256 hash is stored.
 model AdminRecoveryCode {
   id          String    @id @default(cuid())

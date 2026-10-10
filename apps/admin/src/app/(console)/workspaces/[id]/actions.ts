@@ -1,0 +1,35 @@
+"use server";
+
+import { cookies, headers } from "next/headers";
+import { revalidatePath } from "next/cache";
+import { ADMIN_COOKIE } from "@/lib/admin-cookie";
+import { adminRequestHeaders, productAdminKey, productApiOrigin } from "@/lib/api";
+
+export async function workspaceAction(formData: FormData): Promise<void> {
+  const token = (await cookies()).get(ADMIN_COOKIE)?.value;
+  const id = String(formData.get("id") ?? "");
+  const action = String(formData.get("action") ?? "");
+  if (!token || !id || !action) return;
+  const body: Record<string, string | number> = {};
+  if (action === "trial") body.days = Number(formData.get("days") ?? 0);
+  if (action === "plan") body.plan = String(formData.get("plan") ?? "");
+  if (action === "credits") {
+    body.amountUsd = Number(formData.get("amountUsd") ?? 0);
+    body.reason = String(formData.get("reason") ?? "");
+  }
+  try {
+    await fetch(`${productApiOrigin()}/v1/admin/workspaces/${encodeURIComponent(id)}/${action}`, {
+      method: "POST",
+      headers: {
+        ...adminRequestHeaders(productAdminKey(), (await headers()).get("x-sabbaq-email") ?? undefined),
+        "content-type": "application/json",
+        cookie: `${ADMIN_COOKIE}=${token}`,
+      },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+  } catch {
+    // The page reloads the last saved workspace.
+  }
+  revalidatePath(`/workspaces/${id}`);
+}

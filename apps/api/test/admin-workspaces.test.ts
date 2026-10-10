@@ -1,8 +1,10 @@
-import { ConflictException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import { AdminWorkspacesController } from "../src/admin/admin-workspaces.controller";
+import { adminCreditRow, extendTrial, planUpdate, resumePatch, suspendPatch } from "../src/admin/workspace-actions";
 import { presentWorkspaceContent, presentWorkspaceHistory, presentWorkspaceIdentity, presentWorkspacePeople } from "../src/admin/workspace-detail";
 import { filterWorkspaces } from "../src/admin/workspaces";
+import { isAdminKeyPath } from "../src/desk.guard";
 
 describe("admin workspaces", () => {
   it("keeps a null plan when the billing filter is unset", () => {
@@ -119,5 +121,35 @@ describe("admin workspaces", () => {
       report: { week: "2026-W41" },
     }, "reports");
     expect(expanded.report).toEqual({ week: "2026-W41" });
+  });
+
+  it("suspends without clearing shadow mode, rejects an active trial, and credits without Paddle", async () => {
+    const row = { shadowMode: true, shadowForced: false };
+    const suspended = { ...row, ...suspendPatch() };
+    expect(suspended.shadowMode).toBe(true);
+    expect(suspended.shadowForced).toBe(true);
+    const resumed = { ...suspended, ...resumePatch() };
+    expect(resumed.shadowMode).toBe(true);
+    expect(resumed.shadowForced).toBe(false);
+    expect(extendTrial({ billingStatus: "active", trialEndsAt: null, days: 7, now: new Date() }).ok).toBe(false);
+    expect(planUpdate("growth")).toEqual({ ok: true, data: { plan: "growth", llmMonthlyCapUsd: 60 } });
+    const credit = adminCreditRow({ workspaceId: "ws_1", amountUsd: 25, reason: "goodwill", actorEmail: "finance@getsabbaq.com" });
+    expect(credit.ok && credit.data.amountUsd).toBe(25);
+    expect(JSON.stringify(credit)).not.toMatch(/paddle/i);
+    const updates: unknown[] = [];
+    const controller = new AdminWorkspacesController(
+      {} as never,
+      { record: async () => undefined } as never,
+      {} as never,
+      {
+        workspace: {
+          findUnique: async () => ({ id: "ws_1", shadowMode: true, billingStatus: "active", trialEndsAt: null }),
+          update: async (args: { data: unknown }) => { updates.push(args.data); return args.data; },
+        },
+      } as never,
+    );
+    await expect(controller.trial({ adminActor: { email: "ops@getsabbaq.com" } } as never, "ws_1", { days: 7 })).rejects.toBeInstanceOf(BadRequestException);
+    expect(isAdminKeyPath("/v1/admin/workspaces/ws_1/credits")).toBe(true);
+    expect(updates).toEqual([]);
   });
 });

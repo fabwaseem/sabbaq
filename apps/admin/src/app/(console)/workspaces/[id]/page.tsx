@@ -1,4 +1,5 @@
 import { adminGet } from "@/lib/admin-fetch";
+import { workspaceAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -94,6 +95,34 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
       <section>
         <h2 className="text-sm font-medium">Audit</h2>
         <p className="text-sm text-muted-foreground">{(body?.audit ?? []).map((row) => row.action).join(", ") || "none"}</p>
+      </section>
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-medium">Actions</h2>
+        <p className="text-sm text-muted-foreground">Changing the plan does not update the Paddle price.</p>
+        <form action={workspaceAction} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={id} />
+          <button name="action" value="suspend" className="h-9 rounded-md border border-border px-3 text-sm">Suspend</button>
+          <button name="action" value="resume" className="h-9 rounded-md border border-border px-3 text-sm">Resume</button>
+        </form>
+        <form action={workspaceAction} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="action" value="trial" />
+          <input name="days" type="number" min={1} max={30} defaultValue={7} aria-label="Trial days" className="h-9 w-20 rounded-md border border-input bg-card px-3" />
+          <button className="h-9 rounded-md border border-border px-3 text-sm">Extend trial</button>
+        </form>
+        <form action={workspaceAction} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="action" value="plan" />
+          <input name="plan" defaultValue="growth" aria-label="Plan" className="h-9 w-28 rounded-md border border-input bg-card px-3" />
+          <button className="h-9 rounded-md border border-border px-3 text-sm">Change plan</button>
+        </form>
+        <form action={workspaceAction} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="action" value="credits" />
+          <input name="amountUsd" type="number" defaultValue={25} aria-label="Credit USD" className="h-9 w-24 rounded-md border border-input bg-card px-3" />
+          <input name="reason" placeholder="Reason" aria-label="Credit reason" className="h-9 rounded-md border border-input bg-card px-3" />
+          <button className="h-9 rounded-md border border-border px-3 text-sm">Add credit</button>
+        </form>
       </section>
     </section>
   );

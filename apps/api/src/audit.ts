@@ -14,6 +14,11 @@ export const AUDIT_ACTIONS = [
   "admin.login",
   "admin.login_failed",
   "flag.set",
+  "workspace.suspend",
+  "workspace.resume",
+  "workspace.trial_extend",
+  "workspace.plan",
+  "billing.credit",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
