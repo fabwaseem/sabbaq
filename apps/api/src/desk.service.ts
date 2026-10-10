@@ -1583,10 +1583,15 @@ export class DeskService implements OnModuleInit {
   /**
    * Monday 09:00 Asia/Dubai, product mode only. Sends the week that just ended.
    * A ReportSend row for actor `scheduler` claims the workspace-week before the mail goes out.
+   * An unset Resend key skips the run without a claim, so a later run can still send.
    */
   async sendDueWeeklyReports(now = new Date()): Promise<{ sent: number; week: string }> {
     const week = previousIsoWeek(now, "Asia/Dubai");
     if (!productMode()) return { sent: 0, week };
+    if (!mailConfigured()) {
+      this.log.warn("Weekly report was not sent (RESEND_API_KEY or EMAIL_FROM unset)");
+      return { sent: 0, week };
+    }
     const store = this.prisma.workspace;
     if (!store || typeof store.findMany !== "function") return { sent: 0, week };
     const rows = await withSystemScope(

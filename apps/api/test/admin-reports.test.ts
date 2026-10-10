@@ -1,8 +1,21 @@
 import { ConflictException } from "@nestjs/common";
 import { adminCan } from "@sabbaq/core";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { AdminReportsController } from "../src/admin/reports-admin.controller";
 import { leakTable } from "../src/admin/reports";
+
+const previousKey = process.env.RESEND_API_KEY;
+const previousFrom = process.env.EMAIL_FROM;
+
+afterEach(() => {
+  restore("RESEND_API_KEY", previousKey);
+  restore("EMAIL_FROM", previousFrom);
+});
+
+function restore(name: "RESEND_API_KEY" | "EMAIL_FROM", value: string | undefined) {
+  if (value === undefined) delete process.env[name];
+  else process.env[name] = value;
+}
 
 describe("admin reports", () => {
   it("sends once inside an hour and hides workspaces under five leads", async () => {
@@ -61,5 +74,48 @@ describe("admin reports", () => {
     expect(sent[0]?.text).toContain("Viewings: 2 requested, 1 confirmed");
     expect(sent[0]?.text).toContain("Recovered leads: 3");
     expect(sent[0]?.text).not.toBe(sent[0]?.subject);
+  });
+
+  it("does not throw or record a send when Resend is unset", async () => {
+    delete process.env.RESEND_API_KEY;
+    delete process.env.EMAIL_FROM;
+    let created = 0;
+    const original = globalThis.fetch;
+    let called = 0;
+    globalThis.fetch = (async () => {
+      called += 1;
+      throw new Error("Resend was called");
+    }) as typeof fetch;
+    try {
+      const controller = new AdminReportsController(
+        {
+          reportSend: {
+            findFirst: async () => null,
+            create: async () => {
+              created += 1;
+              return { id: "send-1" };
+            },
+          },
+          workspace: {
+            findUnique: async () => ({
+              mailLocale: "en",
+              reportRecipients: [{ name: "Ada", contact: "ada@getsabbaq.com", weekday: 1, time: "09:00" }],
+            }),
+          },
+        } as never,
+        { weeklyReport: async () => ({ week: "2026-W41", leads: { numerator: 1, denominator: 1 } }) } as never,
+        { record: async () => undefined } as never,
+      );
+      const actor = { adminActor: { email: "ops@getsabbaq.com", role: "ops" } } as never;
+      await expect(controller.send(actor, { workspaceId: "ws-1", week: "2026-W41" })).resolves.toEqual({
+        ok: true,
+        sent: 0,
+        report: { week: "2026-W41", leads: { numerator: 1, denominator: 1 } },
+      });
+      expect(created).toBe(0);
+      expect(called).toBe(0);
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 });

@@ -27,7 +27,8 @@ function restore(name: "PRODUCT_MODE" | "RESEND_API_KEY" | "EMAIL_FROM", value: 
 describe("automatic weekly report", () => {
   it("sends once per workspace-week in product mode and skips a workspace with no recipient", async () => {
     process.env.PRODUCT_MODE = "1";
-    delete process.env.RESEND_API_KEY;
+    process.env.RESEND_API_KEY = "re_test";
+    process.env.EMAIL_FROM = "reports@getsabbaq.com";
     const claims: Array<{ workspaceId: string; week: string; actorEmail: string }> = [];
     const prisma = {
       workspace: {
@@ -73,18 +74,50 @@ describe("automatic weekly report", () => {
         viewingsConfirmed: { numerator: 0, denominator: 4 },
         recovered: { numerator: 4, denominator: 4 },
       }) as never;
-    const first = await desk.sendDueWeeklyReports(monday);
-    expect(first.sent).toBe(1);
-    expect(first.week).toBe("2026-W41");
-    expect(claims).toEqual([{ workspaceId: "ws-1", week: "2026-W41", actorEmail: WEEKLY_REPORT_ACTOR }]);
-    const second = await desk.sendDueWeeklyReports(monday);
-    expect(second.sent).toBe(0);
-    expect(claims).toHaveLength(1);
+    const original = globalThis.fetch;
+    globalThis.fetch = (async () => new Response("{}", { status: 200 })) as typeof fetch;
+    try {
+      const first = await desk.sendDueWeeklyReports(monday);
+      expect(first.sent).toBe(1);
+      expect(first.week).toBe("2026-W41");
+      expect(claims).toEqual([{ workspaceId: "ws-1", week: "2026-W41", actorEmail: WEEKLY_REPORT_ACTOR }]);
+      const second = await desk.sendDueWeeklyReports(monday);
+      expect(second.sent).toBe(0);
+      expect(claims).toHaveLength(1);
 
-    delete process.env.PRODUCT_MODE;
-    const demo = await desk.sendDueWeeklyReports(monday);
-    expect(demo.sent).toBe(0);
-    expect(claims).toHaveLength(1);
+      delete process.env.PRODUCT_MODE;
+      const demo = await desk.sendDueWeeklyReports(monday);
+      expect(demo.sent).toBe(0);
+      expect(claims).toHaveLength(1);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it("does not throw or claim a week when Resend or the from address is unset", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const cases: Array<{ key?: string; from?: string }> = [{}, { key: "re_test" }, { from: "reports@getsabbaq.com" }, { key: " ", from: " " }];
+    for (const item of cases) {
+      if (item.key === undefined) delete process.env.RESEND_API_KEY;
+      else process.env.RESEND_API_KEY = item.key;
+      if (item.from === undefined) delete process.env.EMAIL_FROM;
+      else process.env.EMAIL_FROM = item.from;
+      const claims: Array<{ workspaceId: string; week: string; actorEmail: string }> = [];
+      const desk = claimDesk(claims);
+      const original = globalThis.fetch;
+      let called = 0;
+      globalThis.fetch = (async () => {
+        called += 1;
+        throw new Error("Resend was called");
+      }) as typeof fetch;
+      try {
+        await expect(desk.sendDueWeeklyReports(monday)).resolves.toEqual({ sent: 0, week: "2026-W41" });
+      } finally {
+        globalThis.fetch = original;
+      }
+      expect(called).toBe(0);
+      expect(claims).toEqual([]);
+    }
   });
 
   it("sends each workspace through the real Prisma scope and keeps the other workspace's leads out", async () => {
@@ -119,6 +152,31 @@ describe("automatic weekly report", () => {
     }
   });
 });
+
+function claimDesk(claims: Array<{ workspaceId: string; week: string; actorEmail: string }>) {
+  const prisma = {
+    workspace: {
+      findMany: async () => [
+        { id: "ws-1", mailLocale: "ar", reportRecipients: [{ name: "Ada", contact: "ada@getsabbaq.com", weekday: 1, time: "09:00" }] },
+      ],
+    },
+    reportSend: {
+      findFirst: async (args: { where: { workspaceId: string; week: string; actorEmail: string } }) =>
+        claims.find(
+          (row) =>
+            row.workspaceId === args.where.workspaceId &&
+            row.week === args.where.week &&
+            row.actorEmail === args.where.actorEmail,
+        ) ?? null,
+      create: async (args: { data: { workspaceId: string; week: string; actorEmail: string } }) => {
+        claims.push(args.data);
+        return args.data;
+      },
+      deleteMany: async () => ({ count: 0 }),
+    },
+  };
+  return new DeskService(prisma as unknown as PrismaService, {} as WhatsAppService, new GeminiService(), {} as OnboardingService);
+}
 
 function scopedWeeklyDb() {
   const workspaces = [
