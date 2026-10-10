@@ -22,6 +22,10 @@ export interface R2Config {
   accessKeyId: string;
   secretAccessKey: string;
   bucket: string;
+  /** `eu` or `fedramp`. Absent means the default R2 host. */
+  jurisdiction?: "eu" | "fedramp";
+  /** Full S3 endpoint. When set, it replaces the account and jurisdiction host. */
+  endpoint?: string;
 }
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -33,13 +37,43 @@ export function knowledgeObjectKey(workspaceId: string, sourceId: string): strin
 }
 
 export function r2ConfigFromEnv(env: NodeJS.ProcessEnv = process.env): R2Config | null {
+  const jurisdiction = r2JurisdictionFromEnv(env.R2_JURISDICTION);
+  const endpoint = r2EndpointFromEnv(env.R2_ENDPOINT);
   const accountId = env.R2_ACCOUNT_ID?.trim() ?? "";
   const accessKeyId = env.R2_ACCESS_KEY_ID?.trim() ?? "";
   const secretAccessKey = env.R2_SECRET_ACCESS_KEY?.trim() ?? "";
   const bucket = env.R2_BUCKET?.trim() ?? "";
   if (!accountId || !accessKeyId || !secretAccessKey || !bucket) return null;
   if (!/^[a-f0-9]{32}$/i.test(accountId) || !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)) return null;
-  return { accountId, accessKeyId, secretAccessKey, bucket };
+  return {
+    accountId,
+    accessKeyId,
+    secretAccessKey,
+    bucket,
+    ...(jurisdiction ? { jurisdiction } : {}),
+    ...(endpoint ? { endpoint } : {}),
+  };
+}
+
+/** Unset, blank, and `default` keep the standard host. Anything else must be `eu` or `fedramp`. */
+function r2JurisdictionFromEnv(raw: string | undefined): "eu" | "fedramp" | undefined {
+  const value = raw?.trim() ?? "";
+  if (!value || value === "default") return undefined;
+  if (value === "eu" || value === "fedramp") return value;
+  throw new Error(`Unknown R2_JURISDICTION "${value}". Expected unset, default, eu, or fedramp.`);
+}
+
+/** A set endpoint replaces the host built from the account id and jurisdiction. */
+function r2EndpointFromEnv(raw: string | undefined): string | undefined {
+  const value = raw?.trim() ?? "";
+  if (!value) return undefined;
+  return value.replace(/\/+$/, "");
+}
+
+function r2BaseUrl(config: R2Config): string {
+  if (config.endpoint) return config.endpoint;
+  const jurisdiction = config.jurisdiction ? `.${config.jurisdiction}` : "";
+  return `https://${config.accountId}${jurisdiction}.r2.cloudflarestorage.com`;
 }
 
 /** S3 API on Cloudflare R2, signed with SigV4. Keys only ever start with `knowledge/`. */
@@ -73,7 +107,7 @@ export class R2ObjectStore implements ObjectStore {
   private async send(key: string, init: RequestInit): Promise<Response> {
     if (!key.startsWith("knowledge/")) throw new ObjectStoreError("invalid_key", false);
     const path = key.split("/").map(encodeURIComponent).join("/");
-    const url = `https://${this.config.accountId}.r2.cloudflarestorage.com/${this.config.bucket}/${path}`;
+    const url = `${r2BaseUrl(this.config)}/${this.config.bucket}/${path}`;
     try {
       const signed = await this.client.sign(url, init);
       return await this.fetchImpl(signed, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });

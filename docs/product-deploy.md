@@ -66,6 +66,12 @@ Generate these for the product deployment. Do not reuse the demo values.
 | `EMAIL_FROM` | From address Resend will accept, for example `Sabbaq <desk@getsabbaq.com>`. Both this and `RESEND_API_KEY` must be set or mail is skipped |
 | `INBOUND_EMAIL_ENABLED` | `true` to accept `POST /v1/webhooks/inbound-email`. Unset or anything else leaves the route dark. Product mode is also required, and each workspace still has to turn portal email on |
 | `INBOUND_EMAIL_SECRET` | Shared secret for the inbound mail webhook. The Cloudflare worker sends hex HMAC-SHA256 in `x-sabbaq-signature`. A Resend inbound webhook can use the same value as its Svix `whsec_` secret |
+| `R2_ACCOUNT_ID` | Cloudflare account id for the knowledge-file bucket. Leave the R2 variables blank and uploads stay unavailable. Not the backup bucket |
+| `R2_ACCESS_KEY_ID` | Access key limited to the `knowledge/` prefix |
+| `R2_SECRET_ACCESS_KEY` | Secret for that key |
+| `R2_BUCKET` | Knowledge bucket name |
+| `R2_JURISDICTION` | Optional. Unset or `default` uses `https://<account>.r2.cloudflarestorage.com`. `eu` or `fedramp` uses `https://<account>.<jurisdiction>.r2.cloudflarestorage.com`. Any other value stops the API at startup |
+| `R2_ENDPOINT` | Optional full S3 endpoint, with no trailing slash. When set, it replaces the host built from `R2_ACCOUNT_ID` and `R2_JURISDICTION` |
 
 `DEMO_PASSWORD` is ignored while `PRODUCT_MODE=1`.
 

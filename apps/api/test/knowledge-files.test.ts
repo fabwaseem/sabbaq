@@ -321,3 +321,51 @@ describe("R2 object store", () => {
     expect(r2ConfigFromEnv({})).toBeNull();
   });
 });
+
+describe("R2 jurisdiction and endpoint", () => {
+  const accountId = "b".repeat(32);
+  const creds = {
+    R2_ACCOUNT_ID: accountId,
+    R2_ACCESS_KEY_ID: "AKID",
+    R2_SECRET_ACCESS_KEY: "secret",
+    R2_BUCKET: "sabbaq-knowledge",
+  };
+  const objectUrl = (host: string) => `${host}/sabbaq-knowledge/knowledge/ws-1/src-1`;
+
+  async function putUrl(env: NodeJS.ProcessEnv): Promise<string> {
+    const config = r2ConfigFromEnv(env);
+    expect(config).not.toBeNull();
+    const seen: string[] = [];
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      seen.push(input instanceof Request ? input.url : String(input));
+      return new Response(null, { status: 200 });
+    }) as typeof fetch;
+    await new R2ObjectStore(config!, fetchImpl).put("knowledge/ws-1/src-1", Buffer.from("pdf"), "application/pdf");
+    return seen[0] ?? "";
+  }
+
+  it("uses the default R2 host when jurisdiction is unset or default", async () => {
+    const host = `https://${accountId}.r2.cloudflarestorage.com`;
+    expect(await putUrl(creds)).toBe(objectUrl(host));
+    expect(await putUrl({ ...creds, R2_JURISDICTION: "default" })).toBe(objectUrl(host));
+    expect(await putUrl({ ...creds, R2_JURISDICTION: "  " })).toBe(objectUrl(host));
+  });
+
+  it("uses the EU jurisdiction host when R2_JURISDICTION is eu", async () => {
+    expect(await putUrl({ ...creds, R2_JURISDICTION: "eu" })).toBe(objectUrl(`https://${accountId}.eu.r2.cloudflarestorage.com`));
+  });
+
+  it("uses the FedRAMP jurisdiction host when R2_JURISDICTION is fedramp", async () => {
+    expect(await putUrl({ ...creds, R2_JURISDICTION: "fedramp" })).toBe(objectUrl(`https://${accountId}.fedramp.r2.cloudflarestorage.com`));
+  });
+
+  it("uses R2_ENDPOINT as the host even when a jurisdiction is set", async () => {
+    expect(await putUrl({ ...creds, R2_JURISDICTION: "eu", R2_ENDPOINT: "https://storage.example.test/" })).toBe(objectUrl("https://storage.example.test"));
+  });
+
+  it("rejects an unknown R2_JURISDICTION when config is loaded", () => {
+    const message = 'Unknown R2_JURISDICTION "apac". Expected unset, default, eu, or fedramp.';
+    expect(() => r2ConfigFromEnv({ ...creds, R2_JURISDICTION: "apac" })).toThrow(message);
+    expect(() => r2ConfigFromEnv({ R2_JURISDICTION: "apac" })).toThrow(message);
+  });
+});
