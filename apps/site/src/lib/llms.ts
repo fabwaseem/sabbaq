@@ -16,8 +16,8 @@ function pageLines(siteUrl: string, full: boolean): string[] {
   lines.push(`- [طريقة العمل](${siteUrl}/ar/how-it-works): مهلة ${siteNumbers.sla}. سبع خطوات، والعقارات ومعرفة المساعد اختياريتان.`);
   lines.push(`- [Guarantee](${siteUrl}/en/guarantee): Median first reply under ${siteNumbers.guaranteeMinutes} minutes in a paid month with at least ${siteNumbers.guaranteeMinLeads} leads, or that month's fee back.`);
   lines.push(`- [الضمان](${siteUrl}/ar/guarantee): وسيط زمن الرد أقل من ${siteNumbers.guaranteeMinutes} دقائق في شهر مدفوع يضم ${siteNumbers.guaranteeMinLeads} عميلاً فأكثر، أو تُعاد رسوم الشهر.`);
-  lines.push(`- [Security](${siteUrl}/en/security): Primary systems in the EU. Daily backups on that server, kept about 60 days.`);
-  lines.push(`- [الأمان](${siteUrl}/ar/security): الأنظمة الرئيسية في الاتحاد الأوروبي. نسخ احتياطي يومي على الخادم نفسه لنحو 60 يوماً.`);
+  lines.push(`- [Security](${siteUrl}/en/security): Primary systems and knowledge files in the EU. Daily backups encrypted and copied off-site to EU storage, kept 30 days.`);
+  lines.push(`- [الأمان](${siteUrl}/ar/security): الأنظمة الرئيسية وملفات المعرفة في الاتحاد الأوروبي. نسخ احتياطي يومي مشفّر يُنسخ خارج الخادم إلى تخزين في الاتحاد الأوروبي لمدة 30 يوماً.`);
   lines.push(`- [Property Finder and Bayut](${siteUrl}/en/property-finder-bayut-leads): Email forwarding is the supported route. No portal API.`);
   lines.push(`- [بروبرتي فايندر وبيوت](${siteUrl}/ar/property-finder-bayut-leads): تحويل بريد العملاء هو المسار المدعوم. لا واجهة برمجة للبوابات.`);
   lines.push(`- [Book a demo](${siteUrl}/en/book): Plain Calendly link. No embed.`);

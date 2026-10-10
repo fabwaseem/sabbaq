@@ -3,19 +3,19 @@ title: Privacy Policy
 slug: /privacy
 lang: en
 dir: ltr
-version: "1.0"
+version: "1.1"
 effective: on publication
 ---
 
 # Privacy Policy
 
-Version 1.0. Effective from the date of publication.
+Version 1.1. Effective from the date of publication.
 
 ## Summary
 
 - Sabbaq is a WhatsApp AI lead desk for real-estate brokerages, built on the official WhatsApp Business Platform.
 - We are the **controller** of website, prospect and account data, and a **processor** of the lead data that brokerages handle through Sabbaq. For lead data, the brokerage decides and we follow its instructions.
-- Our **primary systems are hosted in the EU**: the application, database, logs and backups run on Contabo servers in France, behind Cloudflare. Some data is processed outside the EU: knowledge files are stored on Cloudflare R2 in the Asia-Pacific region; message text and voice notes are processed by OpenAI in the US; business email is hosted by Zoho in the US; transactional email is sent through Resend in Japan; and WhatsApp messages travel through Meta. We do not host data in the UAE.
+- Our **primary systems are hosted in the EU**: the application, database, logs and backups run on Contabo servers in France, behind Cloudflare, and knowledge files and encrypted off-site backups are stored on Cloudflare R2 in the EU. Some data is processed outside the EU: message text and voice notes are processed by OpenAI in the US; business email is hosted by Zoho in the US; transactional email is sent through Resend in Japan; and WhatsApp messages travel through Meta. We do not host data in the UAE.
 - We do not sell personal data, and we do not use lead conversations to advertise to anyone.
 - You have rights under the UAE Personal Data Protection Law and, where it applies, the EU GDPR. Write to us at hello@getsabbaq.com.
 
@@ -78,7 +78,7 @@ We do not sell personal data or share it for third-party advertising.
 |---|---|---|
 | Application, database, logs and backups (primary systems) | Contabo | European Union (France) |
 | DNS, content delivery, TLS, bot protection (Turnstile), staff login protection (Access), inbound email routing and cookieless web analytics | Cloudflare | Global network |
-| Knowledge files uploaded by brokerages (e.g. FAQs, documents) | Cloudflare R2 | Asia-Pacific (APAC) |
+| Knowledge files uploaded by brokerages (e.g. FAQs, documents) and encrypted off-site backups | Cloudflare R2 | European Union |
 | AI replies, lead-detail extraction, knowledge search (embeddings) and voice-note transcription | OpenAI | United States |
 | WhatsApp message transport | Meta Platforms | Meta's global infrastructure |
 | Business email (hello@getsabbaq.com) | Zoho Mail | United States |
@@ -89,7 +89,7 @@ We do not sell personal data or share it for third-party advertising.
 
 We do not host data in the UAE. We operate and support the service remotely from Pakistan, which means authorised staff can access data from there.
 
-**Transfers.** Personal data may be transferred from the UAE (and from other countries where leads are located) to the EU, the United States, Japan, the Asia-Pacific region and Pakistan, and through the global networks of Cloudflare and Meta. We protect these transfers as follows:
+**Transfers.** Personal data may be transferred from the UAE (and from other countries where leads are located) to the EU, the United States, Japan and Pakistan, and through the global networks of Cloudflare and Meta. We protect these transfers as follows:
 
 - **Where the GDPR applies:** transfers to countries with an EU adequacy decision (such as Japan) rely on that decision. Other transfers, including to the United States, rely on the European Commission's Standard Contractual Clauses as included in each provider's data processing terms, or another valid transfer mechanism under GDPR Chapter V.
 - **Under the UAE PDPL:** we transfer personal data outside the UAE only on the grounds allowed by the PDPL and its Executive Regulations, using contractual safeguards in each provider's data processing agreement that require an adequate level of protection.
@@ -104,7 +104,7 @@ You can ask us for a copy or summary of the relevant safeguards at hello@getsabb
 | Account and brokerage data | For as long as the account is open, then as for lead data, except records we must keep by law |
 | Demo request data | 24 months after our last contact, unless you become a customer |
 | Invoices and tax records | For the period the law requires |
-| Backups | Taken daily, stored on our server in the EU and kept for about 60 days (14 daily and 8 weekly copies), then deleted |
+| Backups | Taken daily. Local copies are kept on our server in the EU for about 56–60 days (14 daily and 8 weekly copies), then deleted. An encrypted copy is kept off-site on Cloudflare R2 in the EU for 30 days, then deleted |
 | Application logs | Kept for a limited period, typically up to 30 days |
 | Inbound email processing logs | 7 days |
 | Security and staff access logs (logins, admin actions, data access) | For as long as needed to protect the service and investigate incidents |
@@ -112,7 +112,7 @@ You can ask us for a copy or summary of the relevant safeguards at hello@getsabb
 
 ## 9. Security
 
-We protect personal data with access-controlled infrastructure in the EU; each brokerage's data is logically separated by workspace and enforced on every request; secrets encrypted with AES-256; and encryption in transit (TLS). Passwords are stored only as hashes.
+We protect personal data with access-controlled infrastructure in the EU; each brokerage's data is logically separated by workspace and enforced on every request; secrets encrypted with AES-256; encryption in transit (TLS); and daily backups that are encrypted and copied off-site to EU storage, retained for 30 days, with restores tested. Passwords are stored only as hashes.
 
 Staff access is logged. We record admin actions, support access to a client workspace, data exports and deletions, staff views of personal data together with the reason given, and desk logins with IP address. The admin panel is protected by Cloudflare Access.
 
@@ -145,3 +145,7 @@ We will post any update here with a new version and date. For material changes, 
 ## 15. Contact
 
 Waseem Anjum, trading as Sabbaq, operated from Lahore, Pakistan, serving Dubai/UAE. Email: hello@getsabbaq.com. Legal notices to Sabbaq are given by email only, to hello@getsabbaq.com.
+
+---
+
+**What changed in version 1.1:** knowledge files are now stored on Cloudflare R2 in the EU, and daily backups are now encrypted and copied off-site to EU storage for 30 days.

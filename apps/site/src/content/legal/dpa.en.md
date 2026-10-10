@@ -3,13 +3,13 @@ title: Data Processing Agreement
 slug: /dpa
 lang: en
 dir: ltr
-version: "1.0"
+version: "1.1"
 effective: on publication
 ---
 
 # Data Processing Agreement
 
-Version 1.0. Effective from the date of publication. Accepted by clicking at signup; the date and version of acceptance are recorded.
+Version 1.1. Effective from the date of publication. Accepted by clicking at signup; the date and version of acceptance are recorded.
 
 This Data Processing Agreement ("DPA") forms part of the Terms of Service between the Customer (the "controller") and Waseem Anjum, trading as Sabbaq, operated from Lahore, Pakistan, serving Dubai/UAE ("Sabbaq", the "processor"). It applies to personal data that Sabbaq processes on the Customer's behalf. It is designed to meet the UAE Personal Data Protection Law (Federal Decree-Law No. 45 of 2021, "PDPL") and, where it applies, Article 28 of the EU General Data Protection Regulation ("GDPR"). If the brokerage is established in the DIFC or ADGM, the DIFC Data Protection Law No. 5 of 2020 or the ADGM Data Protection Regulations 2021 also apply where relevant.
 
@@ -38,13 +38,13 @@ Sabbaq ensures that everyone it authorises to process Customer Personal Data is 
 
 ## 5. Security (Annex 2)
 
-- **Infrastructure:** access-controlled infrastructure in the EU. Primary systems (application, database, logs and backups) run on Contabo in France, behind Cloudflare.
-- **Encryption:** secrets (such as WhatsApp access tokens and two-factor secrets) are encrypted with AES-256; data is encrypted in transit (TLS). Passwords are stored only as hashes.
+- **Infrastructure:** access-controlled infrastructure in the EU. Primary systems (application, database, logs and backups) run on Contabo in France, behind Cloudflare. Knowledge files and encrypted off-site backups are stored on Cloudflare R2 in the EU.
+- **Encryption:** secrets (such as WhatsApp access tokens and two-factor secrets) are encrypted with AES-256; data is encrypted in transit (TLS); backup copies sent off-site are encrypted before upload (see Backups). Passwords are stored only as hashes.
 - **Workspace isolation:** each brokerage's data is logically separated by workspace and enforced on every request.
 - **Access control:** role-based access in the product (owner, manager, agent). The admin panel is protected by Cloudflare Access, and staff access to Customer data is limited to what operating and supporting the service needs.
 - **Staff access logging:** Sabbaq logs admin actions, support access to a Customer workspace (time-limited sessions, with start and end recorded), data exports and deletions, staff views of personal data together with the stated reason, and desk logins with IP address.
 - **Bot protection:** Cloudflare Turnstile.
-- **Backups:** taken daily, stored on Sabbaq's server in the EU (Contabo, France) and kept for about 60 days (14 daily and 8 weekly copies), then deleted.
+- **Backups:** daily backups are encrypted and copied off-site to EU storage, retained for 30 days; restores are tested. The daily backups of the databases and server configuration are encrypted (age, X25519) before upload to Cloudflare R2 in the EU, with the encryption key held off the server. Local copies are kept on Sabbaq's server in the EU (Contabo, France), accessible only to administrators, for about 56–60 days (14 daily and 8 weekly copies), then deleted.
 - **Logs:** application logs are kept for a limited period, typically up to 30 days; inbound email processing logs are kept for 7 days.
 - **Trials:** during a trial every reply is drafted in shadow mode and approved by an agent before it is sent.
 
@@ -58,7 +58,7 @@ The Customer gives general authorisation for Sabbaq to use sub-processors. The c
 |---|---|---|---|---|
 | Contabo | Hosting of the application, database, logs and backups (primary systems) | All Customer Personal Data | European Union (France) | Within the EU |
 | Cloudflare | DNS, content delivery and TLS; Access (staff login); Turnstile (bot protection); Email Routing and Workers (inbound portal enquiry emails); cookieless Web Analytics | Data in transit, IP addresses, forwarded enquiry emails | Global network | Cloudflare's DPA, including Standard Contractual Clauses |
-| Cloudflare R2 | Storage of knowledge files uploaded by the Customer | Any personal data in uploaded files | Asia-Pacific (APAC) | Cloudflare's DPA, including Standard Contractual Clauses |
+| Cloudflare R2 | Storage of knowledge files uploaded by the Customer, and encrypted off-site backups | Any personal data in uploaded files; all Customer Personal Data in encrypted backups | European Union | Stored within the EU; Cloudflare's DPA, including Standard Contractual Clauses |
 | OpenAI | AI replies, lead-detail extraction, knowledge search (embeddings) and voice-note transcription | Message text, voice notes, knowledge file text and related lead details | United States | OpenAI's DPA, including Standard Contractual Clauses. API data is not used for training and may be kept up to 30 days for abuse monitoring |
 | Meta Platforms | WhatsApp Business Platform (Cloud API): message transport on the Customer's own WhatsApp Business account | Lead WhatsApp profile, number, messages and media | Meta's global infrastructure | Meta's terms with the Customer |
 | Zoho Mail | Business email and support correspondence (hello@getsabbaq.com) | Contact details, email content | United States | Zoho's DPA, including Standard Contractual Clauses |
@@ -69,7 +69,7 @@ The Customer gives general authorisation for Sabbaq to use sub-processors. The c
 
 ## 7. International transfers
 
-Customer Personal Data may be transferred from the UAE to the EU (Contabo), the United States (OpenAI, Zoho, Google), Japan (Resend), the Asia-Pacific region (Cloudflare R2 knowledge files), through the global networks of Cloudflare and Meta, and to Pakistan (where Sabbaq operates and supports the service). Sabbaq makes these transfers only with the safeguards the law requires:
+Customer Personal Data may be transferred from the UAE to the EU (Contabo), the United States (OpenAI, Zoho, Google), Japan (Resend), through the global networks of Cloudflare and Meta, and to Pakistan (where Sabbaq operates and supports the service). Sabbaq makes these transfers only with the safeguards the law requires:
 
 - **UAE PDPL:** on the cross-border transfer grounds of the PDPL and its Executive Regulations, using contractual safeguards in each sub-processor's data processing agreement that require an adequate level of protection.
 - **GDPR, where it applies:** an EU adequacy decision where one exists (such as for Japan); otherwise the European Commission's Standard Contractual Clauses (Module 2 or 3, as applicable) included in each provider's data processing terms, or another valid mechanism under GDPR Chapter V.
@@ -100,3 +100,7 @@ Liability under this DPA is subject to the limits in the Terms, as far as the la
 ## 13. Contact
 
 Data protection contact: hello@getsabbaq.com.
+
+---
+
+**What changed in version 1.1:** knowledge files are now stored on Cloudflare R2 in the EU, and daily backups are now encrypted and copied off-site to EU storage for 30 days.
