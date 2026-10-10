@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cookies, headers } from "next/headers";
 import { ThemeProvider } from "next-themes";
+import { CommandPalette } from "@/components/command-palette";
 import { ConsoleTopbar } from "@/components/console-topbar";
 import { Sidebar } from "@/components/sidebar";
 import { ADMIN_THEME_COOKIE, parseAdminTheme } from "@/lib/theme";
@@ -21,6 +22,7 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
           <main className="flex-1 p-6">{children}</main>
         </div>
       </div>
+      <CommandPalette />
     </ThemeProvider>
   );
 }
