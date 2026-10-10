@@ -489,6 +489,12 @@ model WhatsAppConnection {
   tokenAlertedAt      DateTime?
   /// Last expiry email threshold sent (14, 7 or 3 days). Cleared when a fresh token lands.
   tokenReminderStage  Int?
+  /// Graph quality_rating, stored as returned. Null until a refresh.
+  qualityRating       String?
+  /// Graph messaging_limit_tier. Null until a refresh.
+  messagingLimitTier  String?
+  /// Graph account subscription or mode. Null until a refresh.
+  subscriptionStatus  String?
   /// UTC day (YYYY-MM-DD) a scheduler instance claimed the daily token check.
   tokenHealthDay      String?
   systemUserTokenEnc  String?
