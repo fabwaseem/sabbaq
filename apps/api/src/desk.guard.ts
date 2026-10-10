@@ -109,6 +109,11 @@ export function isAdminRollupPath(path: string): boolean {
   return path === "/v1/admin/rollups/run" || path === "/admin/rollups/run";
 }
 
+/** Morning dashboard. */
+export function isAdminOverviewPath(path: string): boolean {
+  return path === "/v1/admin/overview" || path === "/admin/overview";
+}
+
 /** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */
 export function isAdminKeyPath(path: string): boolean {
   return (
@@ -120,6 +125,7 @@ export function isAdminKeyPath(path: string): boolean {
     isAdminAuditPath(path) ||
     isAdminFlagsPath(path) ||
     isAdminImpersonatePath(path) ||
-    isAdminRollupPath(path)
+    isAdminRollupPath(path) ||
+    isAdminOverviewPath(path)
   );
 }
