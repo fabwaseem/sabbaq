@@ -2,9 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { productMode } from "@sabbaq/core";
 import { IMPERSONATION_MAX_AGE_SEC, impersonationClaims, readEnterCode, secureRequest } from "@/lib/enter";
 import { signSession } from "@/lib/session";
+import { publicUrl } from "@/lib/public-url";
 
 function redirect(request: NextRequest, path: string): NextResponse {
-  const response = NextResponse.redirect(new URL(path, request.url), 303);
+  const response = NextResponse.redirect(publicUrl(path, request), 303);
   response.headers.set("Cache-Control", "no-store");
   response.headers.set("Referrer-Policy", "no-referrer");
   return response;
