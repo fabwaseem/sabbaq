@@ -127,6 +127,34 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
           <input name="reason" placeholder="Reason" aria-label="Credit reason" className="h-9 rounded-md border border-input bg-card px-3" />
           <button className="h-9 rounded-md border border-border px-3 text-sm">Add credit</button>
         </form>
+        <form action={workspaceAction} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="action" value="notes" />
+          <input name="body" placeholder="Note" aria-label="Note" className="h-9 min-w-48 rounded-md border border-input bg-card px-3" />
+          <button className="h-9 rounded-md border border-border px-3 text-sm">Save note</button>
+        </form>
+        <form action={workspaceAction} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="action" value="tags" />
+          <input name="tag" placeholder="Tag" aria-label="Tag" className="h-9 rounded-md border border-input bg-card px-3" />
+          <button className="h-9 rounded-md border border-border px-3 text-sm">Add tag</button>
+        </form>
+        <form action={workspaceAction} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="action" value="export" />
+          <button className="h-9 rounded-md border border-border px-3 text-sm">Export</button>
+        </form>
+        <form action={workspaceAction} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="action" value="delete" />
+          <input name="confirmSlug" placeholder="Type the slug" aria-label="Confirm slug" className="h-9 rounded-md border border-input bg-card px-3" />
+          <button className="h-9 rounded-md border border-border px-3 text-sm">Delete</button>
+        </form>
+        <form action={workspaceAction}>
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="action" value="delete/cancel" />
+          <button className="h-9 rounded-md border border-border px-3 text-sm">Restore</button>
+        </form>
       </section>
     </section>
   );

@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import { AdminWorkspacesController } from "../src/admin/admin-workspaces.controller";
 import { adminCreditRow, extendTrial, planUpdate, resetOnboarding, resumePatch, suspendPatch, tokenReminderClear } from "../src/admin/workspace-actions";
 import { presentWorkspaceContent, presentWorkspaceHistory, presentWorkspaceIdentity, presentWorkspacePeople } from "../src/admin/workspace-detail";
+import { anonymiseExpiredDeletes, workspaceExportZip } from "../src/admin/workspace-delete";
 import { filterWorkspaces } from "../src/admin/workspaces";
 import { isAdminKeyPath } from "../src/desk.guard";
+import { membershipForSession } from "../src/membership";
 
 describe("admin workspaces", () => {
   it("keeps a null plan when the billing filter is unset", () => {
@@ -181,5 +183,51 @@ describe("admin workspaces", () => {
     expect(synced.count).toBe(2);
     expect(audits.map((row) => row.action)).toEqual(["workspace.onboarding_reset", "whatsapp.templates_sync"]);
     expect(audits[1]?.meta?.count).toBe(2);
+  });
+
+  it("rejects a wrong slug, hides a deleted workspace, anonymises leads, and blocks that login", async () => {
+    const kept = filterWorkspaces(
+      [
+        { id: "a", slug: "north", name: "North", plan: null, billingStatus: null, deletedAt: null },
+        { id: "b", slug: "south", name: "South", plan: "growth", billingStatus: "active", deletedAt: "2026-10-01T00:00:00.000Z" },
+      ],
+      {},
+    );
+    expect(kept.map((row) => row.id)).toEqual(["a"]);
+    const updates: unknown[] = [];
+    const phones: string[] = [];
+    const controller = new AdminWorkspacesController(
+      {} as never,
+      { record: async () => undefined } as never,
+      {} as never,
+      {
+        workspace: {
+          findUnique: async () => ({ id: "ws_1", slug: "north", shadowMode: false, billingStatus: "trialing", trialEndsAt: null }),
+          update: async (args: { data: unknown }) => { updates.push(args.data); return args.data; },
+        },
+      } as never,
+    );
+    await expect(controller.remove({ adminActor: { email: "owner@getsabbaq.com" } } as never, "ws_1", { confirmSlug: "south" })).rejects.toBeInstanceOf(BadRequestException);
+    await controller.remove({ adminActor: { email: "owner@getsabbaq.com" } } as never, "ws_1", { confirmSlug: "north" });
+    expect(updates[0]).toMatchObject({ shadowForced: true });
+    await controller.cancelDelete({ adminActor: { email: "owner@getsabbaq.com" } } as never, "ws_1");
+    expect(updates[1]).toEqual({ deletedAt: null });
+    const now = new Date("2026-10-15T00:00:00.000Z");
+    const changed = await anonymiseExpiredDeletes({
+      workspace: {
+        findMany: async () => [{ id: "ws_1", deletedAt: new Date("2026-09-01T00:00:00.000Z") }],
+        findUnique: async () => ({ deletedAt: new Date("2026-09-01T00:00:00.000Z") }),
+      },
+      conversation: { updateMany: async (args) => { phones.push(args.data.leadPhone); } },
+    }, now);
+    expect(changed).toEqual(["ws_1"]);
+    expect(phones).toEqual(["deleted"]);
+    expect(membershipForSession(
+      { workspaceId: "ws_1", role: "owner", memberships: [{ id: "m1", workspaceId: "ws_1", role: "owner", deleted: true }] },
+      { membershipId: "m1", workspaceId: "ws_1" },
+    )).toBe("revoked");
+    const zip = workspaceExportZip({ slug: "north", accessTokenEnc: "v2:secret" });
+    expect(zip.subarray(0, 2).toString()).toBe("PK");
+    expect(zip.toString()).not.toContain("v2:secret");
   });
 });

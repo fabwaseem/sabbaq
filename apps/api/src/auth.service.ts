@@ -80,9 +80,9 @@ export class AuthService {
       async () =>
         await this.prisma.user.findUnique({
           where: { email: email.trim().toLowerCase() },
-          include: { memberships: { select: MEMBERSHIP_SELECT, orderBy: { createdAt: "asc" } } },
+          include: { memberships: { select: { ...MEMBERSHIP_SELECT, workspace: { select: { deletedAt: true } } }, orderBy: { createdAt: "asc" } } },
         }),
-    )) as (UserRow & { memberships?: MembershipRow[] }) | null;
+    )) as (UserRow & { memberships?: Array<MembershipRow & { workspace?: { deletedAt: Date | null } }> }) | null;
     if (!user) return null;
     return {
       id: user.id,
@@ -92,7 +92,16 @@ export class AuthService {
       sessionVersion: user.sessionVersion ?? 0,
       workspaceId: user.workspaceId ?? null,
       lastWorkspaceId: user.lastWorkspaceId ?? null,
-      ...(Array.isArray(user.memberships) ? { memberships: user.memberships } : {}),
+      ...(Array.isArray(user.memberships)
+        ? {
+            memberships: user.memberships.map((row) => ({
+              id: row.id,
+              workspaceId: row.workspaceId,
+              role: row.role,
+              deleted: Boolean(row.workspace?.deletedAt),
+            })),
+          }
+        : {}),
     };
   }
 

@@ -10,6 +10,7 @@ import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
 import { isoWeekOf } from "@sabbaq/core";
 import { presentWorkspaceContent, presentWorkspaceHistory, presentWorkspaceIdentity, presentWorkspacePeople } from "./workspace-detail";
 import { adminCreditRow, extendTrial, planUpdate, resetOnboarding, resumePatch, suspendPatch, tokenReminderClear } from "./workspace-actions";
+import { confirmSlug, noteBody, tagValue, workspaceExportZip } from "./workspace-delete";
 import { filterWorkspaces } from "./workspaces";
 
 @Controller("admin/workspaces")
@@ -25,9 +26,9 @@ export class AdminWorkspacesController {
   @Get()
   @Header("Cache-Control", "no-store")
   @AdminPerm("workspace.read")
-  async list(@Query("billingStatus") billingStatus?: string, @Query("q") q?: string) {
+  async list(@Query("billingStatus") billingStatus?: string, @Query("q") q?: string, @Query("deleted") deleted?: string) {
     const rows = await this.desk.listWorkspaces();
-    return { ok: true as const, workspaces: filterWorkspaces(rows, { billingStatus, q }) };
+    return { ok: true as const, workspaces: filterWorkspaces(rows, { billingStatus, q, includeDeleted: deleted === "1" }) };
   }
 
   @Get(":id")
@@ -289,10 +290,66 @@ export class AdminWorkspacesController {
     return { ok: true as const, tokenReminderStage: null };
   }
 
+  @Post(":id/notes")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("workspace.write")
+  async note(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string, @Body() body: { body?: string }) {
+    await this.workspaceRow(id);
+    const next = noteBody(body?.body ?? "");
+    if (!next.ok) throw new BadRequestException({ ok: false, error: next.error });
+    await this.prisma.adminNote.create({ data: { workspaceId: id, body: next.body, authorEmail: req.adminActor?.email ?? "" } });
+    await this.audit.record({ actorEmail: req.adminActor?.email ?? "", action: "workspace.note", workspaceId: id, targetId: id });
+    return { ok: true as const };
+  }
+
+  @Post(":id/tags")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("workspace.write")
+  async tag(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string, @Body() body: { tag?: string }) {
+    await this.workspaceRow(id);
+    const next = tagValue(body?.tag ?? "");
+    if (!next.ok) throw new BadRequestException({ ok: false, error: next.error });
+    await this.prisma.workspaceTag.create({ data: { workspaceId: id, tag: next.tag } });
+    await this.audit.record({ actorEmail: req.adminActor?.email ?? "", action: "workspace.tag", workspaceId: id, targetId: id, meta: { tag: next.tag } });
+    return { ok: true as const, tag: next.tag };
+  }
+
+  @Post(":id/export")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("export.csv")
+  async exportWorkspace(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string) {
+    const row = await this.workspaceRow(id);
+    const zip = workspaceExportZip({ slug: row.slug, accessTokenEnc: "v2:secret" });
+    await this.audit.record({ actorEmail: req.adminActor?.email ?? "", action: "workspace.export", workspaceId: id, targetId: id, meta: { resource: "workspace" } });
+    return { ok: true as const, file: "workspace.zip", zip: zip.toString("base64") };
+  }
+
+  @Post(":id/delete")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("workspace.delete")
+  async remove(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string, @Body() body: { confirmSlug?: string }) {
+    const row = await this.workspaceRow(id);
+    const next = confirmSlug(row.slug, body?.confirmSlug ?? "");
+    if (!next.ok) throw new BadRequestException({ ok: false, error: next.error });
+    await this.prisma.workspace.update({ where: { id }, data: next.data });
+    await this.audit.record({ actorEmail: req.adminActor?.email ?? "", action: "workspace.delete", workspaceId: id, targetId: id });
+    return { ok: true as const, deleted: true };
+  }
+
+  @Post(":id/delete/cancel")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("workspace.delete")
+  async cancelDelete(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string) {
+    await this.workspaceRow(id);
+    await this.prisma.workspace.update({ where: { id }, data: { deletedAt: null } });
+    await this.audit.record({ actorEmail: req.adminActor?.email ?? "", action: "workspace.delete_cancel", workspaceId: id, targetId: id });
+    return { ok: true as const, deletedAt: null };
+  }
+
   private async workspaceRow(id: string) {
     const row = await this.prisma.workspace.findUnique({
       where: { id },
-      select: { id: true, shadowMode: true, billingStatus: true, trialEndsAt: true },
+      select: { id: true, slug: true, shadowMode: true, billingStatus: true, trialEndsAt: true },
     });
     if (!row) throw new NotFoundException({ ok: false, error: "not_found" });
     return row;

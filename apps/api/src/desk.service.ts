@@ -4015,6 +4015,7 @@ export class DeskService implements OnModuleInit {
         paidUntil: row.paidUntil ? row.paidUntil.toISOString() : null,
         shadowForced: row.shadowForced === true,
         founding: row.founding === true,
+        deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
       };
     });
   }

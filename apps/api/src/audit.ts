@@ -22,6 +22,11 @@ export const AUDIT_ACTIONS = [
   "workspace.onboarding_reset",
   "whatsapp.templates_sync",
   "whatsapp.token_reminder_reset",
+  "workspace.note",
+  "workspace.tag",
+  "workspace.export",
+  "workspace.delete",
+  "workspace.delete_cancel",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

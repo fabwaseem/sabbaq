@@ -65,6 +65,8 @@ model Workspace {
   approverName         String?
   approverPhone        String?
   liveSince            DateTime?
+  /// Set when an operator confirms deletion. Login stops immediately; anonymise waits 14 days.
+  deletedAt            DateTime?
   llmMonthlyCapUsd     Float?
   llmCapNotifiedAt     DateTime?
   rrCursor             Int       @default(0)
@@ -803,6 +805,27 @@ model AdminCredit {
   createdAt   DateTime @default(now())
 
   @@index([workspaceId, createdAt])
+}
+
+/// Operator note. No foreign key, so a later delete does not cascade the text away.
+model AdminNote {
+  id          String   @id @default(cuid())
+  workspaceId String
+  body        String
+  authorEmail String
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+/// Lowercase tag, unique per workspace. No foreign key.
+model WorkspaceTag {
+  id          String   @id @default(cuid())
+  workspaceId String
+  tag         String
+  createdAt   DateTime @default(now())
+
+  @@unique([workspaceId, tag])
 }
 
 /// Single-use TOTP recovery codes. Only the SHA-256 hash is stored.
