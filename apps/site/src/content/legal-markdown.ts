@@ -126,6 +126,12 @@ export function renderLegalMarkdown(body: string, locale: Locale): RenderedLegal
       continue;
     }
 
+    if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
+      blocks.push("<hr />");
+      i += 1;
+      continue;
+    }
+
     const anchor = trimmed.match(/^<a id="([a-z0-9-]+)"><\/a>$/);
     if (anchor) {
       used.add(anchor[1]);
@@ -188,7 +194,7 @@ export function renderLegalMarkdown(body: string, locale: Locale): RenderedLegal
     i += 1;
     while (i < lines.length) {
       const next = (lines[i] ?? "").trim();
-      if (!next || next.startsWith("#") || next.startsWith("|") || next.startsWith("- ") || next.startsWith("<a id=")) break;
+      if (!next || next.startsWith("#") || next.startsWith("|") || next.startsWith("- ") || next.startsWith("<a id=") || /^(-{3,}|\*{3,})$/.test(next)) break;
       paragraph.push(next);
       i += 1;
     }
