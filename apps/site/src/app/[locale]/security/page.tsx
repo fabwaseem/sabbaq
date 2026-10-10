@@ -4,6 +4,7 @@ import { AppLink } from "@/components/AppLink";
 import { DeckArticle, SlotList } from "@/components/DeckArticle";
 import { isLocale, site } from "@/lib/config";
 import { slot, slotList } from "@/lib/deck";
+import { backupLine, hostingLine } from "@/lib/site-numbers";
 import { pageMetadata, webPageNode } from "@/lib/seo";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -62,7 +63,7 @@ export default async function SecurityPage({ params }: { params: Promise<{ local
       <section className="sec">
         <div className="wrap">
           <h2 className="h2">{slot(locale, "sec.host.h2")}</h2>
-          <SlotList items={[1, 2, 3, 4, 5, 6].map((n) => slot(locale, `sec.host.${n}`))} />
+          <SlotList items={[hostingLine(locale, "primary"), hostingLine(locale, "knowledge"), ...[3, 4, 5, 6].map((n) => slot(locale, `sec.host.${n}`))]} />
           <p className="fine">
             <AppLink href={`/${locale}/privacy`}>{slot(locale, "sec.host.link")}</AppLink>
           </p>
@@ -71,7 +72,7 @@ export default async function SecurityPage({ params }: { params: Promise<{ local
       <section className="sec">
         <div className="wrap">
           <h2 className="h2">{slot(locale, "sec.ops.h2")}</h2>
-          <p className="lede">{slot(locale, "sec.ops.backup")}</p>
+          <p className="lede">{backupLine(locale)}</p>
           <p className="lede">{slot(locale, "sec.ops.incident")}</p>
           <WithMailto text={slot(locale, "sec.ops.disclose")} />
         </div>

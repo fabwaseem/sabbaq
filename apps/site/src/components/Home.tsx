@@ -8,7 +8,7 @@ import { signupHref, site, type Locale } from "@/lib/config";
 import { homeFaqs, slot } from "@/lib/deck";
 import type { FoundingState } from "@/lib/founding";
 import { faqNode, homeGraph } from "@/lib/seo";
-import { siteNumbers } from "@/lib/site-numbers";
+import { aed, foundingBar, foundingPlaces, planTeaserLine, siteNumbers } from "@/lib/site-numbers";
 
 const FAQ_PATHS = [
   "/faq/ai-assistant-reply-buyers-arabic",
@@ -27,7 +27,7 @@ export function Home({ locale, founding = closedFounding }: { locale: Locale; fo
   const copy = getCopy(locale);
   const href = (path: string) => `/${locale}${path}`;
   const faqs = homeFaqs(locale);
-  const chip = founding.open && founding.spotsLeft != null ? slot(locale, "home.s01.chip", { x: founding.spotsLeft }) : null;
+  const chip = founding.open && founding.spotsLeft != null ? foundingPlaces(locale, founding.spotsLeft) : null;
   const graph = [
     ...homeGraph(site.siteUrl, locale),
     faqNode({
@@ -45,7 +45,7 @@ export function Home({ locale, founding = closedFounding }: { locale: Locale; fo
       banner={
         founding.open ? (
           <FoundingBar
-            bar={slot(locale, "home.s01.bar")}
+            bar={foundingBar(locale)}
             chip={chip}
             linkLabel={slot(locale, "home.s01.link")}
             href={href("/pricing#founding")}
@@ -259,17 +259,17 @@ export function Home({ locale, founding = closedFounding }: { locale: Locale; fo
             <div className="plan-tease">
               {(
                 [
-                  ["starter", siteNumbers.plans.starter.price, false],
-                  ["growth", siteNumbers.plans.growth.price, true],
-                  ["scale", siteNumbers.plans.scale.price, false],
-                  ["ent", siteNumbers.plans.enterprise.price, false],
+                  ["starter", "starter", false],
+                  ["growth", "growth", true],
+                  ["scale", "scale", false],
+                  ["ent", "enterprise", false],
                 ] as const
-              ).map(([id, price, popular]) => (
+              ).map(([id, planId, popular]) => (
                 <article key={id}>
                   <span className="pop">{popular ? slot(locale, "home.s11.popular") : ""}</span>
                   <strong>{slot(locale, id === "ent" ? "pricing.d1.ent.name" : `pricing.d1.${id}.name`)}</strong>
-                  <p className="tnum">{slot(locale, "home.s11.price", { price: price.toLocaleString("en-US") })}</p>
-                  <p>{slot(locale, `home.s11.${id}`)}</p>
+                  <p className="tnum">{slot(locale, "home.s11.price", { price: aed(siteNumbers.plans[planId].price) })}</p>
+                  <p>{planTeaserLine(locale, planId)}</p>
                 </article>
               ))}
             </div>

@@ -1,6 +1,6 @@
 import { brand } from "./brand-facts";
 import { slot } from "./deck";
-import { aed, siteNumbers } from "./site-numbers";
+import { aed, backupLine, hostingLine, siteNumbers } from "./site-numbers";
 import { LEGAL_KINDS, legalDoc } from "@/content/legal";
 import { allDocuments, hubCopy, pathFor, presentDocument, publishedIn } from "@/content/seo";
 import type { Locale } from "./config";
@@ -16,8 +16,8 @@ function pageLines(siteUrl: string, full: boolean): string[] {
   lines.push(`- [طريقة العمل](${siteUrl}/ar/how-it-works): مهلة ${siteNumbers.sla}. سبع خطوات، والعقارات ومعرفة المساعد اختياريتان.`);
   lines.push(`- [Guarantee](${siteUrl}/en/guarantee): Median first reply under ${siteNumbers.guaranteeMinutes} minutes in a paid month with at least ${siteNumbers.guaranteeMinLeads} leads, or that month's fee back.`);
   lines.push(`- [الضمان](${siteUrl}/ar/guarantee): وسيط زمن الرد أقل من ${siteNumbers.guaranteeMinutes} دقائق في شهر مدفوع يضم ${siteNumbers.guaranteeMinLeads} عميلاً فأكثر، أو تُعاد رسوم الشهر.`);
-  lines.push(`- [Security](${siteUrl}/en/security): Primary systems and knowledge files in the EU. Daily backups encrypted and copied off-site to EU storage, kept 30 days.`);
-  lines.push(`- [الأمان](${siteUrl}/ar/security): الأنظمة الرئيسية وملفات المعرفة في الاتحاد الأوروبي. نسخ احتياطي يومي مشفّر يُنسخ خارج الخادم إلى تخزين في الاتحاد الأوروبي لمدة 30 يوماً.`);
+  lines.push(`- [Security](${siteUrl}/en/security): ${hostingLine("en", "primary")} ${backupLine("en")}`);
+  lines.push(`- [الأمان](${siteUrl}/ar/security): ${hostingLine("ar", "primary")} ${backupLine("ar")}`);
   lines.push(`- [Property Finder and Bayut](${siteUrl}/en/property-finder-bayut-leads): Email forwarding is the supported route. No portal API.`);
   lines.push(`- [بروبرتي فايندر وبيوت](${siteUrl}/ar/property-finder-bayut-leads): تحويل بريد العملاء هو المسار المدعوم. لا واجهة برمجة للبوابات.`);
   lines.push(`- [Book a demo](${siteUrl}/en/book): Plain Calendly link. No embed.`);
@@ -62,7 +62,7 @@ export function llmsText(siteUrl: string): string {
     `- Contact: ${brand.contact}`,
     `- SLA default: ${siteNumbers.sla}`,
     `- Plans, AED excluding VAT: Starter ${aed(siteNumbers.plans.starter.price)} (${siteNumbers.plans.starter.agents} agents, ${siteNumbers.plans.starter.numbers} number, ${aed(siteNumbers.plans.starter.conversations)} conversations); Growth ${aed(siteNumbers.plans.growth.price)} (${siteNumbers.plans.growth.agents} agents, ${siteNumbers.plans.growth.numbers} number, ${aed(siteNumbers.plans.growth.conversations)} conversations); Scale ${aed(siteNumbers.plans.scale.price)} (unlimited agents, ${siteNumbers.plans.scale.numbers} numbers, ${aed(siteNumbers.plans.scale.conversations ?? 0)} conversations); Enterprise from ${aed(siteNumbers.plans.enterprise.price)} (unlimited agents, up to ${siteNumbers.plans.enterprise.numbers} numbers, custom conversations).`,
-    `- Trial: ${siteNumbers.trialDays} days (${siteNumbers.trial.agents} agents, ${siteNumbers.trial.numbers} WhatsApp number, ${siteNumbers.trial.conversations} conversations), or ${siteNumbers.foundingTrialDays} for the first ${siteNumbers.founding.total} brokerages or until ${siteNumbers.founding.endsLabel.en} (Founding trial: no agent cap, ${siteNumbers.trial.numbers} WhatsApp number, ${siteNumbers.trial.conversations} conversations). Soft cap: replies continue, no overage.`,
+    `- Trial: ${siteNumbers.trialDays} days (${siteNumbers.trial.agents} agents, ${siteNumbers.trial.numbers} WhatsApp number, ${siteNumbers.trial.conversations} conversations), or ${siteNumbers.foundingTrialDays} for the first ${siteNumbers.founding.total} brokerages or until ${siteNumbers.founding.endsLabel.en} (Founding trial: no agent cap, ${siteNumbers.foundingTrial.numbers} WhatsApp number, ${siteNumbers.foundingTrial.conversations} conversations). Soft cap: replies continue, no overage.`,
     `- Extra conversations: AED ${siteNumbers.overage.aed} per ${siteNumbers.overage.per}, billed after the month closes, paid plans only.`,
     "",
     "## Pages",
@@ -106,7 +106,7 @@ export function llmsFullText(siteUrl: string): string {
       "pfb.h1",
       "pfb.no.body",
       "pfb.faq.a5",
-    ].map((id) => slot("en", id)),
+    ].map((id) => (id === "sec.ops.backup" ? backupLine("en") : slot("en", id))),
     "",
   ].join("\n");
 }

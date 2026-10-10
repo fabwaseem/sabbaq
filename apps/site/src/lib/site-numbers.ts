@@ -1,8 +1,8 @@
 /**
  * Every public number. Home, pricing, FAQ, JSON-LD and llms.txt read this
- * object (B2-02). The find-strings below are the Copy Deck v1.3.4 literals;
- * the replacements are formatted from this object, so a config change
- * rewrites every page that still carries the deck's original digits.
+ * object (B2-02). The find-strings below are the Copy Deck literals; the
+ * replacements are formatted from this object, so a config change rewrites
+ * every page that still carries those digits.
  */
 export const siteNumbers = {
   peg: 3.6725,
@@ -13,24 +13,43 @@ export const siteNumbers = {
     enterprise: { price: 4990, agents: null, numbers: 10, conversations: null },
   },
   trialDays: 14,
-  trial: { agents: 5, numbers: 1, conversations: 100 },
+  /** Standard trial. Soft: replies continue, and trials are not billed overage. */
+  trial: { agents: 5, numbers: 1, conversations: 100, soft: true },
   foundingTrialDays: 30,
+  /** Founding trial: no agent cap, one number, 100 conversations, same soft rule. */
+  foundingTrial: { agents: null, numbers: 1, conversations: 100, soft: true },
   founding: {
     total: 10,
     endsAt: "2026-12-31T20:00:00.000Z",
     endsLabel: { en: "31 Dec 2026", ar: "31 ديسمبر 2026" },
   },
-  overage: { aed: 50, per: 100 },
+  /** One lead with at least one inbound message in the calendar month. */
+  conversation: {
+    en: "one lead with at least one inbound message in a calendar month",
+    ar: "عميل واحد أرسل رسالة واحدة على الأقل خلال شهر ميلادي",
+  },
+  overage: { aed: 50, per: 100, paidPlansOnly: true },
+  /** Owner email when a trial or plan reaches these shares of its conversation cap. */
+  usageEmailAtPercent: [80, 100],
   /** Clock shown on SLA alarms. The mock's "4:12" is a demo time, not this default. */
+  slaMinutes: 5,
   sla: "5:00",
   guaranteeMinutes: 5,
   guaranteeMinLeads: 20,
   crmAed: 1500,
   annual: { payMonths: 10, receiveMonths: 12 },
+  hosting: {
+    primaryVendor: "Contabo",
+    knowledgeVendor: "Cloudflare R2",
+    region: "EU",
+    backupRetentionDays: 30,
+  },
   legal: { version: "1.0", effective: "2026-10-11" },
 } as const;
 
 export type SiteNumbers = typeof siteNumbers;
+export type PublicPlanId = keyof SiteNumbers["plans"];
+export type SiteLocale = "en" | "ar";
 
 export function aed(amount: number): string {
   return amount.toLocaleString("en-US");
@@ -110,8 +129,28 @@ function pairs(numbers: SiteNumbers): Array<[string, string]> {
     ["20+ leads", `${g}+ leads`],
     ["at least 20 leads", `at least ${g} leads`],
     ["20 عميلاً فأكثر", `${g} عميلاً فأكثر`],
+    ["5 agents, 1 WhatsApp number and 100 conversations", `${numbers.trial.agents} agents, ${numbers.trial.numbers} WhatsApp number and ${numbers.trial.conversations} conversations`],
+    ["no agent cap, with 1 WhatsApp number and 100 conversations", `no agent cap, with ${numbers.foundingTrial.numbers} WhatsApp number and ${numbers.foundingTrial.conversations} conversations`],
+    ["no agent cap, 1 WhatsApp number and 100 conversations", `no agent cap, ${numbers.foundingTrial.numbers} WhatsApp number and ${numbers.foundingTrial.conversations} conversations`],
+    ["1 WhatsApp number and 100 conversations, a soft cap", `${numbers.foundingTrial.numbers} WhatsApp number and ${numbers.foundingTrial.conversations} conversations, a soft cap`],
+    ["5 وكلاء، ورقم واتساب واحد، و100 محادثة", `${numbers.trial.agents} وكلاء، ورقم واتساب واحد، و${numbers.trial.conversations} محادثة`],
+    ["دون حد لعدد الوكلاء، ورقم واتساب واحد، و100 محادثة", `دون حد لعدد الوكلاء، ورقم واتساب واحد، و${numbers.foundingTrial.conversations} محادثة`],
+    ["مع رقم واتساب واحد و100 محادثة", `مع رقم واتساب واحد و${numbers.foundingTrial.conversations} محادثة`],
+    ["ورقم واتساب واحد و100 محادثة", `ورقم واتساب واحد و${numbers.foundingTrial.conversations} محادثة`],
+    ["The 100 conversations", `The ${numbers.trial.conversations} conversations`],
+    ["المحادثات الـ100", `المحادثات الـ${numbers.trial.conversations}`],
+    ["at 80% and at 100%", `at ${numbers.usageEmailAtPercent[0]}% and at ${numbers.usageEmailAtPercent[1]}%`],
+    ["80% و100%", `${numbers.usageEmailAtPercent[0]}% و${numbers.usageEmailAtPercent[1]}%`],
+    ["pay 10, get 12", `pay ${numbers.annual.payMonths}, get ${numbers.annual.receiveMonths}`],
+    ["10 months and get 12", `${numbers.annual.payMonths} months and get ${numbers.annual.receiveMonths}`],
+    ["10 months paid for 12", `${numbers.annual.payMonths} months paid for ${numbers.annual.receiveMonths}`],
     ["10 months for 12", `${numbers.annual.payMonths} months for ${numbers.annual.receiveMonths}`],
+    ["12 شهراً بسعر 10", `${numbers.annual.receiveMonths} شهراً بسعر ${numbers.annual.payMonths}`],
     ["10 أشهر مقابل 12", `${numbers.annual.payMonths} أشهر مقابل ${numbers.annual.receiveMonths}`],
+    ["لـ14 يوماً", `لـ${trial} يوماً`],
+    ["اليوم 14 (أو 30)", `اليوم ${trial} (أو ${foundingDays})`],
+    ["retained for 30 days", `retained for ${numbers.hosting.backupRetentionDays} days`],
+    ["ويُحتفظ بها 30 يوماً", `ويُحتفظ بها ${numbers.hosting.backupRetentionDays} يوماً`],
     ["{x} of 10 left", `{x} of ${total} left`],
     ["بقي {x} من 10", `بقي {x} من ${total}`],
     ["first 10 brokerages", `first ${total} brokerages`],
@@ -154,4 +193,157 @@ export function withNumbers<T>(value: T): T {
     return out as T;
   }
   return value;
+}
+
+function arAgentCount(count: number): string {
+  return count >= 3 && count <= 10 ? `${count} وكلاء` : `${count} وكيلاً`;
+}
+
+function teaserNumbers(locale: SiteLocale, count: number, upTo: boolean): string {
+  if (locale === "ar") {
+    if (count === 1 && !upTo) return "رقم واحد";
+    const base = count === 1 ? "رقم واحد" : `${count} ${count >= 3 && count <= 10 ? "أرقام" : "رقماً"}`;
+    return upTo ? `حتى ${base}` : base;
+  }
+  const base = `${count} ${count === 1 ? "number" : "numbers"}`;
+  return upTo ? `up to ${base}` : base;
+}
+
+function teaserConversations(locale: SiteLocale, id: PublicPlanId, count: number | null): string {
+  if (count == null) return locale === "ar" ? "حسب الاتفاق" : "custom";
+  if (locale === "ar") return `${aed(count)} محادثة شهرياً`;
+  if (id === "scale") return `${aed(count)} a month`;
+  return `${aed(count)} conversations a month`;
+}
+
+/** Home pricing teaser. Wording matches the deck; the digits come from config. */
+export function planTeaserLine(locale: SiteLocale, id: PublicPlanId, numbers: SiteNumbers = siteNumbers): string {
+  const plan = numbers.plans[id];
+  const agents = plan.agents == null ? (locale === "ar" ? "وكلاء بلا حد" : "Unlimited agents") : locale === "ar" ? arAgentCount(plan.agents) : `${plan.agents} agents`;
+  const lines = teaserNumbers(locale, plan.numbers, id === "enterprise");
+  return `${agents} · ${lines} · ${teaserConversations(locale, id, plan.conversations)}`;
+}
+
+function whatsappNumbers(locale: SiteLocale, count: number, upTo: boolean): string {
+  if (locale === "ar") {
+    if (count === 1) return upTo ? "حتى رقم واتساب واحد" : "رقم واتساب واحد";
+    const base = `${count} ${count >= 3 && count <= 10 ? "أرقام" : "رقماً"} واتساب`;
+    return upTo ? `حتى ${base}` : base;
+  }
+  const base = `${count} WhatsApp ${count === 1 ? "number" : "numbers"}`;
+  return upTo ? `Up to ${base}` : base;
+}
+
+function limitAgents(locale: SiteLocale, count: number | null): string {
+  if (count == null) return locale === "ar" ? "وكلاء بلا حد" : "Unlimited agents";
+  if (locale === "ar") return count >= 3 && count <= 10 ? `حتى ${count} وكلاء` : `حتى ${count} وكيلاً`;
+  return `Up to ${count} agents`;
+}
+
+function limitConversations(locale: SiteLocale, count: number | null): string {
+  if (count == null) return locale === "ar" ? "عدد محادثات حسب الاتفاق" : "Conversation volume agreed with you";
+  if (locale === "ar") return `${aed(count)} محادثة مع العملاء شهرياً`;
+  return `${aed(count)} lead conversations a month`;
+}
+
+/** The three cap lines on a pricing card, without the shared "every feature" tail. */
+export function planLimitLines(locale: SiteLocale, id: PublicPlanId, numbers: SiteNumbers = siteNumbers): string[] {
+  const plan = numbers.plans[id];
+  return [
+    whatsappNumbers(locale, plan.numbers, id === "enterprise"),
+    limitAgents(locale, plan.agents),
+    limitConversations(locale, plan.conversations),
+  ];
+}
+
+/** Audience line on Starter, Growth and Scale. Enterprise stays a deck label. */
+export function planTeamLine(locale: SiteLocale, id: PublicPlanId, numbers: SiteNumbers = siteNumbers): string {
+  const starter = numbers.plans.starter.agents ?? 0;
+  const growth = numbers.plans.growth.agents ?? 0;
+  if (locale === "ar") {
+    if (id === "starter") return `من 1 إلى ${starter} وكلاء`;
+    if (id === "growth") return `من ${starter + 1} إلى ${growth} وكيلاً`;
+    if (id === "scale") return `أكثر من ${growth} وكيلاً`;
+    return "مجموعات بعدة فروع";
+  }
+  if (id === "starter") return `1–${starter} agents`;
+  if (id === "growth") return `${starter + 1}–${growth} agents`;
+  if (id === "scale") return `${growth}+ agents`;
+  return "Multi-branch groups";
+}
+
+export function standardTrialCaps(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {
+  const trial = numbers.trial;
+  if (locale === "ar") return `${trial.agents} وكلاء، ورقم واتساب واحد، و${trial.conversations} محادثة`;
+  return `${trial.agents} agents, ${trial.numbers} WhatsApp ${trial.numbers === 1 ? "number" : "numbers"} and ${trial.conversations} conversations`;
+}
+
+export function foundingTrialCaps(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {
+  const trial = numbers.foundingTrial;
+  if (locale === "ar") return `دون حد لعدد الوكلاء، ورقم واتساب واحد، و${trial.conversations} محادثة`;
+  return `no agent cap, ${trial.numbers} WhatsApp ${trial.numbers === 1 ? "number" : "numbers"} and ${trial.conversations} conversations`;
+}
+
+export function trialCapNote(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {
+  if (locale === "ar") {
+    return `ملاحظة: التجربة القياسية لـ${numbers.trialDays} يوماً هي ${standardTrialCaps("ar", numbers)}. تجربة التأسيس: ${foundingTrialCaps("ar", numbers)}. والحد في الحالين مرن: يستمر الرد، ولا رسوم إضافية.`;
+  }
+  return `Small print: the standard ${numbers.trialDays}-day trial is ${standardTrialCaps("en", numbers)}. Founding trial: ${foundingTrialCaps("en", numbers)}. Both are a soft cap: replies continue, and there is no overage.`;
+}
+
+export function overageNote(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {
+  const paidEn = numbers.overage.paidPlansOnly ? ", on paid plans only" : "";
+  const paidAr = numbers.overage.paidPlansOnly ? "، في الباقات المدفوعة فقط" : "";
+  if (locale === "ar") {
+    return `المحادثة ${numbers.conversation.ar}، لا نافذة 24 ساعة. والإضافية بسعر ${numbers.overage.aed} درهماً لكل ${numbers.overage.per}، تُحتسب بعد إغلاق الشهر${paidAr}.`;
+  }
+  return `A conversation is ${numbers.conversation.en}, not a 24-hour window. Extra ones are AED ${numbers.overage.aed} per ${numbers.overage.per}, billed after the month closes${paidEn}.`;
+}
+
+export function trialUsageNote(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {
+  const cap = numbers.trial.conversations;
+  const [first, second] = numbers.usageEmailAtPercent;
+  if (locale === "ar") {
+    return `المحادثات الـ${cap} في التجربة حد مرن: يستمر الرد، ولا رسوم إضافية. ويتلقى المالك بريداً عند بلوغ ${first}% و${second}% من هذه المحادثات.`;
+  }
+  return `The ${cap} conversations on a trial are a soft cap: replies continue, and there is no overage. The owner gets an email at ${first}% and at ${second}% of those conversations.`;
+}
+
+export function guaranteeSentence(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {
+  const minutes = numbers.guaranteeMinutes;
+  if (locale === "ar") return `وسيط أول رد أقل من ${minutes} دقائق في شهر تقويمي، أو تُعاد رسوم ذلك الشهر`;
+  return `median first reply under ${minutes} minutes in a calendar month, or that month's fee back`;
+}
+
+export function backupLine(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {
+  const days = numbers.hosting.backupRetentionDays;
+  if (locale === "ar") {
+    const unit = days >= 3 && days <= 10 ? "أيام" : "يوماً";
+    return `تُؤخذ النسخ الاحتياطية يومياً وتُشفَّر وتُنسخ خارج الموقع إلى تخزين في الاتحاد الأوروبي، ويُحتفظ بها ${days} ${unit}، وتُختبر الاستعادة.`;
+  }
+  return `Daily backups are encrypted and copied off-site to EU storage, retained for ${days} days; restores are tested.`;
+}
+
+export function hostingLine(locale: SiteLocale, which: "primary" | "knowledge", numbers: SiteNumbers = siteNumbers): string {
+  const { primaryVendor, knowledgeVendor } = numbers.hosting;
+  if (locale === "ar") {
+    if (which === "primary") return `يعمل التطبيق وقاعدة البيانات والسجلات على خوادم ${primaryVendor} في الاتحاد الأوروبي، خلف Cloudflare.`;
+    return `ملفات المعرفة والنسخ الاحتياطية المشفّرة خارج الموقع على ${knowledgeVendor} في الاتحاد الأوروبي.`;
+  }
+  if (which === "primary") return `The app, database and logs run on ${primaryVendor} servers in the EU, behind Cloudflare.`;
+  return `Knowledge files and encrypted off-site backups are on ${knowledgeVendor} in the EU.`;
+}
+
+export function foundingBar(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {
+  const days = numbers.foundingTrialDays;
+  const total = numbers.founding.total;
+  const date = numbers.founding.endsLabel[locale];
+  if (locale === "ar") return `تجربة ${days} يوماً دون بطاقة* لأول ${total} وكالات أو حتى ${date}، أيهما أسبق`;
+  return `${days}-day trial, no card*: first ${total} brokerages or until ${date}, whichever comes first`;
+}
+
+export function foundingPlaces(locale: SiteLocale, spotsLeft: number, numbers: SiteNumbers = siteNumbers): string {
+  const total = numbers.founding.total;
+  if (locale === "ar") return `بقي ${spotsLeft} من ${total}`;
+  return `${spotsLeft} of ${total} left`;
 }

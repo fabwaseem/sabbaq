@@ -10,7 +10,7 @@ import { pricingFaqs, slot, slotList } from "@/lib/deck";
 import type { FoundingState } from "@/lib/founding";
 import { META_PRICING_URL } from "@/lib/plans";
 import { pricingGraph } from "@/lib/seo";
-import { aed, siteNumbers, usdFromAed } from "@/lib/site-numbers";
+import { aed, foundingBar, foundingPlaces, overageNote, planLimitLines, planTeamLine, siteNumbers, trialCapNote, trialUsageNote, usdFromAed } from "@/lib/site-numbers";
 
 const PLANS = ["starter", "growth", "scale", "enterprise"] as const;
 
@@ -25,8 +25,8 @@ export function Pricing({ locale, founding = quiet }: { locale: Locale; founding
   const href = (path: string) => `/${locale}${path}`;
   const faqs = pricingFaqs(locale);
   const vals = slotList(locale, "pricing.d1.cmp.vals");
-  const [free, upTo5, upTo20, unlimited, upTo10, custom, agreed, crm, over] = vals;
-  const chip = founding.open && founding.spotsLeft != null ? slot(locale, "home.s01.chip", { x: founding.spotsLeft }) : null;
+  const [free, , , unlimited, , custom, agreed, crm] = vals;
+  const chip = founding.open && founding.spotsLeft != null ? foundingPlaces(locale, founding.spotsLeft) : null;
   const rows: { label: string; cells: string[] }[] = [
     {
       label: slot(locale, "pricing.d1.cmp.r1"),
@@ -38,18 +38,26 @@ export function Pricing({ locale, founding = quiet }: { locale: Locale; founding
     },
     {
       label: slot(locale, "pricing.d1.cmp.r2"),
-      cells: PLANS.map((id) => (id === "enterprise" ? upTo10 : String(siteNumbers.plans[id].numbers))),
+      cells: PLANS.map((id) => {
+        const count = siteNumbers.plans[id].numbers;
+        if (id === "enterprise") return locale === "ar" ? `حتى ${count}` : `Up to ${count}`;
+        return String(count);
+      }),
     },
     {
       label: slot(locale, "pricing.d1.cmp.r3"),
       cells: PLANS.map((id) => {
-        if (siteNumbers.plans[id].agents == null) return unlimited;
-        return id === "starter" ? upTo5 : upTo20;
+        const agents = siteNumbers.plans[id].agents;
+        if (agents == null) return unlimited;
+        return locale === "ar" ? `حتى ${agents}` : `Up to ${agents}`;
       }),
     },
     { label: slot(locale, "pricing.d1.cmp.r4"), cells: PLANS.map(() => slot(locale, "pricing.d1.included.h")) },
     { label: slot(locale, "pricing.d1.cmp.r5"), cells: PLANS.map(() => crm) },
-    { label: slot(locale, "pricing.d1.cmp.r6"), cells: PLANS.map(() => over) },
+    {
+      label: slot(locale, "pricing.d1.cmp.r6"),
+      cells: PLANS.map(() => (locale === "ar" ? `${siteNumbers.overage.aed} درهماً لكل ${siteNumbers.overage.per}` : `AED ${siteNumbers.overage.aed} per ${siteNumbers.overage.per}`)),
+    },
     { label: slot(locale, "pricing.d1.cmp.r7"), cells: PLANS.map(() => free) },
   ];
   return (
@@ -61,7 +69,7 @@ export function Pricing({ locale, founding = quiet }: { locale: Locale; founding
       banner={
         founding.open ? (
           <FoundingBar
-            bar={slot(locale, "home.s01.bar")}
+            bar={foundingBar(locale)}
             chip={chip}
             linkLabel={slot(locale, "home.s01.link")}
             href="#founding"
@@ -93,7 +101,7 @@ export function Pricing({ locale, founding = quiet }: { locale: Locale; founding
                     <article key={id} className={id === "growth" ? "is-popular" : undefined}>
                       <span className="pop">{id === "growth" ? slot(locale, "home.s11.popular") : ""}</span>
                       <strong>{slot(locale, planSlot(id, "name"))}</strong>
-                      <p>{slot(locale, planSlot(id, "team"))}</p>
+                      <p>{planTeamLine(locale, id)}</p>
                       <p className="price-m tnum">
                         {id === "enterprise" ? (locale === "ar" ? "ابتداءً من " : "From ") : ""}
                         {slot(locale, "pricing.d1.price.m", { price: aed(amount), usd: usdFromAed(amount) })}
@@ -106,7 +114,7 @@ export function Pricing({ locale, founding = quiet }: { locale: Locale; founding
                         })}
                       </p>
                       <ul>
-                        {slotList(locale, planSlot(id, "f")).map((line) => (
+                        {[...planLimitLines(locale, id), slotList(locale, planSlot(id, "f")).at(-1) ?? ""].filter(Boolean).map((line) => (
                           <li key={line}>{line}</li>
                         ))}
                       </ul>
@@ -176,7 +184,7 @@ export function Pricing({ locale, founding = quiet }: { locale: Locale; founding
                 <li key={n}>{slot(locale, `pricing.d1.t.s${n}`)}</li>
               ))}
             </ol>
-            <p className="fine">{slot(locale, "pricing.d1.t.cap")}</p>
+            <p className="fine">{trialCapNote(locale)}</p>
             <p className="fine">{slot(locale, "pricing.d1.t.foot")}</p>
           </div>
         </section>
@@ -197,8 +205,8 @@ export function Pricing({ locale, founding = quiet }: { locale: Locale; founding
             <h2 className="h2">{slot(locale, "pricing.d1.x.h")}</h2>
             <p className="lede">{slot(locale, "pricing.d1.x.setup")}</p>
             <p className="lede">{slot(locale, "pricing.d1.x.crm")}</p>
-            <p className="lede">{slot(locale, "pricing.d1.x.over")}</p>
-            <p className="lede">{slot(locale, "pricing.d1.x.over2")}</p>
+            <p className="lede">{overageNote(locale)}</p>
+            <p className="lede">{trialUsageNote(locale)}</p>
           </div>
         </section>
 
