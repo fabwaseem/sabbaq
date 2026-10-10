@@ -17,6 +17,7 @@ import { AdminAiController } from "./admin/ai.controller";
 import { AdminBillingController } from "./admin/billing-admin.controller";
 import { AdminFollowUpsController, AdminSalesController } from "./admin/sales.controller";
 import { AdminSiteController } from "./admin/site.controller";
+import { AdminMailController } from "./admin/mail-admin.controller";
 import { AdminWebhooksController } from "./admin/webhooks.controller";
 import { AdminWhatsappController } from "./admin/whatsapp-admin.controller";
 import { AdminMembershipsController, AdminUsersController } from "./admin/users.controller";
@@ -48,7 +49,7 @@ import { WebhookJobs } from "./webhook-jobs";
 import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
 
 @Module({
-  controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController, AdminConsoleController, AdminSessionController, AdminMeController, AdminTotpController, AdminSavedViewsController, AdminAuditController, AdminFlagsController, AdminImpersonateController, AdminRollupController, AdminOverviewController, AdminWorkspacesController, AdminUsersController, AdminMembershipsController, AdminInvitesController, AdminSupportController, AdminWhatsappController, AdminWebhooksController, AdminAiController, AdminBillingController, AdminSalesController, AdminFollowUpsController, AdminSiteController],
+  controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController, AdminConsoleController, AdminSessionController, AdminMeController, AdminTotpController, AdminSavedViewsController, AdminAuditController, AdminFlagsController, AdminImpersonateController, AdminRollupController, AdminOverviewController, AdminWorkspacesController, AdminUsersController, AdminMembershipsController, AdminInvitesController, AdminSupportController, AdminWhatsappController, AdminWebhooksController, AdminAiController, AdminBillingController, AdminSalesController, AdminFollowUpsController, AdminSiteController, AdminMailController],
   providers: [
     PrismaService,
     AuditLog,

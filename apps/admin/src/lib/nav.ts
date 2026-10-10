@@ -54,7 +54,7 @@ export const consoleNav: ConsoleNavGroup[] = [
       { href: "/sales", label: "Demo desk", enabled: true },
       { href: "/sales/follow-ups", label: "Follow-ups", enabled: true },
       { href: "/site", label: "Site", enabled: true },
-      { href: "/comms", label: "Mail", enabled: false },
+      { href: "/comms", label: "Mail", enabled: true },
     ],
   },
   {
