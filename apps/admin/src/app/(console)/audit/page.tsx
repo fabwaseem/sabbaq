@@ -33,27 +33,27 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Audit</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Events</h1>
+        <p className="sb-label">Audit</p>
+        <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">Events</p>
       </div>
       <form method="get" className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-sm">
           Action
-          <input name="action" defaultValue={action} className="h-9 rounded-md border border-input bg-card px-3" />
+          <input name="action" defaultValue={action} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Actor
-          <input name="actor" defaultValue={actor} className="h-9 rounded-md border border-input bg-card px-3" />
+          <input name="actor" defaultValue={actor} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Workspace
-          <input name="workspaceId" defaultValue={workspaceId} className="h-9 rounded-md border border-input bg-card px-3" />
+          <input name="workspaceId" defaultValue={workspaceId} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
         </label>
-        <button type="submit" className="h-9 rounded-md bg-primary px-3 text-sm text-primary-foreground">
+        <button type="submit" className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-accent px-3.5 text-sm font-medium text-accent-fg">
           Filter
         </button>
       </form>
-      {loaded.ok ? null : <p className="text-sm text-destructive">{loaded.error}</p>}
+      {loaded.ok ? null : <p className="text-sm text-danger">{loaded.error}</p>}
       <AuditTable rows={rows} query={query} total={body?.total ?? 0} />
     </section>
   );

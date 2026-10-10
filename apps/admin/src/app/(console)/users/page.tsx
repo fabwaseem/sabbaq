@@ -1,4 +1,7 @@
+import { PageHeader } from "@/components/page-header";
+import { alertText, badge, badgeDanger, btnPrimary, emptyCell, inputInline, tableWrap, tdClass, thClass } from "@/components/ui";
 import { adminGet } from "@/lib/admin-fetch";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -11,34 +14,44 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const rows = loaded.ok ? ((loaded.body as { users?: Row[] }).users ?? []) : [];
   return (
     <section className="flex flex-col gap-4">
-      <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Users</p>
-        <h1 className="text-2xl font-semibold tracking-tight">People</h1>
-      </div>
+      <PageHeader kicker="Users" title="People" />
       <form method="get" className="flex gap-2">
-        <input name="q" defaultValue={q} placeholder="Email" aria-label="Email" className="h-9 rounded-md border border-input bg-card px-3" />
-        <button type="submit" className="h-9 rounded-md bg-primary px-3 text-sm text-primary-foreground">Search</button>
+        <input name="q" defaultValue={q} placeholder="Email" aria-label="Email" className={cn(inputInline, "w-64")} />
+        <button type="submit" className={btnPrimary}>
+          Search
+        </button>
       </form>
-      {loaded.ok ? null : <p className="text-sm text-destructive">{loaded.error}</p>}
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
-        <table className="w-full text-sm">
+      {loaded.ok ? null : <p className={alertText}>{loaded.error}</p>}
+      <div className={tableWrap}>
+        <table className="w-full border-separate border-spacing-0 text-sm">
           <thead>
-            <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground">
-              <th className="px-3 py-2 text-start">Email</th>
-              <th className="px-3 py-2 text-start">Role</th>
-              <th className="px-3 py-2 text-start">Memberships</th>
+            <tr>
+              <th className={thClass}>Email</th>
+              <th className={thClass}>Role</th>
+              <th className={thClass}>Memberships</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 ? (
-              <tr><td colSpan={3} className="px-3 py-8 text-center text-muted-foreground">No people</td></tr>
-            ) : rows.map((row) => (
-              <tr key={row.id} className="border-b border-border last:border-b-0">
-                <td className="px-3 py-2"><a href={`/users/${row.id}`}>{row.email}</a></td>
-                <td className="px-3 py-2">{row.role}</td>
-                <td className="px-3 py-2">{row.memberships}</td>
+              <tr>
+                <td colSpan={3} className={emptyCell}>
+                  No people
+                </td>
               </tr>
-            ))}
+            ) : (
+              rows.map((row) => (
+                <tr key={row.id} className="hover:bg-surface-sunken">
+                  <td className={tdClass}>
+                    <a href={`/users/${row.id}`}>{row.email}</a>
+                    {row.disabledAt ? <span className={cn(badgeDanger, "ms-2")}>Disabled</span> : null}
+                  </td>
+                  <td className={tdClass}>
+                    <span className={badge}>{row.role}</span>
+                  </td>
+                  <td className={cn(tdClass, "font-mono tabular-nums")}>{row.memberships}</td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

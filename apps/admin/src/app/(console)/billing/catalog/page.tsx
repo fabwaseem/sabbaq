@@ -11,21 +11,21 @@ export default async function CatalogPage() {
   return (
     <section className="flex max-w-3xl flex-col gap-4">
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Billing</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Catalog</h1>
+        <p className="sb-label">Billing</p>
+        <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">Catalog</p>
       </div>
-      {loaded.ok ? null : <p className="text-sm text-destructive">{loaded.error}</p>}
-      <ul className="text-sm text-muted-foreground">
+      {loaded.ok ? null : <p className="text-sm text-danger">{loaded.error}</p>}
+      <ul className="text-sm text-text-muted">
         {rows.map((row) => (
           <li key={`${row.plan}-${row.interval}`}>{row.plan} · {row.interval} · ${row.usd} · {row.aed} AED · {row.env} · {row.configured ? "set" : "unset"} · {row.priceId || "—"}</li>
         ))}
       </ul>
       <form action={retryCharge} className="flex gap-2 text-sm">
-        <input name="id" placeholder="Failed charge" className="rounded-md border px-2 py-1" required />
-        <button type="submit" className="rounded-md border px-2 py-1">Retry charge</button>
+        <input name="id" placeholder="Failed charge" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
+        <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Retry charge</button>
       </form>
       <form action={reconcileBilling}>
-        <button type="submit" className="rounded-md border px-2 py-1 text-sm">Reconcile</button>
+        <button type="submit" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none text-sm">Reconcile</button>
       </form>
     </section>
   );

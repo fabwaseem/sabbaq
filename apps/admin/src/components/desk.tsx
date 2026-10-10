@@ -59,7 +59,7 @@ export function Desk({ data, q, status }: { data: DemoList | null; q: string; st
   const pristineEmpty = !q && !status && (data?.total ?? 0) === 0;
 
   return (
-    <>
+    <div className="legacy contents">
       <div className="toolbar">
         <form className="search" action="/" method="get">
           {status ? <input type="hidden" name="status" value={status} /> : null}
@@ -278,7 +278,7 @@ export function Desk({ data, q, status }: { data: DemoList | null; q: string; st
           </aside>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }
 

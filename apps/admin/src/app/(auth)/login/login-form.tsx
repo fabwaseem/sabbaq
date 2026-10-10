@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { confirmAdminTotp, setupAdminTotp, signInAdmin } from "@/app/(console)/login/actions";
+import { confirmAdminTotp, setupAdminTotp, signInAdmin } from "@/app/(auth)/login/actions";
 import { Button } from "@/components/ui/button";
+import { alertText, inputClass, labelClass } from "@/components/ui";
+import { cn } from "@/lib/utils";
 
 type Step = "sign-in" | "enroll" | "codes";
 
@@ -25,7 +27,7 @@ export function LoginForm() {
 
   return (
     <form
-      className="flex w-full max-w-sm flex-col gap-4"
+      className="flex w-full flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         const form = event.currentTarget;
@@ -59,27 +61,27 @@ export function LoginForm() {
         });
       }}
     >
-      <label className="flex flex-col gap-1.5 text-sm">
+      <label className={cn(labelClass, "mt-2")} htmlFor="email">
         Email
-        <input name="email" type="email" autoComplete="username" required className="h-9 rounded-md border border-input bg-card px-3" />
+        <input id="email" name="email" type="email" autoComplete="username" required className={cn(inputClass, "mt-1")} />
       </label>
-      <label className="flex flex-col gap-1.5 text-sm">
+      <label className={labelClass} htmlFor="password">
         Password
-        <input name="password" type="password" autoComplete="current-password" required className="h-9 rounded-md border border-input bg-card px-3" />
+        <input id="password" name="password" type="password" autoComplete="current-password" required className={cn(inputClass, "mt-1")} />
       </label>
       {step !== "codes" ? (
-        <label className="flex flex-col gap-1.5 text-sm">
+        <label className={labelClass} htmlFor="code">
           Authenticator code
-          <input name="code" inputMode="numeric" autoComplete="one-time-code" className="h-9 rounded-md border border-input bg-card px-3" placeholder="Only after enrolment" />
+          <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" className={cn(inputClass, "mt-1")} placeholder="Only after enrolment" />
         </label>
       ) : (
-        <label className="flex flex-col gap-1.5 text-sm">
+        <label className={labelClass} htmlFor="recovery">
           Recovery code
-          <input name="code" autoComplete="one-time-code" required className="h-9 rounded-md border border-input bg-card px-3" />
+          <input id="recovery" name="code" autoComplete="one-time-code" required className={cn(inputClass, "mt-1")} />
         </label>
       )}
       {step === "enroll" ? (
-        <div className="flex flex-col gap-2 rounded-md border border-border bg-card p-3 text-sm">
+        <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken p-3 text-sm">
           <p>Add this account in your authenticator, then enter the 6-digit code.</p>
           <p className="break-all font-mono text-xs" dir="ltr">
             {otpauthUrl}
@@ -90,7 +92,7 @@ export function LoginForm() {
         </div>
       ) : null}
       {step === "codes" ? (
-        <div className="flex flex-col gap-2 rounded-md border border-border bg-card p-3 text-sm">
+        <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken p-3 text-sm">
           <p>Save these recovery codes. They are shown once.</p>
           <ul className="font-mono text-xs">
             {codes.map((item) => (
@@ -100,11 +102,11 @@ export function LoginForm() {
         </div>
       ) : null}
       {error ? (
-        <p className="text-sm text-destructive" role="alert">
+        <p className={alertText} role="alert">
           {error}
         </p>
       ) : null}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} className="mt-2 w-full">
         {pending ? "Checking" : step === "enroll" ? "Confirm code" : "Sign in"}
       </Button>
     </form>

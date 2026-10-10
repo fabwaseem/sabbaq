@@ -21,8 +21,8 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const theme = parseAdminTheme((await cookies()).get(ADMIN_THEME_COOKIE)?.value);
   return (
-    <html lang="en" className={cn(geist.variable, geistMono.variable, readex.variable, theme === "dark" && "dark")} suppressHydrationWarning>
-      <body>{children}</body>
+    <html lang="en" dir="ltr" className={cn(geist.variable, geistMono.variable, readex.variable, theme === "dark" && "dark")} data-theme={theme} suppressHydrationWarning>
+      <body className="font-sans antialiased">{children}</body>
     </html>
   );
 }

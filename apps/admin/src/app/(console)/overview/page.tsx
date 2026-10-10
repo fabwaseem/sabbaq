@@ -1,4 +1,6 @@
 import { Stat, TimeSeries } from "@/components/charts";
+import { PageHeader } from "@/components/page-header";
+import { alertText, badgeDanger, badgeOk, card } from "@/components/ui";
 import { adminGet } from "@/lib/admin-fetch";
 
 export const dynamic = "force-dynamic";
@@ -17,33 +19,30 @@ export default async function OverviewPage() {
   const rollup = body?.rollup;
   const points = rollup?.day ? [{ label: String(rollup.day).slice(0, 10), value: rollup.leads ?? 0 }] : [];
   return (
-    <section className="flex flex-col gap-6">
-      <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Overview</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Morning</h1>
-      </div>
-      {loaded.ok ? null : <p className="text-sm text-destructive">{loaded.error}</p>}
-      {body?.empty ? <p className="text-sm text-muted-foreground">No rollup yet</p> : null}
-      {body?.stale && !body.empty ? <p className="text-sm text-destructive">Rollup is older than 36 hours.</p> : null}
-      <div className="grid gap-3 sm:grid-cols-3">
+    <section className="flex flex-col gap-4">
+      <PageHeader kicker="Overview" title="Morning" />
+      {loaded.ok ? null : <p className={alertText}>{loaded.error}</p>}
+      {body?.empty ? <p className="rounded-lg border border-dashed border-border-strong bg-surface px-4 py-8 text-center text-sm text-text-muted">No rollup yet</p> : null}
+      {body?.stale && !body.empty ? <p className={alertText}>Rollup is older than 36 hours.</p> : null}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Stat label="MRR" value={rollup?.mrrUsd ?? null} />
         <Stat label="ARR" value={rollup?.arrUsd ?? null} />
         <Stat label="Leads" value={rollup?.leads ?? null} />
+        <Stat label="AI cost" value={rollup?.aiCostUsd ?? null} />
+        <Stat label="Failed sends" value={rollup?.failedSends ?? null} />
       </div>
       <TimeSeries points={points} />
-      <div className="grid gap-3 sm:grid-cols-3">
-        <TimeSeries points={rollup ? [{ label: "AI", value: rollup.aiCostUsd ?? 0 }] : []} />
-        <TimeSeries points={rollup ? [{ label: "Failed", value: rollup.failedSends ?? 0 }] : []} />
-        <TimeSeries points={points} />
-      </div>
       {body?.killUrl ? (
-        <ul className="flex flex-col gap-2 text-sm">
-          {Object.entries(body.kills ?? {}).map(([key, on]) => (
-            <li key={key}>
-              {key} {on ? "on" : "off"}
-            </li>
-          ))}
-        </ul>
+        <section className={card + " p-4"}>
+          <h2 className="sb-label">Kill switches</h2>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {Object.entries(body.kills ?? {}).map(([key, on]) => (
+              <li key={key} className={on ? badgeDanger : badgeOk}>
+                {key} {on ? "on" : "off"}
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
     </section>
   );

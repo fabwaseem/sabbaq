@@ -14,29 +14,29 @@ export default async function QueuesPage() {
   return (
     <section className="flex max-w-2xl flex-col gap-4">
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">System</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Queues</h1>
+        <p className="sb-label">System</p>
+        <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">Queues</p>
       </div>
-      <p className="text-sm text-muted-foreground">Scheduler {body?.scheduler ? "on" : "off"} · last tick {body?.beatAt ?? "—"}</p>
-      {loaded.ok ? null : <p className="text-sm text-destructive">{loaded.error}</p>}
-      <ul className="text-sm text-muted-foreground">
+      <p className="text-sm text-text-muted">Scheduler {body?.scheduler ? "on" : "off"} · last tick {body?.beatAt ?? "—"}</p>
+      {loaded.ok ? null : <p className="text-sm text-danger">{loaded.error}</p>}
+      <ul className="text-sm text-text-muted">
         {(body?.backups ?? []).length === 0 ? <li>No attestations</li> : (body?.backups ?? []).map((row) => (
           <li key={row.id}>{row.kind}{row.stale ? " · older than 90 days" : ""}</li>
         ))}
       </ul>
       <form action={attestBackup} className="flex gap-2 text-sm">
-        <select name="kind" className="rounded-md border px-2 py-1" defaultValue="backup">
+        <select name="kind" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" defaultValue="backup">
           <option value="backup">Backup</option>
           <option value="restore_test">Restore test</option>
         </select>
-        <input name="note" placeholder="Note" className="rounded-md border px-2 py-1" />
-        <button type="submit" className="rounded-md border px-2 py-1">Record</button>
+        <input name="note" placeholder="Note" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+        <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Record</button>
       </form>
       <form action={retryJob} className="flex gap-2 text-sm">
-        <input name="id" placeholder="Job id" className="rounded-md border px-2 py-1" required />
-        <button type="submit" className="rounded-md border px-2 py-1">Retry</button>
+        <input name="id" placeholder="Job id" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
+        <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Retry</button>
       </form>
-      <ul className="text-sm text-muted-foreground">
+      <ul className="text-sm text-text-muted">
         {keys.map((row) => <li key={`${row.prefix}:${row.suffix}`}>{row.prefix} · {row.suffix} · {row.count}</li>)}
       </ul>
     </section>

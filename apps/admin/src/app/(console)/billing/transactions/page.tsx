@@ -10,12 +10,12 @@ export default async function TransactionsPage() {
   return (
     <section className="flex max-w-3xl flex-col gap-4">
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Billing</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Transactions</h1>
+        <p className="sb-label">Billing</p>
+        <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">Transactions</p>
       </div>
-      {loaded.ok ? null : <p className="text-sm text-destructive">{loaded.error}</p>}
+      {loaded.ok ? null : <p className="text-sm text-danger">{loaded.error}</p>}
       <ul className="flex flex-col gap-2 text-sm">
-        {rows.length === 0 ? <li className="text-muted-foreground">No transactions</li> : rows.map((row) => (
+        {rows.length === 0 ? <li className="text-text-muted">No transactions</li> : rows.map((row) => (
           <li key={row.id}>{row.kind} · {row.status} · {row.workspaceId ?? "unmatched"} · {row.amountUsd == null ? "—" : `$${row.amountUsd}`}</li>
         ))}
       </ul>

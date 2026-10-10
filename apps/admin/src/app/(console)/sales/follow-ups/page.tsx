@@ -14,12 +14,12 @@ export default async function FollowUpsPage() {
   return (
     <section className="flex max-w-2xl flex-col gap-4">
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Sales</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Follow-ups</h1>
+        <p className="sb-label">Sales</p>
+        <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">Follow-ups</p>
       </div>
-      <p className="text-sm text-muted-foreground">{spots ?? "—"} founding spots left</p>
-      {loaded.ok ? null : <p className="text-sm text-destructive">{loaded.error}</p>}
-      <ul className="text-sm text-muted-foreground">
+      <p className="text-sm text-text-muted">{spots ?? "—"} founding spots left</p>
+      {loaded.ok ? null : <p className="text-sm text-danger">{loaded.error}</p>}
+      <ul className="text-sm text-text-muted">
         {(body?.trials ?? []).length === 0 ? <li>No trials ending this week</li> : (body?.trials ?? []).map((trial) => (
           <li key={trial.id}>{trial.brandName || trial.slug} · {trial.trialEndsAt}</li>
         ))}
@@ -30,15 +30,15 @@ export default async function FollowUpsPage() {
             <span>{task.note || "Task"} · {task.dueOn}</span>
             <form action={completeTask}>
               <input type="hidden" name="id" value={task.id} />
-              <button type="submit" className="rounded-md border px-2 py-1">Done</button>
+              <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Done</button>
             </form>
           </li>
         ))}
       </ul>
       <form action={addTask} className="flex gap-2 text-sm">
-        <input name="note" placeholder="Note" className="rounded-md border px-2 py-1" />
-        <input name="dueOn" type="date" className="rounded-md border px-2 py-1" required />
-        <button type="submit" className="rounded-md border px-2 py-1">Add</button>
+        <input name="note" placeholder="Note" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+        <input name="dueOn" type="date" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
+        <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Add</button>
       </form>
     </section>
   );

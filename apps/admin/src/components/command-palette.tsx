@@ -3,7 +3,7 @@
 import { Command } from "cmdk";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { consoleNav } from "@/lib/nav";
+import { visibleNav } from "@/lib/nav";
 import { isPaletteShortcut } from "@/lib/palette";
 import { searchConversations } from "@/lib/support-search";
 
@@ -11,13 +11,11 @@ type PaletteRoute = { group: string; href: string; label: string };
 
 function routes(nav: string[] | null | undefined): PaletteRoute[] {
   const items: PaletteRoute[] = [];
-  for (const group of consoleNav) {
-    if (nav && !nav.includes(group.label)) continue;
+  for (const group of visibleNav(nav)) {
     for (const item of group.items) {
       if (item.enabled) items.push({ group: group.label, href: item.href, label: item.label });
     }
   }
-  items.push({ group: "Desk", href: "/", label: "Demo desk" });
   return items;
 }
 
@@ -38,27 +36,34 @@ export function CommandPalette({ nav }: { nav?: string[] | null }) {
       event.preventDefault();
       setOpen((value) => !value);
     }
+    function onOpen() {
+      setOpen(true);
+    }
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("admin-palette", onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("admin-palette", onOpen);
+    };
   }, []);
 
   if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[15vh]">
-      <button type="button" className="absolute inset-0 bg-black/50" aria-label="Close command palette" onClick={() => setOpen(false)} />
-      <Command className="relative z-10 w-full max-w-lg overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg" label="Command palette">
+      <button type="button" className="absolute inset-0 bg-inverse/30" aria-label="Close command palette" onClick={() => setOpen(false)} />
+      <Command className="relative z-10 w-full max-w-lg overflow-hidden rounded-xl border border-border bg-surface text-text shadow-lg" label="Command palette">
         <Command.Input
           placeholder="Jump to a page or a phone"
-          className="w-full border-0 bg-transparent px-3 py-3 text-sm outline-none"
+          className="w-full border-0 bg-transparent px-3 py-3 text-sm text-text outline-none placeholder:text-text-subtle"
           onValueChange={(value) => {
             void searchConversations(value).then(setLeads);
           }}
         />
         <Command.List className="max-h-72 overflow-y-auto border-t border-border p-2">
-          <Command.Empty className="px-2 py-6 text-center text-sm text-muted-foreground">No matching page</Command.Empty>
+          <Command.Empty className="px-2 py-6 text-center text-sm text-text-muted">No matching page</Command.Empty>
           {leads.length > 0 ? (
-            <Command.Group heading="Leads" className="flex flex-col gap-1 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground">
+            <Command.Group heading="Leads" className="flex flex-col gap-0.5 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.08em] [&_[cmdk-group-heading]]:text-text-muted">
               {leads.map((lead) => (
                 <Command.Item
                   key={lead.id}
@@ -67,7 +72,7 @@ export function CommandPalette({ nav }: { nav?: string[] | null }) {
                     setOpen(false);
                     router.push(`/support?q=${encodeURIComponent(lead.leadPhone)}`);
                   }}
-                  className="cursor-pointer rounded-md px-2 py-1.5 text-sm data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground"
+                  className="cursor-pointer rounded-md px-2.5 py-2 text-sm data-[selected=true]:bg-surface-sunken data-[selected=true]:text-text"
                 >
                   {lead.leadName ?? lead.id} · {lead.leadPhone}
                 </Command.Item>
@@ -75,7 +80,7 @@ export function CommandPalette({ nav }: { nav?: string[] | null }) {
             </Command.Group>
           ) : null}
           {[...groups.entries()].map(([group, items]) => (
-            <Command.Group key={group} heading={group} className="flex flex-col gap-1 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground">
+            <Command.Group key={group} heading={group} className="flex flex-col gap-0.5 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.08em] [&_[cmdk-group-heading]]:text-text-muted">
               {items.map((item) => (
                 <Command.Item
                   key={item.href}
@@ -84,7 +89,7 @@ export function CommandPalette({ nav }: { nav?: string[] | null }) {
                     setOpen(false);
                     router.push(item.href);
                   }}
-                  className="cursor-pointer rounded-md px-2 py-1.5 text-sm data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground"
+                  className="cursor-pointer rounded-md px-2.5 py-2 text-sm data-[selected=true]:bg-surface-sunken data-[selected=true]:text-text"
                 >
                   {item.label}
                 </Command.Item>
