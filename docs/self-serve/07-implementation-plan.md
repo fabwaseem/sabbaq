@@ -242,7 +242,7 @@ M3 can start at SS-17 as soon as you are willing to change the Postgres image. I
 - **Acceptance.** A text-layer PDF becomes searchable chunks. A scanned file without a vision key fails with “No text found”, not a 500.
 - **Size.** M
 - **Depends on.** SS-18
-- **[WASEEM-ACTION].** Cloudflare R2 bucket for knowledge objects, separate from backups. Env: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`.
+- **[WASEEM-ACTION].** Cloudflare R2 bucket for knowledge objects, separate from backups. Env: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Optional `R2_JURISDICTION` (`eu` or `fedramp`; unset or `default` keeps the standard host) and optional `R2_ENDPOINT` (full S3 endpoint; wins over the jurisdiction host). An unknown jurisdiction stops the API at startup.
 
 ### SS-21. Website crawl
 
