@@ -40,7 +40,7 @@ export function TodayViewingsBoard() {
 
   return (
     <div className="h-full overflow-auto p-5 sm:p-6">
-      <article className="overflow-hidden rounded-2xl border border-border shadow-sm bg-surface">
+      <article className="overflow-hidden rounded-lg border border-border bg-surface">
         <header className="border-b border-border px-6 py-5">
           <h1 className="text-[32px] font-semibold tracking-tight">{t.todaysViewings}</h1>
           <p className="text-sm text-text-muted">{t.todaysViewingsHelp}</p>
@@ -62,7 +62,7 @@ export function TodayViewingsBoard() {
                     <li key={viewing.conversationId}>
                       <Link
                         href={`/leads/${viewing.conversationId}`}
-                        className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-border px-3 py-2 text-sm hover:bg-surface-sunken"
+                        className="flex flex-wrap items-baseline justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-surface-sunken"
                       >
                         <span>{viewing.leadName || viewing.leadPhone}</span>
                         <bdi dir="ltr" className="font-mono text-text-muted">
