@@ -59,6 +59,12 @@ export function billingStatusAudit(previous: string | null, next: string): "bill
   return null;
 }
 
+export function presentDunning<T extends { pastDueSince: Date | string | null; shadowForced: boolean }>(row: T, now = new Date()): T & { days: number } {
+  const start = row.pastDueSince ? new Date(row.pastDueSince).getTime() : Number.NaN;
+  const days = Number.isNaN(start) ? 0 : Math.floor((now.getTime() - start) / 86_400_000);
+  return { ...row, days };
+}
+
 function transactionKind(eventType: string): ProjectedTransaction["kind"] | null {
   if (eventType === "transaction.completed" || eventType === "transaction.payment_failed") return "charge";
   if (!eventType.startsWith("adjustment.")) return null;

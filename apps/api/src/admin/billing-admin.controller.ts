@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Header, Inject, Optional, Post, Query, Req, ServiceUnavailableException, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
+import { foundingSpotsLeft } from "@sabbaq/core";
 import { parseGuaranteeQuery, parseRefund } from "../admin-console";
 import { AuditLog } from "../audit";
 import { paddleConfig } from "../config";
@@ -7,7 +8,7 @@ import { DeskService } from "../desk.service";
 import { PrismaService } from "../prisma.service";
 import { withSystemScope } from "../workspace-scope";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
-import { presentBillingWorkspace } from "./billing-transactions";
+import { presentBillingWorkspace, presentDunning } from "./billing-transactions";
 
 @Controller("admin/billing")
 @UseGuards(AdminSessionGuard)
@@ -85,5 +86,29 @@ export class AdminBillingController {
     if (!guarantee || !this.audit) throw new ServiceUnavailableException({ ok: false, error: "billing_unavailable" });
     const refund = await guarantee.recordGuaranteeRefund(parsed.value, req.adminActor?.email ?? "", null, this.audit);
     return { ok: true as const, refund };
+  }
+
+  @Get("dunning")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("billing.read")
+  async dunning() {
+    const rows = await this.prisma.workspace.findMany({
+      where: { billingStatus: "past_due" },
+      select: { id: true, slug: true, brandName: true, pastDueSince: true, shadowForced: true },
+      orderBy: { pastDueSince: "asc" },
+      take: 200,
+    });
+    return { ok: true as const, workspaces: rows.map((row) => presentDunning(row)) };
+  }
+
+  @Get("founding")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("billing.read")
+  async founding() {
+    const spots = await this.prisma.foundingSpot.findMany({
+      orderBy: { number: "asc" },
+      include: { workspace: { select: { brandName: true, slug: true, priceLockedUntil: true } } },
+    });
+    return { ok: true as const, spotsLeft: foundingSpotsLeft(spots.length), spots };
   }
 }

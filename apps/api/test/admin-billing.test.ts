@@ -1,11 +1,12 @@
+import { readFileSync } from "fs";
 import { BadRequestException } from "@nestjs/common";
-import { adminCan } from "@sabbaq/core";
+import { adminCan, foundingSpotsLeft } from "@sabbaq/core";
 import { describe, expect, it } from "vitest";
 import { parseRefund } from "../src/admin-console";
 import { AdminBillingController } from "../src/admin/billing-admin.controller";
+import { presentBillingWorkspace, presentDunning, projectBillingTransaction, saveBillingTransaction } from "../src/admin/billing-transactions";
 import { paddleConfig } from "../src/config";
 import { parsePaddleEvent } from "../src/paddle-webhook";
-import { presentBillingWorkspace, projectBillingTransaction, saveBillingTransaction } from "../src/admin/billing-transactions";
 
 function transaction(eventId: string, price: string) {
   return parsePaddleEvent({
@@ -64,5 +65,24 @@ describe("billing transactions", () => {
         medianMs: null,
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("lists a day-4 past-due workspace with shadow forced and does not add a founding write", async () => {
+    const now = new Date("2026-10-10T00:00:00.000Z");
+    const row = presentDunning(
+      { id: "ws-1", pastDueSince: new Date("2026-10-06T00:00:00.000Z"), shadowForced: true, billingStatus: "past_due" },
+      now,
+    );
+    expect(row.days).toBe(4);
+    expect(row.shadowForced).toBe(true);
+    expect(foundingSpotsLeft(3, now)).toBe(7);
+    const source = readFileSync(new URL("../src/admin/billing-admin.controller.ts", import.meta.url), "utf8");
+    expect(source).not.toMatch(/@Post\("(dunning|founding)"\)/);
+    const spots = [{ number: 1 }, { number: 2 }, { number: 3 }];
+    const controller = new AdminBillingController({
+      foundingSpot: { findMany: async () => spots },
+    } as never);
+    const listed = await controller.founding();
+    expect(listed.spotsLeft).toBe(foundingSpotsLeft(spots.length, new Date()));
   });
 });
