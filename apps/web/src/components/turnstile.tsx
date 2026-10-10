@@ -65,10 +65,11 @@ export function useTurnstile(action: TurnstileAction, locale: "en" | "ar", optio
   const inflight = useRef<Promise<string> | null>(null);
   const [interactive, setInteractive] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [armed, setArmed] = useState(false);
   const [generation, setGeneration] = useState(0);
 
   useEffect(() => {
-    if (!siteKey || !holder.current) return;
+    if (!siteKey || !armed || !holder.current) return;
     let cancelled = false;
     const element = holder.current;
     let resolveReady: (id: string) => void = () => undefined;
@@ -96,7 +97,7 @@ export function useTurnstile(action: TurnstileAction, locale: "en" | "ar", optio
           retry: "auto",
           "retry-interval": 8000,
           "refresh-expired": "auto",
-          size: "flexible",
+          size: "normal",
           callback: (value: string) => {
             setFailed(false);
             const wait = pending.current;
@@ -147,15 +148,21 @@ export function useTurnstile(action: TurnstileAction, locale: "en" | "ar", optio
       ready.current = null;
       setInteractive(false);
     };
-  }, [siteKey, action, locale, generation]);
+  }, [siteKey, action, locale, generation, armed]);
 
   const execute = useCallback(async () => {
     if (!siteKey) return "";
     if (inflight.current) return inflight.current;
     const run = (async () => {
       setFailed(false);
+      setArmed(true);
+      const started = Date.now();
+      while (!ready.current) {
+        if (Date.now() - started > 1000) throw new Error("turnstile missing");
+        await new Promise((resolve) => window.setTimeout(resolve, 16));
+      }
       const id = await Promise.race([
-        ready.current ?? Promise.reject(new Error("turnstile missing")),
+        ready.current,
         new Promise<string>((_, reject) => {
           window.setTimeout(() => reject(new Error("turnstile timeout")), LOAD_TIMEOUT_MS);
         }),
@@ -196,22 +203,27 @@ export function useTurnstile(action: TurnstileAction, locale: "en" | "ar", optio
 
   const reset = useCallback(() => {
     setInteractive(false);
+    setArmed(false);
     if (widget.current && window.turnstile) window.turnstile.reset(widget.current);
   }, []);
 
   const retry = useCallback(() => {
     setFailed(false);
     setInteractive(false);
+    setArmed(false);
     loading = null;
     setGeneration((value) => value + 1);
   }, []);
 
   const t = copy(locale);
+  // Render into a real 300×65 box. A zero-size parent makes the challenge stay a 1px iframe.
+  // The box stays invisible until Cloudflare asks for a person, then it sits above the button.
+  const shown = interactive || failed;
   const slot = siteKey ? (
-    <div className={cn(!interactive && !failed && "h-0 overflow-hidden")}>
-      <div ref={holder} className={cn("w-full", interactive && "mb-3 min-h-[65px]")} />
+    <div className={cn("w-full", shown ? "mb-3" : armed ? "pointer-events-none mb-3 h-[65px] overflow-hidden opacity-0" : "h-0 overflow-hidden")}>
+      <div ref={holder} className="h-[65px] w-full max-w-[300px]" />
       {failed ? (
-        <button type="button" onClick={retry} className="mb-3 text-start text-[13px] text-danger underline">
+        <button type="button" onClick={retry} className="mt-2 text-start text-[13px] text-danger underline">
           {t.captchaRetry}
         </button>
       ) : null}
