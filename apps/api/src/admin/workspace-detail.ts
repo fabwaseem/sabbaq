@@ -59,6 +59,30 @@ export function stripEnc<T>(value: T): T {
   return out as T;
 }
 
+export function presentWorkspaceContent(input: {
+  listings: { active: number; total: number };
+  sources: Array<{ id: string; kind: string; status: string; title: string; error: string | null; text?: string }>;
+  persona: { tone: string | null; doNotSay: string[] };
+  flags: { shadowMode: boolean; shadowForced: boolean; simulatorEnabled: boolean; founding: boolean };
+  listingFeedStatus: string | null;
+  listingFeedError: string | null;
+}) {
+  return {
+    listings: input.listings,
+    knowledge: input.sources.map((source) => ({
+      id: source.id,
+      kind: source.kind,
+      status: source.status,
+      title: source.title,
+      error: source.error,
+    })),
+    persona: input.persona,
+    flags: input.flags,
+    listingFeedStatus: input.listingFeedStatus,
+    listingFeedError: input.listingFeedError,
+  };
+}
+
 export function presentWorkspaceIdentity(input: {
   id: string;
   slug: string;

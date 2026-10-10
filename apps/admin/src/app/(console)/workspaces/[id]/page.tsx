@@ -14,6 +14,11 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
     templates?: { name: string; status: string }[];
     agents?: { name: string; phone?: string | null }[];
     members?: { email: string; role: string }[];
+    flags?: { shadowMode?: boolean; shadowForced?: boolean };
+    listingFeedStatus?: string | null;
+    listingFeedError?: string | null;
+    knowledge?: { title: string; status: string; error?: string | null }[];
+    persona?: { tone?: string | null };
   }) : null;
   return (
     <section className="flex max-w-2xl flex-col gap-4">
@@ -57,6 +62,22 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
       <section>
         <h2 className="text-sm font-medium">People</h2>
         <p className="text-sm text-muted-foreground">{(body?.members ?? []).map((row) => `${row.email} ${row.role}`).join(", ") || "none"}</p>
+      </section>
+      <section>
+        <h2 className="text-sm font-medium">Listings</h2>
+        <p className="text-sm text-muted-foreground">{body?.listingFeedStatus ?? "—"} · {body?.listingFeedError ?? "—"}</p>
+      </section>
+      <section>
+        <h2 className="text-sm font-medium">Knowledge</h2>
+        <p className="text-sm text-muted-foreground">{(body?.knowledge ?? []).map((row) => `${row.title} ${row.status}${row.error ? ` ${row.error}` : ""}`).join(", ") || "none"}</p>
+      </section>
+      <section>
+        <h2 className="text-sm font-medium">Persona</h2>
+        <p className="text-sm text-muted-foreground">{body?.persona?.tone ?? "—"}</p>
+      </section>
+      <section>
+        <h2 className="text-sm font-medium">Flags</h2>
+        <p className="text-sm text-muted-foreground">shadow {body?.flags?.shadowMode ? "on" : "off"} · forced {body?.flags?.shadowForced ? "on" : "off"}</p>
       </section>
     </section>
   );

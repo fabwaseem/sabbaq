@@ -1,7 +1,7 @@
 import { ConflictException, NotFoundException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import { AdminWorkspacesController } from "../src/admin/admin-workspaces.controller";
-import { presentWorkspaceIdentity, presentWorkspacePeople } from "../src/admin/workspace-detail";
+import { presentWorkspaceContent, presentWorkspaceIdentity, presentWorkspacePeople } from "../src/admin/workspace-detail";
 import { filterWorkspaces } from "../src/admin/workspaces";
 
 describe("admin workspaces", () => {
@@ -76,5 +76,19 @@ describe("admin workspaces", () => {
     expect(owner.connections[0]?.tokenHealth).toBe("ok");
     expect(JSON.stringify(owner)).not.toContain("accessTokenEnc");
     expect(JSON.stringify(owner)).not.toContain("v2:secret");
+  });
+
+  it("shows a knowledge source error and leaves chunk text out", () => {
+    const content = presentWorkspaceContent({
+      listings: { active: 1, total: 2 },
+      sources: [{ id: "src_1", kind: "file", status: "error", title: "Brochure", error: "parse_failed", text: "secret chunk body" }],
+      persona: { tone: "warm", doNotSay: [] },
+      flags: { shadowMode: false, shadowForced: false, simulatorEnabled: true, founding: false },
+      listingFeedStatus: "error",
+      listingFeedError: "http_500",
+    });
+    expect(content.knowledge[0]?.status).toBe("error");
+    expect(content.listingFeedError).toBe("http_500");
+    expect(JSON.stringify(content)).not.toContain("secret chunk body");
   });
 });

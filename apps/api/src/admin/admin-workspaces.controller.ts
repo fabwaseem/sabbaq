@@ -7,7 +7,7 @@ import { DeskService } from "../desk.service";
 import { isUniqueViolation } from "../prisma-errors";
 import { PrismaService } from "../prisma.service";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
-import { presentWorkspaceIdentity, presentWorkspacePeople } from "./workspace-detail";
+import { presentWorkspaceContent, presentWorkspaceIdentity, presentWorkspacePeople } from "./workspace-detail";
 import { filterWorkspaces } from "./workspaces";
 
 @Controller("admin/workspaces")
@@ -42,11 +42,19 @@ export class AdminWorkspacesController {
         timezone: true,
         plan: true,
         billingStatus: true,
+        tone: true,
+        doNotSay: true,
+        shadowMode: true,
+        shadowForced: true,
+        simulatorEnabled: true,
+        founding: true,
+        listingFeedStatus: true,
+        listingFeedError: true,
         onboarding: { select: { currentStep: true, completed: true } },
       },
     });
     if (!row) throw new NotFoundException({ ok: false, error: "not_found" });
-    const [leads, connections, templates, agents, members] = await Promise.all([
+    const [leads, connections, templates, agents, members, sources, listingCounts] = await Promise.all([
       this.prisma.conversation.count({ where: { workspaceId: id, isTest: false } }),
       this.prisma.whatsAppConnection.findMany({
         where: { workspaceId: id },
@@ -64,7 +72,12 @@ export class AdminWorkspacesController {
       this.prisma.whatsAppTemplate.findMany({ where: { workspaceId: id }, select: { name: true, language: true, status: true } }),
       this.prisma.agent.findMany({ where: { workspaceId: id }, select: { id: true, name: true, phone: true, active: true } }),
       this.prisma.membership.findMany({ where: { workspaceId: id }, select: { role: true, user: { select: { email: true } } } }),
+      this.prisma.knowledgeSource.findMany({ where: { workspaceId: id }, select: { id: true, kind: true, status: true, title: true, error: true } }),
+      this.prisma.listing.groupBy({ by: ["active"], where: { workspaceId: id }, _count: { _all: true } }),
     ]);
+    const total = listingCounts.reduce((sum, row) => sum + (typeof row._count === "number" ? row._count : row._count._all), 0);
+    const activeRow = listingCounts.find((row) => row.active);
+    const active = activeRow ? (typeof activeRow._count === "number" ? activeRow._count : activeRow._count._all) : 0;
     return {
       ok: true as const,
       ...presentWorkspaceIdentity({
@@ -88,6 +101,19 @@ export class AdminWorkspacesController {
         },
         req.adminActor?.role ?? "",
       ),
+      ...presentWorkspaceContent({
+        listings: { active, total },
+        sources,
+        persona: { tone: row.tone, doNotSay: row.doNotSay },
+        flags: {
+          shadowMode: row.shadowMode,
+          shadowForced: row.shadowForced,
+          simulatorEnabled: row.simulatorEnabled,
+          founding: row.founding,
+        },
+        listingFeedStatus: row.listingFeedStatus,
+        listingFeedError: row.listingFeedError,
+      }),
     };
   }
 
