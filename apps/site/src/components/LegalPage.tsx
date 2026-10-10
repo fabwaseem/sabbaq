@@ -1,68 +1,50 @@
-import type { ReactNode } from "react";
+import { CookieSettings } from "./CookieSettings";
 import { Shell } from "./Shell";
-import { LEGAL_EMAIL, legalDoc, legalMode, type LegalKind } from "@/content/legal";
+import { legalDoc, type LegalKind } from "@/content/legal";
 import { getCopy } from "@/lib/copy";
-import { site, type Locale } from "@/lib/config";
-import { text, type Dict } from "@/lib/types";
+import type { Locale } from "@/lib/config";
 
-const DRAFT: Record<Locale, string> = {
-  en: "Draft. This is not yet the policy and is shown only on preview hosts.",
-  ar: "مسودة. هذه ليست السياسة المعتمدة بعد، وتظهر على بيئات المعاينة فقط.",
-};
+const CHROME = {
+  en: { version: "Version", updated: "Last updated", toc: "On this page" },
+  ar: { version: "الإصدار", updated: "آخر تحديث", toc: "في هذه الصفحة" },
+} as const;
 
-const UPDATED: Record<Locale, string> = { en: "Last updated", ar: "آخر تحديث" };
-
-function paragraph(line: string): ReactNode {
-  const parts = line.split(LEGAL_EMAIL);
-  return parts.flatMap((part, index) =>
-    index === 0
-      ? [part]
-      : [
-          <a key={index} href={`mailto:${site.billingEmail}`}>
-            <bdi dir="ltr">{site.billingEmail}</bdi>
-          </a>,
-          part,
-        ],
-  );
-}
-
-/** Terms, privacy and refund share one layout. Unpublished text never renders on the production host. */
-export function LegalPage({ kind, locale, extra }: { kind: LegalKind; locale: Locale; extra?: ReactNode }) {
+/** Renders an approved legal page. The markdown body is not edited. */
+export function LegalPage({ kind, locale }: { kind: LegalKind; locale: Locale }) {
   const copy = getCopy(locale);
-  const ui = copy.ui as Dict;
   const doc = legalDoc(kind, locale);
-  const mode = legalMode(doc, site);
+  const chrome = CHROME[locale];
   return (
     <Shell locale={locale} copy={copy} suffix={`/${kind}`} legal>
       <main id="content" className="wrap">
-        <h1>{mode === "stub" ? text(ui.legal_h) : doc.title}</h1>
-        {mode === "stub" ? <p className="stub">{text(ui.legal_p)}</p> : null}
-        {mode === "draft" ? (
-          <p className="draft" role="note">
-            {DRAFT[locale]}
-          </p>
+        <p className="updated">
+          {chrome.version} <bdi>{doc.version}</bdi>
+          {" · "}
+          {chrome.updated} <bdi dir="ltr">{doc.effective}</bdi>
+        </p>
+        {doc.toc.length ? (
+          <nav className="legal-toc" aria-label={chrome.toc}>
+            <p>{chrome.toc}</p>
+            <ol>
+              {doc.toc.map((item) => (
+                <li key={item.id}>
+                  <a href={`#${item.id}`}>{item.text}</a>
+                </li>
+              ))}
+            </ol>
+          </nav>
         ) : null}
-        {mode === "published" && doc.updated ? (
+        <div className="prose" dir={doc.dir} dangerouslySetInnerHTML={{ __html: doc.html }} />
+        {kind === "cookies" ? (
           <p className="updated">
-            {UPDATED[locale]}: <bdi dir="ltr">{doc.updated}</bdi>
+            <CookieSettings locale={locale} />
           </p>
         ) : null}
-        {mode === "stub"
-          ? null
-          : doc.sections.map((section) => (
-              <section key={section.h}>
-                <h2>{section.h}</h2>
-                {section.p.map((line) => (
-                  <p key={line}>{paragraph(line)}</p>
-                ))}
-              </section>
-            ))}
-        {extra}
       </main>
     </Shell>
   );
 }
 
-export function legalIndexable(kind: LegalKind, locale: Locale): boolean {
-  return legalMode(legalDoc(kind, locale), site) === "published";
+export function legalIndexable(): boolean {
+  return true;
 }

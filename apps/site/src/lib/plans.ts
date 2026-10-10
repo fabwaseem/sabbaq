@@ -87,7 +87,6 @@ const en: PricingCopy = {
         "300 lead conversations a month",
         "Arabic and English replies, and voice notes",
         "Qualification and an SLA alarm",
-        "Leads in Google Sheets",
       ],
     },
     {
@@ -141,7 +140,7 @@ const en: PricingCopy = {
     "Your WhatsApp number stays in your Meta account",
   ],
   trialH: "How the 14-day trial works",
-  trialLede: "A free shadow-mode trial. It starts only after a demo call.",
+  trialLede: "A free shadow-mode trial. The owner starts it by pressing Start shadow trial.",
   trial: [
     "The assistant drafts every reply. Nothing reaches the buyer until an agent approves it.",
     `You can let it reply after hours from day 8 through day 14. ${soonEn}`,
@@ -201,7 +200,7 @@ const en: PricingCopy = {
     },
   ],
   ctaH: "Start on your own leads.",
-  ctaSub: "A 14-day shadow-mode trial, after a short demo. Setup is free.",
+  ctaSub: "A 14-day shadow-mode trial. The owner starts it by pressing Start shadow trial. Setup is free.",
   trialCta: "Start 14-day trial",
   demoCta: "Book a 15-min demo",
 };
@@ -229,7 +228,6 @@ const ar: PricingCopy = {
         `${n("300")} محادثة مع العملاء شهرياً`,
         "ردود بالعربية والإنجليزية، وفهم الرسائل الصوتية",
         "تأهيل وتنبيه المهلة",
-        `تسجيل العملاء في ${n("Google Sheets")}`,
       ],
     },
     {
@@ -283,7 +281,7 @@ const ar: PricingCopy = {
     "يبقى رقم واتساب في حسابكم لدى Meta",
   ],
   trialH: `كيف تعمل تجربة الـ ${n("14")} يوماً`,
-  trialLede: "تجربة مجانية في وضع الظل. لا تبدأ إلا بعد مكالمة العرض التوضيحي.",
+  trialLede: "تجربة مجانية في وضع الظل. يبدأها المالك بالضغط على «ابدأ الفترة التجريبية».",
   trial: [
     "يكتب المساعد كل رد، ولا يصل شيء إلى المشتري حتى يعتمده وكيل.",
     `من اليوم ${n("8")} إلى اليوم ${n("14")} يمكنكم السماح له بالرد خارج ساعات العمل. ${soonAr}`,
@@ -340,7 +338,7 @@ const ar: PricingCopy = {
     },
   ],
   ctaH: "ابدأوا على عملائكم.",
-  ctaSub: `تجربة وضع الظل لمدة ${n("14")} يوماً، بعد عرض قصير. والإعداد مجاني.`,
+  ctaSub: `تجربة وضع الظل لمدة ${n("14")} يوماً. يبدأها المالك بالضغط على «ابدأ الفترة التجريبية». والإعداد مجاني.`,
   trialCta: `ابدأوا تجربة ${n("14")} يوماً`,
   demoCta: `احجزوا عرضاً توضيحياً (${n("15")} دقيقة)`,
 };

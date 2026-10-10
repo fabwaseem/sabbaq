@@ -33,8 +33,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...entry("/pricing", LOCALES, UPDATED),
   ];
   for (const kind of LEGAL_KINDS) {
-    const locales = LOCALES.filter((locale) => legalMode(legalDoc(kind, locale), site) === "published");
-    if (locales.length) pages.push(...entry(`/${kind}`, locales, legalDoc(kind, locales[0]).updated ?? UPDATED));
+    const locales = LOCALES.filter((locale) => legalMode() === "published" && legalDoc(kind, locale).title);
+    if (locales.length) pages.push(...entry(`/${kind}`, locales, legalDoc(kind, locales[0]).effective));
   }
   for (const kind of ["faq", "compare"] as const) {
     const locales = LOCALES.filter((locale) => hubCopy(kind, locale).status === "published");

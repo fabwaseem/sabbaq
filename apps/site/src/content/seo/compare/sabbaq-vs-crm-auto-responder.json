@@ -28,7 +28,7 @@
       {
         "h2": "Working beside the CRM",
         "paragraphs": [
-          "On Starter, leads are logged in Google Sheets. Sabbaq is the first minutes on WhatsApp. Your CRM can stay the system you already run. A CRM push is set up on request. Leads can be sent to any system by webhook today. This page does not describe a two-way sync on Starter or Growth."
+          "Sabbaq is the first minutes on WhatsApp. Your CRM can stay the system you already run. A CRM push is set up on request. Leads can be sent to any system by webhook today. This page does not describe a two-way sync on Starter or Growth."
         ]
       }
     ],
@@ -102,7 +102,7 @@
         {
           "label": "Sits beside the CRM",
           "cells": [
-            "Sheets on Starter. CRM push on Scale, set up on request. Leads can be sent to any system by webhook today.",
+            "CRM push on Scale, set up on request. Leads can be sent to any system by webhook today.",
             "It is the CRM's own feature"
           ]
         },
@@ -138,7 +138,7 @@
       {
         "h2": "العمل إلى جانب النظام",
         "paragraphs": [
-          "في الباقة الأساسية تُسجَّل العملاء في <bdi dir=\"ltr\">Google</bdi> <bdi dir=\"ltr\">Sheets.</bdi> سبّاق هو الدقائق الأولى على واتساب. ويبقى نظامكم هو النظام الذي تديرونه. دفع العملاء إلى نظامكم يُجهَّز عند الطلب. ويمكن إرسال العملاء إلى أي نظام عبر <bdi dir=\"ltr\">webhook</bdi> اليوم. لا تصف هذه الصفحة مزامنة في الاتجاهين على الأساسية أو النمو."
+          "سبّاق هو الدقائق الأولى على واتساب. ويبقى نظامكم هو النظام الذي تديرونه. دفع العملاء إلى نظامكم يُجهَّز عند الطلب. ويمكن إرسال العملاء إلى أي نظام عبر <bdi dir=\"ltr\">webhook</bdi> اليوم. لا تصف هذه الصفحة مزامنة في الاتجاهين على الأساسية أو النمو."
         ]
       }
     ],
@@ -212,7 +212,7 @@
         {
           "label": "إلى جانب نظام العملاء",
           "cells": [
-            "جداول في الأساسية. ودفع إلى النظام في التوسّع يُجهَّز عند الطلب. ويمكن الإرسال عبر <bdi dir=\"ltr\">webhook</bdi> اليوم.",
+            "دفع إلى النظام في التوسّع يُجهَّز عند الطلب. ويمكن الإرسال عبر <bdi dir=\"ltr\">webhook</bdi> اليوم.",
             "هي ميزة النظام نفسه"
           ]
         },

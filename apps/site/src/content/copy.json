@@ -130,7 +130,7 @@
     ],
     [
      "Qualify in a few messages",
-     "Four to six short questions: buy or rent, budget, area, bedrooms, timing, cash or mortgage. The answers land in your sheet."
+     "Four to six short questions: buy or rent, budget, area, bedrooms, timing, cash or mortgage. The answers land in the desk."
     ],
     [
      "Hand off and book",
@@ -228,7 +228,6 @@
     "Qualification, routing by area, language or listing, SLA alarm",
     "Viewing slots · dashboard and multi-agent inbox",
     "Answers from your listings CSV",
-    "Leads logged in Google Sheets",
     "Weekly Lead Leak report, available in the dashboard today. Automatic email <span class=\"soon\">coming soon</span>"
    ],
    "g_badge": "5:00",
@@ -250,10 +249,10 @@
   "s5": {
    "kick": "Book a call",
    "h": "Your next enquiry is already typing.",
-   "lede": "Book a 15-minute call or message us on WhatsApp. We’ll walk you through the desk and the free trial.",
+   "lede": "Book a 15-minute call or message us on WhatsApp. We’ll walk you through the desk. The shadow trial starts in the app when the owner presses Start shadow trial.",
    "wa": "Message us on WhatsApp",
    "cal": "Book a 15-min call",
-   "alt": "Or reply <b>TRIAL</b> on WhatsApp to start."
+   "alt": "Or reply <b>TRIAL</b> on WhatsApp to see a sample reply. The shadow trial starts in the app when the owner presses Start shadow trial."
   },
   "foot": {
    "tag": "Not one enquiry left unanswered.",
@@ -294,7 +293,7 @@
   "nav_cta": "احجزوا مكالمة",
   "kick": "مكتب واتساب الذكي لعملاء العقارات في دبي",
   "h1": "ولا استفسار <em>بلا رد.</em>",
-  "sub": "كل استفسار من بروبرتي فايندر وبيوت يُرد عليه خلال ثوانٍ، بالعربية أو الإنجليزية، على رقم واتساب الحالي لديكم. متوسط الرد أقل من <bdi dir=\"ltr\">5</bdi> دقائق، أو نعيد لكم رسوم الشهر.",
+  "sub": "كل استفسار من بروبرتي فايندر وبيوت يُرد عليه خلال ثوانٍ، بالعربية أو الإنجليزية، على رقم واتساب الحالي لديكم. وسيط الرد أقل من <bdi dir=\"ltr\">5</bdi> دقائق، أو نعيد لكم رسوم الشهر.",
   "cta1": "احجزوا مكالمة",
   "cta2": "شاهدوا العرض",
   "offer": "<b>تجربة مجانية لمدة <bdi dir=\"ltr\">14</bdi> يوماً</b> (<bdi dir=\"ltr\">30</bdi> يوماً للوكالات المؤسِّسة) · باقات تبدأ من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً · ضمان الدقائق الخمس في أول شهر مدفوع",
@@ -362,7 +361,7 @@
     [
      "<bdi dir=\"ltr\">78</bdi>",
      " دقيقة",
-     "متوسط أول رد على استفسار من البوابات.",
+     "وسيط أول رد على استفسار من البوابات.",
      1
     ],
     [
@@ -389,7 +388,7 @@
    },
    "after": [
     "<bdi dir=\"ltr\">3</bdi> دقائق و<bdi dir=\"ltr\">47</bdi> ثانية",
-    "الوكالة نفسها بعد اعتماد نظام للرد على العملاء عبر واتساب: متوسط أول رد."
+    "الوكالة نفسها بعد اعتماد نظام للرد على العملاء عبر واتساب: وسيط أول رد."
    ],
    "notes": [
     "<sup>1</sup> دراسة حالة كتبها مزوّد الخدمة عن وكالة واحدة في دبي تضم <bdi dir=\"ltr\">32</bdi> وكيلاً: <a href=\"https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook\" dir=\"ltr\">omidsaffari.com</a>. مثال موثّق واحد، وليس متوسطاً للسوق.",
@@ -505,13 +504,12 @@
     "تأهيل وتوجيه حسب المنطقة أو اللغة أو العقار، وتنبيه المهلة",
     "مواعيد المعاينة · لوحة متابعة وصندوق وارد مشترك للوكلاء",
     "إجابات عن عقاراتكم من ملف CSV",
-    "تسجيل العملاء في Google Sheets",
     "تقرير تسرب العملاء متاح في لوحة المتابعة اليوم. والإرسال الأسبوعي بالبريد <span class=\"soon\">قريباً</span>"
    ],
    "g_badge": "5:00",
    "g_small": "ضمان",
    "g_h": "ضمان الدقائق الخمس",
-   "g_p": "إذا لم يكن متوسط أول رد على العملاء الذين نتولاهم في أول شهر مدفوع أقل من <bdi dir=\"ltr\">5</bdi> دقائق، نعيد لكم رسوم ذلك الشهر. يغطي الضمان زمن الرد الذي نتحكم فيه، ولا يَعِد بمبيعات.",
+   "g_p": "إذا لم يكن وسيط أول رد على العملاء الذين نتولاهم في أول شهر مدفوع أقل من <bdi dir=\"ltr\">5</bdi> دقائق، نعيد لكم رسوم ذلك الشهر. يغطي الضمان زمن الرد الذي نتحكم فيه، ولا يَعِد بمبيعات.",
    "terms": [
     [
      "عرض المؤسسين",
@@ -527,10 +525,10 @@
   "s5": {
    "kick": "احجزوا مكالمة",
    "h": "استفساركم التالي يُكتب الآن.",
-   "lede": "احجزوا مكالمة مدتها <bdi dir=\"ltr\">15</bdi> دقيقة أو راسلونا عبر واتساب، وسنعرض لكم المنصة وتفاصيل التجربة.",
+   "lede": "احجزوا مكالمة مدتها <bdi dir=\"ltr\">15</bdi> دقيقة أو راسلونا عبر واتساب، وسنعرض لكم المنصة. تبدأ تجربة الظل في التطبيق عندما يضغط المالك على «ابدأ الفترة التجريبية».",
    "wa": "راسلونا عبر واتساب",
    "cal": "احجزوا مكالمة <bdi dir=\"ltr\">15</bdi> دقيقة",
-   "alt": "أو أرسلوا كلمة <b>«تجربة»</b> عبر واتساب للبدء."
+   "alt": "أو أرسلوا كلمة <b>«تجربة»</b> عبر واتساب لتروا رداً تجريبياً. تبدأ تجربة الظل في التطبيق عندما يضغط المالك على «ابدأ الفترة التجريبية»."
   },
   "foot": {
    "tag": "ولا استفسار بلا رد.",

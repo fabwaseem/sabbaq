@@ -18,21 +18,29 @@ function GoogleMark() {
 }
 
 /** Starts the Google code flow. Turnstile is not rendered and not waited on. */
-export function GoogleButton({ className }: { className?: string }) {
+export function GoogleButton({
+  className,
+  requireTerms = false,
+  accepted = true,
+}: {
+  className?: string;
+  requireTerms?: boolean;
+  accepted?: boolean;
+}) {
   const { locale } = usePrefs();
   const t = copy(locale);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function start() {
-    if (busy) return;
+    if (busy || (requireTerms && !accepted)) return;
     setBusy(true);
     setError("");
     try {
       const response = await fetch("/auth/google", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({}),
+        body: JSON.stringify({ termsAccepted: requireTerms && accepted }),
       });
       const payload = (await response.json().catch(() => ({}))) as { url?: unknown };
       if (!response.ok || typeof payload.url !== "string") {
@@ -53,7 +61,7 @@ export function GoogleButton({ className }: { className?: string }) {
       <button
         type="button"
         onClick={() => void start()}
-        disabled={busy}
+        disabled={busy || (requireTerms && !accepted)}
         className={cn(
           "flex h-10 w-full items-center justify-center gap-2 rounded-md border border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-surface-sunken disabled:opacity-60",
         )}
@@ -70,8 +78,16 @@ export function GoogleButton({ className }: { className?: string }) {
   );
 }
 
-export function GoogleSignIn({ className }: { className?: string }) {
-  return <GoogleButton className={className} />;
+export function GoogleSignIn({
+  className,
+  requireTerms = false,
+  accepted = true,
+}: {
+  className?: string;
+  requireTerms?: boolean;
+  accepted?: boolean;
+}) {
+  return <GoogleButton className={className} requireTerms={requireTerms} accepted={accepted} />;
 }
 
 export function OrDivider() {

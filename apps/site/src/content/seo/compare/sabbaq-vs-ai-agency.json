@@ -60,7 +60,7 @@
         {
           "label": "Time to go live",
           "cells": [
-            "After a 15-minute demo call, live in shadow mode in as little as a day (up to a week if your number must first be released from another provider)",
+            "After the owner presses Start shadow trial, shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider)",
             "Ask: build and testing timeline"
           ]
         },
@@ -164,10 +164,10 @@
     "cta": {
       "h2": "Try Sabbaq on your own leads",
       "paragraphs": [
-        "Start a free 14-day trial in shadow mode: the assistant drafts every reply and your agent approves it, so nothing reaches a buyer you haven't seen. Setup is free, the trial never converts automatically, and after a 15-minute demo call you can be live in shadow mode in as little as a day (up to a week if your number must first be released from another provider)."
+        "Start a free 14-day trial in shadow mode: the assistant drafts every reply and your agent approves it, so nothing reaches a buyer you haven't seen. Setup is free, the trial never converts automatically, and once the owner presses Start shadow trial, shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider)."
       ],
       "links": [
-        { "label": "Start my free 14-day trial", "href": "/en#request" },
+        { "label": "Start my free 14-day trial", "href": "https://app.getsabbaq.com/signup?locale=en" },
         { "label": "See pricing", "href": "/en/pricing" }
       ]
     },

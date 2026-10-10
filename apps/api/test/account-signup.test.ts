@@ -67,23 +67,25 @@ async function rejection(promise: Promise<unknown> | (() => unknown)): Promise<u
 
 describe("signup input", () => {
   it("normalises the email and refuses a bad shape", async () => {
-    expect(parseSignup({ email: "  New@Broker.AE ", password: "long-enough" }).email).toBe("new@broker.ae");
+    expect(parseSignup({ acceptTerms: true,  email: "  New@Broker.AE ", password: "long-enough" }).email).toBe("new@broker.ae");
     for (const email of ["", "no-at", "a@b", "a@@b.co", "a b@c.co", "a@.co", "a@b.", "a@b..co", `${"x".repeat(200)}@b.co`]) {
       expect(emailShapeOk(email.trim().toLowerCase())).toBe(false);
-      expect(code(await rejection(() => parseSignup({ email, password: "long-enough" })))).toBe("invalid_email");
+      expect(code(await rejection(() => parseSignup({ acceptTerms: true,  email, password: "long-enough" })))).toBe("invalid_email");
     }
   });
 
   it("needs 8 to 200 characters of password", async () => {
-    expect(code(await rejection(() => parseSignup({ email: "a@b.co", password: "short77" })))).toBe("weak_password");
-    expect(code(await rejection(() => parseSignup({ email: "a@b.co", password: "x".repeat(201) })))).toBe("weak_password");
-    expect(code(await rejection(() => parseSignup({ email: "a@b.co", password: 12345678 })))).toBe("weak_password");
-    expect(parseSignup({ email: "a@b.co", password: "x".repeat(ACCOUNT_LIMITS.passwordMin) }).password).toHaveLength(8);
+    expect(code(await rejection(() => parseSignup({ acceptTerms: true,  email: "a@b.co", password: "short77" })))).toBe("weak_password");
+    expect(code(await rejection(() => parseSignup({ acceptTerms: true,  email: "a@b.co", password: "x".repeat(201) })))).toBe("weak_password");
+    expect(code(await rejection(() => parseSignup({ acceptTerms: true,  email: "a@b.co", password: 12345678 })))).toBe("weak_password");
+    expect(parseSignup({ acceptTerms: true,  email: "a@b.co", password: "x".repeat(ACCOUNT_LIMITS.passwordMin) }).password).toHaveLength(8);
   });
 
-  it("only knows en and ar", () => {
-    expect(parseSignup({ email: "a@b.co", password: "long-enough", locale: "ar" }).locale).toBe("ar");
-    expect(parseSignup({ email: "a@b.co", password: "long-enough", locale: "fr" }).locale).toBe("en");
+  it("only knows en and ar", async () => {
+    expect(parseSignup({ acceptTerms: true,  email: "a@b.co", password: "long-enough", locale: "ar" }).locale).toBe("ar");
+    expect(parseSignup({ acceptTerms: true,  email: "a@b.co", password: "long-enough", locale: "fr" }).locale).toBe("en");
+    expect(code(await rejection(() => parseSignup({ email: "a@b.co", password: "long-enough" })))).toBe("terms_required");
+    expect(code(await rejection(() => parseSignup({ acceptTerms: "true", email: "a@b.co", password: "long-enough" })))).toBe("terms_required");
   });
 });
 
@@ -107,7 +109,7 @@ describe("signup and verify", () => {
     const { service, mail } = authOf(db);
     const start = Date.parse("2026-10-09T09:00:00Z");
     service.now = () => new Date(start);
-    const result = await service.signup(parseSignup({ email: "New@Broker.ae", password: "palm-pass-1", locale: "ar" }));
+    const result = await service.signup(parseSignup({ acceptTerms: true,  email: "New@Broker.ae", password: "palm-pass-1", locale: "ar" }));
     expect(result.ok).toBe(true);
     const token = result.link?.split("/verify/")[1] ?? "";
     expect(token.length).toBeGreaterThan(10);
@@ -134,8 +136,8 @@ describe("signup and verify", () => {
     const db = memory();
     db.users.push(user({ id: "u-old", email: "taken@broker.ae", emailVerifiedAt: new Date() }));
     const { service, mail } = authOf(db);
-    const fresh = await service.signup(parseSignup({ email: "fresh@broker.ae", password: "palm-pass-1" }));
-    const taken = await service.signup(parseSignup({ email: "taken@broker.ae", password: "palm-pass-1" }));
+    const fresh = await service.signup(parseSignup({ acceptTerms: true,  email: "fresh@broker.ae", password: "palm-pass-1" }));
+    const taken = await service.signup(parseSignup({ acceptTerms: true,  email: "taken@broker.ae", password: "palm-pass-1" }));
     expect(taken).toEqual(fresh);
     expect(taken).toEqual({ ok: true });
     expect(mail.map((row) => row.to)).toEqual(["fresh@broker.ae"]);
@@ -145,10 +147,10 @@ describe("signup and verify", () => {
   it("never returns the link in production or once mail is sent", async () => {
     process.env.NODE_ENV = "production";
     const db = memory();
-    expect(await authOf(db).service.signup(parseSignup({ email: "a@broker.ae", password: "palm-pass-1" }))).toEqual({ ok: true });
+    expect(await authOf(db).service.signup(parseSignup({ acceptTerms: true,  email: "a@broker.ae", password: "palm-pass-1" }))).toEqual({ ok: true });
     delete process.env.NODE_ENV;
     const emailed = authOf(db, true).service;
-    expect(await emailed.signup(parseSignup({ email: "b@broker.ae", password: "palm-pass-1" }))).toEqual({ ok: true });
+    expect(await emailed.signup(parseSignup({ acceptTerms: true,  email: "b@broker.ae", password: "palm-pass-1" }))).toEqual({ ok: true });
   });
 
   it("verifies once, signs in with no workspace, and refuses an expired link", async () => {
@@ -156,14 +158,14 @@ describe("signup and verify", () => {
     const { service } = authOf(db);
     let clock = Date.parse("2026-10-09T09:00:00Z");
     service.now = () => new Date(clock);
-    const token = linkToken(await service.signup(parseSignup({ email: "new@broker.ae", password: "palm-pass-1" })));
+    const token = linkToken(await service.signup(parseSignup({ acceptTerms: true,  email: "new@broker.ae", password: "palm-pass-1" })));
     const claims = await service.verifyEmail(token);
     expect(claims).toEqual({ workspaceId: "", role: "owner", email: "new@broker.ae", superadmin: false, sessionVersion: 1, membershipId: null });
     expect(db.users[0]?.emailVerifiedAt).toEqual(new Date(clock));
     expect(await compare("palm-pass-1", String(db.users[0]?.passwordHash))).toBe(true);
     expect(code(await rejection(service.verifyEmail(token)))).toBe("invalid_token");
 
-    const late = linkToken(await service.signup(parseSignup({ email: "late@broker.ae", password: "palm-pass-1" })));
+    const late = linkToken(await service.signup(parseSignup({ acceptTerms: true,  email: "late@broker.ae", password: "palm-pass-1" })));
     clock += VERIFY_TTL_MS;
     expect(await rejection(service.verifyEmail(late))).toBeInstanceOf(BadRequestException);
     expect(db.users.find((row) => row.email === "late@broker.ae")?.emailVerifiedAt).toBeNull();
@@ -172,8 +174,8 @@ describe("signup and verify", () => {
   it("lets the inbox owner's own link set the password when someone pre-registered their email", async () => {
     const db = memory();
     const { service } = authOf(db);
-    const squatter = linkToken(await service.signup(parseSignup({ email: "victim@broker.ae", password: "squatter-pass" })));
-    const own = linkToken(await service.signup(parseSignup({ email: "victim@broker.ae", password: "victim-pass-1" })));
+    const squatter = linkToken(await service.signup(parseSignup({ acceptTerms: true,  email: "victim@broker.ae", password: "squatter-pass" })));
+    const own = linkToken(await service.signup(parseSignup({ acceptTerms: true,  email: "victim@broker.ae", password: "victim-pass-1" })));
     expect(db.users).toHaveLength(1);
     expect(await compare("victim-pass-1", String(db.users[0]?.passwordHash))).toBe(true);
     expect(await compare("squatter-pass", String(db.users[0]?.passwordHash))).toBe(false);
@@ -187,9 +189,9 @@ describe("signup and verify", () => {
   it("overwrites the pending password and invalidates the earlier verify token on re-register", async () => {
     const db = memory();
     const { service } = authOf(db);
-    const first = linkToken(await service.signup(parseSignup({ email: "owner@broker.ae", password: "first-pass-1" })));
+    const first = linkToken(await service.signup(parseSignup({ acceptTerms: true,  email: "owner@broker.ae", password: "first-pass-1" })));
     const firstRow = db.tokens[0];
-    const second = linkToken(await service.signup(parseSignup({ email: "owner@broker.ae", password: "second-pass" })));
+    const second = linkToken(await service.signup(parseSignup({ acceptTerms: true,  email: "owner@broker.ae", password: "second-pass" })));
     expect(db.users).toHaveLength(1);
     expect(firstRow?.usedAt).toBeTruthy();
     expect(db.tokens.filter((row) => row.usedAt === null)).toHaveLength(1);
@@ -204,7 +206,7 @@ describe("signup and verify", () => {
   it("drops a pre-verification password when the owner confirms through resend or magic", async () => {
     const resentDb = memory();
     const resent = authOf(resentDb);
-    await resent.service.signup(parseSignup({ email: "owner@broker.ae", password: "attacker-pass" }));
+    await resent.service.signup(parseSignup({ acceptTerms: true,  email: "owner@broker.ae", password: "attacker-pass" }));
     const resentLink = await resent.service.resendVerify({ email: "owner@broker.ae", locale: "en" });
     await resent.service.verifyEmail(linkToken(resentLink));
     expect(resentDb.users[0]?.emailVerifiedAt).toBeTruthy();
@@ -212,7 +214,7 @@ describe("signup and verify", () => {
 
     const magicDb = memory();
     const magic = authOf(magicDb);
-    const attacker = linkToken(await magic.service.signup(parseSignup({ email: "owner@broker.ae", password: "attacker-pass" })));
+    const attacker = linkToken(await magic.service.signup(parseSignup({ acceptTerms: true,  email: "owner@broker.ae", password: "attacker-pass" })));
     const sent = await magic.service.requestMagic({ email: "owner@broker.ae", locale: "en" });
     expect(sent.link).toContain("/verify/");
     await magic.service.verifyEmail(linkToken(sent));
@@ -224,7 +226,7 @@ describe("signup and verify", () => {
     const db = memory();
     db.users.push(user({ id: "u-done", email: "done@broker.ae", emailVerifiedAt: new Date() }));
     const { service } = authOf(db);
-    await service.signup(parseSignup({ email: "wait@broker.ae", password: "palm-pass-1" }));
+    await service.signup(parseSignup({ acceptTerms: true,  email: "wait@broker.ae", password: "palm-pass-1" }));
     const before = db.tokens.length;
     const resent = await service.resendVerify({ email: "Wait@Broker.ae", locale: "en" });
     expect(resent.ok).toBe(true);
@@ -381,7 +383,7 @@ describe("signup abuse", () => {
     const { db, mail, controller, res } = guarded(abuse);
     for (const [i, turnstileToken] of [undefined, "", "bad-token", "magic-token", "x".repeat(2_049), 42].entries()) {
       const email = `new${i}@broker.ae`;
-      const error = await rejection(controller.signup({ email, password: "palm-pass-1", turnstileToken }, "203.0.113.5", undefined, res));
+      const error = await rejection(controller.signup({ acceptTerms: true, email, password: "palm-pass-1", turnstileToken }, "203.0.113.5", undefined, res));
       expect(error).toBeInstanceOf(BadRequestException);
       expect(code(error)).toBe("captcha_failed");
     }
@@ -391,7 +393,7 @@ describe("signup abuse", () => {
     expect(sent[0]?.url).toBe("https://challenges.cloudflare.com/turnstile/v0/siteverify");
     expect(sent[0]?.body.get("secret")).toBe("ts-secret");
     expect(sent[0]?.body.get("remoteip")).toBe("203.0.113.5");
-    await controller.signup({ email: "new@broker.ae", password: "palm-pass-1", turnstileToken: "good-token" }, "203.0.113.5", undefined, res);
+    await controller.signup({ acceptTerms: true, email: "new@broker.ae", password: "palm-pass-1", turnstileToken: "good-token" }, "203.0.113.5", undefined, res);
     expect(db.users).toHaveLength(1);
   });
 
@@ -404,7 +406,7 @@ describe("signup abuse", () => {
     const { abuse } = turnstile(human);
     const open = guarded(abuse);
     const created = await open.controller.signup(
-      { email: "new@broker.ae", password: "palm-pass-1", turnstileToken: "good-token" },
+      { acceptTerms: true, email: "new@broker.ae", password: "palm-pass-1", turnstileToken: "good-token" },
       "203.0.113.8",
       undefined,
       open.res,
@@ -449,7 +451,7 @@ describe("signup abuse", () => {
     delete process.env.TURNSTILE_SECRET_KEY;
     const closedSecret = guarded(new SignupAbuse({ failClosed: true }));
     const secretError = await rejection(
-      closedSecret.controller.signup({ email: "new@broker.ae", password: "palm-pass-1" }, "203.0.113.8", undefined, closedSecret.res),
+      closedSecret.controller.signup({ acceptTerms: true, email: "new@broker.ae", password: "palm-pass-1" }, "203.0.113.8", undefined, closedSecret.res),
     );
     expect(secretError).toBeInstanceOf(ServiceUnavailableException);
     expect(code(secretError)).toBe("signup_unavailable");
@@ -562,7 +564,7 @@ describe("signup abuse", () => {
     const { abuse } = turnstile(() => ({ success: true, action, hostname: "app.getsabbaq.com" }), { denyDomains: parseDenyDomains(" @Spam.example , .junk.test;bad") });
     const { db, mail, controller, res } = guarded(abuse);
     for (const email of ["x@mailinator.com", "x@eu.Mailinator.com", "x@spam.example", "x@inbox.junk.test", "x@yopmail.fr"]) {
-      const result = await controller.signup({ email, password: "palm-pass-1", turnstileToken: "t" }, "198.51.100.2", undefined, res);
+      const result = await controller.signup({ acceptTerms: true, email, password: "palm-pass-1", turnstileToken: "t" }, "198.51.100.2", undefined, res);
       expect(result).toEqual({ ok: true });
     }
     action = "magic";
@@ -581,10 +583,10 @@ describe("signup abuse", () => {
     const { abuse, sent } = turnstile(() => ({ success: true, action: "signup", hostname: "app.getsabbaq.com" }));
     const { controller, res, headers } = guarded(abuse);
     for (let i = 0; i < PUBLIC_LIMITS.signupIp; i++) {
-      await controller.signup({ email: `u${i}@broker.ae`, password: "palm-pass-1", turnstileToken: `t${i}` }, "192.0.2.10", undefined, res);
+      await controller.signup({ acceptTerms: true, email: `u${i}@broker.ae`, password: "palm-pass-1", turnstileToken: `t${i}` }, "192.0.2.10", undefined, res);
     }
     const limited = await rejection(
-      controller.signup({ email: "u99@broker.ae", password: "palm-pass-1", turnstileToken: "t" }, "192.0.2.10", undefined, res),
+      controller.signup({ acceptTerms: true, email: "u99@broker.ae", password: "palm-pass-1", turnstileToken: "t" }, "192.0.2.10", undefined, res),
     );
     expect(limited).toBeInstanceOf(TooManyRequestsException);
     expect(Number(headers["Retry-After"])).toBeGreaterThan(0);
@@ -724,12 +726,16 @@ describe("google sign-in", () => {
     const db = memory();
     const { service } = authOf(db);
     service.now = () => new Date(clock);
-    const claims = await service.googleSignIn({ sub: "g-new", email: "New@Broker.ae", emailVerified: true });
+    expect(code(await rejection(service.googleSignIn({ sub: "g-new", email: "New@Broker.ae", emailVerified: true })))).toBe("terms_required");
+    expect(db.users).toHaveLength(0);
+    const claims = await service.googleSignIn({ sub: "g-new", email: "New@Broker.ae", emailVerified: true }, { termsAccepted: true });
     expect(claims).toEqual({ workspaceId: "", role: "owner", email: "new@broker.ae", superadmin: false, sessionVersion: 0, membershipId: null });
     const row = db.users[0];
     expect(row?.emailVerifiedAt).toEqual(new Date(clock));
     expect(row?.googleSub).toBe("g-new");
     expect(String(row?.passwordHash)).toMatch(/^\$2[aby]\$/);
+    expect(row?.termsVersion).toBe("1.0");
+    expect(row?.termsAcceptedAt).toEqual(new Date(clock));
     expect(await service.googleSignIn({ sub: "g-new", email: "new@broker.ae", emailVerified: true })).toEqual(claims);
     expect(db.users).toHaveLength(1);
   });

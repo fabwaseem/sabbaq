@@ -8,7 +8,17 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: { formats: ["image/avif", "image/webp"] },
   async redirects() {
-    return [{ source: "/", destination: "/en", permanent: false }];
+    const legal = ["privacy", "terms", "refund", "dpa", "cookies"].map((kind) => ({
+      source: `/${kind}`,
+      destination: `/en/${kind}`,
+      statusCode: 301 as const,
+    }));
+    return [
+      { source: "/", destination: "/en", permanent: false },
+      { source: "/:locale(en|ar)/llms.txt", destination: "/llms.txt", statusCode: 301 },
+      { source: "/:locale(en|ar)/llms-full.txt", destination: "/llms-full.txt", statusCode: 301 },
+      ...legal,
+    ];
   },
   async headers() {
     return [{ source: "/:path*", headers: siteSecurityHeaders(apiOriginFrom(process.env.NEXT_PUBLIC_API_URL)) }];

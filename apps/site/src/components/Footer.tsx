@@ -4,6 +4,7 @@ import { CookieSettings } from "./CookieSettings";
 import { Rich } from "./Rich";
 import { TrackedLink } from "./TrackedLink";
 import { hubCopy, isViewable } from "@/content/seo";
+import { brand } from "@/lib/brand-facts";
 import { publicAnalytics } from "@/lib/analytics";
 import { legalHref, type Locale } from "@/lib/config";
 import { site } from "@/lib/config";
@@ -32,6 +33,9 @@ export function Footer({
   const privacy = legalHref(locale, site.privacyUrl);
   const terms = legalHref(locale, site.termsUrl);
   const refund = legalHref(locale, site.refundUrl);
+  const dpa = legalHref(locale, "/dpa");
+  const cookies = legalHref(locale, "/cookies");
+  const operator = locale === "ar" ? brand.operatorAr : brand.operator;
   return (
     <footer className="foot">
       <div className="wrap top">
@@ -86,7 +90,13 @@ export function Footer({
               <AppLink href={terms}>{l2[2]}</AppLink>
             </li>
             <li>
-              <AppLink href={refund}>{locale === "ar" ? "سياسة الاسترداد" : "Refund policy"}</AppLink>
+              <AppLink href={refund}>{locale === "ar" ? "شروط الضمان والاسترداد" : "Guarantee & Refund Terms"}</AppLink>
+            </li>
+            <li>
+              <AppLink href={dpa}>{locale === "ar" ? "اتفاقية معالجة البيانات" : "Data Processing Agreement"}</AppLink>
+            </li>
+            <li>
+              <AppLink href={cookies}>{locale === "ar" ? "سياسة ملفات تعريف الارتباط" : "Cookie Policy"}</AppLink>
             </li>
             <li>
               <AppLink href={langHref ?? `/${other}${suffix}`} hrefLang={other}>
@@ -98,6 +108,14 @@ export function Footer({
                 <AppLink href={`/${locale}/faq`}>{locale === "ar" ? "الأسئلة الشائعة" : "FAQ"}</AppLink>
               </li>
             ) : null}
+            {isViewable(hubCopy("compare", locale).status) ? (
+              <li>
+                <AppLink href={`/${locale}/compare`}>{locale === "ar" ? "المقارنة" : "Compare"}</AppLink>
+              </li>
+            ) : null}
+            <li>
+              <a href="/llms.txt">llms.txt</a>
+            </li>
           </ul>
         </div>
       </div>
@@ -105,6 +123,8 @@ export function Footer({
         <div className="bot">
           <span>
             <Rich html={text(foot.copy)} />
+            {" · "}
+            <span>{operator}</span>
             {site.hostname ? (
               <>
                 {" · "}

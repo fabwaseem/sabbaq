@@ -27,7 +27,14 @@ export default async function SignupPage({
   if (!signupFormOpen(status)) {
     return <SignupClosed requestedLocale={requestedLocale} bookingUrl={signupBookingUrl(status, localBookingUrl())} />;
   }
-  return <SignupForm requestedLocale={requestedLocale} google={googleEnabled()} />;
+  const error = Array.isArray(params.error) ? params.error[0] : params.error;
+  return (
+    <SignupForm
+      requestedLocale={requestedLocale}
+      google={googleEnabled()}
+      noticeCode={error === "terms_required" ? "terms_required" : null}
+    />
+  );
 }
 
 async function loadSignupStatus(): Promise<SignupStatus | null> {

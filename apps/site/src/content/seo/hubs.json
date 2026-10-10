@@ -31,7 +31,7 @@
       "dateModified": "2026-10-10",
       "closing": "Ready to see it on your own leads?",
       "links": [
-        { "label": "Start a free 14-day trial", "href": "/en#request" },
+        { "label": "Start a free 14-day trial", "href": "https://app.getsabbaq.com/signup?locale=en" },
         { "label": "See pricing", "href": "/en/pricing" }
       ]
     },

@@ -368,6 +368,10 @@ model User {
   /// Null until the person proves the address (invite accept, verify link, Google).
   emailVerifiedAt DateTime?
   googleSub       String?      @unique
+  /// Set when the person accepts the Terms and Privacy Policy at signup. Null for logins created before that checkbox.
+  termsAcceptedAt DateTime?
+  /// Legal pages version accepted at signup, currently "1.0".
+  termsVersion    String?
   /// The workspace the next session opens. Not a foreign key: a deleted workspace just falls back.
   lastWorkspaceId String?
   memberships     Membership[]

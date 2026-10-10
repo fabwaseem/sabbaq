@@ -67,7 +67,7 @@
         {
           "label": "Free trial",
           "cells": [
-            "14 days in shadow mode after a 15-minute demo call; live in shadow mode in as little as a day (up to a week if your number must first be released from another provider); never converts automatically",
+            "14 days in shadow mode, started when the owner presses Start shadow trial; shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider); never converts automatically",
             "30 days on Starter, Team and Growth, no card; also a 14-day assisted founding pilot by application"
           ]
         },
@@ -116,7 +116,7 @@
         {
           "label": "CRM / data out",
           "cells": [
-            "Leads in Google Sheets; webhook to any system today; CRM push set up on request",
+            "Webhook to any system today; CRM push set up on request",
             "Own pipeline; CSV import/export; website forms; email enquiries on request. Portal leads directly: on Tend's roadmap"
           ]
         },
@@ -176,7 +176,7 @@
           "You want a written reply-time guarantee: median first reply under 5 minutes in your first paid month, or that month is refunded.",
           "You want guardrails in code (no price negotiation, no legal or mortgage advice) and an agent to confirm every viewing.",
           "You want to start in shadow mode, approving every AI draft on your own leads before anything goes out.",
-          "You want leads in Google Sheets or sent to your own system by webhook, rather than moving your team into a new pipeline."
+          "You want leads sent to your own system by webhook, rather than moving your team into a new pipeline."
         ]
       }
     ],
@@ -188,7 +188,7 @@
       },
       {
         "q": "Which has the longer free trial?",
-        "a": "Tend offers a 30-day free trial on Starter, Team and Growth with no card. Sabbaq offers a free 14-day trial in shadow mode, which starts after a short demo call and never converts automatically."
+        "a": "Tend offers a 30-day free trial on Starter, Team and Growth with no card. Sabbaq offers a free 14-day trial in shadow mode, which starts when the owner presses Start shadow trial and never converts automatically."
       },
       {
         "q": "Do both reply in Arabic?",
@@ -210,10 +210,10 @@
     "cta": {
       "h2": "Try Sabbaq on your own leads",
       "paragraphs": [
-        "Start a free 14-day trial in shadow mode: the assistant drafts every reply and your agent approves it, so nothing reaches a buyer you haven't seen. Setup is free, the trial never converts automatically, and after a 15-minute demo call you can be live in shadow mode in as little as a day (up to a week if your number must first be released from another provider)."
+        "Start a free 14-day trial in shadow mode: the assistant drafts every reply and your agent approves it, so nothing reaches a buyer you haven't seen. Setup is free, the trial never converts automatically, and once the owner presses Start shadow trial, shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider)."
       ],
       "links": [
-        { "label": "Start my free 14-day trial", "href": "/en#request" },
+        { "label": "Start my free 14-day trial", "href": "https://app.getsabbaq.com/signup?locale=en" },
         { "label": "See pricing", "href": "/en/pricing" }
       ]
     },

@@ -106,6 +106,10 @@ export function WelcomeForm() {
             <a href={links.terms} target="_blank" rel="noreferrer" className="underline">
               {t.welcomeTerms}
             </a>
+            {t.welcomePrivacyBefore}
+            <a href={links.privacy} target="_blank" rel="noreferrer" className="underline">
+              {t.welcomePrivacy}
+            </a>
             {t.welcomeTermsAnd}
             <a href={links.dpa} target="_blank" rel="noreferrer" className="underline">
               {t.welcomeDpa}
