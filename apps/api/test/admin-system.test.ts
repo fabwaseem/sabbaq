@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { AdminSystemController } from "../src/admin/system.controller";
 import { buildHealth, versionCard } from "../src/admin/system-health";
 import { presentLimitKey, restoreStale, touchHeartbeat } from "../src/admin/system-queues";
+import { presentEnv } from "../src/admin/env-view";
 
 describe("system health", () => {
   it("marks a timed-out site check down while the database check still returns", async () => {
@@ -52,5 +53,22 @@ describe("system health", () => {
     expect(logs).toEqual(["raw"]);
     const old = new Date("2026-01-01T00:00:00.000Z");
     expect(restoreStale(old, new Date("2026-10-10T00:00:00.000Z"))).toBe(true);
+  });
+
+  it("lists only allowlisted env names and hides secret values", () => {
+    const owner = JSON.stringify(presentEnv({
+      ADMIN_API_KEY: "supersecretvalue",
+      DATABASE_URL: "postgres://user:password@localhost/db",
+      PADDLE_PRICE_GROWTH_MONTH: "pri_growth_secret_m",
+      NOT_ON_THE_LIST: "visible-by-mistake",
+    }, "owner"));
+    expect(owner).not.toContain("supersecretvalue");
+    expect(owner).not.toContain("postgres://");
+    expect(owner).not.toContain("NOT_ON_THE_LIST");
+    expect(owner).not.toContain("visible-by-mistake");
+    expect(owner).toContain("et_m");
+    const ops = JSON.stringify(presentEnv({ PADDLE_PRICE_GROWTH_MONTH: "pri_growth_secret_m" }, "ops"));
+    expect(ops).not.toContain("et_m");
+    expect(ops).toContain("\"value\":\"set\"");
   });
 });

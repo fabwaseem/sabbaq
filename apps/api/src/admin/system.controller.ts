@@ -7,6 +7,7 @@ import { WebhookJobs } from "../webhook-jobs";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
 import { buildHealth, versionCard, type CheckState } from "./system-health";
 import { presentLimitKey, restoreStale } from "./system-queues";
+import { presentEnv } from "./env-view";
 
 @Controller("admin/system")
 @UseGuards(AdminSessionGuard)
@@ -35,6 +36,13 @@ export class AdminSystemController {
   @AdminPerm("system.read")
   version() {
     return { ok: true as const, ...versionCard(process.env) };
+  }
+
+  @Get("env")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("system.read")
+  env(@Req() req: Request & { adminActor?: AdminActor }) {
+    return { ok: true as const, vars: presentEnv(process.env, req.adminActor?.role ?? "") };
   }
 
   @Get("queues")
