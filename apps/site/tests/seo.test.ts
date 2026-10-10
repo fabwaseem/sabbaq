@@ -71,7 +71,7 @@ describe("page status", () => {
     for (const id of ["F6", "F15", "F17"]) {
       expect(allDocuments().find((doc) => doc.id === id)?.en.status).toBe("draft");
     }
-    expect(hubCopy("faq", "ar").status).toBe("draft");
+    expect(hubCopy("faq", "ar").status).toBe("published");
     expect(hubCopy("compare", "en").status).toBe("published");
     expect(hubCopy("compare", "ar").status).toBe("draft");
     const cost = renderedBlob(allDocuments().find((doc) => doc.id === "F2")!, "en").toLowerCase();
@@ -122,7 +122,17 @@ describe("indexing files", () => {
     const urls = entries.map((entry) => entry.url);
     expect(urls.some((url) => url.endsWith("/en/faq/does-meta-charge-for-ai-replies-whatsapp"))).toBe(true);
     expect(urls.some((url) => url.endsWith("/en/faq/reply-time-property-finder-bayut-leads"))).toBe(true);
-    expect(urls.some((url) => url.includes("/ar/faq/"))).toBe(false);
+    const arFaqs = [
+      "reply-time-property-finder-bayut-leads",
+      "whatsapp-property-enquiries-dubai",
+      "ai-assistant-reply-buyers-arabic",
+      "does-meta-charge-for-ai-replies-whatsapp",
+      "what-is-shadow-mode-ai-whatsapp",
+      "route-property-leads-by-area-language",
+      "ai-assistant-wrong-answer-guardrails",
+    ];
+    for (const slug of arFaqs) expect(urls.some((url) => url.endsWith(`/ar/faq/${slug}`))).toBe(true);
+    expect(urls.some((url) => url.includes("/ar/faq/agents-personal-whatsapp"))).toBe(false);
     expect(urls.some((url) => url.includes("cost-of-unanswered-property-leads"))).toBe(false);
     expect(urls.some((url) => url.endsWith("/en/compare"))).toBe(true);
     expect(urls.some((url) => url.endsWith("/en/compare/sabbaq-vs-tend"))).toBe(true);
@@ -136,8 +146,8 @@ describe("indexing files", () => {
     const published = entries.find((entry) => entry.url.endsWith("/en/faq/what-is-shadow-mode-ai-whatsapp"));
     const languages = published?.alternates?.languages ?? {};
     expect(languages.en).toEqual(expect.stringContaining("/en/faq/what-is-shadow-mode-ai-whatsapp"));
+    expect(languages.ar).toEqual(expect.stringContaining("/ar/faq/what-is-shadow-mode-ai-whatsapp"));
     expect(languages["x-default"]).toEqual(expect.stringContaining("/en/faq/what-is-shadow-mode-ai-whatsapp"));
-    expect(languages).not.toHaveProperty("ar");
     const home = entries.find((entry) => entry.url.endsWith("/en"));
     expect(home?.alternates?.languages).toMatchObject({
       en: expect.stringMatching(/\/en$/),

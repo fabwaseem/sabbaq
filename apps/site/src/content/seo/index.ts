@@ -2,6 +2,7 @@ import { plain } from "@/components/Rich";
 import type { Locale } from "@/lib/config";
 import { site } from "@/lib/config";
 import { applySiteNumbers } from "@/lib/site-numbers";
+import { arabicFaqPage } from "@/lib/arabic-faq";
 import { documents } from "./catalog";
 import hubsJson from "./hubs.json";
 import type { HubCopy, HubFile, PageStatus, SeoDocument, SeoKind } from "./types";
@@ -12,8 +13,13 @@ export function allDocuments(): SeoDocument[] {
   return documents;
 }
 
+export function presentDocument(doc: SeoDocument): SeoDocument {
+  const ar = doc.kind === "faq" ? arabicFaqPage(doc.slug, doc.ar.sources) : null;
+  return ar ? { ...doc, ar } : doc;
+}
+
 export function faqs(): SeoDocument[] {
-  return documents.filter((doc) => doc.kind === "faq");
+  return documents.filter((doc) => doc.kind === "faq").map(presentDocument);
 }
 
 export function comparisons(): SeoDocument[] {
@@ -21,7 +27,8 @@ export function comparisons(): SeoDocument[] {
 }
 
 export function bySlug(slug: string): SeoDocument | undefined {
-  return documents.find((doc) => doc.slug === slug);
+  const doc = documents.find((item) => item.slug === slug);
+  return doc ? presentDocument(doc) : undefined;
 }
 
 export function isViewable(status: PageStatus): boolean {
@@ -37,7 +44,7 @@ export function hubGroups(): HubFile["faq"]["groups"] {
 }
 
 export function publishedIn(kind: SeoKind, locale: Locale): SeoDocument[] {
-  return documents.filter((doc) => doc.kind === kind && doc[locale].status === "published");
+  return documents.map(presentDocument).filter((doc) => doc.kind === kind && doc[locale].status === "published");
 }
 
 export function publishedLocales(page: { en: { status: PageStatus }; ar: { status: PageStatus } }): Locale[] {

@@ -1,0 +1,89 @@
+import type { ReactNode } from "react";
+import { AppLink } from "./AppLink";
+import { JsonLd } from "./JsonLd";
+import { Shell } from "./Shell";
+import { TrackedLink } from "./TrackedLink";
+import { getCopy } from "@/lib/copy";
+import { signupHref, type Locale } from "@/lib/config";
+import { slot } from "@/lib/deck";
+
+export function DeckArticle({
+  locale,
+  path,
+  h1,
+  lede,
+  eyebrow,
+  graph,
+  children,
+  closeH,
+  closeBody,
+  closeCta,
+}: {
+  locale: Locale;
+  path: string;
+  h1: string;
+  lede?: string;
+  eyebrow?: string;
+  graph: Record<string, unknown>[];
+  children: ReactNode;
+  closeH?: string;
+  closeBody?: string;
+  closeCta?: string;
+}) {
+  const copy = getCopy(locale);
+  const parts = (closeCta ?? "").split(" · ").filter(Boolean);
+  return (
+    <Shell locale={locale} copy={copy} suffix={path} sticky>
+      <JsonLd graph={graph} />
+      <main id="content" className="revamp">
+        <section className="sec pricing-top">
+          <div className="wrap">
+            {eyebrow ? <p className="fine">{eyebrow}</p> : null}
+            <h1>{h1}</h1>
+            {lede ? <p className="lede">{lede}</p> : null}
+          </div>
+        </section>
+        {children}
+        {closeH ? (
+          <section className="sec closing">
+            <div className="wrap">
+              <h2 className="h2">{closeH}</h2>
+              {closeBody ? <p className="lede">{closeBody}</p> : null}
+              <div className="hero-actions">
+                {parts[0] ? (
+                  <TrackedLink className="btn btn-primary" href={signupHref(locale, undefined, { src: path })} event="cta_start_trial" eventParams={{ section: path, locale }}>
+                    {parts[0]}
+                  </TrackedLink>
+                ) : null}
+                {parts[1] ? (
+                  <TrackedLink className="btn btn-ghost-dark" href={`/${locale}/book`} event="cta_book_demo" eventParams={{ section: path, locale }}>
+                    {parts[1]}
+                  </TrackedLink>
+                ) : null}
+              </div>
+            </div>
+          </section>
+        ) : null}
+      </main>
+    </Shell>
+  );
+}
+
+export function SlotList({ items }: { items: string[] }) {
+  return (
+    <ul className="points">
+      {items.filter(Boolean).map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
+  );
+}
+
+export function TextLink({ href, children }: { href: string; children: string }) {
+  return <AppLink href={href}>{children}</AppLink>;
+}
+
+export function twin(locale: Locale, id: string): [string, string] {
+  const parts = slot(locale, id).split(" · ");
+  return [parts[0] ?? "", parts[1] ?? ""];
+}
