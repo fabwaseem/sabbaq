@@ -253,10 +253,36 @@ interface InboundReview {
   portal: string | null;
 }
 
+interface ForwardingConfirmation {
+  id: string;
+  receivedAt: string;
+  requester: string | null;
+  code: string | null;
+  link: string | null;
+}
+
+/** Only Google's own settings links are shown as links. The API already filters, this is a second check. */
+function googleLink(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== "https:") return null;
+    return host === "mail-settings.google.com" || host === "mail.google.com" || host === "isolated.mail.google.com" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 function PortalEmailPanel({ notice }: { notice: (message: string) => void }) {
   const { locale } = usePrefs();
   const t = copy(locale);
-  const inbound = usePoll<{ address: string | null; portalEmailEnabled: boolean; review: InboundReview[] }>("/api/desk/inbound-email", 15000);
+  const inbound = usePoll<{
+    address: string | null;
+    portalEmailEnabled: boolean;
+    review: InboundReview[];
+    forwardingConfirmations?: ForwardingConfirmation[];
+  }>("/api/desk/inbound-email", 15000);
   const view = inbound.data;
   if (!view) return null;
   return (
@@ -295,6 +321,36 @@ function PortalEmailPanel({ notice }: { notice: (message: string) => void }) {
       >
         Rotate address
       </button>
+      {view.forwardingConfirmations?.length ? (
+        <div className="flex flex-col gap-2 rounded-md border border-border p-2" data-testid="forwarding-confirmations">
+          <p className="text-sm font-medium">{t.forwardingConfirmTitle}</p>
+          <p className="text-sm text-text-muted">{t.forwardingConfirmHelp}</p>
+          <ul className="flex flex-col gap-2 text-sm">
+            {view.forwardingConfirmations.map((row) => {
+              const link = googleLink(row.link);
+              return (
+                <li key={row.id} className="flex flex-col gap-1">
+                  {row.requester ? (
+                    <span className="text-text-muted">
+                      {t.forwardingConfirmFrom}: <span dir="ltr">{row.requester}</span>
+                    </span>
+                  ) : null}
+                  {row.code ? (
+                    <span>
+                      {t.forwardingConfirmCode}: <span className="font-mono" dir="ltr">{row.code}</span>
+                    </span>
+                  ) : null}
+                  {link ? (
+                    <a className="underline" href={link} target="_blank" rel="noopener noreferrer">
+                      {t.forwardingConfirmOpen}
+                    </a>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
       {view.review.length ? (
         <ul className="flex flex-col gap-1 text-sm text-text-muted">
           {view.review.map((row) => (
