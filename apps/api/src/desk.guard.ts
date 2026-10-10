@@ -104,6 +104,11 @@ export function isAdminImpersonatePath(path: string): boolean {
   return path === "/v1/admin/impersonate" || path === "/admin/impersonate";
 }
 
+/** Manual rollup. */
+export function isAdminRollupPath(path: string): boolean {
+  return path === "/v1/admin/rollups/run" || path === "/admin/rollups/run";
+}
+
 /** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */
 export function isAdminKeyPath(path: string): boolean {
   return (
@@ -114,6 +119,7 @@ export function isAdminKeyPath(path: string): boolean {
     isAdminSavedViewPath(path) ||
     isAdminAuditPath(path) ||
     isAdminFlagsPath(path) ||
-    isAdminImpersonatePath(path)
+    isAdminImpersonatePath(path) ||
+    isAdminRollupPath(path)
   );
 }

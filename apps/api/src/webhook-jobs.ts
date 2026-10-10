@@ -3,6 +3,7 @@ import { schedulerEnabled } from "@sabbaq/core";
 import { DeskService, SCHEDULER_TICK_TIMEOUT_MS } from "./desk.service";
 import { KnowledgeIngest } from "./knowledge-ingest";
 import { truncateError, webhookInboxConfig, WebhookInbox } from "./webhook-inbox";
+import { ADMIN_ROLLUP_CRON, ADMIN_ROLLUP_QUEUE } from "./admin/rollup";
 
 /** Previous live queue. Its policy stays `standard` and it is not deleted. New work uses WEBHOOK_QUEUE. */
 export const WEBHOOK_QUEUE_PREVIOUS = "webhook-ingest";
@@ -252,6 +253,10 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
       expireInSeconds: 120,
       policy: "exclusive",
     });
+    await boss.createQueue(ADMIN_ROLLUP_QUEUE, { retryLimit: 1, expireInSeconds: 600 });
+    await boss.work(ADMIN_ROLLUP_QUEUE, { batchSize: 1 }, async () => undefined);
+    const schedule = (boss as { schedule?: (name: string, cron: string, data: null, options: { tz: string }) => Promise<void> }).schedule;
+    if (schedule) await schedule(ADMIN_ROLLUP_QUEUE, ADMIN_ROLLUP_CRON, null, { tz: "Asia/Dubai" });
     await boss.work(VIEWING_REMINDER_QUEUE, { batchSize: 1, pollingIntervalSeconds: 2 }, async (jobs) => {
       for (const job of jobs) {
         const conversationId = job.data?.conversationId;

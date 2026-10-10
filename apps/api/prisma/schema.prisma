@@ -552,6 +552,7 @@ model Conversation {
 
   @@unique([workspaceId, leadPhone])
   @@index([workspaceId])
+  @@index([workspaceId, firstInboundAt])
 }
 
 model Message {
@@ -571,6 +572,7 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@index([audience, phone])
+  @@index([createdAt])
 }
 
 model CostEvent {
@@ -596,6 +598,7 @@ model CostEvent {
 
   @@index([conversationId])
   @@index([workspaceId])
+  @@index([workspaceId, createdAt])
 }
 
 /// Sales enquiries from the Sabbaq marketing site (Sabbaq's own leads, not a brokerage's).
@@ -681,6 +684,46 @@ model RateLimitCounter {
 
   @@id([key, windowStart])
   @@index([windowStart])
+}
+
+/// One platform total for a Dubai calendar day. Replaced, never doubled.
+model PlatformDay {
+  day                DateTime @id @db.Date
+  mrrUsd             Float    @default(0)
+  arrUsd             Float    @default(0)
+  trialsStarted      Int      @default(0)
+  activeWorkspaces   Int      @default(0)
+  signups            Int      @default(0)
+  workspacesCreated  Int      @default(0)
+  leads              Int      @default(0)
+  messagesIn         Int      @default(0)
+  messagesOut        Int      @default(0)
+  medianFirstReplyMs Int?
+  slaMisses          Int      @default(0)
+  aiCostUsd          Float    @default(0)
+  failedSends        Int      @default(0)
+  errorCount         Int      @default(0)
+  trialsConverted    Int      @default(0)
+  churned            Int      @default(0)
+}
+
+/// Per-workspace counts for a Dubai day.
+model WorkspaceDay {
+  day                DateTime @db.Date
+  workspaceId        String
+  leads              Int      @default(0)
+  conversations      Int      @default(0)
+  messagesIn         Int      @default(0)
+  messagesOut        Int      @default(0)
+  medianFirstReplyMs Int?
+  slaMisses          Int      @default(0)
+  aiCostUsd          Float    @default(0)
+  failedSends        Int      @default(0)
+  leaked             Int      @default(0)
+  revenueUsd         Float    @default(0)
+
+  @@id([day, workspaceId])
+  @@index([workspaceId, day])
 }
 
 /// Internal console login. Not a brokerage user and not a tenant model.

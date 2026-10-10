@@ -10,6 +10,7 @@ import { AdminSessionController } from "./admin/admin-session.controller";
 import { AdminAuditController } from "./admin/admin-audit.controller";
 import { AdminFlagsController } from "./admin/admin-flags.controller";
 import { AdminImpersonateController } from "./admin/admin-impersonate.controller";
+import { AdminRollupController } from "./admin/admin-rollup.controller";
 import { AdminMeController } from "./admin/admin-me.controller";
 import { AdminSavedViewsController } from "./admin/admin-saved-views.controller";
 import { AdminTotpController } from "./admin/admin-totp.controller";
@@ -36,7 +37,7 @@ import { WebhookJobs } from "./webhook-jobs";
 import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
 
 @Module({
-  controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController, AdminConsoleController, AdminSessionController, AdminMeController, AdminTotpController, AdminSavedViewsController, AdminAuditController, AdminFlagsController, AdminImpersonateController],
+  controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController, AdminConsoleController, AdminSessionController, AdminMeController, AdminTotpController, AdminSavedViewsController, AdminAuditController, AdminFlagsController, AdminImpersonateController, AdminRollupController],
   providers: [
     PrismaService,
     AuditLog,
