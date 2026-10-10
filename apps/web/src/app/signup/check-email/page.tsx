@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AuthPanel } from "@/components/auth-panel";
+import { AuthField, AuthPanel } from "@/components/auth-panel";
 import { usePrefs } from "@/components/preferences";
-import { PrefsToggle } from "@/components/prefs-toggle";
-import { useTurnstile } from "@/components/turnstile";
-import { btnGhost, inputClass, labelClass } from "@/components/ui";
+import { takeTurnstileToken, useTurnstile } from "@/components/turnstile";
+import { btnSecondary, inputClass } from "@/components/ui";
 import { authErrorCode } from "@/lib/account";
 import { copy } from "@/lib/i18n";
 import { recallSignup, rememberSignup, verifyPath } from "@/lib/signup-memory";
@@ -34,20 +33,21 @@ export default function CheckEmailPage() {
   async function resend(event: React.FormEvent) {
     event.preventDefault();
     if (busy || !email.trim()) return;
-    if (human.required && !human.token) {
-      setError(t.authErrors.captcha_failed);
-      return;
-    }
     setBusy(true);
     setError("");
     setNotice("");
+    const taken = await takeTurnstileToken(human);
+    if (!taken.ok) {
+      setError(t.captchaRetry);
+      setBusy(false);
+      return;
+    }
     try {
       const response = await fetch("/api/verify-resend", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), locale, turnstileToken: human.token }),
+        body: JSON.stringify({ email: email.trim(), locale, turnstileToken: taken.token }),
       });
-      human.reset();
       const payload = (await response.json().catch(() => ({}))) as { link?: unknown };
       if (!response.ok) {
         setError(t.authErrors[authErrorCode(response.status, payload)]);
@@ -60,12 +60,13 @@ export default function CheckEmailPage() {
     } catch {
       setError(t.authErrors.generic);
     } finally {
+      human.reset();
       setBusy(false);
     }
   }
 
   return (
-    <AuthPanel title={t.checkEmailTitle} lede={t.checkEmailLede} corner={<PrefsToggle />}>
+    <AuthPanel title={t.checkEmailTitle} lede={t.checkEmailLede}>
       {remembered ? (
         <p className="mt-2 text-center text-sm font-medium">
           <bdi dir="ltr">{email}</bdi>
@@ -79,12 +80,9 @@ export default function CheckEmailPage() {
           </a>
         </p>
       ) : null}
-      <form onSubmit={(event) => void resend(event)} className="mt-4">
+      <form onSubmit={(event) => void resend(event)} className="space-y-3">
         {remembered ? null : (
-          <>
-            <label className={labelClass} htmlFor="email">
-              {t.email}
-            </label>
+          <AuthField id="email" label={t.email}>
             <input
               id="email"
               type="email"
@@ -94,25 +92,25 @@ export default function CheckEmailPage() {
               maxLength={200}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className={cn(inputClass, "mt-2")}
+              className={cn(inputClass, "h-10")}
             />
-          </>
+          </AuthField>
         )}
-        {human.element}
+        {human.slot}
         {error ? (
-          <p role="alert" className="mt-3 text-sm text-danger">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         ) : null}
         {notice ? (
-          <p role="status" className="mt-3 text-sm">
+          <p role="status" className="text-sm">
             {notice}
           </p>
         ) : null}
-        <button type="submit" className={cn(btnGhost, "mt-4 h-11 w-full border border-border")} disabled={busy}>
+        <button type="submit" className={cn(btnSecondary, "h-10 w-full")} disabled={busy} aria-busy={busy}>
           {busy ? t.sending : t.checkEmailResend}
         </button>
-        <p className="mt-4 text-center text-sm">
+        <p className="text-center text-[13px]">
           <Link href="/login" className="text-text-muted hover:text-text">
             {t.signupHaveAccount}
           </Link>

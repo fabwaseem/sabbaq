@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AuthPanel } from "@/components/auth-panel";
+import { AuthField, AuthPanel } from "@/components/auth-panel";
 import { usePrefs } from "@/components/preferences";
-import { PrefsToggle } from "@/components/prefs-toggle";
-import { useTurnstile } from "@/components/turnstile";
-import { GoogleButton, OrDivider } from "@/components/google-button";
-import { btnPrimary, inputClass, labelClass } from "@/components/ui";
+import { PasswordField } from "@/components/password-field";
+import { takeTurnstileToken, useTurnstile } from "@/components/turnstile";
+import { GoogleSignIn, OrDivider } from "@/components/google-button";
+import { btnPrimary, inputClass } from "@/components/ui";
 import { authErrorCode } from "@/lib/account";
 import { copy } from "@/lib/i18n";
 import { rememberSignup } from "@/lib/signup-memory";
@@ -32,7 +32,7 @@ export function SignupClosed({
   }, [requestedLocale, locale, setLocale]);
 
   return (
-    <AuthPanel title={t.signupTitle} lede={t.signupLede} corner={<PrefsToggle />}>
+    <AuthPanel title={t.signupTitle} lede={t.signupLede}>
       <p className="mt-4 text-sm text-text">
         {bookingUrl ? (
           <>
@@ -69,19 +69,20 @@ export function SignupForm({ requestedLocale, google = false }: { requestedLocal
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (human.required && !human.token) {
-      setError(t.authErrors.captcha_failed);
-      return;
-    }
     setBusy(true);
     setError("");
+    const taken = await takeTurnstileToken(human);
+    if (!taken.ok) {
+      setError(t.captchaRetry);
+      setBusy(false);
+      return;
+    }
     try {
       const response = await fetch("/api/signup", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password, locale, turnstileToken: human.token }),
+        body: JSON.stringify({ email: email.trim(), password, locale, turnstileToken: taken.token }),
       });
-      human.reset();
       const payload = (await response.json().catch(() => ({}))) as { link?: unknown };
       if (!response.ok) {
         setError(t.authErrors[authErrorCode(response.status, payload)]);
@@ -92,62 +93,53 @@ export function SignupForm({ requestedLocale, google = false }: { requestedLocal
     } catch {
       setError(t.authErrors.generic);
     } finally {
+      human.reset();
       setBusy(false);
     }
   }
 
   return (
-    <AuthPanel title={t.signupTitle} lede={t.signupLede} corner={<PrefsToggle />}>
-      <form onSubmit={(event) => void submit(event)} noValidate>
+    <AuthPanel title={t.signupTitle} lede={t.signupLede}>
+      <form onSubmit={(event) => void submit(event)} className="space-y-3" noValidate>
         {google ? (
           <>
-            <GoogleButton human={human} className="mt-4" />
+            <GoogleSignIn />
             <OrDivider />
           </>
         ) : null}
-        <label className={cn(labelClass, google ? "mt-0" : "mt-4")} htmlFor="email">
-          {t.email}
-        </label>
-        <input
-          id="email"
-          type="email"
-          dir="ltr"
-          autoComplete="username"
-          required
-          maxLength={200}
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          className={cn(inputClass, "mt-2")}
-        />
-        <label className={cn(labelClass, "mt-4")} htmlFor="password">
-          {t.password}
-        </label>
-        <input
+        <AuthField id="email" label={t.email}>
+          <input
+            id="email"
+            type="email"
+            dir="ltr"
+            autoComplete="username"
+            required
+            maxLength={200}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            className={cn(inputClass, "h-10")}
+          />
+        </AuthField>
+        <PasswordField
           id="password"
-          type="password"
-          dir="ltr"
+          label={t.password}
+          value={password}
+          onChange={setPassword}
           autoComplete="new-password"
-          required
           minLength={8}
           maxLength={200}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          aria-describedby="password-hint"
-          className={cn(inputClass, "mt-2")}
+          hint={t.passwordHint}
         />
-        <p id="password-hint" className="mt-1.5 text-xs text-text-muted">
-          {t.passwordHint}
-        </p>
-        {human.element}
+        {human.slot}
         {error ? (
-          <p role="alert" className="mt-3 text-sm text-danger">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         ) : null}
-        <button type="submit" className={cn(btnPrimary, "mt-5 h-11 w-full")} disabled={busy}>
+        <button type="submit" className={cn(btnPrimary, "h-10 w-full")} disabled={busy} aria-busy={busy}>
           {busy ? t.sending : t.signupSubmit}
         </button>
-        <p className="mt-4 text-center text-sm">
+        <p className="text-center text-[13px]">
           <Link href="/login" className="text-text-muted hover:text-text">
             {t.signupHaveAccount}
           </Link>

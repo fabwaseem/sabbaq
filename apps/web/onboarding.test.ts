@@ -28,6 +28,7 @@ import {
   stepEditHref,
   stepHref,
   wizardStep,
+  onboardingRedirectPath,
   knowledgeFileProblem,
   knowledgeLimitField,
   sourceFailureKey,
@@ -151,6 +152,45 @@ test("source failures map stored codes and sentences, unknown ones fall back", (
   assert.equal(sourcesBusy([{ status: "ready" }, { status: "error" }]), false);
   assert.equal(sourcesBusy([{ status: "ready" }, { status: "syncing" }]), true);
   assert.equal(sourcesBusy([{ status: "queued" }]), true);
+});
+
+test("the desk sends an owner with a required step still open into the standalone wizard", () => {
+  const steps = ["profile", "team", "listings", "knowledge", "whatsapp", "billing", "golive"] as const;
+  const view = (input: { current: (typeof steps)[number]; done?: string[]; skipped?: string[]; review?: boolean; finished?: boolean }) => ({
+    review: input.review === true,
+    finished: input.finished === true,
+    currentStep: input.current,
+    checklist: steps.map((step) => ({
+      step,
+      status: (input.done ?? []).includes(step) ? ("done" as const) : (input.skipped ?? []).includes(step) ? ("skipped" as const) : ("open" as const),
+      required: step !== "listings" && step !== "knowledge",
+    })),
+  });
+  const owner = { superadmin: false, role: "owner" as const, impersonating: false };
+  assert.equal(onboardingRedirectPath({ ...owner, superadmin: true, view: view({ current: "profile" }) }), null);
+  assert.equal(onboardingRedirectPath({ ...owner, impersonating: true, view: view({ current: "profile" }) }), null);
+  assert.equal(onboardingRedirectPath({ superadmin: false, role: "agent", view: view({ current: "profile" }) }), null);
+  assert.equal(onboardingRedirectPath({ superadmin: false, role: "manager", view: view({ current: "profile" }) }), null);
+  assert.equal(onboardingRedirectPath({ ...owner, view: view({ current: "profile", review: true }) }), null);
+  assert.equal(onboardingRedirectPath({ ...owner, view: view({ current: "golive", finished: true }) }), null);
+  assert.equal(onboardingRedirectPath({ ...owner, view: null }), null);
+  assert.equal(onboardingRedirectPath({ ...owner, view: view({ current: "profile" }) }), "/onboarding/profile");
+  assert.equal(onboardingRedirectPath({ ...owner, view: view({ current: "team" }) }), "/onboarding/team");
+  assert.equal(onboardingRedirectPath({ ...owner, view: view({ current: "listings" }) }), "/onboarding/listings");
+  assert.equal(
+    onboardingRedirectPath({
+      ...owner,
+      view: view({ current: "profile", done: ["profile", "team", "whatsapp", "billing", "golive"] }),
+    }),
+    null,
+  );
+  assert.equal(
+    onboardingRedirectPath({
+      ...owner,
+      view: view({ current: "profile", done: ["profile"] }),
+    }),
+    "/onboarding/team",
+  );
 });
 
 test("only the seven wizard ids become routes", () => {

@@ -38,7 +38,7 @@ import {
 import { AuditLog } from "./audit";
 import { AuthService } from "./auth.service";
 import { DeskService } from "./desk.service";
-import { clientIp, LoginRateLimiter } from "./login-limit";
+import { clientIp, loginNeedsCaptcha, LoginRateLimiter } from "./login-limit";
 import {
   enforceLimits,
   MemoryFixedWindowStore,
@@ -919,7 +919,7 @@ export class DeskController {
 
   @Post("auth/login")
   async login(
-    @Body() body: { email?: string; password?: string },
+    @Body() body: { email?: string; password?: string; turnstileToken?: unknown },
     @Headers("x-forwarded-for") forwarded?: string,
     @Req() req?: Request,
     @Res({ passthrough: true }) res?: Response,
@@ -932,9 +932,25 @@ export class DeskController {
       if (error instanceof TooManyRequestsException) res?.setHeader("Retry-After", String(error.retryAfterSeconds));
       throw error;
     }
+    // Turnstile stays off the happy path. After LOGIN_CAPTCHA_AFTER failures for this
+    // IP or email, the next attempt must carry a login token. A missing token is not
+    // counted as another failure, so solving the check does not burn the lockout.
+    const prior = await this.loginLimits.failures(ip, email);
+    if (this.abuse.enabled && loginNeedsCaptcha(prior)) {
+      if (!(await this.abuse.verify(turnstileToken(body), "login", ip))) {
+        throw new UnauthorizedException({
+          message: "Confirm you are human, then try again.",
+          code: "captcha_required",
+        });
+      }
+    }
     const user = await this.desk.loginUser(email, body.password ?? "");
     if (!user) {
       await this.loginLimits.record(ip, email);
+      const after = await this.loginLimits.failures(ip, email);
+      if (this.abuse.enabled && loginNeedsCaptcha(after)) {
+        throw new UnauthorizedException({ message: "Wrong password", captchaRequired: true });
+      }
       throw new UnauthorizedException("Wrong password");
     }
     const { emailVerified, ...session } = user as typeof user & { emailVerified?: boolean };
@@ -1104,7 +1120,7 @@ export class DeskController {
   /** Returns Google's consent URL and the signed state the dashboard keeps in a cookie. */
   @Post("auth/google/start")
   async startGoogle(
-    @Body() body: { turnstileToken?: unknown },
+    @Body() _body: { turnstileToken?: unknown },
     @Headers("x-forwarded-for") forwarded?: string,
     @Req() req?: Request,
     @Res({ passthrough: true }) res?: Response,
@@ -1115,7 +1131,7 @@ export class DeskController {
     await this.rejectWhenLimited(res, [
       { key: `google:ip:${ip}`, limit: PUBLIC_LIMITS.magicIp, windowMs: PUBLIC_LIMITS.authWindowMs },
     ]);
-    await this.abuse.assertHuman(turnstileToken(body), ["google", "signup"], ip);
+    // Google does not render or wait on Turnstile. The IP limit above is the gate.
     return this.google.start();
   }
 

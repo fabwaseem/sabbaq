@@ -2,16 +2,9 @@
 
 import { useState } from "react";
 import { usePrefs } from "@/components/preferences";
-import { useTurnstile } from "@/components/turnstile";
 import { authErrorCode } from "@/lib/account";
 import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-
-interface Human {
-  token: string;
-  required: boolean;
-  reset: () => void;
-}
 
 function GoogleMark() {
   return (
@@ -24,8 +17,8 @@ function GoogleMark() {
   );
 }
 
-/** Starts the Google code flow. The parent owns the Turnstile widget so one check covers the page. */
-export function GoogleButton({ human, className }: { human: Human; className?: string }) {
+/** Starts the Google code flow. Turnstile is not rendered and not waited on. */
+export function GoogleButton({ className }: { className?: string }) {
   const { locale } = usePrefs();
   const t = copy(locale);
   const [busy, setBusy] = useState(false);
@@ -33,19 +26,14 @@ export function GoogleButton({ human, className }: { human: Human; className?: s
 
   async function start() {
     if (busy) return;
-    if (human.required && !human.token) {
-      setError(t.authErrors.captcha_failed);
-      return;
-    }
     setBusy(true);
     setError("");
     try {
       const response = await fetch("/auth/google", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ turnstileToken: human.token }),
+        body: JSON.stringify({}),
       });
-      human.reset();
       const payload = (await response.json().catch(() => ({}))) as { url?: unknown };
       if (!response.ok || typeof payload.url !== "string") {
         const code = authErrorCode(response.status, payload);
@@ -67,7 +55,7 @@ export function GoogleButton({ human, className }: { human: Human; className?: s
         onClick={() => void start()}
         disabled={busy}
         className={cn(
-          "flex h-11 w-full items-center justify-center gap-2 rounded-md border border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-surface-sunken disabled:opacity-60",
+          "flex h-10 w-full items-center justify-center gap-2 rounded-md border border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-surface-sunken disabled:opacity-60",
         )}
       >
         <GoogleMark />
@@ -82,22 +70,14 @@ export function GoogleButton({ human, className }: { human: Human; className?: s
   );
 }
 
-/** Google button with its own Turnstile check, for pages that have no other widget. */
 export function GoogleSignIn({ className }: { className?: string }) {
-  const { locale } = usePrefs();
-  const human = useTurnstile("google", locale);
-  return (
-    <div className={className}>
-      <GoogleButton human={human} />
-      {human.element}
-    </div>
-  );
+  return <GoogleButton className={className} />;
 }
 
 export function OrDivider() {
   const { locale } = usePrefs();
   return (
-    <div className="my-5 flex items-center gap-3 text-xs uppercase tracking-wide text-text-muted">
+    <div className="my-3 flex items-center gap-3 text-xs uppercase tracking-wide text-text-muted">
       <span className="h-px flex-1 bg-border" />
       {copy(locale).orDivider}
       <span className="h-px flex-1 bg-border" />

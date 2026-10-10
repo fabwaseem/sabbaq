@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AuthPanel } from "@/components/auth-panel";
 import { usePrefs } from "@/components/preferences";
-import { PrefsToggle } from "@/components/prefs-toggle";
 import { btnPrimary } from "@/components/ui";
 import { authErrorCode } from "@/lib/account";
 import { copy } from "@/lib/i18n";
@@ -48,17 +47,17 @@ export default function VerifyPage() {
   }
 
   return (
-    <AuthPanel title={t.verifyTitle} lede={t.verifyLede} corner={<PrefsToggle />}>
+    <AuthPanel title={t.verifyTitle} lede={t.verifyLede}>
       {error ? (
-        <p role="alert" className="mt-4 text-sm text-danger">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       ) : null}
-      <button type="button" onClick={() => void confirm()} className={cn(btnPrimary, "mt-5 h-11 w-full")} disabled={busy}>
+      <button type="button" onClick={() => void confirm()} className={cn(btnPrimary, "mt-3 h-10 w-full")} disabled={busy} aria-busy={busy}>
         {busy ? t.sending : t.verifySubmit}
       </button>
       {error ? (
-        <p className="mt-4 text-center text-sm">
+        <p className="mt-3 text-center text-[13px]">
           <Link href="/signup/check-email" className="text-text-muted hover:text-text">
             {t.checkEmailResend}
           </Link>

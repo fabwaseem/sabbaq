@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AuthPanel } from "@/components/auth-panel";
 import { usePrefs } from "@/components/preferences";
-import { PrefsToggle } from "@/components/prefs-toggle";
 import { btnPrimary } from "@/components/ui";
 import { authErrorCode } from "@/lib/account";
 import { copy } from "@/lib/i18n";
@@ -46,7 +45,7 @@ export default function MagicAcceptPage() {
   }
 
   return (
-    <AuthPanel title={t.magicConfirmTitle} lede={t.magicConfirmLede} corner={<PrefsToggle />}>
+    <AuthPanel title={t.magicConfirmTitle} lede={t.magicConfirmLede}>
       {error ? (
         <p role="alert" className="mt-4 text-sm text-danger">
           {error}
