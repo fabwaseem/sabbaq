@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AuthService } from "../src/auth.service";
+import { BillingService } from "../src/billing";
 import { CryptoService } from "../src/crypto.service";
 import { DeskController } from "../src/desk.controller";
 import { DeskService } from "../src/desk.service";
@@ -13,6 +14,10 @@ import { withSystemScope, withWorkspace } from "../src/workspace-scope";
 
 const enabled = Boolean(process.env.DATABASE_URL && process.env.SABBAQ_SCOPE_INTEGRATION === "1");
 const DAY = 24 * 60 * 60 * 1000;
+/** Dubai afternoon on 15 Jun 2026: founding places are still open. */
+const FOUNDING_OPEN = new Date("2026-06-15T08:00:00.000Z");
+/** Midnight 1 Jan 2027 in Dubai: the self-serve founding window has closed. */
+const FOUNDING_CLOSED = new Date("2026-12-31T20:00:00.000Z");
 
 const ENV_KEYS = [
   "PRODUCT_MODE",
@@ -42,8 +47,36 @@ describe.skipIf(!enabled)("self-serve path against postgres", () => {
   const wabaId = `2${digits}${stamp.length}02`;
   const previous = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
   const graph: string[] = [];
+  const extraIds: string[] = [];
   let prisma: PrismaService;
   let workspaceId = "";
+
+  async function foundingIds(): Promise<string[]> {
+    const rows = await withSystemScope(() => prisma.workspace.findMany({ where: { founding: true }, select: { id: true } }));
+    return rows.map((row) => row.id);
+  }
+
+  async function setFounding(ids: string[], founding: boolean) {
+    if (ids.length === 0) return;
+    await withSystemScope(() => prisma.workspace.updateMany({ where: { id: { in: ids } }, data: { founding } }));
+  }
+
+  /** Other rows in the shared database must not consume the 10 founding places. */
+  async function withFoundingPaused<T>(run: () => Promise<T>): Promise<T> {
+    const parked = await foundingIds();
+    await setFounding(parked, false);
+    try {
+      return await run();
+    } finally {
+      await setFounding(parked, true);
+    }
+  }
+
+  function trialDesk() {
+    const whatsapp = {} as unknown as WhatsAppService;
+    const desk = new DeskService(prisma, whatsapp, new GeminiService(), new OnboardingService(prisma, new CryptoService(), whatsapp));
+    return { desk, billing: new BillingService(prisma) };
+  }
 
   beforeAll(async () => {
     process.env.PRODUCT_MODE = "1";
@@ -74,6 +107,7 @@ describe.skipIf(!enabled)("self-serve path against postgres", () => {
     if (prisma) {
       await withSystemScope(async () => {
         if (workspaceId) await prisma.workspace.deleteMany({ where: { id: workspaceId } });
+        if (extraIds.length > 0) await prisma.workspace.deleteMany({ where: { id: { in: extraIds } } });
         await prisma.authToken.deleteMany({ where: { email } });
         await prisma.user.deleteMany({ where: { email } });
       });
@@ -164,9 +198,10 @@ describe.skipIf(!enabled)("self-serve path against postgres", () => {
     expect(stored?.accessTokenEnc).not.toContain("meta-business-token");
     await inWorkspace(() => desk.completeOnboardingStep(workspaceId, "whatsapp"));
 
-    // First trial while founding places remain: 30 days, no card, and the wizard's billing step closes.
-    const trial = await inWorkspace(() => desk.startTrial(workspaceId));
+    // 15 Jun 2026, with every other founding flag parked: the first 10 places are open, so this trial is 30 days.
+    const trial = await withFoundingPaused(() => inWorkspace(() => desk.startTrial(workspaceId, FOUNDING_OPEN)));
     expect(trial).toMatchObject({ status: "trialing", plan: "trial", trialDaysLeft: 30, founding: true, shadowForced: false });
+    expect(trial.trialEndsAt).toBe(new Date(FOUNDING_OPEN.getTime() + 30 * DAY).toISOString());
     expect(trial.onboarding.completed).toEqual(expect.arrayContaining(["profile", "team", "listings", "whatsapp", "billing"]));
     expect(trial.onboarding.skipped).toEqual(["knowledge"]);
 
@@ -180,7 +215,8 @@ describe.skipIf(!enabled)("self-serve path against postgres", () => {
     const settings = await inWorkspace(() => desk.getSettings(workspaceId));
     expect(settings.shadowMode).toBe(true);
 
-    // Lifecycle mail: the welcome and go-live notes are claimed once, and the trial reminder lands 3 days out.
+    // Lifecycle mail: the welcome and go-live notes are claimed once. The 3-day reminder is sent for this
+    // workspace only: a sweep at the June clock would also match every later signup's welcome.
     await vi.waitFor(async () => {
       const kinds = await withSystemScope(() => prisma.mailLog.findMany({ where: { workspaceId }, select: { kind: true } }));
       expect(kinds.map((row) => row.kind).sort()).toEqual(["golive", "welcome"]);
@@ -190,11 +226,49 @@ describe.skipIf(!enabled)("self-serve path against postgres", () => {
       sent.push(message.subject);
       return { emailed: true };
     });
-    const threeDaysOut = new Date(Date.now() + 27 * DAY + 60_000);
-    await mail.run(threeDaysOut);
-    await mail.run(threeDaysOut);
+    const threeDaysOut = new Date(FOUNDING_OPEN.getTime() + 27 * DAY + 60_000);
+    expect(await mail.send(workspaceId, "trial_3d", threeDaysOut)).toBe(true);
+    expect(await mail.send(workspaceId, "trial_3d", threeDaysOut)).toBe(false);
     expect(sent.filter((subject) => subject.includes("3"))).toHaveLength(1);
     const workspace = await withSystemScope(() => prisma.workspace.findUnique({ where: { id: workspaceId }, select: { mailLocale: true } }));
     expect(workspace?.mailLocale).toBe("ar");
+  });
+
+  it("gives a 14-day trial once 10 founding workspaces exist", async () => {
+    const { desk, billing } = trialDesk();
+    const created: string[] = [];
+    await withFoundingPaused(async () => {
+      try {
+        for (let i = 0; i < 10; i++) {
+          const row = await desk.createWorkspace({ name: `Founding ${i}`, slug: `founding-${stamp}-${i}`, brandName: `Founding ${i}` });
+          created.push(row.id);
+        }
+        extraIds.push(...created);
+        await setFounding(created, true);
+        const subject = await desk.createWorkspace({ name: "After cap", slug: `after-cap-${stamp}`, brandName: "After cap" });
+        created.push(subject.id);
+        extraIds.push(subject.id);
+        const trial = await withWorkspace(subject.id, () => billing.startTrial(subject.id, FOUNDING_OPEN));
+        expect(trial).toMatchObject({ status: "trialing", plan: "trial", trialDaysLeft: 14, founding: false, shadowForced: false });
+        expect(trial.trialEndsAt).toBe(new Date(FOUNDING_OPEN.getTime() + 14 * DAY).toISOString());
+      } finally {
+        await withSystemScope(() => prisma.workspace.deleteMany({ where: { id: { in: created } } }));
+      }
+    });
+  });
+
+  it("gives a 14-day trial after 31 Dec 2026 in Dubai", async () => {
+    const { desk, billing } = trialDesk();
+    await withFoundingPaused(async () => {
+      const subject = await desk.createWorkspace({ name: "After date", slug: `after-date-${stamp}`, brandName: "After date" });
+      extraIds.push(subject.id);
+      try {
+        const trial = await withWorkspace(subject.id, () => billing.startTrial(subject.id, FOUNDING_CLOSED));
+        expect(trial).toMatchObject({ status: "trialing", plan: "trial", trialDaysLeft: 14, founding: false, shadowForced: false });
+        expect(trial.trialEndsAt).toBe(new Date(FOUNDING_CLOSED.getTime() + 14 * DAY).toISOString());
+      } finally {
+        await withSystemScope(() => prisma.workspace.deleteMany({ where: { id: subject.id } }));
+      }
+    });
   });
 });

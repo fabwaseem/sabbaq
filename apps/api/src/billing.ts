@@ -551,7 +551,10 @@ export class BillingService {
       if (fresh.billingStatus === "trialing" || fresh.billingStatus === "active" || fresh.billingStatus) return;
       let founding = fresh.founding === true;
       if (!founding) {
-        const existing = await db.workspace.findMany({ where: { founding: true }, select: { founding: true } });
+        // The request is scoped to this workspace. The cap counts every founding row, so the read is system-scoped.
+        const existing = await withSystemScope(
+          async () => await db.workspace.findMany({ where: { founding: true }, select: { founding: true } }),
+        );
         const taken = existing.filter((row) => row.founding === true).length;
         founding = foundingSignupOpen(taken, now);
       }

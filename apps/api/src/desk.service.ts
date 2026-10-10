@@ -286,10 +286,10 @@ export class DeskService implements OnModuleInit {
     return this.billing.summary(this.requiredWorkspace(workspaceId));
   }
 
-  /** Starts the 14-day shadow trial and closes the wizard's billing step. */
-  async startTrial(workspaceId?: string | null) {
+  /** Starts the shadow trial and closes the wizard's billing step. Pass `now` from a test so the length does not follow the wall clock. */
+  async startTrial(workspaceId?: string | null, now = new Date()) {
     const id = this.requiredWorkspace(workspaceId);
-    const billing = await this.billing.startTrial(id);
+    const billing = await this.billing.startTrial(id, now);
     const onboarding = await this.progress.complete(id, "billing");
     return { ...billing, onboarding };
   }
