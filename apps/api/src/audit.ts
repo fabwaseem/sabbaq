@@ -19,6 +19,8 @@ export const AUDIT_ACTIONS = [
   "workspace.resume",
   "workspace.trial_extend",
   "workspace.plan",
+  "workspace.live",
+  "workspace.shadow",
   "billing.credit",
   "workspace.onboarding_reset",
   "whatsapp.templates_sync",

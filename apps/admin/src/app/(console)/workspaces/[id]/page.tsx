@@ -8,14 +8,14 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
   const loaded = await adminGet(`/v1/admin/workspaces/${encodeURIComponent(id)}`);
   const body = loaded.ok ? (loaded.body as {
     profile?: { name?: string; slug?: string; timezone?: string };
-    plan?: { plan?: string | null; billingStatus?: string | null };
+    plan?: { plan?: string | null; billingStatus?: string | null; paidUntil?: string | null };
     onboarding?: { step?: string | null; completed?: string[] };
     usage?: { leads?: number };
     connections?: { phoneNumberId: string; displayNumber?: string | null; tokenHealth?: string }[];
     templates?: { name: string; status: string }[];
     agents?: { name: string; phone?: string | null }[];
     members?: { email: string; role: string }[];
-    flags?: { shadowMode?: boolean; shadowForced?: boolean; founding?: boolean };
+    flags?: { shadowMode?: boolean; shadowForced?: boolean; founding?: boolean; liveSince?: string | null };
     listingFeedStatus?: string | null;
     listingFeedError?: string | null;
     knowledge?: { title: string; status: string; error?: string | null }[];
@@ -39,7 +39,7 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
       </section>
       <section className="rounded-lg border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-sm font-medium">Plan</h2>
-        <p className="text-sm text-text-muted">{body?.plan?.plan ?? "—"} · {body?.plan?.billingStatus ?? "—"}</p>
+        <p className="text-sm text-text-muted">{body?.plan?.plan ?? "—"} · {body?.plan?.billingStatus ?? "—"}{body?.plan?.paidUntil ? ` · paid until ${body.plan.paidUntil.slice(0, 10)}` : ""}</p>
       </section>
       <section className="rounded-lg border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-sm font-medium">Usage</h2>
@@ -83,7 +83,7 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
       </section>
       <section className="rounded-lg border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-sm font-medium">Flags</h2>
-        <p className="text-sm text-text-muted">shadow {body?.flags?.shadowMode ? "on" : "off"} · forced {body?.flags?.shadowForced ? "on" : "off"} · founding {body?.flags?.founding ? "on" : "off"}</p>
+        <p className="text-sm text-text-muted">shadow {body?.flags?.shadowMode ? "on" : "off"} · forced {body?.flags?.shadowForced ? "on" : "off"} · founding {body?.flags?.founding ? "on" : "off"}{body?.flags?.liveSince ? ` · live since ${body.flags.liveSince.slice(0, 10)}` : ""}</p>
       </section>
       <section className="rounded-lg border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-sm font-medium">Consent</h2>
@@ -100,7 +100,7 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
       </div>
       <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-sm font-medium">Actions</h2>
-        <p className="text-sm text-text-muted">Changing the plan does not update the Paddle price.</p>
+        <p className="text-sm text-text-muted">An invoice plan marks billing active through the period end. It does not change a Paddle price. Go live needs that active billing.</p>
         <form action={workspaceAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="action" value="founding" />
@@ -125,8 +125,25 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
         <form action={workspaceAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="action" value="plan" />
-          <input name="plan" defaultValue="growth" aria-label="Plan" className="h-[38px] w-28 rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
-          <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Change plan</button>
+          <select name="plan" defaultValue={body?.plan?.plan && body.plan.plan !== "trial" ? body.plan.plan : "growth"} aria-label="Plan" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none">
+            <option value="starter">starter</option>
+            <option value="growth">growth</option>
+            <option value="scale">scale</option>
+            <option value="enterprise">enterprise</option>
+          </select>
+          <input name="paidUntil" type="date" aria-label="Paid until" required className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+          <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Set invoice plan</button>
+        </form>
+        <form action={workspaceAction} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={id} />
+          <button name="action" value="mode" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Shadow</button>
+          <input type="hidden" name="mode" value="shadow" />
+        </form>
+        <form action={workspaceAction} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="action" value="mode" />
+          <input type="hidden" name="mode" value="live" />
+          <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Go live</button>
         </form>
         <form action={workspaceAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={id} />

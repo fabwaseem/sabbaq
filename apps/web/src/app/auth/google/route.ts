@@ -7,7 +7,7 @@ import { apiUrl, forwardedFor } from "@/lib/session-cookie";
 /** Starts Google sign-in. Turnstile is not required. Keeps the signed state in an httpOnly cookie. */
 export async function POST(request: Request) {
   if (!googleEnabled()) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const body = (await request.json().catch(() => ({}))) as { turnstileToken?: unknown; termsAccepted?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { turnstileToken?: unknown; termsAccepted?: unknown; invite?: unknown };
   const ip = forwardedFor(request);
   let upstream: Response;
   try {
@@ -18,7 +18,10 @@ export async function POST(request: Request) {
         "x-desk-key": process.env.DESK_INTERNAL_KEY || "dev-internal",
         ...(ip ? { "x-forwarded-for": ip } : {}),
       },
-      body: JSON.stringify({ turnstileToken: typeof body.turnstileToken === "string" ? body.turnstileToken : "" }),
+      body: JSON.stringify({
+        turnstileToken: typeof body.turnstileToken === "string" ? body.turnstileToken : "",
+        ...(typeof body.invite === "string" && body.invite ? { invite: body.invite } : {}),
+      }),
       cache: "no-store",
       signal: AbortSignal.timeout(8_000),
     });

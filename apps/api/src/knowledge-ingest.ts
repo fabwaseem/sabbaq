@@ -559,6 +559,16 @@ export class KnowledgeIngest {
       return await withWorkspace(workspaceId, async () => await this.run(sourceId, workspaceId));
     } catch (error) {
       this.log.warn(`Knowledge ingest ${sourceId} failed outside the source update: ${message(error)}`);
+      try {
+        await withWorkspace(workspaceId, async () => {
+          const source = (await this.prisma.knowledgeSource.findFirst({ where: { id: sourceId, workspaceId } })) as { id: string; status?: string } | null;
+          if (source && source.status !== "ready" && source.status !== "error") {
+            await this.prisma.knowledgeSource.update({ where: { id: source.id }, data: { status: "error", error: "ingest_failed" } });
+          }
+        });
+      } catch (updateError) {
+        this.log.warn(`Knowledge ingest ${sourceId} could not record the failure: ${message(updateError)}`);
+      }
       return { status: "error", code: "ingest_failed", retryInSeconds: null };
     }
   }
