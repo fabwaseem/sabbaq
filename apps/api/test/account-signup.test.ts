@@ -635,8 +635,8 @@ describe("google sign-in", () => {
         return { ok: reply.ok ?? true, status: reply.ok === false ? 400 : 200, json: async () => ({ id_token: idToken(claims(nonce)) }) };
       },
     });
-    const begin = () => {
-      const started = auth.start();
+    const begin = (input?: { invite?: string }) => {
+      const started = auth.start(input);
       const url = new URL(started.url);
       nonce = url.searchParams.get("nonce") ?? "";
       return { ...started, query: url.searchParams };
@@ -705,6 +705,12 @@ describe("google sign-in", () => {
     const verifier = readGoogleState(started.state, secret, clock)?.verifier ?? "";
     expect(sent?.get("code_verifier")).toBe(verifier);
     expect(createHash("sha256").update(verifier).digest("base64url")).toBe(started.query.get("code_challenge"));
+
+    const invited = google(verified("agent@alpha.test"));
+    const invite = "inviteTokenValue0000000000000000";
+    const withInvite = invited.begin({ invite });
+    const invitedIdentity = await invited.auth.finish({ code: "auth-code", state: withInvite.query.get("state"), stateBlob: withInvite.state });
+    expect(invitedIdentity).toEqual({ sub: "google-sub-1", email: "agent@alpha.test", emailVerified: true, invite });
 
     for (const bad of [
       (nonce: string) => ({ ...verified("a@broker.ae")(nonce), iss: "https://evil.example" }),
@@ -822,6 +828,27 @@ describe("people and switcher routes", () => {
       expect(await rejection(() => controller.inviteManager("ws-a", { email: "a@b.co", role }))).toBeInstanceOf(BadRequestException);
     }
     expect(calls).toHaveLength(2);
+  });
+
+  it("creates the handoff agent before the invite mail, and a bad number sends nothing", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const calls: Array<[string, unknown]> = [];
+    const agents: unknown[] = [];
+    const auth = { invite: async (input: unknown) => (calls.push(["invite", input]), { ok: true }) } as unknown as AuthService;
+    const desk = {
+      ensureHandoffAgent: async (_id: string, input: { phone: string }) => {
+        agents.push(input);
+        if (input.phone === "bad") throw new BadRequestException({ code: "invalid_phone" });
+        return { created: true };
+      },
+    } as unknown as DeskService;
+    const controller = new DeskController(desk, {} as WhatsAppService, auth);
+    await expect(controller.inviteManager("ws-a", { email: "agent@alpha.test", role: "agent", phone: "bad" })).rejects.toBeInstanceOf(BadRequestException);
+    expect(calls).toHaveLength(0);
+    await controller.inviteManager("ws-a", { email: "agent@alpha.test", role: "agent", phone: "+971501234567", name: "Sara" });
+    expect(agents.at(-1)).toMatchObject({ phone: "+971501234567", name: "Sara", email: "agent@alpha.test" });
+    expect(calls).toHaveLength(1);
+    delete process.env.PRODUCT_MODE;
   });
 
   it("switches a member, and refuses a superadmin, an impersonation, or a blank target", async () => {

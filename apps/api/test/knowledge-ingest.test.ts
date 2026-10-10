@@ -160,6 +160,7 @@ describe("knowledge ingest", () => {
     const note = await ingest.createNote("ws-1", { title: "Fees", text: "DLD fee is 4%." });
     control.failTransaction = true;
     expect(await ingest.process(note.id, "ws-1")).toMatchObject({ status: "error", code: "ingest_failed" });
+    expect(db.sources.find((row) => row.id === note.id)).toMatchObject({ status: "error", error: "ingest_failed" });
     expect(calls).toEqual([]);
     expect(db.chunks).toEqual([]);
     expect(db.costs).toEqual([]);

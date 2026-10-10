@@ -63,7 +63,7 @@ export function presentWorkspaceContent(input: {
   listings: { active: number; total: number };
   sources: Array<{ id: string; kind: string; status: string; title: string; error: string | null; text?: string }>;
   persona: { tone: string | null; doNotSay: string[] };
-  flags: { shadowMode: boolean; shadowForced: boolean; simulatorEnabled: boolean; founding: boolean };
+  flags: { shadowMode: boolean; shadowForced: boolean; simulatorEnabled: boolean; founding: boolean; liveSince?: string | null };
   listingFeedStatus: string | null;
   listingFeedError: string | null;
 }) {
@@ -111,13 +111,18 @@ export function presentWorkspaceIdentity(input: {
   timezone: string;
   plan: string | null;
   billingStatus: string | null;
+  paidUntil?: Date | null;
   currentStep: string | null;
   completed: string[];
   leads: number;
 }) {
   return stripEnc({
     profile: { id: input.id, slug: input.slug, name: input.name, brandName: input.brandName, timezone: input.timezone },
-    plan: { plan: input.plan, billingStatus: input.billingStatus },
+    plan: {
+      plan: input.plan,
+      billingStatus: input.billingStatus,
+      ...(input.paidUntil ? { paidUntil: input.paidUntil.toISOString() } : {}),
+    },
     onboarding: { step: input.currentStep, completed: input.completed },
     usage: { leads: input.leads },
   });

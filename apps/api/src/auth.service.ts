@@ -237,7 +237,7 @@ export class AuthService {
         memberships: { create: { workspaceId: row.workspaceId, role: row.role } },
       },
     });
-    return { ok: true as const };
+    return await this.sessionFor(row.email);
   }
 
   async requestReset(email: string) {
@@ -594,12 +594,13 @@ export class AuthService {
    * unverified local login is refused so a Google account cannot claim a squatted row;
    * a new address gets a verified login with a password nobody knows.
    */
-  async googleSignIn(identity: GoogleIdentity, options?: { termsAccepted?: boolean }) {
+  async googleSignIn(identity: GoogleIdentity, options?: { termsAccepted?: boolean; invite?: string }) {
     if (!identity.emailVerified) throw accountError("google_unverified", "Google has not verified this email address");
     const email = normalizeEmail(identity.email);
     if (!emailShapeOk(email)) throw accountError("google_failed", "Google sign-in failed. Try again.");
     const unusable = await hash(randomBytes(32).toString("base64url"), 10);
     return withSystemScope(async () => {
+      if (options?.invite) return await this.acceptGoogleInvite(identity, email, options.invite, unusable);
       const linked = (await this.prisma.user.findUnique({ where: { googleSub: identity.sub } })) as GoogleUserRow | null;
       if (linked) {
         if (linked.superadmin) throw accountError("google_failed", "Use your password for this account");
@@ -653,6 +654,55 @@ export class AuthService {
       }
       return await this.sessionFor(email);
     });
+  }
+
+  /**
+   * Spends an invite only when the Google email matches it.
+   * A mismatch leaves the link usable and does not create an owner.
+   */
+  private async acceptGoogleInvite(identity: GoogleIdentity, email: string, token: string, passwordHash: string) {
+    const row = await this.takeToken(token, "invite");
+    if (!row?.workspaceId || !row.role || !INVITE_ROLES.has(row.role as InviteRole)) {
+      throw accountError("invalid_token", "This link is invalid or expired");
+    }
+    if (normalizeEmail(row.email) !== email) throw accountError("invalid_token", "This link is invalid or expired");
+    const bySub = (await this.prisma.user.findUnique({ where: { googleSub: identity.sub } })) as GoogleUserRow | null;
+    const byEmail = (await this.prisma.user.findUnique({ where: { email } })) as GoogleUserRow | null;
+    if (bySub && byEmail && bySub.id !== byEmail.id) throw accountError("google_failed", "Google sign-in failed. Try again.");
+    const user = byEmail ?? bySub;
+    if (user && normalizeEmail(user.email) !== email) throw accountError("invalid_token", "This link is invalid or expired");
+    if (user?.superadmin) throw accountError("google_failed", "Use your password for this account");
+    const marked = await this.markUsed(row.id);
+    if (!marked) throw accountError("invalid_token", "This link is invalid or expired");
+    if (user) {
+      if (!(await this.memberIn(user, row.workspaceId))) {
+        await this.prisma.membership.create({ data: { userId: user.id, workspaceId: row.workspaceId, role: row.role } });
+      }
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          ...(user.googleSub ? {} : { googleSub: identity.sub }),
+          ...(user.emailVerifiedAt ? {} : { emailVerifiedAt: this.now() }),
+          ...(user.workspaceId ? {} : { workspaceId: row.workspaceId, role: row.role, lastWorkspaceId: row.workspaceId }),
+        },
+      });
+      return await this.sessionFor(user.email);
+    }
+    await this.prisma.user.create({
+      data: {
+        email,
+        passwordHash,
+        role: row.role,
+        superadmin: false,
+        sessionVersion: 0,
+        workspaceId: row.workspaceId,
+        emailVerifiedAt: this.now(),
+        lastWorkspaceId: row.workspaceId,
+        googleSub: identity.sub,
+        memberships: { create: { workspaceId: row.workspaceId, role: row.role } },
+      },
+    });
+    return await this.sessionFor(email);
   }
 
   /** For `POST /workspaces`. Null when the session's email no longer has a login. */

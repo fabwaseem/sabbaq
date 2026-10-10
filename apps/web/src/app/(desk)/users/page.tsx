@@ -33,6 +33,7 @@ export default function UsersPage() {
   const session = usePoll<DeskSession>(product ? "/api/desk/session" : null, 30000);
   const users = usePoll<DeskUser[]>(product ? "/api/desk/users" : null, 8000);
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [role, setRole] = useState<InviteRole>("manager");
   const [notice, setNotice] = useState("");
   const [link, setLink] = useState("");
@@ -46,11 +47,16 @@ export default function UsersPage() {
     setNotice("");
     setLink("");
     try {
-      const result = (await deskSend("/api/desk/users/invite", "POST", { email: email.trim(), role })) as {
+      const result = (await deskSend("/api/desk/users/invite", "POST", {
+        email: email.trim(),
+        role,
+        ...(role === "agent" && phone.trim() ? { phone: phone.trim() } : {}),
+      })) as {
         link?: string;
         added?: boolean;
       };
       setEmail("");
+      setPhone("");
       if (result.added) {
         setNotice(t.inviteAdded);
       } else if (result.link) {
@@ -155,6 +161,23 @@ export default function UsersPage() {
             ))}
           </div>
         </fieldset>
+        {role === "agent" ? (
+          <label className={labelClass}>
+            {t.invitePhone}
+            <input
+              className={cn(inputClass, "mt-1")}
+              type="tel"
+              dir="ltr"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="+971501234567"
+              maxLength={20}
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+            />
+            <span className="mt-1 block text-[12.5px] font-normal text-text-muted">{t.invitePhoneHint}</span>
+          </label>
+        ) : null}
         <button type="submit" className={cn(btnPrimary, "self-start")} disabled={busy}>
           {busy ? t.sending : t.inviteSubmit}
         </button>

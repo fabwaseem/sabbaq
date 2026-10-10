@@ -4,6 +4,7 @@
 - [Admin desk deploy](admin-deploy.md)
 - [Google Sheet lead export](../apps/api/docs/google-sheet-export.md)
 - [Property Finder leads](integrations/property-finder.md)
+- [Onboard a brokerage](runbooks/onboard-brokerage.md)
 
 ## Self-serve track
 

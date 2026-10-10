@@ -315,6 +315,22 @@ describe("people and workspace switching", () => {
     expect(db.memberships).toHaveLength(2);
   });
 
+  it("Google accept of an agent invite keeps that role and leaves a mismatched email usable", async () => {
+    const { db, service } = team();
+    service.deliver = (message) => deliverAuthMail(message, {}, () => undefined);
+    const issued = await service.invite({ email: "agent@alpha.test", role: "agent", workspaceId: "ws-a" });
+    const token = (issued as { link?: string }).link?.split("/invite/")[1] ?? "";
+    const mismatch = await service.googleSignIn({ sub: "sub-other", email: "other@alpha.test", emailVerified: true }, { invite: token }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(mismatch).toBeInstanceOf(BadRequestException);
+    expect((mismatch as BadRequestException).getResponse()).toMatchObject({ code: "invalid_token" });
+    expect(db.tokens.find((row) => row.email === "agent@alpha.test")?.usedAt).toBeNull();
+    const claims = await service.googleSignIn({ sub: "sub-agent", email: "agent@alpha.test", emailVerified: true }, { invite: token });
+    expect(claims).toMatchObject({ workspaceId: "ws-a", role: "agent", email: "agent@alpha.test", superadmin: false });
+  });
+
   it("invites a new agent by link and the accepted login is an agent here", async () => {
     const { db, service } = team();
     service.deliver = (message) => deliverAuthMail(message, {}, () => undefined);
@@ -323,10 +339,15 @@ describe("people and workspace switching", () => {
     await service.acceptInvite({ token, password: "agent-pass-1" });
     const agent = db.users.find((row) => row.email === "agent@alpha.test");
     expect(db.memberships.find((row) => row.userId === agent?.id)).toMatchObject({ workspaceId: "ws-a", role: "agent" });
+    const again = await service.invite({ email: "agent2@alpha.test", role: "agent", workspaceId: "ws-a" });
+    const againToken = (again as { link?: string }).link?.split("/invite/")[1] ?? "";
+    const session = await service.acceptInvite({ token: againToken, password: "agent-pass-1" });
+    expect(session).toMatchObject({ workspaceId: "ws-a", role: "agent", email: "agent2@alpha.test", superadmin: false });
     const listed = await service.listUsers("ws-a");
     expect(listed.map((row) => [row.email, row.role])).toEqual([
       ["owner@alpha.test", "owner"],
       ["agent@alpha.test", "agent"],
+      ["agent2@alpha.test", "agent"],
     ]);
   });
 

@@ -32,7 +32,10 @@ interface StatePayload {
   verifier: string;
   nonce: string;
   exp: number;
+  invite?: string;
 }
+
+const INVITE_TOKEN = /^[A-Za-z0-9_-]{20,128}$/;
 
 function stateKey(secret: string): Buffer {
   return createHmac("sha256", secret).update("google-oauth-state").digest();
@@ -61,7 +64,14 @@ export function readGoogleState(blob: unknown, secret: string, now = Date.now())
     if (typeof parsed.exp !== "number" || parsed.exp < now) return null;
     if (typeof parsed.state !== "string" || typeof parsed.verifier !== "string" || typeof parsed.nonce !== "string") return null;
     if (!parsed.state || !parsed.verifier || !parsed.nonce) return null;
-    return { state: parsed.state, verifier: parsed.verifier, nonce: parsed.nonce, exp: parsed.exp };
+    if (parsed.invite !== undefined && (typeof parsed.invite !== "string" || !INVITE_TOKEN.test(parsed.invite))) return null;
+    return {
+      state: parsed.state,
+      verifier: parsed.verifier,
+      nonce: parsed.nonce,
+      exp: parsed.exp,
+      ...(parsed.invite ? { invite: parsed.invite } : {}),
+    };
   } catch {
     return null;
   }
@@ -121,14 +131,16 @@ export class GoogleAuth {
     return Boolean(this.config && this.secret);
   }
 
-  start(): { url: string; state: string } {
+  start(input?: { invite?: string }): { url: string; state: string } {
     const config = this.config;
     if (!config || !this.secret) throw accountError("google_failed", "Google sign-in is not available");
+    const invite = input?.invite?.trim() ?? "";
     const payload: StatePayload = {
       state: this.random(24),
       verifier: this.random(48),
       nonce: this.random(24),
       exp: this.now() + GOOGLE_STATE_TTL_MS,
+      ...(INVITE_TOKEN.test(invite) ? { invite } : {}),
     };
     const challenge = createHash("sha256").update(payload.verifier).digest("base64url");
     const params = new URLSearchParams({
@@ -146,7 +158,7 @@ export class GoogleAuth {
   }
 
   /** Checks the callback against the signed state, swaps the code, and reads the ID token claims. */
-  async finish(input: { code: unknown; state: unknown; stateBlob: unknown }): Promise<GoogleIdentity> {
+  async finish(input: { code: unknown; state: unknown; stateBlob: unknown }): Promise<GoogleIdentity & { invite?: string }> {
     const config = this.config;
     if (!config || !this.secret) failed();
     const saved = readGoogleState(input.stateBlob, this.secret, this.now());
@@ -176,7 +188,8 @@ export class GoogleAuth {
       body = null;
     }
     const idToken = body && typeof body === "object" ? (body as { id_token?: unknown }).id_token : undefined;
-    return this.readIdToken(idToken, saved.nonce, config.clientId);
+    const identity = this.readIdToken(idToken, saved.nonce, config.clientId);
+    return saved.invite ? { ...identity, invite: saved.invite } : identity;
   }
 
   /**

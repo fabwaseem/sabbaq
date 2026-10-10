@@ -32,6 +32,7 @@ const LOGIN_ERRORS = new Set<AuthErrorCode>([
   "google_state",
   "google_unverified",
   "email_unverified",
+  "invalid_token",
   "captcha_failed",
   "rate_limited",
 ]);

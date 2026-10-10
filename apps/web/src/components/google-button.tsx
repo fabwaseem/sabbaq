@@ -22,10 +22,12 @@ export function GoogleButton({
   className,
   requireTerms = false,
   accepted = true,
+  invite,
 }: {
   className?: string;
   requireTerms?: boolean;
   accepted?: boolean;
+  invite?: string;
 }) {
   const { locale } = usePrefs();
   const t = copy(locale);
@@ -40,7 +42,7 @@ export function GoogleButton({
       const response = await fetch("/auth/google", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ termsAccepted: requireTerms && accepted }),
+        body: JSON.stringify({ termsAccepted: requireTerms && accepted, ...(invite ? { invite } : {}) }),
       });
       const payload = (await response.json().catch(() => ({}))) as { url?: unknown };
       if (!response.ok || typeof payload.url !== "string") {
@@ -82,12 +84,14 @@ export function GoogleSignIn({
   className,
   requireTerms = false,
   accepted = true,
+  invite,
 }: {
   className?: string;
   requireTerms?: boolean;
   accepted?: boolean;
+  invite?: string;
 }) {
-  return <GoogleButton className={className} requireTerms={requireTerms} accepted={accepted} />;
+  return <GoogleButton className={className} requireTerms={requireTerms} accepted={accepted} invite={invite} />;
 }
 
 export function OrDivider() {

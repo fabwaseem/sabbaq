@@ -905,6 +905,36 @@ export class DeskService implements OnModuleInit {
     return this.prisma.agent.findMany({ where: { workspaceId: workspace.id }, orderBy: { sortOrder: "asc" } });
   }
 
+  /**
+   * Roster row for handoff alerts. The login invite is separate; a duplicate number is left as-is.
+   */
+  async ensureHandoffAgent(workspaceId: string, input: { email: string; phone: string; name?: string }) {
+    const phone = requireE164(input.phone);
+    const workspace = await this.getSettings(workspaceId);
+    const existing = await this.listAgents(workspace.legacy ? undefined : workspace.id);
+    if (existing.some((agent) => agent.phone === phone)) return { created: false as const };
+    const local = input.email.split("@")[0]?.replace(/[._+-]+/g, " ").trim() || "Agent";
+    const name = input.name?.trim() || local;
+    try {
+      await this.createAgent(
+        {
+          name,
+          phone,
+          languages: ["en", "ar"],
+          areas: workspace.areas.map((area) => area.name),
+        },
+        workspaceId,
+      );
+    } catch (error) {
+      if (error instanceof ConflictException) {
+        const body = error.getResponse();
+        if (body && typeof body === "object" && (body as { code?: string }).code === "duplicate_phone") return { created: false as const };
+      }
+      throw error;
+    }
+    return { created: true as const };
+  }
+
   async createAgent(
     input: {
       name: string;

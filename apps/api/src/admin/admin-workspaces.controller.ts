@@ -9,7 +9,7 @@ import { PrismaService } from "../prisma.service";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
 import { isoWeekOf } from "@sabbaq/core";
 import { presentWorkspaceContent, presentWorkspaceHistory, presentWorkspaceIdentity, presentWorkspacePeople } from "./workspace-detail";
-import { adminCreditRow, extendTrial, planUpdate, resetOnboarding, resumePatch, suspendPatch, tokenReminderClear } from "./workspace-actions";
+import { adminCreditRow, extendTrial, invoicePlan, modePatch, resetOnboarding, resumePatch, suspendPatch, tokenReminderClear } from "./workspace-actions";
 import { confirmSlug, noteBody, tagValue, workspaceExportZip } from "./workspace-delete";
 import { filterWorkspaces } from "./workspaces";
 
@@ -45,6 +45,8 @@ export class AdminWorkspacesController {
         timezone: true,
         plan: true,
         billingStatus: true,
+        paidUntil: true,
+        liveSince: true,
         tone: true,
         doNotSay: true,
         shadowMode: true,
@@ -106,6 +108,7 @@ export class AdminWorkspacesController {
         timezone: row.timezone,
         plan: row.plan,
         billingStatus: row.billingStatus,
+        paidUntil: row.paidUntil,
         currentStep: row.onboarding?.currentStep ?? null,
         completed: row.onboarding?.completed ?? [],
         leads,
@@ -128,6 +131,7 @@ export class AdminWorkspacesController {
           shadowForced: row.shadowForced,
           simulatorEnabled: row.simulatorEnabled,
           founding: row.founding,
+          liveSince: row.liveSince ? row.liveSince.toISOString() : null,
         },
         listingFeedStatus: row.listingFeedStatus,
         listingFeedError: row.listingFeedError,
@@ -246,13 +250,36 @@ export class AdminWorkspacesController {
   @Post(":id/plan")
   @Header("Cache-Control", "no-store")
   @AdminPerm("workspace.write")
-  async plan(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string, @Body() body: { plan?: string }) {
+  async plan(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string, @Body() body: { plan?: string; paidUntil?: string }) {
     await this.workspaceRow(id);
-    const next = planUpdate(body?.plan ?? "");
+    const next = invoicePlan(body?.plan ?? "", body?.paidUntil ?? "");
     if (!next.ok) throw new BadRequestException({ ok: false, error: next.error });
     await this.prisma.workspace.update({ where: { id }, data: next.data });
-    await this.audit.record({ actorEmail: req.adminActor?.email ?? "", action: "workspace.plan", workspaceId: id, targetId: id, meta: { plan: next.data.plan } });
-    return { ok: true as const, plan: next.data.plan, llmMonthlyCapUsd: next.data.llmMonthlyCapUsd, paddle: false };
+    await this.audit.record({
+      actorEmail: req.adminActor?.email ?? "",
+      action: "workspace.plan",
+      workspaceId: id,
+      targetId: id,
+      meta: { plan: next.data.plan, paidUntil: next.data.paidUntil.toISOString() },
+    });
+    return { ok: true as const, plan: next.data.plan, billingStatus: "active" as const, paidUntil: next.data.paidUntil.toISOString(), llmMonthlyCapUsd: next.data.llmMonthlyCapUsd, paddle: false };
+  }
+
+  @Post(":id/mode")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("workspace.write")
+  async mode(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string, @Body() body: { mode?: string }) {
+    const row = await this.workspaceRow(id);
+    const next = modePatch({ mode: body?.mode ?? "", billingStatus: row.billingStatus, liveSince: row.liveSince, now: new Date() });
+    if (!next.ok) throw new BadRequestException({ ok: false, error: next.error });
+    await this.prisma.workspace.update({ where: { id }, data: next.data });
+    await this.audit.record({
+      actorEmail: req.adminActor?.email ?? "",
+      action: next.data.shadowMode ? "workspace.shadow" : "workspace.live",
+      workspaceId: id,
+      targetId: id,
+    });
+    return { ok: true as const, shadowMode: next.data.shadowMode, shadowForced: next.data.shadowForced ?? row.shadowForced };
   }
 
   @Post(":id/credits")
@@ -372,7 +399,7 @@ export class AdminWorkspacesController {
   private async workspaceRow(id: string) {
     const row = await this.prisma.workspace.findUnique({
       where: { id },
-      select: { id: true, slug: true, shadowMode: true, billingStatus: true, trialEndsAt: true },
+      select: { id: true, slug: true, shadowMode: true, shadowForced: true, billingStatus: true, trialEndsAt: true, liveSince: true },
     });
     if (!row) throw new NotFoundException({ ok: false, error: "not_found" });
     return row;

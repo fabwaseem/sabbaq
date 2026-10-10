@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import { AdminWorkspacesController } from "../src/admin/admin-workspaces.controller";
-import { adminCreditRow, extendTrial, planUpdate, resetOnboarding, resumePatch, suspendPatch, tokenReminderClear } from "../src/admin/workspace-actions";
+import { adminCreditRow, extendTrial, invoicePlan, modePatch, planUpdate, resetOnboarding, resumePatch, suspendPatch, tokenReminderClear } from "../src/admin/workspace-actions";
 import { presentWorkspaceContent, presentWorkspaceHistory, presentWorkspaceIdentity, presentWorkspacePeople } from "../src/admin/workspace-detail";
 import { anonymiseExpiredDeletes, workspaceExportZip } from "../src/admin/workspace-delete";
 import { filterWorkspaces } from "../src/admin/workspaces";
@@ -135,6 +135,16 @@ describe("admin workspaces", () => {
     expect(resumed.shadowForced).toBe(false);
     expect(extendTrial({ billingStatus: "active", trialEndsAt: null, days: 7, now: new Date() }).ok).toBe(false);
     expect(planUpdate("growth")).toEqual({ ok: true, data: { plan: "growth", llmMonthlyCapUsd: 60 } });
+    const now = new Date("2026-10-10T00:00:00Z");
+    const invoiced = invoicePlan("enterprise", "2027-10-10", now);
+    expect(invoiced.ok && invoiced.data.billingStatus).toBe("active");
+    expect(invoiced.ok && invoiced.data.plan).toBe("enterprise");
+    expect(invoicePlan("trial", "2027-10-10", now).ok).toBe(false);
+    expect(invoicePlan("growth", "2020-01-01", now).ok).toBe(false);
+    expect(modePatch({ mode: "live", billingStatus: "trialing", liveSince: null, now }).ok).toBe(false);
+    const live = modePatch({ mode: "live", billingStatus: "active", liveSince: null, now });
+    expect(live.ok && live.data).toMatchObject({ shadowMode: false, shadowForced: false, liveSince: now });
+    expect(modePatch({ mode: "shadow", billingStatus: "active", liveSince: now, now }).ok && modePatch({ mode: "shadow", billingStatus: "active", liveSince: now, now }).data).toEqual({ shadowMode: true });
     const credit = adminCreditRow({ workspaceId: "ws_1", amountUsd: 25, reason: "goodwill", actorEmail: "finance@getsabbaq.com" });
     expect(credit.ok && credit.data.amountUsd).toBe(25);
     expect(JSON.stringify(credit)).not.toMatch(/paddle/i);
@@ -152,7 +162,37 @@ describe("admin workspaces", () => {
     );
     await expect(controller.trial({ adminActor: { email: "ops@getsabbaq.com" } } as never, "ws_1", { days: 7 })).rejects.toBeInstanceOf(BadRequestException);
     expect(isAdminKeyPath("/v1/admin/workspaces/ws_1/credits")).toBe(true);
+    expect(isAdminKeyPath("/v1/admin/workspaces/ws_1/mode")).toBe(true);
     expect(updates).toEqual([]);
+  });
+
+  it("sets an invoice plan to active billing and only then allows go live", async () => {
+    const audits: string[] = [];
+    const row = { id: "ws_1", slug: "north", shadowMode: true, shadowForced: true, billingStatus: "trialing", trialEndsAt: null, liveSince: null as Date | null };
+    const controller = new AdminWorkspacesController(
+      {} as never,
+      { record: async (input: { action: string }) => { audits.push(input.action); } } as never,
+      {} as never,
+      {
+        workspace: {
+          findUnique: async () => row,
+          update: async (args: { data: { billingStatus?: string; shadowMode?: boolean; shadowForced?: boolean; liveSince?: Date } }) => {
+            Object.assign(row, args.data);
+            return row;
+          },
+        },
+      } as never,
+    );
+    const actor = { adminActor: { email: "ops@getsabbaq.com" } } as never;
+    await expect(controller.mode(actor, "ws_1", { mode: "live" })).rejects.toBeInstanceOf(BadRequestException);
+    const set = await controller.plan(actor, "ws_1", { plan: "growth", paidUntil: "2027-10-11" });
+    expect(set).toMatchObject({ billingStatus: "active", plan: "growth", paddle: false });
+    const live = await controller.mode(actor, "ws_1", { mode: "live" });
+    expect(live).toMatchObject({ shadowMode: false, shadowForced: false });
+    expect(row.liveSince).toBeInstanceOf(Date);
+    await controller.mode(actor, "ws_1", { mode: "shadow" });
+    expect(row.shadowMode).toBe(true);
+    expect(audits).toEqual(["workspace.plan", "workspace.live", "workspace.shadow"]);
   });
 
   it("resets one onboarding step without deleting agents and audits the template count", async () => {

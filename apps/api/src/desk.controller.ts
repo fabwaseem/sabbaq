@@ -1120,7 +1120,7 @@ export class DeskController {
   /** Returns Google's consent URL and the signed state the dashboard keeps in a cookie. */
   @Post("auth/google/start")
   async startGoogle(
-    @Body() _body: { turnstileToken?: unknown },
+    @Body() body: { turnstileToken?: unknown; invite?: unknown },
     @Headers("x-forwarded-for") forwarded?: string,
     @Req() req?: Request,
     @Res({ passthrough: true }) res?: Response,
@@ -1132,7 +1132,8 @@ export class DeskController {
       { key: `google:ip:${ip}`, limit: PUBLIC_LIMITS.magicIp, windowMs: PUBLIC_LIMITS.authWindowMs },
     ]);
     // Google does not render or wait on Turnstile. The IP limit above is the gate.
-    return this.google.start();
+    const invite = typeof body?.invite === "string" ? body.invite : "";
+    return this.google.start(invite ? { invite } : undefined);
   }
 
   /** Returns session claims; the dashboard signs the cookie. */
@@ -1151,7 +1152,10 @@ export class DeskController {
     try {
       const identity = await this.google.finish({ code: body?.code, state: body?.state, stateBlob: body?.stateBlob });
       if (this.abuse.deniedEmail(identity.email)) throw accountError("google_failed", "Use a work email address");
-      return await this.authService().googleSignIn(identity, { termsAccepted: body?.termsAccepted === true });
+      return await this.authService().googleSignIn(
+        { sub: identity.sub, email: identity.email, emailVerified: identity.emailVerified },
+        { termsAccepted: body?.termsAccepted === true, invite: identity.invite },
+      );
     } catch (error) {
       // One line per refusal so a failed Google sign-in can be diagnosed. No email or token is logged.
       const response = error instanceof HttpException ? error.getResponse() : null;
@@ -1253,11 +1257,23 @@ export class DeskController {
 
   /** Managers (shown as Admin) or agents. Owners are not invited from here. */
   @Post("users/invite")
-  inviteManager(@Headers("x-workspace-id") workspaceId: string | undefined, @Body() body: { email?: string; role?: unknown }) {
+  async inviteManager(
+    @Headers("x-workspace-id") workspaceId: string | undefined,
+    @Body() body: { email?: string; role?: unknown; phone?: unknown; name?: unknown },
+  ) {
     this.assertProduct();
     const role = body?.role === undefined || body.role === "manager" ? "manager" : body.role === "agent" ? "agent" : null;
     if (!role) throw new BadRequestException("Choose Admin or Agent");
-    return this.authService().invite({ email: body.email ?? "", role, workspaceId: requiredWorkspace(workspaceId) });
+    const id = requiredWorkspace(workspaceId);
+    const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
+    if (role === "agent" && phone) {
+      await this.desk.ensureHandoffAgent(id, {
+        email: body?.email ?? "",
+        phone,
+        name: typeof body?.name === "string" ? body.name : undefined,
+      });
+    }
+    return this.authService().invite({ email: body?.email ?? "", role, workspaceId: id });
   }
 
   @Post("users/:id/reset")

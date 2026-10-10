@@ -13,7 +13,11 @@ export async function workspaceAction(formData: FormData): Promise<void> {
     const body: Record<string, string | number> = {};
     if (action === "founding") body.founding = String(formData.get("founding") ?? "");
     if (action === "trial") body.days = Number(formData.get("days") ?? 0);
-    if (action === "plan") body.plan = String(formData.get("plan") ?? "");
+    if (action === "plan") {
+      body.plan = String(formData.get("plan") ?? "");
+      body.paidUntil = String(formData.get("paidUntil") ?? "");
+    }
+    if (action === "mode") body.mode = String(formData.get("mode") ?? "");
     if (action === "credits") {
       body.amountUsd = Number(formData.get("amountUsd") ?? 0);
       body.reason = String(formData.get("reason") ?? "");
