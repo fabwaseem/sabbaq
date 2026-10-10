@@ -294,6 +294,7 @@ export class OnboardingService {
     this.assertSignupConfigured();
     const parsed = this.parseSignup(input);
     if (parsed.phoneNumberId) await this.assertOwnedByWorkspace(parsed.phoneNumberId, parsed.wabaId, workspaceId);
+    await this.assertPlanRoomBeforeMeta(workspaceId, parsed.phoneNumberId);
     const accessToken = await this.exchangeCode(parsed.code);
     const phoneNumberId = parsed.phoneNumberId || (await this.resolvePhoneNumberId(parsed.wabaId, accessToken));
     if (!parsed.phoneNumberId) await this.assertOwnedByWorkspace(phoneNumberId, parsed.wabaId, workspaceId);
@@ -491,15 +492,31 @@ export class OnboardingService {
     return this.status(workspaceId);
   }
 
+  /**
+   * Embedded Signup spends the one-time code on the first Graph call.
+   * A new number on a full plan fails here, before that exchange.
+   * A reconnect of a number this workspace already has is allowed.
+   * Without a phone id the cap is enforced after the number is resolved.
+   */
+  private async assertPlanRoomBeforeMeta(workspaceId: string, phoneNumberId: string): Promise<void> {
+    if (!productMode() || !phoneNumberId) return;
+    const rows = await this.numbersOf(workspaceId);
+    if (rows.some((row) => row.phoneNumberId === phoneNumberId)) return;
+    const cap = await this.numberCap(workspaceId);
+    if (rows.length >= cap) this.planLimit(cap);
+  }
+
+  private planLimit(cap: number): never {
+    throw new ForbiddenException({
+      code: "plan_limit",
+      field: "numbers",
+      limit: cap,
+      message: `Your plan allows ${cap} WhatsApp ${cap === 1 ? "number" : "numbers"}`,
+    });
+  }
+
   private assertRoomForNumber(rows: readonly ConnectionRow[], label: string, cap: number) {
-    if (rows.length >= cap) {
-      throw new ForbiddenException({
-        code: "plan_limit",
-        field: "numbers",
-        limit: cap,
-        message: `Your plan allows ${cap} WhatsApp ${cap === 1 ? "number" : "numbers"}`,
-      });
-    }
+    if (rows.length >= cap) this.planLimit(cap);
     if (rows.length > 0 && !label) {
       throw new BadRequestException({ code: "label_required", field: "label", message: "Name this number so your team can tell them apart" });
     }
