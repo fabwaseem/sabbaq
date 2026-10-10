@@ -1,6 +1,17 @@
 const MAX_BYTES = 256 * 1024;
 
 /**
+ * What to do with the API's HTTP status.
+ * 2xx is delivered. 400 is a permanent bounce (malformed or too large for the parser).
+ * 401, 404, 413, 429, 5xx, and anything else are retried so Email Routing holds the mail.
+ */
+export function inboundForwardDecision(status) {
+  if (status >= 200 && status < 300) return "done";
+  if (status === 400) return "reject";
+  return "retry";
+}
+
+/**
  * Cloudflare Email Routing calls email() with the raw message.
  * This worker checks the size, signs the bytes, and POSTs them to Sabbaq.
  * A transient API failure is thrown so Email Routing retries. setReject is a permanent SMTP error.
@@ -31,9 +42,10 @@ export default {
           },
           body: raw,
         });
-        if (response.ok) return;
+        const decision = inboundForwardDecision(response.status);
+        if (decision === "done") return;
         lastError = `status ${response.status}`;
-        if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+        if (decision === "reject") {
           message.setReject("Rejected");
           return;
         }

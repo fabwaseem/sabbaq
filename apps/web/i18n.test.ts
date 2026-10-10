@@ -32,6 +32,15 @@ test("the Arabic copy has every English key, and the self-serve screens are tran
   assert.deepEqual(english, []);
 });
 
+test("portal email waits until 08:00 only during quiet hours", () => {
+  assert.match(copy("en").portalEmailHelp, /quiet hours \(21:00–08:00 Dubai\)/);
+  assert.match(copy("en").portalEmailHelp, /waits until 08:00/);
+  assert.doesNotMatch(copy("en").portalEmailHelp, /and it waits until 08:00 Dubai time/);
+  assert.match(copy("ar").portalEmailHelp, /21:00–08:00/);
+  assert.match(copy("ar").portalEmailHelp, /08:00/);
+  assert.match(copy("ar").portalEmailHelp, ARABIC);
+});
+
 test("the Arabic signup title is present", () => {
   assert.match(copy("ar").signupTitle, ARABIC);
   assert.match(copy("ar").account.signupTitle, ARABIC);

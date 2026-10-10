@@ -15,10 +15,10 @@ This directory is not part of the pnpm workspace and it is not deployed by CI.
 npx wrangler secret put INBOUND_EMAIL_SECRET
 ```
 
-5. Point `SABBAQ_INBOUND_URL` at the product API, then deploy:
+5. `SABBAQ_INBOUND_URL` is `https://app-api.getsabbaq.com/v1/webhooks/inbound-email`. Deploy:
 
 ```bash
 npx wrangler deploy
 ```
 
-The worker signs the raw bytes with HMAC-SHA256 and sends the hex digest in `x-sabbaq-signature`. Messages over 256 KiB are rejected. If the API is down, the worker throws after three attempts so Email Routing can retry. `setReject` is only used for a permanent refusal.
+The worker signs the raw bytes with HMAC-SHA256 and sends the hex digest in `x-sabbaq-signature`. Messages over 256 KiB are rejected before they are sent. A 400 from the API (a malformed message) is a permanent bounce. Any other response, including 401, 404, 413, 429, and 5xx, is thrown after three attempts so Email Routing retries or holds the mail.

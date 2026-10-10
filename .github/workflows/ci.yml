@@ -106,6 +106,17 @@ jobs:
       - name: Migrate API database
         run: pnpm --filter @sabbaq/api exec prisma migrate deploy
 
+      # Web, site, and admin are Next servers. Site already builds in this job.
+      # Starting them needs a full production build, and they do not import express.
+      - name: Boot API
+        run: |
+          pnpm --filter @sabbaq/core build
+          pnpm --filter @sabbaq/api build
+          sh apps/api/scripts/boot-smoke.sh
+
+      - name: Test email worker
+        run: node --test infra/email-worker/src/forward.test.js
+
       - name: Test
         run: |
           pnpm --filter @sabbaq/core test

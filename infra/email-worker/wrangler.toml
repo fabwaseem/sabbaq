@@ -9,4 +9,4 @@ enabled = true
 enabled = true
 
 [vars]
-SABBAQ_INBOUND_URL = "https://api.getsabbaq.com/v1/webhooks/inbound-email"
+SABBAQ_INBOUND_URL = "https://app-api.getsabbaq.com/v1/webhooks/inbound-email"
