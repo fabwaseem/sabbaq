@@ -18,7 +18,7 @@ export function LeadLeak({ copy }: { copy: Dict }) {
           <p className="lede">{text(s1.lede)}</p>
         </Reveal>
         <div className="leak">
-          <Reveal className="case">
+          <Reveal className="case card">
             <div className="src-h">
               <Rich html={`<sup>1</sup> ${src["1"]}`} />
             </div>
@@ -44,7 +44,7 @@ export function LeadLeak({ copy }: { copy: Dict }) {
               <span>{after[1]}</span>
             </div>
           </Reveal>
-          <Reveal className="stat hot" delay={80}>
+          <Reveal className="stat hot card-dark" delay={120}>
             <div className="src-h">
               <Rich html={`<sup>2</sup> ${src["2"]}`} />
             </div>
