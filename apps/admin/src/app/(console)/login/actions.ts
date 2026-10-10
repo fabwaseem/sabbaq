@@ -2,6 +2,7 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { ADMIN_COOKIE } from "@/lib/admin-cookie";
 import { adminRequestHeaders, productAdminKey, productApiOrigin } from "@/lib/api";
 
 export async function signInAdmin(email: string, password: string): Promise<{ error: string } | undefined> {
@@ -19,10 +20,10 @@ export async function signInAdmin(email: string, password: string): Promise<{ er
   }
   if (!response.ok) return { error: "Email or password is wrong, or the account is disabled." };
   const header = response.headers.get("set-cookie") ?? "";
-  const match = /sabbaq_admin=([^;]+)/.exec(header);
+  const match = new RegExp(`${ADMIN_COOKIE}=([^;]+)`).exec(header);
   if (!match?.[1]) return { error: "The API did not start a session." };
   const jar = await cookies();
-  jar.set("sabbaq_admin", decodeURIComponent(match[1]), {
+  jar.set(ADMIN_COOKIE, decodeURIComponent(match[1]), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

@@ -7,7 +7,7 @@ import { Separator } from "@/components/ui/separator";
 import { consoleNav } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
-export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+export function Sidebar({ onNavigate, nav }: { onNavigate?: () => void; nav?: string[] | null }) {
   const pathname = usePathname();
   return (
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-border bg-card">
@@ -22,7 +22,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
       <Separator />
       <nav className="flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-4" aria-label="Console">
-        {consoleNav.map((group) => (
+        {(nav ? consoleNav.filter((group) => nav.includes(group.label)) : consoleNav).map((group) => (
           <div key={group.label} className="flex flex-col gap-1">
             <p className="px-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{group.label}</p>
             {group.items.map((item) => {

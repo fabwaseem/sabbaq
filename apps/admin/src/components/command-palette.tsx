@@ -8,9 +8,10 @@ import { isPaletteShortcut } from "@/lib/palette";
 
 type PaletteRoute = { group: string; href: string; label: string };
 
-function routes(): PaletteRoute[] {
+function routes(nav: string[] | null | undefined): PaletteRoute[] {
   const items: PaletteRoute[] = [];
   for (const group of consoleNav) {
+    if (nav && !nav.includes(group.label)) continue;
     for (const item of group.items) {
       if (item.enabled) items.push({ group: group.label, href: item.href, label: item.label });
     }
@@ -19,11 +20,11 @@ function routes(): PaletteRoute[] {
   return items;
 }
 
-export function CommandPalette() {
+export function CommandPalette({ nav }: { nav?: string[] | null }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const groups = new Map<string, PaletteRoute[]>();
-  for (const route of routes()) {
+  for (const route of routes(nav)) {
     const list = groups.get(route.group) ?? [];
     list.push(route);
     groups.set(route.group, list);

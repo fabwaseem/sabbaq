@@ -7,7 +7,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import type { AdminTheme } from "@/lib/theme";
 
-export function ConsoleTopbar({ email, theme }: { email: string; theme: AdminTheme }) {
+export function ConsoleTopbar({ email, theme, nav }: { email: string; theme: AdminTheme; nav?: string[] | null }) {
   const [open, setOpen] = useState(false);
   return (
     <header className="flex h-14 items-center justify-between gap-3 border-b border-border bg-card px-4">
@@ -25,7 +25,7 @@ export function ConsoleTopbar({ email, theme }: { email: string; theme: AdminThe
         <div className="fixed inset-0 z-40 md:hidden">
           <button type="button" className="absolute inset-0 bg-black/40" aria-label="Close navigation" onClick={() => setOpen(false)} />
           <div className="absolute inset-y-0 left-0 shadow-lg">
-            <Sidebar onNavigate={() => setOpen(false)} />
+            <Sidebar nav={nav} onNavigate={() => setOpen(false)} />
           </div>
         </div>
       ) : null}
