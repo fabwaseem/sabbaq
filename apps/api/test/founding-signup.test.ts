@@ -1,4 +1,4 @@
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BillingService } from "../src/billing";
@@ -126,10 +126,7 @@ describe("sla default migration", () => {
     expect(sql).toContain('ALTER TABLE "Settings" ALTER COLUMN "slaMinutes" SET DEFAULT 5');
     expect(sql).toContain('ALTER TABLE "Workspace" ALTER COLUMN "slaMinutes" SET DEFAULT 5');
     expect(sql.toLowerCase()).not.toMatch(/\bupdate\b/);
-    const moved = readFileSync(join(__dirname, "../prisma/migrations/20261011390000_sla_default_five_existing/migration.sql"), "utf8");
-    expect(moved).toContain('UPDATE "Settings" SET "slaMinutes" = 5 WHERE "slaMinutes" = 10');
-    expect(moved).toContain('UPDATE "Workspace" SET "slaMinutes" = 5 WHERE "slaMinutes" = 10');
-    expect(moved).not.toContain("slaMinutes\" = 5 WHERE \"slaMinutes\" <>");
+    expect(existsSync(join(__dirname, "../prisma/migrations/20261011390000_sla_default_five_existing"))).toBe(false);
   });
 });
 
