@@ -33,6 +33,7 @@ export const AUDIT_ACTIONS = [
   "user.disable",
   "user.enable",
   "user.role",
+  "invite.revoke",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

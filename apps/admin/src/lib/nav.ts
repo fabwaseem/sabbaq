@@ -17,7 +17,7 @@ export const consoleNav: ConsoleNavGroup[] = [
     label: "Users",
     items: [
       { href: "/users", label: "People", enabled: true },
-      { href: "/users/invites", label: "Invites", enabled: false },
+      { href: "/users/invites", label: "Invites", enabled: true },
     ],
   },
   { label: "Support", items: [{ href: "/support", label: "Search", enabled: false }] },

@@ -124,6 +124,10 @@ export function isAdminUsersPath(path: string): boolean {
   return /^(\/v1)?\/admin\/users(\/[A-Za-z0-9_-]+(\/(verify|reset|revoke|disable|enable|logins|limits))?)?$/.test(path) || /^(\/v1)?\/admin\/memberships\/[A-Za-z0-9_-]+\/role$/.test(path);
 }
 
+export function isAdminInvitesPath(path: string): boolean {
+  return /^(\/v1)?\/admin\/invites(\/[A-Za-z0-9_-]+\/revoke)?$/.test(path);
+}
+
 /** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */
 export function isAdminKeyPath(path: string): boolean {
   return (
@@ -138,6 +142,7 @@ export function isAdminKeyPath(path: string): boolean {
     isAdminRollupPath(path) ||
     isAdminOverviewPath(path) ||
     isAdminWorkspacesPath(path) ||
-    isAdminUsersPath(path)
+    isAdminUsersPath(path) ||
+    isAdminInvitesPath(path)
   );
 }
