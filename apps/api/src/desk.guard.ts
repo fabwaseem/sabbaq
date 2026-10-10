@@ -145,7 +145,7 @@ export function isAdminAiPath(path: string): boolean {
 }
 
 export function isAdminSalesPath(path: string): boolean {
-  return /^(\/v1)?\/admin\/demo-requests(\/[A-Za-z0-9]+)?$/.test(path);
+  return /^(\/v1)?\/admin\/demo-requests(\/[A-Za-z0-9]+)?$/.test(path) || /^(\/v1)?\/admin\/sales(\/.*)?$/.test(path);
 }
 
 export function isAdminBillingPath(path: string): boolean {

@@ -894,6 +894,20 @@ model BillingTransaction {
   @@index([kind, occurredAt])
 }
 
+/// A reminder for the sales desk. Completing it sets doneAt. It does not email the brokerage.
+model SalesTask {
+  id            String    @id @default(cuid())
+  demoRequestId String?
+  workspaceId   String?
+  dueOn         DateTime
+  note          String    @default("")
+  doneAt        DateTime?
+  authorEmail   String
+  createdAt     DateTime  @default(now())
+
+  @@index([doneAt, dueOn])
+}
+
 /// Operator credit. No Paddle adjustment and no foreign key, matching AuditEvent.
 model AdminCredit {
   id          String   @id @default(cuid())

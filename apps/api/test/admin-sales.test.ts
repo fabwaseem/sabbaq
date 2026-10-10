@@ -1,7 +1,7 @@
 import { BadRequestException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import { AdminDemoDeskController } from "../src/admin-demo.controller";
-import { AdminSalesController, presentDemo } from "../src/admin/sales.controller";
+import { AdminFollowUpsController, AdminSalesController, presentDemo, trialFollowUp } from "../src/admin/sales.controller";
 
 const row = {
   id: "abcd1234",
@@ -60,5 +60,37 @@ describe("admin sales desk", () => {
     const headers: Record<string, string> = { authorization: `Bearer ${key}`, "x-admin-actor": "ops@getsabbaq.com" };
     await desk.update(row.id, { status: "booked" }, { header: (name: string) => headers[name] } as never);
     expect(writes[0]).toMatchObject({ status: "booked", updatedBy: "ops@getsabbaq.com" });
+  });
+
+  it("includes a trial ending in 6 days, skips 8 days, and completing a task sets doneAt", async () => {
+    const now = new Date("2026-10-10T00:00:00.000Z");
+    const day = 86_400_000;
+    expect(trialFollowUp(new Date(now.getTime() + 6 * day), now)).toBe(true);
+    expect(trialFollowUp(new Date(now.getTime() + 8 * day), now)).toBe(false);
+    const queries: Array<{ doneAt?: null }> = [];
+    let doneAt: Date | null = null;
+    const follow = new AdminFollowUpsController(
+      {
+        workspace: { findMany: async () => [] },
+        demoRequest: { findMany: async () => [] },
+        salesTask: {
+          findMany: async (args: { where: { doneAt?: null } }) => {
+            queries.push(args.where);
+            return [];
+          },
+          findUnique: async () => ({ id: "task_1" }),
+          update: async (args: { data: { doneAt: Date } }) => {
+            doneAt = args.data.doneAt;
+            return { doneAt };
+          },
+        },
+      } as never,
+      { record: async () => undefined } as never,
+    );
+    await follow.followUps();
+    const finished = await follow.done("task_1");
+    expect(queries[0]?.doneAt).toBeNull();
+    expect(doneAt).toBeInstanceOf(Date);
+    expect(finished.doneAt).toBe(doneAt);
   });
 });
