@@ -42,3 +42,10 @@ export async function saveFallback(form: FormData): Promise<void> {
 export async function saveWorkspaceCap(form: FormData): Promise<void> {
   await setWorkspaceCap(String(form.get("workspaceId") ?? ""), String(form.get("cap") ?? ""));
 }
+
+export async function reprocessSource(form: FormData): Promise<void> {
+  const id = String(form.get("id") ?? "").trim();
+  if (!id) return;
+  await postAi(`/v1/admin/ai/ingest/${id}/reprocess`, "POST", {});
+  revalidatePath("/ai/ingest");
+}

@@ -34,7 +34,7 @@ export const consoleNav: ConsoleNavGroup[] = [
     items: [
       { href: "/ai", label: "Models", enabled: true },
       { href: "/ai/review", label: "Review", enabled: true },
-      { href: "/ai/ingest", label: "Ingest", enabled: false },
+      { href: "/ai/ingest", label: "Ingest", enabled: true },
     ],
   },
   {

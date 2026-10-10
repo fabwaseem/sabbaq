@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Header, NotFoundException, Param, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Get, Header, Inject, NotFoundException, Optional, Param, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { activeProvider } from "../llm";
 import { geminiUsable } from "../llm-gate";
@@ -11,6 +11,8 @@ import { GUARDRAIL_NAMES, monthBounds } from "@sabbaq/core";
 import { groupMonthCosts, parseCap } from "./ai-costs";
 import { flagNote, scoreEval, type EvalFixture } from "./eval-run";
 import { parseFaqs } from "../tenancy";
+import { KnowledgeIngest } from "../knowledge-ingest";
+import { withSystemScope } from "../workspace-scope";
 
 @Controller("admin/ai")
 @UseGuards(AdminSessionGuard)
@@ -18,6 +20,7 @@ export class AdminAiController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditLog,
+    @Optional() @Inject(KnowledgeIngest) private readonly knowledge?: KnowledgeIngest,
   ) {}
 
   @Get()
@@ -192,6 +195,48 @@ export class AdminAiController {
     await this.saveSetting("llm.fallback", value, actor);
     await this.audit.record({ actorEmail: actor, action: "flag.set", targetId: "llm.fallback", meta: { key: "llm.fallback", value } });
     return { ok: true as const, enabled: value === "on" };
+  }
+
+  @Get("ingest")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("ai.read")
+  async ingest(@Query("status") status?: string, @Query("workspaceId") workspaceId?: string) {
+    const open = ["queued", "syncing", "error"];
+    if (status && !open.includes(status)) throw new BadRequestException({ ok: false, error: "status" });
+    const rows = await withSystemScope(async () =>
+      this.prisma.knowledgeSource.findMany({
+        where: { status: status ?? { in: open }, ...(workspaceId ? { workspaceId } : {}) },
+        select: { id: true, workspaceId: true, kind: true, status: true, title: true, error: true, attempts: true },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+      }),
+    );
+    return { ok: true as const, sources: rows };
+  }
+
+  @Post("ingest/:id/reprocess")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("ai.write")
+  async reprocess(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string) {
+    const source = await withSystemScope(async () =>
+      this.prisma.knowledgeSource.findUnique({ where: { id }, select: { id: true, workspaceId: true } }),
+    );
+    if (!source) throw new NotFoundException({ ok: false, error: "not_found" });
+    await withSystemScope(async () =>
+      this.prisma.knowledgeSource.update({
+        where: { id },
+        data: { status: "queued", attempts: 0, nextAttemptAt: null, error: null },
+      }),
+    );
+    await this.knowledge?.request(id, source.workspaceId);
+    await this.audit.record({
+      actorEmail: req.adminActor?.email ?? "",
+      action: "ai.reprocess",
+      workspaceId: source.workspaceId,
+      targetId: id,
+      meta: { sourceId: id },
+    });
+    return { ok: true as const, status: "queued" as const };
   }
 
   private parsed(body: { provider?: string; model?: string }) {

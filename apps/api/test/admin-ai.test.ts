@@ -93,4 +93,29 @@ describe("admin ai config", () => {
     );
     await expect(controller.cap({ adminActor: { email: "ops@getsabbaq.com" } } as never, "ws_1", { llmMonthlyCapUsd: 1001 })).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  it("requeues a source and enqueues it once without embedding", async () => {
+    const updates: Array<{ status?: string }> = [];
+    const queued: string[] = [];
+    let embeds = 0;
+    const controller = new AdminAiController(
+      {
+        knowledgeSource: {
+          findUnique: async () => ({ id: "src_1", workspaceId: "ws_1" }),
+          update: async (args: { data: { status?: string } }) => {
+            updates.push(args.data);
+            return args.data;
+          },
+        },
+        knowledgeChunk: { findMany: async () => { embeds += 1; return []; } },
+      } as never,
+      { record: async () => undefined } as never,
+      { request: async (sourceId: string) => { queued.push(sourceId); } } as never,
+    );
+    const result = await controller.reprocess({ adminActor: { email: "ops@getsabbaq.com" } } as never, "src_1");
+    expect(result.status).toBe("queued");
+    expect(updates[0]?.status).toBe("queued");
+    expect(queued).toEqual(["src_1"]);
+    expect(embeds).toBe(0);
+  });
 });
