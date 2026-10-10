@@ -8,7 +8,9 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { adminCan, adminMutatingMethod, adminNav, isAdminAction, resolveSessionSecret, type AdminAction } from "@sabbaq/core";
+import { secretsEqual } from "../admin-demo";
 import { ADMIN_COOKIE, readAdminSession, type AdminUserStore } from "./admin-users";
+import { findLiveAdminSession, type AdminSessionStore } from "./admin-session";
 import { PrismaService } from "../prisma.service";
 
 export const ADMIN_PERM_KEY = "admin:perm";
@@ -54,13 +56,15 @@ export async function authorizeAdmin(input: {
   action: AdminAction;
   resource?: string;
   secret: string;
-  store: AdminUserStore;
+  store: AdminUserStore & AdminSessionStore;
   now?: number;
 }): Promise<AdminActor> {
   const claims = readAdminSession(cookieValue(input.cookieHeader, ADMIN_COOKIE), input.secret, input.now);
   if (!claims) throw new UnauthorizedException({ ok: false, error: "unauthorized" });
+  const session = await findLiveAdminSession(input.store, claims.sid, input.now);
+  if (!session || session.adminUserId !== claims.adminUserId) throw new UnauthorizedException({ ok: false, error: "unauthorized" });
   const user = input.store.adminUser ? await input.store.adminUser.findUnique({ where: { email: claims.email } }) : null;
-  if (!user || user.id !== claims.adminUserId || user.disabledAt || user.sessionVersion !== claims.sessionVersion) {
+  if (!user || user.id !== claims.adminUserId || user.disabledAt || !secretsEqual(String(user.sessionVersion), String(claims.sessionVersion))) {
     throw new UnauthorizedException({ ok: false, error: "unauthorized" });
   }
   if (user.role === "readonly" && adminMutatingMethod(input.method)) {

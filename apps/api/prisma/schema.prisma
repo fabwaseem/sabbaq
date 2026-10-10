@@ -696,6 +696,20 @@ model AdminUser {
   lastLoginAt     DateTime?
   createdAt       DateTime  @default(now())
   recoveryCodes   AdminRecoveryCode[]
+  sessions        AdminSession[]
+}
+
+/// One signed-in console browser. Deleting the row signs that browser out.
+model AdminSession {
+  sid         String    @id
+  adminUserId String
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  ip          String?
+  userAgent   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([adminUserId])
 }
 
 /// Single-use TOTP recovery codes. Only the SHA-256 hash is stored.

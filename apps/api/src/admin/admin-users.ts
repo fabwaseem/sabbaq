@@ -7,6 +7,8 @@ import { CryptoService } from "../crypto.service";
 import { isUniqueViolation } from "../prisma-errors";
 import { PrismaService } from "../prisma.service";
 import { acceptSecondFactor, totpGate, type TotpStore, type TotpUser } from "./admin-totp";
+import { createAdminSession, type AdminSessionStore } from "./admin-session";
+import { newSessionId } from "../signed-session";
 
 export const ADMIN_ROLES = ["owner", "ops", "support", "finance", "readonly"] as const;
 export type AdminRole = (typeof ADMIN_ROLES)[number];
@@ -46,6 +48,7 @@ export interface AdminSessionClaims {
   email: string;
   role: AdminRole;
   sessionVersion: number;
+  sid: string;
   exp: number;
 }
 
@@ -108,15 +111,22 @@ export async function authenticateAdmin(input: {
   return { ok: true, user };
 }
 
-export function signAdminSession(user: Pick<AdminUserRow, "id" | "email" | "role" | "sessionVersion">, secret: string, exp = Date.now() + ADMIN_SESSION_MS): string {
+export function signAdminSession(
+  user: Pick<AdminUserRow, "id" | "email" | "role" | "sessionVersion">,
+  secret: string,
+  options: { sid: string; exp?: number },
+): string {
   if (!isAdminRole(user.role)) throw new Error("invalid admin role");
+  const sid = options.sid.trim();
+  if (!sid) throw new Error("admin session id is required");
   const claims: AdminSessionClaims = {
     purpose: ADMIN_PURPOSE,
     adminUserId: user.id,
     email: user.email,
     role: user.role,
     sessionVersion: user.sessionVersion,
-    exp,
+    sid,
+    exp: options.exp ?? Date.now() + ADMIN_SESSION_MS,
   };
   const body = Buffer.from(JSON.stringify(claims)).toString("base64url");
   const sig = createHmac("sha256", secret).update(`${ADMIN_PURPOSE}.${body}`).digest("hex");
@@ -138,12 +148,14 @@ export function readAdminSession(token: string | undefined, secret: string, now 
     if (typeof parsed.adminUserId !== "string" || typeof parsed.email !== "string") return null;
     if (typeof parsed.role !== "string" || !isAdminRole(parsed.role)) return null;
     if (typeof parsed.sessionVersion !== "number") return null;
+    if (typeof parsed.sid !== "string" || !parsed.sid.trim()) return null;
     return {
       purpose: ADMIN_PURPOSE,
       adminUserId: parsed.adminUserId,
       email: parsed.email,
       role: parsed.role,
       sessionVersion: parsed.sessionVersion,
+      sid: parsed.sid.trim(),
       exp: parsed.exp,
     };
   } catch {
@@ -165,6 +177,12 @@ export function writeAdminCookie(res: { setHeader(name: string, value: string): 
   const options = adminCookieOptions(secure);
   const parts = [`${ADMIN_COOKIE}=${token}`, "HttpOnly", "Path=/", `Max-Age=${Math.floor(options.maxAge / 1000)}`, "SameSite=Lax"];
   if (options.secure) parts.push("Secure");
+  res.setHeader("Set-Cookie", parts.join("; "));
+}
+
+export function clearAdminCookie(res: { setHeader(name: string, value: string): void }, secure: boolean) {
+  const parts = [`${ADMIN_COOKIE}=`, "HttpOnly", "Path=/", "Max-Age=0", "SameSite=Lax"];
+  if (secure) parts.push("Secure");
   res.setHeader("Set-Cookie", parts.join("; "));
 }
 
@@ -198,7 +216,7 @@ export class AdminUsers implements OnModuleInit {
     });
   }
 
-  async openSession(email: string, password: string, code?: string): Promise<string> {
+  async openSession(email: string, password: string, code?: string, meta?: { ip?: string | null; userAgent?: string | null }): Promise<string> {
     const result = await authenticateAdmin({ store: this.prisma, email, password });
     if (!result.ok) throw new UnauthorizedException({ ok: false, error: result.error });
     const gate = totpGate(result.user);
@@ -212,6 +230,17 @@ export class AdminUsers implements OnModuleInit {
       });
       if (!accepted) throw new UnauthorizedException({ ok: false, error: "invalid" });
     }
-    return signAdminSession(result.user, resolveSessionSecret(process.env));
+    const secret = resolveSessionSecret(process.env);
+    const exp = Date.now() + ADMIN_SESSION_MS;
+    const sid = newSessionId();
+    await createAdminSession({
+      store: this.prisma as unknown as AdminSessionStore,
+      sid,
+      adminUserId: result.user.id,
+      expiresAt: new Date(exp),
+      ip: meta?.ip,
+      userAgent: meta?.userAgent,
+    });
+    return signAdminSession(result.user, secret, { sid, exp });
   }
 }

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Sidebar } from "@/components/sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
+import { signOutAdmin } from "@/lib/admin-session";
 import type { AdminTheme } from "@/lib/theme";
 
 export function ConsoleTopbar({ email, theme, nav }: { email: string; theme: AdminTheme; nav?: string[] | null }) {
@@ -20,7 +21,14 @@ export function ConsoleTopbar({ email, theme, nav }: { email: string; theme: Adm
           <strong className="font-medium text-foreground">{email || "—"}</strong>
         </p>
       </div>
-      <ThemeToggle theme={theme} />
+      <div className="flex items-center gap-2">
+        <ThemeToggle theme={theme} />
+        <form action={signOutAdmin}>
+          <Button type="submit" variant="outline" size="sm">
+            Sign out
+          </Button>
+        </form>
+      </div>
       {open ? (
         <div className="fixed inset-0 z-40 md:hidden">
           <button type="button" className="absolute inset-0 bg-black/40" aria-label="Close navigation" onClick={() => setOpen(false)} />

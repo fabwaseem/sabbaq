@@ -71,7 +71,7 @@ export function isAdminConsolePath(path: string): boolean {
 
 /** Password login and the signed-in console identity. */
 export function isAdminSessionPath(path: string): boolean {
-  return path === "/v1/admin/session" || path === "/admin/session" || path === "/v1/admin/me" || path === "/admin/me";
+  return path === "/v1/admin/session" || path === "/admin/session" || path === "/v1/admin/session/logout" || path === "/admin/session/logout" || path === "/v1/admin/me" || path === "/admin/me";
 }
 
 /** TOTP enrolment. The admin server calls these with the API key. */

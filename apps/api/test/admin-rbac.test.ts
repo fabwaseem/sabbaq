@@ -5,11 +5,20 @@ import { AdminMeController } from "../src/admin/admin-me.controller";
 import { authorizeAdmin, missingAdminPerms } from "../src/admin/admin-perm";
 import { AdminSessionController } from "../src/admin/admin-session.controller";
 import { signAdminSession, type AdminUserRow, type AdminUserStore } from "../src/admin/admin-users";
+import { type AdminSessionRow, type AdminSessionStore } from "../src/admin/admin-session";
 import { signDeskSession } from "../src/signed-session";
 
 const SECRET = "test-secret";
 
-function storeFor(user: AdminUserRow): AdminUserStore {
+function storeFor(user: AdminUserRow): AdminUserStore & AdminSessionStore {
+  const session: AdminSessionRow = {
+    sid: `sid_${user.id}`,
+    adminUserId: user.id,
+    expiresAt: new Date(Date.now() + 60_000),
+    ip: null,
+    userAgent: null,
+    createdAt: new Date(),
+  };
   return {
     adminUser: {
       count: async () => 1,
@@ -17,11 +26,16 @@ function storeFor(user: AdminUserRow): AdminUserStore {
       create: async () => user,
       update: async () => user,
     },
+    adminSession: {
+      create: async () => session,
+      findUnique: async ({ where }) => (where.sid === session.sid ? session : null),
+      delete: async () => session,
+    },
   };
 }
 
 function cookieFor(user: AdminUserRow): string {
-  return `sabbaq_admin=${signAdminSession(user, SECRET)}`;
+  return `sabbaq_admin=${signAdminSession(user, SECRET, { sid: `sid_${user.id}` })}`;
 }
 
 describe("admin rbac", () => {

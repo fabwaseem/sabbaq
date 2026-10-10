@@ -128,8 +128,9 @@ describe("admin users", () => {
     const good = await authenticateAdmin({ store, email: EMAIL, password: PASSWORD });
     expect(good.ok).toBe(true);
     if (!good.ok) return;
-    const token = signAdminSession(good.user, "test-secret");
+    const token = signAdminSession(good.user, "test-secret", { sid: "sid_owner" });
     expect(readAdminSession(token, "test-secret")?.role).toBe("owner");
+    expect(readAdminSession(token, "test-secret")?.sid).toBe("sid_owner");
     expect(readAdminSession(token, "other-secret")).toBeNull();
   });
 
@@ -140,7 +141,7 @@ describe("admin users", () => {
         return "v1.token.sig";
       }),
     } as unknown as AdminUsers;
-    const controller = new AdminSessionController(users);
+    const controller = new AdminSessionController(users, {} as never);
     const headers: Record<string, string> = {};
     const res = { setHeader: (name: string, value: string) => { headers[name] = value; } };
     const body = await controller.session({ email: EMAIL, password: PASSWORD }, res as never);
@@ -155,6 +156,6 @@ describe("admin users", () => {
   it("lets the admin key guard own the session route", () => {
     expect(isAdminSessionPath("/v1/admin/session")).toBe(true);
     expect(isAdminKeyPath("/v1/admin/session")).toBe(true);
-    expect(isAdminKeyPath("/v1/admin/session/logout")).toBe(false);
+    expect(isAdminKeyPath("/v1/admin/session/logout")).toBe(true);
   });
 });
