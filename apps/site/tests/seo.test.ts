@@ -480,6 +480,9 @@ describe("indexing files", () => {
     walk("src");
     const blob = files.map((path) => readFileSync(path, "utf8")).join("\n");
     expect(blob).toContain("وسيط");
+    expect(blob).not.toContain("30 days' notice");
+    expect(blob).not.toContain("إشعار 30");
+    expect(blob).not.toContain("No agent cap during the trial");
     for (const part of blob.split("متوسط").slice(1)) {
       expect(["اً", " دبي", " للسوق", " سوق"].some((suffix) => part.startsWith(suffix)), part.slice(0, 24)).toBe(true);
     }
@@ -493,16 +496,21 @@ describe("indexing files", () => {
     expect(pricing).toContain(siteNumbers.founding.endsLabel.en);
     expect(pricing).toContain("free custom CRM integration");
     expect(pricing.toLowerCase()).not.toContain("limited time");
-    expect(pricing).toContain("Month to month with 30 days' notice");
+    expect(pricing).toContain("cancel any time");
+    expect(pricing).not.toContain("30 days' notice");
+    expect(pricing).toContain("Founding trial: no agent cap");
+    expect(pricing).not.toContain("No agent cap during the trial");
+    expect(pricing).toContain("5 agents, 1 WhatsApp number and 100 conversations");
+    expect(pricing).toContain("soft cap: replies continue");
     expect(pricing).toContain(
       "Our charges are in AED. US dollar amounts are approximate at 3.6725. You pay all bank transfer fees, so we receive the full amount.",
     );
-    expect(pricing).not.toContain("No lock-in");
-    expect(pricing).not.toContain("cancel any time");
     const pricingAr = renderToStaticMarkup(createElement(Pricing, { locale: "ar" }));
-    expect(pricingAr).toContain("شهراً بشهر مع إشعار 30 يوماً");
+    expect(pricingAr).toContain("الإلغاء في أي وقت");
+    expect(pricingAr).not.toContain("إشعار 30");
+    expect(pricingAr).toContain("تجربة التأسيس: دون حد لعدد الوكلاء");
+    expect(pricingAr).not.toContain("دون حد لعدد الوكلاء خلال التجربة");
     expect(pricingAr).toContain("تتحمّلون جميع رسوم التحويل البنكي، لنستلم المبلغ كاملاً.");
-    expect(pricingAr).not.toContain("بلا التزام");
     const pricingMeta = slot("en", "pricing.seo.meta");
     const pricingMetaAr = slot("ar", "pricing.seo.meta");
     expect(pricingMeta).toContain("founding 30-day trial (no card*)");

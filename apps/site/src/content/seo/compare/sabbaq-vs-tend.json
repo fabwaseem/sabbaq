@@ -74,7 +74,7 @@
         {
           "label": "Free trial",
           "cells": [
-            "14 days in shadow mode, started when the owner presses Start shadow trial; shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider); never converts automatically",
+            "14 days in shadow mode, started when the owner presses Start shadow trial; shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider); never converts automatically. Standard trial: 5 agents, 1 WhatsApp number and 100 conversations. Founding trial: no agent cap, 1 WhatsApp number and 100 conversations. Soft cap: replies continue, no overage.",
             "30 days on Starter, Team and Growth, no card; also a 14-day assisted founding pilot by application"
           ]
         },
@@ -144,7 +144,7 @@
         {
           "label": "Contract",
           "cells": [
-            "Month to month with 30 days' notice; annual = pay 10 months, get 12",
+            "Month to month; annual = pay 10 months, get 12",
             "Monthly; cancel any time, no notice period or cancellation fee"
           ]
         },
@@ -348,7 +348,7 @@
         {
           "label": "التجربة المجانية",
           "cells": [
-            "14 يوماً في وضع الظل، تبدأ حين يفعّل المالك تجربة وضع الظل؛ ويمكن أن يعمل الوضع خلال يوم (وحتى أسبوع إذا كان يجب تحرير الرقم من مزوّد آخر أولاً)؛ ولا تتحول تلقائياً إلى اشتراك",
+            "14 يوماً في وضع الظل، تبدأ حين يفعّل المالك تجربة وضع الظل؛ ويمكن أن يعمل الوضع خلال يوم (وحتى أسبوع إذا كان يجب تحرير الرقم من مزوّد آخر أولاً)؛ ولا تتحول تلقائياً إلى اشتراك. التجربة القياسية: 5 وكلاء، ورقم واتساب واحد، و100 محادثة. تجربة التأسيس: دون حد لعدد الوكلاء، ورقم واتساب واحد، و100 محادثة. حد مرن: يستمر الرد، ولا رسوم إضافية.",
             "30 يوماً على الأساسية والفريق والنمو، بلا بطاقة؛ وأيضاً تجربة تأسيس بمساعدة لمدة 14 يوماً بطلب"
           ]
         },
@@ -418,7 +418,7 @@
         {
           "label": "العقد",
           "cells": [
-            "شهراً بشهر مع إشعار 30 يوماً؛ والسنوي = ادفعوا 10 أشهر واحصلوا على 12",
+            "شهرياً؛ والسنوي = ادفعوا 10 أشهر واحصلوا على 12",
             "شهري؛ والإلغاء في أي وقت، بلا مدة إشعار ولا رسوم إلغاء"
           ]
         },

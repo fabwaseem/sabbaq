@@ -28,7 +28,7 @@
       {
         "h2": "Time to a live reply",
         "paragraphs": [
-          "A custom project takes as long as the build takes. Sabbaq's trial is 14 days on one number, in shadow mode, and you can go live after hours from day 8 <span class=\"soon\">coming soon</span>. Setup is free."
+          "A custom project takes as long as the build takes. Sabbaq's trial is 14 days on one number, in shadow mode, and you can go live after hours from day 8 <span class=\"soon\">coming soon</span>. The standard trial is 5 agents, 1 WhatsApp number and 100 conversations. Founding trial: no agent cap, 1 WhatsApp number and 100 conversations. Soft cap: replies continue, no overage. Setup is free."
         ]
       },
       {
@@ -111,7 +111,7 @@
         {
           "label": "Exit",
           "cells": [
-            "Month to month with 30 days' notice. Founding prices lock for 12 months. Your number stays in your Meta account",
+            "Month to month. Founding prices lock for 12 months. Your number stays in your Meta account",
             "Whatever the contract says"
           ]
         },
@@ -148,7 +148,7 @@
       {
         "h2": "الزمن حتى رد فعلي",
         "paragraphs": [
-          "المشروع الخاص يأخذ ما يأخذه البناء. تجربة سبّاق <bdi dir=\"ltr\">14</bdi> يوماً على رقم واحد في وضع الظل، ويمكن التشغيل خارج الدوام من اليوم <bdi dir=\"ltr\">8</bdi> <span class=\"soon\">قريباً</span>. والإعداد مجاني."
+          "المشروع الخاص يأخذ ما يأخذه البناء. تجربة سبّاق <bdi dir=\"ltr\">14</bdi> يوماً على رقم واحد في وضع الظل، ويمكن التشغيل خارج الدوام من اليوم <bdi dir=\"ltr\">8</bdi> <span class=\"soon\">قريباً</span>. التجربة القياسية: <bdi dir=\"ltr\">5</bdi> وكلاء، ورقم واتساب واحد، و<bdi dir=\"ltr\">100</bdi> محادثة. تجربة التأسيس: دون حد لعدد الوكلاء، ورقم واتساب واحد، و<bdi dir=\"ltr\">100</bdi> محادثة. حد مرن: يستمر الرد، ولا رسوم إضافية. والإعداد مجاني."
         ]
       },
       {
@@ -231,7 +231,7 @@
         {
           "label": "الخروج",
           "cells": [
-            "شهراً بشهر مع إشعار <bdi dir=\"ltr\">30</bdi> يوماً. يُثبَّت سعر العرض التأسيسي <bdi dir=\"ltr\">12</bdi> شهراً. ويبقى رقمكم في حسابكم لدى <bdi dir=\"ltr\">Meta</bdi>",
+            "شهرياً بلا التزام. يُثبَّت سعر العرض التأسيسي <bdi dir=\"ltr\">12</bdi> شهراً. ويبقى رقمكم في حسابكم لدى <bdi dir=\"ltr\">Meta</bdi>",
             "ما يقوله العقد"
           ]
         },
