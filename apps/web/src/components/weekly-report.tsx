@@ -64,7 +64,7 @@ export function WeeklyReportBoard() {
 
   return (
     <div className="h-full overflow-auto p-5 sm:p-6">
-      <article className="overflow-hidden rounded-2xl border border-border shadow-sm bg-surface">
+      <article className="overflow-hidden rounded-lg border border-border bg-surface">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border px-6 py-5">
           <div className="min-w-0">
             <h1 className="text-[32px] font-semibold tracking-tight">{t.weeklyReport}</h1>
@@ -139,7 +139,7 @@ function Figure({
   const ratio = figure ? `${figure.numerator} / ${figure.denominator}` : null;
   const color = tone === "danger" ? "text-danger" : "text-text";
   return (
-    <div className="rounded-2xl border border-border shadow-sm bg-bg p-3">
+    <div className="rounded-lg border border-border bg-bg p-3">
       <div className="sb-label">{label}</div>
       <div className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${color}`}>
         <bdi dir="ltr">{shown}</bdi>

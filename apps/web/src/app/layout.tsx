@@ -1,10 +1,31 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import localFont from "next/font/local";
 import { productMode } from "@sabbaq/core";
 import { PreferencesProvider, type Locale, type Theme } from "@/components/preferences";
 import { ProductModeProvider } from "@/components/product-mode";
-import { jakarta, plexArabic, plexMono } from "@/fonts";
 import "./globals.css";
+
+const geistSans = localFont({
+  src: "../fonts/Geist-Variable.ttf",
+  variable: "--font-geist-sans",
+  weight: "100 900",
+  display: "swap",
+});
+
+const geistMono = localFont({
+  src: "../fonts/GeistMono-Variable.ttf",
+  variable: "--font-geist-mono",
+  weight: "100 900",
+  display: "swap",
+});
+
+const readex = localFont({
+  src: "../fonts/ReadexPro-Variable.ttf",
+  variable: "--font-readex-pro",
+  weight: "160 700",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: { default: "Sabbaq", template: "%s — Sabbaq" },
@@ -31,10 +52,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       dir={locale === "ar" ? "rtl" : "ltr"}
       className={theme === "dark" ? "dark" : undefined}
       data-theme={theme}
-      data-motion="on"
       suppressHydrationWarning
     >
-      <body className={`${jakarta.variable} ${plexMono.variable} ${plexArabic.variable} font-sans antialiased`}>
+      <body className={`${geistSans.variable} ${geistMono.variable} ${readex.variable} font-sans antialiased`}>
         <PreferencesProvider initialLocale={locale} initialTheme={theme}>
           <ProductModeProvider enabled={productMode()}>{children}</ProductModeProvider>
         </PreferencesProvider>

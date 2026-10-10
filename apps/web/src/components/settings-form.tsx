@@ -110,7 +110,7 @@ function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: s
   }
 
   return (
-    <div id="whatsapp" className="mt-4 flex scroll-mt-4 flex-col gap-2 rounded-2xl border border-border shadow-sm bg-bg p-4">
+    <div id="whatsapp" className="mt-4 flex scroll-mt-4 flex-col gap-2 rounded-lg border border-border bg-bg p-4">
       <h2 className="text-xl font-semibold">{t.connectTitle}</h2>
       <p className="text-sm text-text-muted">{t.connectHelp}</p>
       {!configPoll.data?.available ? <p className="text-sm">{t.signupMissing}</p> : null}
@@ -519,7 +519,7 @@ export function SettingsForm() {
 
   return (
     <div className="grid h-full gap-4 overflow-auto p-5 sm:p-6 lg:grid-cols-2">
-      <section className="flex flex-col gap-3 rounded-2xl border border-border shadow-sm bg-surface p-5">
+      <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5">
         <h1 className="text-[28px] font-semibold tracking-tight">{t.settingsTitle}</h1>
         <p className="text-sm text-text-muted">{t.settingsHelp}</p>
         <label className={labelClass}>
@@ -635,7 +635,7 @@ export function SettingsForm() {
         </div>
         <div id="faqs" className="flex scroll-mt-4 flex-col gap-2 text-sm">
           {(faqs ?? []).map((faq) => (
-            <div key={faq.label} className="rounded-xl border border-border p-2">
+            <div key={faq.label} className="rounded-md border border-border p-2">
               <div className="flex items-center justify-between gap-2">
                 <b>{faq.label}</b>
                 <button type="button" className={btnSecondary} onClick={() => setFaqs((current) => (current ?? []).filter((item) => item.label !== faq.label))}>
@@ -777,7 +777,7 @@ export function SettingsForm() {
         {notice ? <p className="text-sm text-success">{notice}</p> : null}
         <WhatsAppConnect onNotice={setNotice} allowConnect={allowConnect} />
       </section>
-      <section id="agents" className="rounded-2xl border border-border shadow-sm bg-surface p-5">
+      <section id="agents" className="rounded-lg border border-border bg-surface p-5">
         <h2 className="text-2xl font-semibold">{t.agentsTitle}</h2>
         <p className="mb-3 text-sm text-text-muted">{t.agentsHelp}</p>
         <div className="flex flex-col gap-3">
@@ -901,7 +901,7 @@ function AgentRow({ agent, areaNames, onChange }: { agent: Agent; areaNames: str
   }
 
   return (
-    <div className="rounded-2xl border border-border shadow-sm p-3 text-sm">
+    <div className="rounded-lg border border-border p-3 text-sm">
       <div className="grid grid-cols-2 gap-2">
         <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} />
         <input className={cn(inputClass, "font-mono")} dir="ltr" value={phone} onChange={(event) => setPhone(event.target.value)} />

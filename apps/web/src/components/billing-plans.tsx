@@ -55,7 +55,7 @@ export function BillingPlans({ t, state, allowed }: { t: Copy; state: BillingSta
     <section className="flex flex-col gap-4" aria-label={b.choosePlan}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold">{b.choosePlan}</h2>
-        <div role="radiogroup" aria-label={b.choosePlan} className="flex rounded-xl border border-border p-0.5 text-sm">
+        <div role="radiogroup" aria-label={b.choosePlan} className="flex rounded-md border border-border p-0.5 text-sm">
           {(["month", "year"] as const).map((value) => (
             <button
               key={value}

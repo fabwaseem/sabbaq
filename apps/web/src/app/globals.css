@@ -1,6 +1,5 @@
 @import "../styles/sabbaq.css";
 @import "../styles/shadcn-globals.css";
-@import "../styles/desk.css";
 
 @tailwind base;
 @tailwind components;
