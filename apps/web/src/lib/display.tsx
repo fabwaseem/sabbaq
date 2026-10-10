@@ -20,6 +20,8 @@ const HANDOFF_AR: Record<string, string> = {
   human: "شخص حقيقي",
   viewing_confirm: "تأكيد المعاينة",
   id_document: "وثيقة هوية",
+  visa: "تأشيرة",
+  abuse: "إساءة",
   unanswered: "بلا رد",
   no_match: "لا تطابق",
 };

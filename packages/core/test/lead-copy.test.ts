@@ -36,6 +36,9 @@ const REASONS: Array<Exclude<HandoffReason, "qualified" | "unanswered" | "no_mat
   "mortgage_advice",
   "human",
   "viewing_confirm",
+  "id_document",
+  "visa",
+  "abuse",
 ];
 
 function pieces(outbound: Outbound): string[] {

@@ -188,6 +188,29 @@ export class AdminWorkspacesController {
     return { ok: true as const, invited: true };
   }
 
+  @Post(":id/founding")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("workspace.write")
+  async setFounding(
+    @Req() req: Request & { adminActor?: AdminActor },
+    @Param("id") id: string,
+    @Body() body: { founding?: boolean | string },
+  ) {
+    await this.workspaceRow(id);
+    const founding = body?.founding === true || body?.founding === "true";
+    const clear = body?.founding === false || body?.founding === "false";
+    if (!founding && !clear) throw new BadRequestException({ ok: false, error: "founding" });
+    await this.prisma.workspace.update({ where: { id }, data: { founding } });
+    await this.audit.record({
+      actorEmail: req.adminActor?.email ?? "",
+      action: "workspace.founding",
+      workspaceId: id,
+      targetId: id,
+      meta: { founding },
+    });
+    return { ok: true as const, founding };
+  }
+
   @Post(":id/suspend")
   @Header("Cache-Control", "no-store")
   @AdminPerm("workspace.write")

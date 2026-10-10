@@ -11,7 +11,7 @@ async function main() {
     create: {
       id: 1,
       brokerageName: "Meridian Properties",
-      slaMinutes: 10,
+      slaMinutes: 5,
       shadowMode: false,
       managerName: SEED_MANAGER.name,
       managerPhone: SEED_MANAGER.phone,

@@ -24,7 +24,7 @@ import {
   Sun,
   Users,
 } from "lucide-react";
-import { canPerform } from "@sabbaq/core";
+import { DEFAULT_SLA_MINUTES, canPerform } from "@sabbaq/core";
 import { holdDeskPage, missingProductWorkspace } from "@/lib/desk-workspace";
 import { billingAttention, fill, whatsappAttention, type OnboardingErrorCode } from "@/lib/onboarding";
 import { usePoll } from "@/lib/use-poll";
@@ -104,7 +104,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const counts = useMemo(() => {
     const rows = leads ?? [];
-    const minutes = settings?.slaMinutes ?? 10;
+    const minutes = settings?.slaMinutes ?? DEFAULT_SLA_MINUTES;
     const attention = rows.filter((lead) => {
       const state = slaOf({ ...lead, slaMinutes: minutes, shadowMode: settings?.shadowMode }).state;
       return state === "live" || state === "at-risk" || state === "breached";

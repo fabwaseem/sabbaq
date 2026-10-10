@@ -119,7 +119,7 @@ EN/AR: `copy()` in `apps/web/src/lib/i18n.ts`. `dir` follows `sb-locale`. Phone 
 
 **Routing.** There is no routing-rules table. `pickAgent` uses areas, languages, fallback, max open leads, and working hours. The screen explains that in one paragraph and links to the agent row that is the fallback. Do not build a rule builder.
 
-**Manager and approver.** `Workspace.managerName`, `managerPhone`, `approverName`, `approverPhone`. Phones go through `normalizePhone`. SLA is `Workspace.slaMinutes` (0.1 to 1440). Default 10. The settings form already edits these.
+**Manager and approver.** `Workspace.managerName`, `managerPhone`, `approverName`, `approverPhone`. Phones go through `normalizePhone`. SLA is `Workspace.slaMinutes` (0.1 to 1440). Default 5. The settings form already edits these.
 
 **CSV.** Already implemented.
 

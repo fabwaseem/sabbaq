@@ -275,6 +275,14 @@ export function guardrailReply(
       return ar
         ? `لا ترسل رقم الهوية أو بيانات البطاقة هنا. حوّلتك إلى ${name} ليشرح لك الخطوات الرسمية.`
         : `Please don't send ID or card numbers in this chat. I've handed you to ${name}, who will explain the official steps.`;
+    case "visa":
+      return ar
+        ? `ما أقدر أنصح في التأشيرات أو الإقامة. حوّلت المحادثة إلى ${name} ليساعدك أو يحوّلك للجهة المناسبة.`
+        : `I can't advise on visas or residency. I've handed this to ${name}, who can help or refer you.`;
+    case "abuse":
+      return ar
+        ? `حوّلت المحادثة إلى ${name}. يكمل معك من هنا.`
+        : `I've handed this chat to ${name}. They'll take it from here.`;
   }
 }
 

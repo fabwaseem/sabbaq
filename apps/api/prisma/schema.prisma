@@ -10,7 +10,7 @@ datasource db {
 model Settings {
   id                   Int      @id @default(1)
   brokerageName        String
-  slaMinutes           Float    @default(10)
+  slaMinutes           Float    @default(5)
   shadowMode           Boolean  @default(false)
   managerName          String
   managerPhone         String
@@ -36,7 +36,7 @@ model Workspace {
   /// Holidays and Ramadan hours. Null means office hours only.
   closedDates          Json?
   slotRules            Json
-  slaMinutes           Float     @default(10)
+  slaMinutes           Float     @default(5)
   shadowMode           Boolean   @default(false)
   /// Set by billing (ended trial, unpaid, paused, canceled). Effective shadow is shadowMode || shadowForced.
   shadowForced         Boolean   @default(false)
@@ -52,7 +52,7 @@ model Workspace {
   paddleSubscriptionId String?   @unique
   /// The Paddle price id they are locked to.
   paddlePriceId        String?
-  /// Took a founding price (first 10 paying brokerages, until 31 Dec 2026).
+  /// Founding brokerage: self-serve while fewer than 10 exist (through 31 Dec 2026 Dubai), or a claimed founding price. Trial length and the agent cap read this. Prices stay on FoundingSpot.
   founding             Boolean   @default(false)
   /// Founding monthly: start + 12 months. Founding annual: start + 24 months.
   priceLockedUntil     DateTime?
@@ -503,6 +503,8 @@ model WhatsAppConnection {
   tokenScopes         String?
   tokenCheckedAt      DateTime?
   tokenInvalid        Boolean   @default(false)
+  /// Owners were emailed that Meta revoked this token. Cleared when the token is valid again.
+  tokenInvalidEmailedAt DateTime?
   tokenAlertedAt      DateTime?
   /// Last expiry email threshold sent (14, 7 or 3 days). Cleared when a fresh token lands.
   tokenReminderStage  Int?

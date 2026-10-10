@@ -15,6 +15,7 @@ export const AUDIT_ACTIONS = [
   "admin.login_failed",
   "flag.set",
   "workspace.suspend",
+  "workspace.founding",
   "workspace.resume",
   "workspace.trial_extend",
   "workspace.plan",

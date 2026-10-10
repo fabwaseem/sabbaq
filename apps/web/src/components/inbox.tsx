@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { usePoll } from "@/lib/use-poll";
 import type { ConversationSummary, Qualification } from "@/lib/types";
-import { canPerform, type OnboardingView } from "@sabbaq/core";
+import { DEFAULT_SLA_MINUTES, canPerform, type OnboardingView } from "@sabbaq/core";
 import { needParts, sourceLabel, TextParts } from "@/lib/display";
 import { inboxEmpty, stepHref } from "@/lib/onboarding";
 import { copy } from "@/lib/i18n";
@@ -60,7 +60,7 @@ export function Inbox() {
     if (search.get("tab") === "booked") setTab("booked");
   }, [search]);
 
-  const slaMinutes = settings.data?.slaMinutes ?? 10;
+  const slaMinutes = settings.data?.slaMinutes ?? DEFAULT_SLA_MINUTES;
   const shadow = settings.data?.shadowMode ?? false;
   const rows = data ?? [];
 

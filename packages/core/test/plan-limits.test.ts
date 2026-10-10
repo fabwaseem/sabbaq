@@ -3,6 +3,7 @@ import {
   PLAN_LIMITS,
   addMonths,
   billingActive,
+  foundingSignupOpen,
   foundingSpotsLeft,
   pastDueGraceOver,
   billingStarted,
@@ -24,6 +25,16 @@ describe("founding and dunning", () => {
     expect(foundingSpotsLeft(7, before)).toBe(3);
     expect(foundingSpotsLeft(12, before)).toBe(0);
     expect(foundingSpotsLeft(0, new Date("2026-12-31T20:00:00Z"))).toBe(0);
+  });
+
+  it("flags a self-serve workspace founding while fewer than 10 exist, through 31 Dec 2026 in Dubai", () => {
+    const open = new Date("2026-12-31T19:59:59Z");
+    const closed = new Date("2026-12-31T20:00:00Z");
+    expect(foundingSignupOpen(0, open)).toBe(true);
+    expect(foundingSignupOpen(9, open)).toBe(true);
+    expect(foundingSignupOpen(10, open)).toBe(false);
+    expect(foundingSignupOpen(0, closed)).toBe(false);
+    expect(foundingSignupOpen(3, new Date("2026-10-10T12:00:00Z"))).toBe(true);
   });
 
   it("adds calendar months without overflowing short months", () => {

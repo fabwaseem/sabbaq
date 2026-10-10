@@ -44,3 +44,49 @@ describe("guardrails", () => {
     expect(classifyGuardrail("What's the price of the 2-bed in Palm Vista Tower?")).toBe("ok");
   });
 });
+
+describe("visa and abuse handoffs", () => {
+  it("hands visa and residency questions to an agent, in English and Arabic", () => {
+    for (const text of [
+      "Can you help me with a golden visa?",
+      "I need advice on residency",
+      "What is the visa process?",
+      "How does immigration work for buyers?",
+      "I want to start an Emirates ID application",
+      "أبغى إقامة في دبي",
+      "كم تاخذ التأشيرة؟",
+      "أبي فيزا",
+      "تبي الإقامة الذهبية؟",
+    ]) {
+      expect(classifyGuardrail(text), text).toBe("visa");
+    }
+  });
+
+  it("keeps a visa card payment on the id document path and leaves property wording alone", () => {
+    expect(classifyGuardrail("Can I pay the deposit with a visa card?")).toBe("id_document");
+    expect(classifyGuardrail("I will pay by visa")).toBe("id_document");
+    expect(classifyGuardrail("Do you need my Emirates ID?")).toBe("id_document");
+    expect(classifyGuardrail("2 bed in JVC with a card payment option")).toBe("ok");
+    expect(classifyGuardrail("What's the price of the 2-bed in Palm Vista Tower?")).toBe("ok");
+    expect(classifyGuardrail("2 bed in JVC with a resident lounge")).toBe("ok");
+    expect(classifyGuardrail("The killer sea view in Marina is what I want")).toBe("ok");
+    expect(classifyGuardrail("I want to visit the 2 bed in JVC")).toBe("ok");
+  });
+
+  it("hands insults and threats to an agent, and ignores a conservative non-match", () => {
+    for (const text of [
+      "This is fucking ridiculous",
+      "you asshole",
+      "I'll kill you",
+      "يا حمار",
+      "ابن الكلب",
+      "بقتلك",
+      "يا خنزير",
+    ]) {
+      expect(classifyGuardrail(text), text).toBe("abuse");
+    }
+    expect(classifyGuardrail("The killer view from this 2 bed is amazing")).toBe("ok");
+    expect(classifyGuardrail("I want a 2 bed in JVC")).toBe("ok");
+    expect(classifyGuardrail("this apartment is a bit small")).toBe("ok");
+  });
+});

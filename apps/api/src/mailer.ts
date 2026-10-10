@@ -65,6 +65,28 @@ export function magicMail(input: { link: string; locale: "en" | "ar" }): { subje
   };
 }
 
+/** Meta rejected the token or the brokerage removed Sabbaq. One mail per incident. */
+export function tokenRevokedMail(input: { brand: string; link: string; locale: MailLocale }): { subject: string; text: string } {
+  const brand = input.brand.trim() || "your brokerage";
+  if (input.locale === "ar") {
+    const name = input.brand.trim() || "وكالتك";
+    return {
+      subject: `${name}: انقطع اتصال واتساب`,
+      text:
+        `أوقفت ميتا الوصول إلى واتساب لـ ${name}. الرمز لم يعد صالحاً، لذلك لا يستطيع المساعد إرسال الردود.\n\n` +
+        `أعد الربط من الإعدادات ← واتساب:\n${input.link}\n\n` +
+        `لا يُحذف شيء. يعود الإرسال بعد إعادة الربط.`,
+    };
+  }
+  return {
+    subject: `${brand}: WhatsApp access was revoked`,
+    text:
+      `Meta revoked WhatsApp access for ${brand}. The token is no longer valid, so the assistant cannot send replies.\n\n` +
+      `Reconnect it from Settings → WhatsApp:\n${input.link}\n\n` +
+      `Nothing is deleted. Sending resumes after you reconnect.`,
+  };
+}
+
 /** The owner's WhatsApp token runs out on a known day; Meta does not refresh it. */
 export function tokenExpiryMail(input: { brand: string; number: string; daysLeft: number; link: string }): { subject: string; text: string } {
   const brand = input.brand.trim() || "your brokerage";

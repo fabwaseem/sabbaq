@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_SLA_MINUTES } from "@sabbaq/core";
 import { paragraphDirection } from "@sabbaq/core/bidi";
 import { ArrowLeft, Phone, Send } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -113,12 +114,12 @@ export function ConversationDesk({
         waitingMs: contactAt && !data.firstReplyAt ? now - new Date(contactAt).getTime() : null,
         slaRemainingMs:
           data.handedOffAt && !data.agentAckAt && !data.slaAlertedAt
-            ? new Date(data.handedOffAt).getTime() + (settings?.slaMinutes ?? 10) * 60_000 - now
+            ? new Date(data.handedOffAt).getTime() + (settings?.slaMinutes ?? DEFAULT_SLA_MINUTES) * 60_000 - now
             : null,
         slaAlertedAt: data.slaAlertedAt,
         agentAckAt: data.agentAckAt,
         shadowMode: settings?.shadowMode,
-        slaMinutes: settings?.slaMinutes ?? 10,
+        slaMinutes: settings?.slaMinutes ?? DEFAULT_SLA_MINUTES,
       })
     : null;
 
@@ -163,7 +164,7 @@ export function ConversationDesk({
       <aside className={cn("overflow-auto border-e border-border bg-surface", id ? "hidden lg:block" : "block")}>
         {(leads ?? []).map((lead) => {
           const preview = lead.lastMessage?.body ? previewText(lead.lastMessage.body) : "";
-          const rowSla = slaOf({ ...lead, slaMinutes: settings?.slaMinutes ?? 10, shadowMode: settings?.shadowMode });
+          const rowSla = slaOf({ ...lead, slaMinutes: settings?.slaMinutes ?? DEFAULT_SLA_MINUTES, shadowMode: settings?.shadowMode });
           return (
             <button
               key={lead.id}
@@ -283,7 +284,7 @@ export function ConversationDesk({
               </div>
             ) : null}
             <div ref={scroller} className="sb-thread sb-thread--desk min-h-0 flex-1 overflow-auto">
-              {threadItems(data, leadMessages, assistant, agentName, arabic, formatClock((settings?.slaMinutes ?? 10) * 60_000, false, locale)).map((item) =>
+              {threadItems(data, leadMessages, assistant, agentName, arabic, formatClock((settings?.slaMinutes ?? DEFAULT_SLA_MINUTES) * 60_000, false, locale)).map((item) =>
                 item.kind === "system" ? (
                   <div key={item.key} className="sb-system">
                     {item.text}
