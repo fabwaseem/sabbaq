@@ -5,6 +5,8 @@ import { allDocuments, hubCopy, pathFor, publishedIn, publishedLocales, relatedF
 import sitemap from "@/app/sitemap";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
+import { DocPage } from "@/components/DocPage";
+import { HubPage } from "@/components/HubPage";
 import { brand } from "@/lib/brand-facts";
 import { getCopy } from "@/lib/copy";
 import { llmsText } from "@/lib/llms";
@@ -43,16 +45,22 @@ const WRITER_NOTES = [
 ];
 
 const PUBLISHED = ["F1", "F4", "F5", "F8", "F9", "F10", "F18"];
+const PUBLISHED_COMPARE = ["C7", "C8", "C9", "C10"];
 
 describe("page status", () => {
   it("publishes only the cleared English FAQs with no open checks", () => {
     const published = allDocuments()
-      .filter((doc) => doc.en.status === "published")
+      .filter((doc) => doc.kind === "faq" && doc.en.status === "published")
       .map((doc) => doc.id)
       .sort();
     expect(published).toEqual([...PUBLISHED].sort());
+    const compared = allDocuments()
+      .filter((doc) => doc.kind === "compare" && doc.en.status === "published")
+      .map((doc) => doc.id)
+      .sort();
+    expect(compared).toEqual([...PUBLISHED_COMPARE].sort());
     for (const doc of allDocuments()) {
-      if (PUBLISHED.includes(doc.id)) expect(doc.verify).toEqual([]);
+      if (doc.en.status === "published") expect(doc.verify).toEqual([]);
     }
   });
 
@@ -62,7 +70,7 @@ describe("page status", () => {
       expect(allDocuments().find((doc) => doc.id === id)?.en.status).toBe("draft");
     }
     expect(hubCopy("faq", "ar").status).toBe("draft");
-    expect(hubCopy("compare", "en").status).toBe("draft");
+    expect(hubCopy("compare", "en").status).toBe("published");
     expect(hubCopy("compare", "ar").status).toBe("draft");
     const cost = renderedBlob(allDocuments().find((doc) => doc.id === "F2")!, "en").toLowerCase();
     expect(cost).not.toContain("35");
@@ -114,7 +122,15 @@ describe("indexing files", () => {
     expect(urls.some((url) => url.endsWith("/en/faq/reply-time-property-finder-bayut-leads"))).toBe(true);
     expect(urls.some((url) => url.includes("/ar/faq/"))).toBe(false);
     expect(urls.some((url) => url.includes("cost-of-unanswered-property-leads"))).toBe(false);
-    expect(urls.some((url) => url.includes("/compare/"))).toBe(false);
+    expect(urls.some((url) => url.endsWith("/en/compare"))).toBe(true);
+    expect(urls.some((url) => url.endsWith("/en/compare/sabbaq-vs-tend"))).toBe(true);
+    expect(urls.some((url) => url.endsWith("/en/compare/sabbaq-vs-conversure"))).toBe(true);
+    expect(urls.some((url) => url.endsWith("/en/compare/sabbaq-vs-kendal-ai"))).toBe(true);
+    expect(urls.some((url) => url.endsWith("/en/compare/sabbaq-vs-ai-agency"))).toBe(true);
+    expect(urls.some((url) => url.includes("/ar/compare"))).toBe(false);
+    expect(urls.some((url) => url.includes("sabbaq-vs-wati"))).toBe(false);
+    expect(urls.some((url) => url.includes("sabbaq-vs-respond-io"))).toBe(false);
+    expect(urls.some((url) => url.includes("sabbaq-vs-propspace"))).toBe(false);
     const published = entries.find((entry) => entry.url.endsWith("/en/faq/what-is-shadow-mode-ai-whatsapp"));
     const languages = published?.alternates?.languages ?? {};
     expect(languages.en).toEqual(expect.stringContaining("/en/faq/what-is-shadow-mode-ai-whatsapp"));
@@ -263,6 +279,39 @@ describe("indexing files", () => {
       name: string;
     }[];
     expect(homeArOffers.map((offer) => offer.name)).toEqual(names.ar);
+  });
+
+  it("publishes the English comparison pages with FAQ and breadcrumb markup", () => {
+    const hub = hubCopy("compare", "en");
+    expect(hub.title.length).toBeLessThanOrEqual(60);
+    expect(hub.description.length).toBeLessThanOrEqual(155);
+    const hubHtml = renderToStaticMarkup(createElement(HubPage, { locale: "en", kind: "compare" }));
+    expect(hubHtml).toContain("How Sabbaq compares");
+    expect(hubHtml).not.toContain('"@type":"FAQPage"');
+    expect(hubHtml).toContain("BreadcrumbList");
+    expect(hubHtml).not.toContain("sabbaq-vs-respond-io");
+    expect(hubHtml).not.toContain("sabbaq-vs-propspace");
+    expect(hubHtml).not.toContain("[VERIFY");
+    for (const slug of ["sabbaq-vs-tend", "sabbaq-vs-conversure", "sabbaq-vs-kendal-ai", "sabbaq-vs-ai-agency"]) {
+      const doc = allDocuments().find((item) => item.slug === slug);
+      expect(doc?.en.status).toBe("published");
+      expect(doc?.ar.status).toBe("draft");
+      expect(doc!.en.title.length).toBeLessThanOrEqual(60);
+      expect(doc!.en.description.length).toBeLessThanOrEqual(155);
+      const html = renderToStaticMarkup(createElement(DocPage, { locale: "en", doc: doc! }));
+      expect(html).toContain("FAQPage");
+      expect(html).toContain("BreadcrumbList");
+      expect(html).toContain("Last checked");
+      expect(html).not.toContain('"@type":"Product"');
+      expect(html).not.toContain('"@type":"Review"');
+      expect(html).not.toContain("aggregateRating");
+      expect(html).not.toContain("[VERIFY");
+      expect(html).not.toContain("/en/blog/");
+      expect(html).not.toContain("/en/property-finder-bayut-leads");
+      expect(html).toContain("/en/faq/reply-time-property-finder-bayut-leads");
+      expect(html).toContain("/en/faq/what-is-shadow-mode-ai-whatsapp");
+      expect(html).toContain('href="/en/pricing"');
+    }
   });
 
   it("keeps writer instructions out of rendered copy", () => {

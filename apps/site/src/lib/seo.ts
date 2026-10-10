@@ -203,16 +203,19 @@ export function webPageNode(input: {
   name: string;
   description: string;
   dateModified?: string;
+  aboutApp?: boolean;
 }): GraphNode {
+  const url = absolute(input.siteUrl, `/${input.locale}${input.path}`);
   return {
     "@type": "WebPage",
-    "@id": `${absolute(input.siteUrl, `/${input.locale}${input.path}`)}#webpage`,
-    url: absolute(input.siteUrl, `/${input.locale}${input.path}`),
+    "@id": input.aboutApp ? url : `${url}#webpage`,
+    url,
     name: input.name,
     description: input.description,
     inLanguage: input.locale,
     isPartOf: { "@id": `${input.siteUrl}/#website` },
     ...(input.dateModified ? { dateModified: input.dateModified } : {}),
+    ...(input.aboutApp ? { about: { "@id": `${input.siteUrl}/#app` } } : {}),
   };
 }
 

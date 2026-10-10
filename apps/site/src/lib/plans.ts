@@ -146,6 +146,7 @@ const en: PricingCopy = {
     "The assistant drafts every reply. Nothing reaches the buyer until an agent approves it.",
     `You can let it reply after hours from day 8 through day 14. ${soonEn}`,
     "It runs on your own WhatsApp Business account, with Meta’s payment method on file, on one number.",
+    "The standard trial is 14 days. The first 10 brokerages get 30 days.",
   ],
   metaH: "Meta fees are billed separately",
   meta: [
@@ -171,7 +172,7 @@ const en: PricingCopy = {
     "If the median first reply on leads we handle in your first paid month isn’t under 5 minutes, that month is refunded. It covers reply time, not sales. Once you are live, Sabbaq typically replies in about 1–2 seconds.",
   foundingH: "Founding offer",
   founding:
-    "For the first 10 brokerages, or until 31 December 2026: your price stays locked for 12 months, and a CRM integration is included free, set up on request. Leads can be sent to any system by webhook today. In return, a named case study with before-and-after reply times, your logo on the site, and a 20-minute feedback call each month.",
+    "For the first 10 brokerages, or until 31 December 2026: a 30-day free trial with no card*, your price locked for 12 months, and a free CRM integration, set up on request. Leads can be sent to any system by webhook today. In return, a named case study with before-and-after reply times, your logo on the site, and a 20-minute feedback call each month. *No card: nothing to pay Sabbaq during the trial; your Meta account still needs a payment method for WhatsApp message fees.",
   faqH: "Pricing questions",
   faq: [
     {
@@ -287,6 +288,7 @@ const ar: PricingCopy = {
     "يكتب المساعد كل رد، ولا يصل شيء إلى المشتري حتى يعتمده وكيل.",
     `من اليوم ${n("8")} إلى اليوم ${n("14")} يمكنكم السماح له بالرد خارج ساعات العمل. ${soonAr}`,
     "تعمل على حساب واتساب للأعمال الخاص بكم، مع وسيلة دفع Meta محفوظة، وعلى رقم واحد.",
+    `التجربة المعتادة ${n("14")} يوماً. وأول ${n("10")} وكالات تحصل على ${n("30")} يوماً.`,
   ],
   metaH: "رسوم Meta تُفوتر على حدة",
   meta: [
@@ -309,7 +311,7 @@ const ar: PricingCopy = {
   guaranteeH: "ضمان الدقائق الخمس",
   guarantee: `إذا لم يكن وسيط أول رد على العملاء الذين نتولاهم في أول شهر مدفوع أقل من ${n("5")} دقائق، نعيد رسوم ذلك الشهر. الضمان لزمن الرد، لا للمبيعات. بعد التشغيل، يرد سبّاق عادةً خلال ثانية إلى ثانيتين تقريباً.`,
   foundingH: "عرض التأسيس",
-  founding: `لأول ${n("10")} وكالات، أو حتى ${n("31")} ديسمبر ${n("2026")}: يبقى السعر ثابتاً لمدة ${n("12")} شهراً، وربط نظام العملاء مجاناً ويُجهَّز عند الطلب. ويمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. في المقابل: دراسة حالة باسمكم بأرقام زمن الرد قبل وبعد، وشعاركم على الموقع، ومكالمة ملاحظات مدتها ${n("20")} دقيقة كل شهر.`,
+  founding: `لأول ${n("10")} وكالات، أو حتى ${n("31")} ديسمبر ${n("2026")}: تجربة مجانية لمدة ${n("30")} يوماً دون بطاقة*، وسعر ثابت لمدة ${n("12")} شهراً، وربط نظام العملاء مجاناً ويُجهَّز عند الطلب. ويمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. في المقابل: دراسة حالة باسمكم بأرقام زمن الرد قبل وبعد، وشعاركم على الموقع، ومكالمة ملاحظات مدتها ${n("20")} دقيقة كل شهر. *دون بطاقة: لا تدفعون شيئاً لسبّاق خلال التجربة، لكن حسابكم في Meta يحتاج وسيلة دفع لرسوم رسائل واتساب.`,
   faqH: "أسئلة عن الأسعار",
   faq: [
     {

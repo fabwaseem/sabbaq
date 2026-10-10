@@ -1,0 +1,215 @@
+{
+  "kind": "compare",
+  "id": "C8",
+  "slug": "sabbaq-vs-conversure",
+  "group": "compare",
+  "related": ["reply-time-property-finder-bayut-leads", "what-is-shadow-mode-ai-whatsapp"],
+  "lastChecked": "2026-10-10",
+  "verify": [],
+  "en": {
+    "status": "published",
+    "title": "Sabbaq vs Conversure: WhatsApp AI for Dubai Brokerages",
+    "description": "Every Property Finder and Bayut lead answered in seconds, in Arabic or English, on the WhatsApp your agents already use. Sabbaq vs Conversure.",
+    "h1": "Sabbaq vs Conversure: AI lead desk or WhatsApp CRM?",
+    "crumb": "Sabbaq vs Conversure",
+    "cardTitle": "Sabbaq vs Conversure",
+    "card": "AI that replies first vs a WhatsApp CRM where AI drafts and agents approve.",
+    "answer": "Every Property Finder and Bayut lead answered in seconds, in Arabic or English, on the WhatsApp your agents already use. That is Sabbaq's job: it sends the first reply itself, qualifies the lead and hands it to the right agent. Conversure (conversure.ae) is a WhatsApp CRM and AI copilot for UAE real estate, where the AI drafts replies and your team approves them, with Bitrix24 sync and campaigns. Here is how they differ, from each company's public pages checked on 10 Oct 2026.",
+    "checkedNote": "Last checked: 10 Oct 2026. Competitor details come from their own public pages on that date (sources below). Prices change; check their site before you decide.",
+    "beforeTable": [
+      {
+        "h2": "The short answer",
+        "paragraphs": [
+          "Choose Conversure if you want a low-cost team inbox where AI drafts replies for agents to approve, two-way Bitrix24 sync, and WhatsApp campaigns. Choose Sabbaq if you want the first reply sent automatically in seconds, day and night, with real-estate guardrails, an SLA alarm, free setup done with you, and a reply-time guarantee."
+        ]
+      }
+    ],
+    "table": {
+      "caption": "Sabbaq vs Conversure at a glance",
+      "note": "Prices exclude VAT and Meta's WhatsApp fees. \"Not stated publicly\" means we couldn't find it on the company's own pages.",
+      "columns": ["", "Sabbaq", "Conversure"],
+      "rows": [
+        {
+          "label": "What it is",
+          "cells": [
+            "WhatsApp AI lead desk: answers first, qualifies, routes, alarms",
+            "WhatsApp CRM with an AI copilot; also sold to other industries"
+          ]
+        },
+        {
+          "label": "How the AI replies",
+          "cells": [
+            "After the trial, replies first automatically (about 1–2 seconds once live); during the trial an agent approves every draft",
+            "AI drafts, you approve, edit or write your own; 'AI Pilot mode (auto-send with approval)' listed on Pro"
+          ]
+        },
+        {
+          "label": "Monthly price (excl. VAT)",
+          "cells": [
+            "Starter AED 790 · Growth AED 1,490 · Scale AED 2,990 · Enterprise from AED 4,990",
+            "Launch offer until 31 Dec 2026: Starter AED 150 (list 299) · Growth AED 299 (list 699) · Pro AED 799 (list 1,499) · Enterprise custom"
+          ]
+        },
+        {
+          "label": "What's metered",
+          "cells": [
+            "Lead conversations (unique leads a month): 300 / 1,000 / 3,000; extra AED 50 per 100",
+            "Messages a month: 1,000 / 5,000 / 20,000; Enterprise 100,000+"
+          ]
+        },
+        {
+          "label": "Agents",
+          "cells": ["Up to 5 / up to 20 / unlimited", "Up to 5 / up to 15 / unlimited"]
+        },
+        {
+          "label": "Setup",
+          "cells": [
+            "Standard setup free, done with you (number, listings CSV, FAQs, routing, AR/EN tuning)",
+            "AED 5 one-time activation; self-serve 7-step wizard, 'most agencies live in under an hour'"
+          ]
+        },
+        {
+          "label": "Free trial",
+          "cells": [
+            "14 days in shadow mode after a 15-minute demo call; live in shadow mode in as little as a day (up to a week if your number must first be released from another provider)",
+            "3 days on every plan"
+          ]
+        },
+        {
+          "label": "WhatsApp connection",
+          "cells": [
+            "Your own WhatsApp Business account; number stays in your Meta account",
+            "Official Meta WhatsApp Business API, or a QR-paired linked-device session via Evolution API; Chatwoot supported"
+          ]
+        },
+        {
+          "label": "Arabic",
+          "cells": [
+            "Replies in Arabic and English; voice notes understood",
+            "AI copilot, quick replies and templates in Arabic and English"
+          ]
+        },
+        {
+          "label": "CRM",
+          "cells": [
+            "Leads in Google Sheets; webhook to any system today; CRM push set up on request",
+            "Two-way Bitrix24 sync (Growth and above); n8n and custom webhooks"
+          ]
+        },
+        {
+          "label": "Routing and alerts",
+          "cells": [
+            "By area, language or listing; SLA alarm if no agent picks up in 5:00",
+            "Auto-assign by language or area; follow-up trigger after 48 hours of silence"
+          ]
+        },
+        {
+          "label": "Campaigns",
+          "cells": ["Not offered", "Template campaigns with daily limits, warm-up and opt-outs"]
+        },
+        {
+          "label": "Guardrails",
+          "cells": [
+            "In code: no price negotiation, no legal or mortgage advice, no confirmed viewing without an agent",
+            "Admins control tone, review messages and can disable AI; compliance limits on sending"
+          ]
+        },
+        {
+          "label": "Reply-time guarantee",
+          "cells": [
+            "Median first reply under 5 minutes in your first paid month, or that month is refunded",
+            "Not stated publicly"
+          ]
+        },
+        {
+          "label": "Proof",
+          "cells": [
+            "No published case studies yet",
+            "States '50+ UAE agencies' (self-reported); testimonials unnamed"
+          ]
+        }
+      ]
+    },
+    "sections": [
+      {
+        "h2": "Choose Conversure if…",
+        "paragraphs": [],
+        "items": [
+          "Price is the main factor: Conversure's launch prices run from AED 150 to AED 799 a month until 31 Dec 2026.",
+          "Your agents want AI drafts they review and send themselves, inside a shared inbox.",
+          "You run Bitrix24 and want two-way sync of WhatsApp contacts and deals.",
+          "You want to send WhatsApp campaigns (new-listing alerts, reminders) from the same tool.",
+          "You're a solo agent who wants to start without a WhatsApp Business API number (Conversure offers a QR-paired mode)."
+        ]
+      },
+      {
+        "h2": "Choose Sabbaq if…",
+        "paragraphs": [],
+        "items": [
+          "You want every portal lead answered automatically within seconds, nights and weekends included, not waiting for an agent to approve.",
+          "You'd rather pay per lead conversation than watch a monthly message cap.",
+          "You want guardrails in code and a 5:00 SLA alarm when no agent picks a lead up.",
+          "You want setup done with you for free, then 14 days of shadow mode on your own leads.",
+          "You want a reply-time guarantee in writing."
+        ]
+      }
+    ],
+    "faqHeading": "Questions brokerages ask",
+    "faqs": [
+      {
+        "q": "Is Conversure cheaper than Sabbaq?",
+        "a": "Yes, on published price. Conversure's launch offer is AED 150, 299 or 799 a month until 31 Dec 2026 (list AED 299, 699, 1,499). Sabbaq starts at AED 790. The products differ: Conversure's AI drafts replies for your team to approve, while Sabbaq sends the first reply itself and routes the lead. Prices checked 10 Oct 2026, excluding VAT and Meta fees."
+      },
+      {
+        "q": "Does Conversure reply automatically?",
+        "a": "Its site describes an AI copilot that drafts replies you approve, edit or replace, and lists 'AI Pilot mode (auto-send with approval)' on the Pro plan. Sabbaq replies first automatically once live; during the free trial an agent approves every draft."
+      },
+      {
+        "q": "Which works with Bitrix24?",
+        "a": "Conversure states two-way Bitrix24 sync. Sabbaq sends leads to any system by webhook today, and a CRM push is set up on request."
+      },
+      {
+        "q": "How do they connect to WhatsApp?",
+        "a": "Sabbaq runs on your own WhatsApp Business account, and the number stays in your Meta account. Conversure supports the official Meta WhatsApp Business API, a QR-paired linked-device session via Evolution API, and Chatwoot."
+      },
+      {
+        "q": "Which has the longer trial?",
+        "a": "Sabbaq: 14 days free in shadow mode, after a demo call. Conversure: 3 days on every plan, with an AED 5 activation fee."
+      }
+    ],
+    "cta": {
+      "h2": "Try Sabbaq on your own leads",
+      "paragraphs": [
+        "Start a free 14-day trial in shadow mode: the assistant drafts every reply and your agent approves it, so nothing reaches a buyer you haven't seen. Setup is free, the trial never converts automatically, and after a 15-minute demo call you can be live in shadow mode in as little as a day (up to a week if your number must first be released from another provider)."
+      ],
+      "links": [
+        { "label": "Start my free 14-day trial", "href": "/en#request" },
+        { "label": "See pricing", "href": "/en/pricing" }
+      ]
+    },
+    "linksHeading": "Related",
+    "links": [
+      { "label": "Sabbaq pricing", "href": "/en/pricing" },
+      { "label": "Property Finder & Bayut leads on WhatsApp", "href": "/en/faq/reply-time-property-finder-bayut-leads" },
+      { "label": "What is shadow mode?", "href": "/en/faq/what-is-shadow-mode-ai-whatsapp" },
+      { "label": "All comparisons", "href": "/en/compare" }
+    ],
+    "sourcesHeading": "Last checked and sources",
+    "sourcesIntro": "Last checked: 10 Oct 2026.",
+    "sources": [
+      { "label": "Conversure home, pricing and FAQ (checked 10 Oct 2026)", "href": "https://conversure.ae/" },
+      { "label": "Sabbaq home (checked 10 Oct 2026)", "href": "https://getsabbaq.com/en" },
+      { "label": "Sabbaq pricing (checked 10 Oct 2026)", "href": "https://getsabbaq.com/en/pricing" }
+    ],
+    "disclaimer": "<em>Conversure is a trademark of its owner. Sabbaq is not affiliated with Conversure. This comparison uses public information on the date shown; spot an error? Email us and we'll fix it.</em>"
+  },
+  "ar": {
+    "status": "draft",
+    "title": "مقارنة سبّاق",
+    "description": "هذه المقارنة منشورة بالإنجليزية فقط.",
+    "h1": "مقارنة",
+    "answer": "النسخة العربية من صفحات المقارنة غير منشورة.",
+    "sections": [],
+    "sources": []
+  }
+}

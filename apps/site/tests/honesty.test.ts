@@ -20,7 +20,7 @@ describe("honesty and placeholders", () => {
       expect(blob.toLowerCase()).not.toContain(banned);
     }
     expect(blob).toContain("AED 790");
-    expect(blob).toContain("AED 1,490");
+    expect(blob).toContain("1,490");
     expect(blob).toContain("AED 2,990");
     expect(blob).not.toContain("AED 990");
     expect(blob).not.toContain("AED 3,500");

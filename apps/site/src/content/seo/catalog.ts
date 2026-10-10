@@ -23,6 +23,10 @@ import doc20 from "./compare/sabbaq-vs-custom-whatsapp-ai-build.json";
 import doc21 from "./compare/sabbaq-vs-night-shift-agent.json";
 import doc22 from "./compare/sabbaq-vs-wati-respond-io.json";
 import doc23 from "./compare/sabbaq-vs-whatsapp-chatbot-builders.json";
+import doc24 from "./compare/sabbaq-vs-tend.json";
+import doc25 from "./compare/sabbaq-vs-conversure.json";
+import doc26 from "./compare/sabbaq-vs-kendal-ai.json";
+import doc27 from "./compare/sabbaq-vs-ai-agency.json";
 
 export const documents = [
   doc0,
@@ -49,4 +53,8 @@ export const documents = [
   doc21,
   doc22,
   doc23,
+  doc24,
+  doc25,
+  doc26,
+  doc27,
 ] as SeoDocument[];
