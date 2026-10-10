@@ -31,3 +31,9 @@ export function presentNumber(input: {
     }),
   };
 }
+
+export function oneWorkspace(id: string) {
+  const value = id.trim();
+  if (!value || value.includes(",") || value.includes(" ")) return { ok: false as const, error: "workspace" };
+  return { ok: true as const, id: value };
+}

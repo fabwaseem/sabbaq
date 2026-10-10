@@ -133,7 +133,7 @@ export function isAdminSupportPath(path: string): boolean {
 }
 
 export function isAdminWhatsappPath(path: string): boolean {
-  return /^(\/v1)?\/admin\/whatsapp\/(numbers|templates)(\/[A-Za-z0-9_-]+\/(refresh|sync|submit))?$/.test(path);
+  return /^(\/v1)?\/admin\/whatsapp\/(numbers(\/[A-Za-z0-9_-]+\/refresh)?|templates|workspaces\/[A-Za-z0-9_-]+\/templates\/(sync|submit))$/.test(path);
 }
 
 /** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */

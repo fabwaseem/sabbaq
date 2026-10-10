@@ -1,3 +1,4 @@
+import { BadRequestException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import { tokenHealth } from "@sabbaq/core";
 import { AdminWhatsappController } from "../src/admin/whatsapp-admin.controller";
@@ -33,5 +34,19 @@ describe("whatsapp inventory", () => {
     expect(refreshed.qualityRating).toBe("YELLOW");
     expect(JSON.stringify(updates)).not.toContain("v2:secret");
     expect(JSON.stringify(refreshed)).not.toContain("accessTokenEnc");
+  });
+
+  it("submits templates for one workspace and audits the returned count", async () => {
+    const audits: Array<{ meta?: { count?: number } }> = [];
+    const controller = new AdminWhatsappController(
+      {} as never,
+      { submitTemplates: async () => ({ templates: [{ name: "hello" }, { name: "viewing" }], failed: [{ name: "viewing", message: "rejected" }] }) } as never,
+      { record: async (input: { meta?: { count?: number } }) => { audits.push(input); } } as never,
+    );
+    const result = await controller.submit({ adminActor: { email: "ops@getsabbaq.com" } } as never, "ws_1");
+    expect(result.count).toBe(2);
+    expect(result.failed).toHaveLength(1);
+    expect(audits[0]?.meta?.count).toBe(2);
+    await expect(controller.submit({ adminActor: { email: "ops@getsabbaq.com" } } as never, "ws_1,ws_2")).rejects.toBeInstanceOf(BadRequestException);
   });
 });

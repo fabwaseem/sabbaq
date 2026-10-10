@@ -1,14 +1,20 @@
-import { Controller, Get, Header, NotFoundException, Param, Post, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Controller, Get, Header, NotFoundException, Param, Post, Req, UseGuards } from "@nestjs/common";
 import { adminCan } from "@sabbaq/core";
 import type { Request } from "express";
+import { AuditLog } from "../audit";
+import { DeskService } from "../desk.service";
 import { PrismaService } from "../prisma.service";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
-import { presentNumber, refreshFromGraph } from "./whatsapp-admin";
+import { oneWorkspace, presentNumber, refreshFromGraph } from "./whatsapp-admin";
 
 @Controller("admin/whatsapp")
 @UseGuards(AdminSessionGuard)
 export class AdminWhatsappController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly desk: DeskService,
+    private readonly audit: AuditLog,
+  ) {}
 
   graph: (row: { wabaId: string }) => Promise<{ quality_rating?: string | null; messaging_limit_tier?: string | null; account_mode?: string | null }> = async () => ({});
 
@@ -42,5 +48,45 @@ export class AdminWhatsappController {
     const data = refreshFromGraph(graph);
     await this.prisma.whatsAppConnection.update({ where: { id }, data });
     return { ok: true as const, ...data };
+  }
+
+  @Get("templates")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("whatsapp.read")
+  async templates(@Req() req: Request) {
+    const workspaceId = typeof req.query.workspaceId === "string" ? req.query.workspaceId : "";
+    const only = workspaceId ? oneWorkspace(workspaceId) : { ok: true as const, id: "" };
+    if (!only.ok) throw new BadRequestException({ ok: false, error: only.error });
+    const rows = await this.prisma.whatsAppTemplate.findMany({
+      where: only.id ? { workspaceId: only.id } : undefined,
+      orderBy: { name: "asc" },
+      take: 200,
+      select: { id: true, workspaceId: true, name: true, language: true, status: true, error: true },
+    });
+    return { ok: true as const, templates: rows };
+  }
+
+  @Post("workspaces/:id/templates/sync")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("whatsapp.write")
+  async sync(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string) {
+    const only = oneWorkspace(id);
+    if (!only.ok) throw new BadRequestException({ ok: false, error: only.error });
+    const templates = await this.desk.syncTemplates(only.id);
+    const count = Array.isArray(templates) ? templates.length : 0;
+    await this.audit.record({ actorEmail: req.adminActor?.email ?? "", action: "whatsapp.templates_sync", workspaceId: only.id, meta: { count } });
+    return { ok: true as const, count };
+  }
+
+  @Post("workspaces/:id/templates/submit")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("whatsapp.write")
+  async submit(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string) {
+    const only = oneWorkspace(id);
+    if (!only.ok) throw new BadRequestException({ ok: false, error: only.error });
+    const result = (await this.desk.submitTemplates(only.id)) as { templates?: unknown[]; failed?: unknown[] };
+    const count = Array.isArray(result.templates) ? result.templates.length : 0;
+    await this.audit.record({ actorEmail: req.adminActor?.email ?? "", action: "whatsapp.templates_submit", workspaceId: only.id, meta: { count } });
+    return { ok: true as const, count, failed: result.failed ?? [] };
   }
 }

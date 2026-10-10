@@ -35,6 +35,7 @@ export const AUDIT_ACTIONS = [
   "user.role",
   "invite.revoke",
   "message.retry",
+  "whatsapp.templates_submit",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
