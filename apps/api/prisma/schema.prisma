@@ -380,15 +380,19 @@ model LoginEvent {
   @@index([email, createdAt])
 }
 
-/// Who opened a lead thread, and why. Message bodies stay out of this table.
+/// Who opened a lead thread or a webhook payload, and why. Message bodies stay out of this table.
 model PiiAccessLog {
   id             String   @id @default(cuid())
   actorEmail     String
-  conversationId String
+  conversationId String?
+  /// conversation | webhook
+  targetType     String   @default("conversation")
+  targetId       String?
   reason         String
   createdAt      DateTime @default(now())
 
   @@index([conversationId, createdAt])
+  @@index([targetType, targetId])
 }
 
 /// One person, many brokerages. Not a tenant model: login reads it before a workspace is known.
@@ -689,6 +693,7 @@ model WebhookEvent {
   @@index([status, nextAttemptAt])
   @@index([workspaceId])
   @@index([lane, status, receivedAt])
+  @@index([provider, status, receivedAt])
 }
 
 /// Append-only record of operator actions (admin app and superadmin sessions).

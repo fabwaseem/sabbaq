@@ -26,7 +26,7 @@ export const consoleNav: ConsoleNavGroup[] = [
     items: [
       { href: "/whatsapp", label: "Numbers", enabled: true },
       { href: "/whatsapp/templates", label: "Templates", enabled: true },
-      { href: "/whatsapp/webhooks", label: "Webhooks", enabled: false },
+      { href: "/whatsapp/webhooks", label: "Webhooks", enabled: true },
     ],
   },
   {
