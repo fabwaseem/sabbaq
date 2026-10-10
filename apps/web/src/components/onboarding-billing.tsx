@@ -15,7 +15,18 @@ import { usePrefs } from "./preferences";
 import { btnPrimary, btnSecondary } from "./ui";
 
 /** The wizard's plan step: start the cardless shadow trial, or see where the trial stands. */
-export function BillingStep({ t, allowed, onStarted }: { t: Copy; allowed: boolean; onStarted: (view: OnboardingView) => void }) {
+export function BillingStep({
+  t,
+  allowed,
+  pending,
+  onStarted,
+}: {
+  t: Copy;
+  allowed: boolean;
+  /** The wizard step is still open, so an invoice plan set by an admin needs a way forward. */
+  pending: boolean;
+  onStarted: (view: OnboardingView) => void;
+}) {
   const b = t.onboarding.billing;
   const polled = usePoll<BillingState>("/api/desk/billing", 60000);
   const [local, setLocal] = useState<BillingState | null>(null);
@@ -23,6 +34,19 @@ export function BillingStep({ t, allowed, onStarted }: { t: Copy; allowed: boole
   const [error, setError] = useState<FieldError | null>(null);
   const [showPlans, setShowPlans] = useState(false);
   const state = local ?? polled.data;
+
+  async function continueStarted() {
+    if (busy || !allowed) return;
+    setBusy(true);
+    setError(null);
+    const result = await deskJson<OnboardingView>("/api/desk/onboarding/billing/complete", "POST");
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    onStarted(result.data);
+  }
 
   async function start() {
     if (busy || !allowed) return;
@@ -77,7 +101,14 @@ export function BillingStep({ t, allowed, onStarted }: { t: Copy; allowed: boole
           </div>
         </section>
       ) : (
-        <BillingStatus t={t} state={state} />
+        <>
+          <BillingStatus t={t} state={state} />
+          {pending ? (
+            <button type="button" className={cn(btnPrimary, "self-start")} disabled={busy || !allowed} aria-busy={busy} onClick={() => void continueStarted()}>
+              {busy ? t.saving : t.onboarding.next}
+            </button>
+          ) : null}
+        </>
       )}
       {error ? (
         <p role="alert" className="text-sm text-danger">{t.onboarding.errors[error.code]}</p>

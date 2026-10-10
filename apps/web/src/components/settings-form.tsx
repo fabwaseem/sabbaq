@@ -124,7 +124,7 @@ function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: s
     <div id="whatsapp" className="mt-4 flex scroll-mt-4 flex-col gap-2 rounded-lg border border-border bg-bg p-4">
       <h2 className="text-xl font-semibold">{t.connectTitle}</h2>
       <p className="text-sm text-text-muted">{t.connectHelp}</p>
-      {!configPoll.data?.available ? <p className="text-sm">{t.signupMissing}</p> : null}
+      {configPoll.data && !configPoll.data.available ? <p className="text-sm" data-testid="whatsapp-ask-sabbaq">{t.signupMissing}</p> : null}
       {numbers.length ? (
         <ul className="flex flex-col gap-1.5">
           {numbers.map((number) => (
@@ -164,7 +164,7 @@ function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: s
             : `This token expires ${connection?.tokenExpiresAt ? new Date(connection.tokenExpiresAt).toLocaleDateString("en-GB") : "soon"}. Re-authorise before it lapses.`}
         </p>
       ) : null}
-      {allowConnect ? (
+      {allowConnect && configPoll.data?.available ? (
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={!configPoll.data?.available || !sdkReady || launching} onClick={() => void connect("coexistence")} className={cn(btnPrimary, "self-start")}>
           {launching ? t.openingMeta : connection?.connected ? t.reconnect : t.connect}
@@ -174,7 +174,7 @@ function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: s
         </button>
       </div>
       ) : null}
-      {allowConnect && roomForAnother ? (
+      {allowConnect && roomForAnother && configPoll.data?.available ? (
         <form
           className="flex flex-wrap items-end gap-2 border-t border-border pt-3"
           onSubmit={(event) => {

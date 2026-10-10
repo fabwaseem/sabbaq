@@ -72,6 +72,25 @@ export function loadConfig(): AppConfig {
   };
 }
 
+/**
+ * Graph host. Unset stays on graph.facebook.com.
+ * A local mock may use http://127.0.0.1 or http://localhost. Anything else is ignored.
+ */
+export function graphApiBase(env: NodeJS.ProcessEnv = process.env): string {
+  const raw = (env.WHATSAPP_GRAPH_BASE ?? "").trim().replace(/\/$/, "");
+  if (!raw) return "https://graph.facebook.com";
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return "https://graph.facebook.com";
+  }
+  const local = url.protocol === "http:" && (url.hostname === "127.0.0.1" || url.hostname === "localhost");
+  const facebook = url.protocol === "https:" && (url.hostname === "graph.facebook.com" || url.hostname.endsWith(".facebook.com"));
+  if (!local && !facebook) return "https://graph.facebook.com";
+  return url.origin;
+}
+
 function envMs(name: string, fallback: number): number {
   const raw = process.env[name];
   if (!raw) return fallback;

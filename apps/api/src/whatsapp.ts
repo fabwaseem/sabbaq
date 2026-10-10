@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
 import { clampTitle, templateComponents, type Outbound } from "@sabbaq/core";
-import { loadConfig } from "./config";
+import { graphApiBase, loadConfig } from "./config";
 import { toWhatsappNumber } from "./phone";
 
 /**
@@ -83,7 +83,6 @@ interface LineState {
   throttledUntil: number;
 }
 
-const GRAPH_BASE = "https://graph.facebook.com";
 const MAX_BUTTONS = 3;
 const MAX_BUTTON_TITLE = 20;
 const MAX_INTERACTIVE_BODY = 1024;
@@ -501,7 +500,7 @@ export class WhatsAppService {
   }
 
   private base(): string {
-    return `${GRAPH_BASE}/${this.config.whatsappGraphVersion}`;
+    return `${graphApiBase()}/${this.config.whatsappGraphVersion}`;
   }
 }
 

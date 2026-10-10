@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
   poweredByHeader: false,
   reactStrictMode: true,
+  ...(process.env.SABBAQ_E2E === "1" ? { devIndicators: false as const } : {}),
   async headers() {
     return [
       {

@@ -130,3 +130,14 @@ jobs:
       - name: Test admin
         working-directory: apps/admin
         run: pnpm --ignore-workspace test
+
+      # The browser suite boots the desk, admin, and API against a Graph mock.
+      # A warm local run is about a minute, so it stays on this job.
+      - name: Onboarding browser tests
+        run: |
+          psql "postgres://postgres@127.0.0.1:5432/postgres" -c "CREATE DATABASE sabbaq_e2e;"
+          psql "postgres://postgres@127.0.0.1:5432/sabbaq_e2e" -c "CREATE EXTENSION vector;"
+          pnpm --filter @sabbaq/e2e exec playwright install --with-deps chromium
+          pnpm --filter @sabbaq/e2e test
+        env:
+          CI: "1"
