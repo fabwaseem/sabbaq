@@ -15,34 +15,34 @@ export default async function CommsPage() {
   return (
     <section className="flex max-w-2xl flex-col gap-4">
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Sales</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Mail</h1>
+        <p className="sb-label">Sales</p>
+        <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">Mail</p>
       </div>
-      <ul className="text-sm text-muted-foreground">
+      <ul className="text-sm text-text-muted">
         {rows.length === 0 ? <li>No mail logged</li> : rows.map((row) => <li key={row.id}>{row.kind} · {row.workspaceId}</li>)}
       </ul>
       <h2 className="text-sm font-medium">trial_3d</h2>
       <p className="text-sm">{english?.subject}</p>
-      <pre className="whitespace-pre-wrap text-sm text-muted-foreground">{english?.text}</pre>
+      <pre className="whitespace-pre-wrap text-sm text-text-muted">{english?.text}</pre>
       <p className="text-sm">{arabic?.subject}</p>
-      <pre className="whitespace-pre-wrap text-sm text-muted-foreground">{arabic?.text}</pre>
+      <pre className="whitespace-pre-wrap text-sm text-text-muted">{arabic?.text}</pre>
       <h2 className="text-sm font-medium">Banner</h2>
       <form action={postAnnouncement} className="flex flex-col gap-2 text-sm">
-        <input name="body" placeholder="Banner" maxLength={280} className="rounded-md border px-2 py-1" required />
-        <select name="locale" className="rounded-md border px-2 py-1" defaultValue="all">
+        <input name="body" placeholder="Banner" maxLength={280} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
+        <select name="locale" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" defaultValue="all">
           <option value="all">All</option>
           <option value="en">English</option>
           <option value="ar">Arabic</option>
         </select>
-        <input name="startsAt" type="datetime-local" className="rounded-md border px-2 py-1" required />
-        <input name="endsAt" type="datetime-local" className="rounded-md border px-2 py-1" required />
-        <button type="submit" className="w-fit rounded-md border px-2 py-1">Post banner</button>
+        <input name="startsAt" type="datetime-local" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
+        <input name="endsAt" type="datetime-local" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
+        <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Post banner</button>
       </form>
       <h2 className="text-sm font-medium">Maintenance</h2>
       <form action={setMaintenance} className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="enabled" value="on" />
-        <input name="message" placeholder="Message" className="rounded-md border px-2 py-1" />
-        <button type="submit" className="rounded-md border px-2 py-1">Save</button>
+        <input name="message" placeholder="Message" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+        <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Save</button>
       </form>
     </section>
   );

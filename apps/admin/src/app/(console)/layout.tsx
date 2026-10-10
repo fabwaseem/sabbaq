@@ -15,13 +15,13 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
   const nav = await loadAdminNav();
   return (
     <ThemeProvider attribute="class" forcedTheme={theme} enableSystem={false} disableTransitionOnChange>
-      <div className="console flex min-h-screen bg-background text-foreground">
-        <div className="sticky top-0 hidden h-screen md:block">
-          <Sidebar nav={nav} />
+      <div className="console flex h-screen flex-col bg-bg text-text lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
+        <div className="hidden lg:block">
+          <Sidebar nav={nav} email={email} />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <ConsoleTopbar email={email} theme={theme} nav={nav} />
-          <main className="flex-1 p-6">{children}</main>
+          <main className="min-h-0 flex-1 overflow-auto px-4 py-4 sm:px-5">{children}</main>
         </div>
       </div>
       <CommandPalette nav={nav} />

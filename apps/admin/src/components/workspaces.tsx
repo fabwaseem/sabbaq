@@ -70,7 +70,7 @@ export function Workspaces({ rows }: { rows: WorkspaceRow[] }) {
     : rows;
 
   return (
-    <>
+    <div className="legacy contents">
       <div className="toolbar">
         <div className="search">
           <label className="search-label" htmlFor="workspace-filter">
@@ -187,7 +187,7 @@ export function Workspaces({ rows }: { rows: WorkspaceRow[] }) {
           </aside>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }
 

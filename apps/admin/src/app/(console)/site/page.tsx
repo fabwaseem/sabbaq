@@ -21,17 +21,17 @@ export default async function SitePage() {
   return (
     <section className="flex max-w-2xl flex-col gap-4">
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Sales</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Site</h1>
+        <p className="sb-label">Sales</p>
+        <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">Site</p>
       </div>
       <ul className="text-sm">
         {LINKS.map((href) => (
           <li key={href}><a href={href}>{href}</a></li>
         ))}
       </ul>
-      <p className="text-sm text-muted-foreground">Sitemap {loaded.ok ? (body?.status ?? "—") : loaded.error} · {body?.urls ?? 0} urls · pricing {body?.pricing ? "present" : "missing"}</p>
+      <p className="text-sm text-text-muted">Sitemap {loaded.ok ? (body?.status ?? "—") : loaded.error} · {body?.urls ?? 0} urls · pricing {body?.pricing ? "present" : "missing"}</p>
       <form action={pingIndexNow}>
-        <button type="submit" className="rounded-md border px-2 py-1 text-sm">Submit IndexNow</button>
+        <button type="submit" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none text-sm">Submit IndexNow</button>
       </form>
     </section>
   );

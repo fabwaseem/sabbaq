@@ -22,27 +22,27 @@ export default async function SecurityPage() {
   return (
     <section className="flex max-w-2xl flex-col gap-4">
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Settings</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Security</h1>
+        <p className="sb-label">Settings</p>
+        <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">Security</p>
       </div>
-      <ul className="text-sm text-muted-foreground">{sessionRows.map((row) => <li key={row.sid}>{row.sid} · {row.ip ?? "—"}</li>)}</ul>
-      <ul className="text-sm text-muted-foreground">{requestRows.map((row) => <li key={row.id}>{row.kind} · {row.status}</li>)}</ul>
+      <ul className="text-sm text-text-muted">{sessionRows.map((row) => <li key={row.sid}>{row.sid} · {row.ip ?? "—"}</li>)}</ul>
+      <ul className="text-sm text-text-muted">{requestRows.map((row) => <li key={row.id}>{row.kind} · {row.status}</li>)}</ul>
       <form action={openRequest} className="flex gap-2 text-sm">
-        <input name="workspaceId" placeholder="Workspace id" className="rounded-md border px-2 py-1" required />
-        <select name="kind" className="rounded-md border px-2 py-1" defaultValue="export"><option value="export">Export</option><option value="delete">Delete</option></select>
-        <button type="submit" className="rounded-md border px-2 py-1">Open request</button>
+        <input name="workspaceId" placeholder="Workspace id" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
+        <select name="kind" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" defaultValue="export"><option value="export">Export</option><option value="delete">Delete</option></select>
+        <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Open request</button>
       </form>
       <form action={closeRequest} className="flex gap-2 text-sm">
-        <input name="id" placeholder="Request id" className="rounded-md border px-2 py-1" required />
-        <button type="submit" className="rounded-md border px-2 py-1">Close</button>
+        <input name="id" placeholder="Request id" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
+        <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Close</button>
       </form>
-      <ul className="text-sm text-muted-foreground">{missing.map((row) => <li key={row.id}>{row.slug} has not accepted the current DPA</li>)}</ul>
-      <ul className="text-sm text-muted-foreground">{piiRows.map((row) => <li key={row.id}>{row.actorEmail} · {row.reason}</li>)}</ul>
+      <ul className="text-sm text-text-muted">{missing.map((row) => <li key={row.id}>{row.slug} has not accepted the current DPA</li>)}</ul>
+      <ul className="text-sm text-text-muted">{piiRows.map((row) => <li key={row.id}>{row.actorEmail} · {row.reason}</li>)}</ul>
       <form action={saveAllowlist} className="flex gap-2 text-sm">
-        <input name="list" placeholder="IP allowlist" className="rounded-md border px-2 py-1" />
-        <button type="submit" className="rounded-md border px-2 py-1">Save allowlist</button>
+        <input name="list" placeholder="IP allowlist" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+        <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Save allowlist</button>
       </form>
-      <form action={runRetention}><button type="submit" className="rounded-md border px-2 py-1 text-sm">Run retention</button></form>
+      <form action={runRetention}><button type="submit" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none text-sm">Run retention</button></form>
     </section>
   );
 }

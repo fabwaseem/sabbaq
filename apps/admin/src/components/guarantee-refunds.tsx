@@ -51,7 +51,7 @@ export function GuaranteeRefunds({ refunds, workspaces }: { refunds: RefundRow[]
   const facts = report?.ok && report.data.workspace.id === workspaceId && report.data.month === month ? report.data : null;
 
   return (
-    <>
+    <div className="legacy contents">
       <div className="toolbar">
         <p className="updated">
           Refund in Paddle first, then record the adjustment id here. One guarantee refund per workspace, for the first paid month only.
@@ -187,6 +187,6 @@ export function GuaranteeRefunds({ refunds, workspaces }: { refunds: RefundRow[]
           </table>
         </div>
       )}
-    </>
+    </div>
   );
 }

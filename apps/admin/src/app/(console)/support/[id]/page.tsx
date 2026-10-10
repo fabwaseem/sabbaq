@@ -12,15 +12,15 @@ export default async function ConversationPage({ params, searchParams }: { param
   return (
     <section className="flex max-w-2xl flex-col gap-4">
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Support</p>
-        <h1 className="text-2xl font-semibold tracking-tight">{body?.conversation?.leadName || id}</h1>
+        <p className="sb-label">Support</p>
+        <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">{body?.conversation?.leadName || id}</p>
       </div>
       <form method="get" className="flex gap-2">
-        <input name="reason" defaultValue={reason} placeholder="Reason for opening" aria-label="Reason" className="h-9 rounded-md border border-input bg-card px-3" />
-        <button className="h-9 rounded-md border border-border px-3 text-sm">Open</button>
+        <input name="reason" defaultValue={reason} placeholder="Reason for opening" aria-label="Reason" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+        <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Open</button>
       </form>
-      {loaded.ok ? null : <p className="text-sm text-destructive">{loaded.error}</p>}
-      <p className="text-sm text-muted-foreground">{body?.conversation?.leadPhone} · {body?.conversation?.status} · window {body?.conversation?.windowOpen ? "open" : "closed"} · consent {body?.conversation?.consent ?? "none"}</p>
+      {loaded.ok ? null : <p className="text-sm text-danger">{loaded.error}</p>}
+      <p className="text-sm text-text-muted">{body?.conversation?.leadPhone} · {body?.conversation?.status} · window {body?.conversation?.windowOpen ? "open" : "closed"} · consent {body?.conversation?.consent ?? "none"}</p>
       <ol className="flex flex-col gap-2 text-sm">
         {(body?.messages ?? []).map((message) => (
           <li key={message.id} className="flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2">

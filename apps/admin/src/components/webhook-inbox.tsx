@@ -29,7 +29,7 @@ export function WebhookInbox({ rows }: { rows: WebhookRow[] }) {
   }
 
   return (
-    <>
+    <div className="legacy contents">
       <div className="toolbar">
         <p className="updated">
           Failed and dead Meta and Paddle deliveries. Retry puts the row back to pending and queues it on pg-boss.
@@ -98,6 +98,6 @@ export function WebhookInbox({ rows }: { rows: WebhookRow[] }) {
           </table>
         </div>
       )}
-    </>
+    </div>
   );
 }

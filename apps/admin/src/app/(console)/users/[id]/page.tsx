@@ -12,11 +12,11 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
   return (
     <section className="flex max-w-2xl flex-col gap-4">
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">User</p>
-        <h1 className="text-2xl font-semibold tracking-tight">{user?.email || id}</h1>
+        <p className="sb-label">User</p>
+        <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">{user?.email || id}</p>
       </div>
-      {loaded.ok ? null : <p className="text-sm text-destructive">{loaded.error}</p>}
-      <p className="text-sm text-muted-foreground">{user?.role} · {user?.disabledAt ? "disabled" : "active"}</p>
+      {loaded.ok ? null : <p className="text-sm text-danger">{loaded.error}</p>}
+      <p className="text-sm text-text-muted">{user?.role} · {user?.disabledAt ? "disabled" : "active"}</p>
       <ul className="text-sm">
         {(user?.memberships ?? []).map((membership) => (
           <li key={membership.id} className="flex flex-wrap items-center gap-2">
@@ -25,23 +25,23 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
               <input type="hidden" name="id" value={id} />
               <input type="hidden" name="action" value="role" />
               <input type="hidden" name="membershipId" value={membership.id} />
-              <input name="role" defaultValue={membership.role} aria-label="Role" className="h-9 w-24 rounded-md border border-input bg-card px-3" />
-              <button className="h-9 rounded-md border border-border px-3 text-sm">Change role</button>
+              <input name="role" defaultValue={membership.role} aria-label="Role" className="h-[38px] w-24 rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+              <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Change role</button>
             </form>
           </li>
         ))}
       </ul>
       <form action={userAction} className="flex flex-wrap gap-2">
         <input type="hidden" name="id" value={id} />
-        <button name="action" value="verify" className="h-9 rounded-md border border-border px-3 text-sm">Verify</button>
-        <button name="action" value="reset" className="h-9 rounded-md border border-border px-3 text-sm">Send reset</button>
-        <button name="action" value="revoke" className="h-9 rounded-md border border-border px-3 text-sm">Revoke sessions</button>
-        <button name="action" value="disable" className="h-9 rounded-md border border-border px-3 text-sm">Disable</button>
-        <button name="action" value="enable" className="h-9 rounded-md border border-border px-3 text-sm">Enable</button>
+        <button name="action" value="verify" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Verify</button>
+        <button name="action" value="reset" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Send reset</button>
+        <button name="action" value="revoke" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Revoke sessions</button>
+        <button name="action" value="disable" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Disable</button>
+        <button name="action" value="enable" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Enable</button>
       </form>
       <section>
         <h2 className="text-sm font-medium">Logins</h2>
-        <ul className="text-sm text-muted-foreground">
+        <ul className="text-sm text-text-muted">
           {attempts.length === 0 ? <li>No logins</li> : attempts.map((row) => <li key={row.id}>{row.success ? "success" : "failed"} · {row.createdAt}</li>)}
         </ul>
       </section>

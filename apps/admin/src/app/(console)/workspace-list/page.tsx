@@ -1,8 +1,18 @@
+import { PageHeader } from "@/components/page-header";
+import { alertText, badge, badgeDanger, badgeOk, badgeWarn, btnPrimary, emptyCell, inputInline, tableWrap, tdClass, thClass } from "@/components/ui";
 import { adminGet } from "@/lib/admin-fetch";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
 type Row = { id: string; slug: string; name: string; plan: string | null; billingStatus: string | null };
+
+function billingBadge(status: string | null): string {
+  if (status === "active") return badgeOk;
+  if (status === "trialing") return badgeWarn;
+  if (status === "past_due" || status === "paused" || status === "canceled") return badgeDanger;
+  return badge;
+}
 
 export default async function WorkspaceListPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
@@ -15,38 +25,45 @@ export default async function WorkspaceListPage({ searchParams }: { searchParams
   const rows = loaded.ok ? (((loaded.body as { workspaces?: Row[] }).workspaces) ?? []) : [];
   return (
     <section className="flex flex-col gap-4">
-      <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Workspaces</p>
-        <h1 className="text-2xl font-semibold tracking-tight">All workspaces</h1>
-      </div>
+      <PageHeader kicker="Workspaces" title="All workspaces" />
       <form method="get" className="flex flex-wrap gap-2">
-        <input name="q" defaultValue={q} placeholder="Search" aria-label="Search" className="h-9 rounded-md border border-input bg-card px-3" />
-        <input name="billingStatus" defaultValue={billingStatus} placeholder="Billing status" aria-label="Billing status" className="h-9 rounded-md border border-input bg-card px-3" />
-        <button type="submit" className="h-9 rounded-md bg-primary px-3 text-sm text-primary-foreground">Filter</button>
+        <input name="q" defaultValue={q} placeholder="Search" aria-label="Search" className={cn(inputInline, "w-56")} />
+        <input name="billingStatus" defaultValue={billingStatus} placeholder="Billing status" aria-label="Billing status" className={cn(inputInline, "w-44")} />
+        <button type="submit" className={btnPrimary}>
+          Filter
+        </button>
       </form>
-      {loaded.ok ? null : <p className="text-sm text-destructive">{loaded.error}</p>}
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
-        <table className="w-full text-sm">
+      {loaded.ok ? null : <p className={alertText}>{loaded.error}</p>}
+      <div className={tableWrap}>
+        <table className="w-full border-separate border-spacing-0 text-sm">
           <thead>
-            <tr className="border-b border-border text-start text-[11px] uppercase tracking-wider text-muted-foreground">
-              <th className="px-3 py-2 text-start">Name</th>
-              <th className="px-3 py-2 text-start">Slug</th>
-              <th className="px-3 py-2 text-start">Plan</th>
-              <th className="px-3 py-2 text-start">Billing</th>
+            <tr>
+              <th className={thClass}>Name</th>
+              <th className={thClass}>Slug</th>
+              <th className={thClass}>Plan</th>
+              <th className={thClass}>Billing</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-3 py-8 text-center text-muted-foreground">No workspaces</td>
+                <td colSpan={4} className={emptyCell}>
+                  No workspaces
+                </td>
               </tr>
             ) : (
               rows.map((row) => (
-                <tr key={row.id} className="border-b border-border last:border-b-0">
-                  <td className="px-3 py-2"><a className="text-foreground" href={`/workspaces/${row.id}`}>{row.name}</a></td>
-                  <td className="px-3 py-2">{row.slug}</td>
-                  <td className="px-3 py-2">{row.plan ?? "—"}</td>
-                  <td className="px-3 py-2">{row.billingStatus ?? "—"}</td>
+                <tr key={row.id} className="hover:bg-surface-sunken">
+                  <td className={tdClass}>
+                    <a className="font-medium text-text" href={`/workspaces/${row.id}`}>
+                      {row.name}
+                    </a>
+                  </td>
+                  <td className={cn(tdClass, "font-mono text-[13px]")}>{row.slug}</td>
+                  <td className={tdClass}>{row.plan ?? "—"}</td>
+                  <td className={tdClass}>
+                    <span className={billingBadge(row.billingStatus)}>{row.billingStatus ?? "—"}</span>
+                  </td>
                 </tr>
               ))
             )}

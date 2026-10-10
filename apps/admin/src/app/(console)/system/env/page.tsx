@@ -10,10 +10,10 @@ export default async function EnvPage() {
   return (
     <section className="flex max-w-2xl flex-col gap-4">
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">System</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Environment</h1>
+        <p className="sb-label">System</p>
+        <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">Environment</p>
       </div>
-      {loaded.ok ? null : <p className="text-sm text-destructive">{loaded.error}</p>}
+      {loaded.ok ? null : <p className="text-sm text-danger">{loaded.error}</p>}
       <ul className="text-sm">
         {rows.map((row) => <li key={row.name}>{row.name} · {row.value}</li>)}
       </ul>

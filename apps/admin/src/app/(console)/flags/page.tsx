@@ -15,21 +15,21 @@ export default async function FlagsPage() {
   return (
     <section className="flex max-w-lg flex-col gap-4">
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">System</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Kill switches</h1>
+        <p className="sb-label">System</p>
+        <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">Kill switches</p>
       </div>
-      {loaded.ok ? null : <p className="text-sm text-destructive">{loaded.error}</p>}
+      {loaded.ok ? null : <p className="text-sm text-danger">{loaded.error}</p>}
       <ul className="flex flex-col gap-3">
         {KILLS.map((item) => {
           const on = kills[item.key] === true;
           return (
-            <li key={item.key} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-3">
+            <li key={item.key} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface shadow-sm px-3 py-3">
               <div>
                 <p className="text-sm font-medium">{item.label}</p>
-                <p className="font-mono text-xs text-muted-foreground">{item.key}</p>
+                <p className="font-mono text-xs text-text-muted">{item.key}</p>
               </div>
               <form action={setKillSwitch.bind(null, item.key, !on)}>
-                <button type="submit" className={on ? "rounded-md bg-destructive px-3 py-1.5 text-sm text-destructive-foreground" : "rounded-md border border-border px-3 py-1.5 text-sm"}>
+                <button type="submit" className={on ? "rounded-md bg-destructive px-3 py-1.5 text-sm text-danger-foreground" : "rounded-md border border-border px-3 py-1.5 text-sm"}>
                   {on ? "On" : "Off"}
                 </button>
               </form>

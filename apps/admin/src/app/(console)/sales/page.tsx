@@ -11,20 +11,20 @@ export default async function SalesPage() {
   return (
     <section className="flex max-w-3xl flex-col gap-4">
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Sales</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Demo desk</h1>
+        <p className="sb-label">Sales</p>
+        <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">Demo desk</p>
       </div>
-      {loaded.ok ? null : <p className="text-sm text-destructive">{loaded.error}</p>}
+      {loaded.ok ? null : <p className="text-sm text-danger">{loaded.error}</p>}
       <ul className="flex flex-col gap-3 text-sm">
-        {items.length === 0 ? <li className="text-muted-foreground">No requests</li> : items.map((item) => (
+        {items.length === 0 ? <li className="text-text-muted">No requests</li> : items.map((item) => (
           <li key={item.id} className="flex flex-col gap-1">
             <span>{item.name} · {item.brokerage} · {item.whatsapp} · {item.status}</span>
-            <span className="text-muted-foreground">{item.utm ? Object.keys(item.utm).join(", ") : "No UTM"}</span>
+            <span className="text-text-muted">{item.utm ? Object.keys(item.utm).join(", ") : "No UTM"}</span>
             <form action={updateDemo} className="flex gap-2">
               <input type="hidden" name="id" value={item.id} />
-              <input name="status" defaultValue={item.status} className="rounded-md border px-2 py-1" />
-              <input name="notes" placeholder="Notes" className="rounded-md border px-2 py-1" />
-              <button type="submit" className="rounded-md border px-2 py-1">Save</button>
+              <input name="status" defaultValue={item.status} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+              <input name="notes" placeholder="Notes" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+              <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Save</button>
             </form>
           </li>
         ))}

@@ -4,19 +4,20 @@ import { Moon, Sun } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { setAdminTheme } from "@/app/theme-action";
-import { Button } from "@/components/ui/button";
+import { btnGhost } from "@/components/ui";
 import type { AdminTheme } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 
 export function ThemeToggle({ theme }: { theme: AdminTheme }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const next = theme === "dark" ? "light" : "dark";
   return (
-    <Button
-      variant="outline"
-      size="icon"
+    <button
+      type="button"
       disabled={pending}
       aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+      className={cn(btnGhost, "h-9 w-9 bg-surface px-0")}
       onClick={() =>
         start(async () => {
           await setAdminTheme(next);
@@ -24,7 +25,7 @@ export function ThemeToggle({ theme }: { theme: AdminTheme }) {
         })
       }
     >
-      {theme === "dark" ? <Sun /> : <Moon />}
-    </Button>
+      {theme === "dark" ? <Sun className="h-4 w-4" strokeWidth={1.75} /> : <Moon className="h-4 w-4" strokeWidth={1.75} />}
+    </button>
   );
 }
