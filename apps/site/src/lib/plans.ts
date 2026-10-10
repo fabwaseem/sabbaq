@@ -71,10 +71,11 @@ export type PricingCopy = {
 const en: PricingCopy = {
   title: "Pricing for Dubai brokerages | Sabbaq",
   description:
-    "Starter AED 790, Growth AED 1,490, Scale AED 2,990 a month. Setup is free. A 14-day shadow-mode trial. Prices exclude VAT. Meta bills WhatsApp fees.",
+    "Starter AED 790, Growth AED 1,490, Scale AED 2,990. 14-day trial, or a founding 30-day trial (no card*). Prices exclude VAT.",
   h1: "Pricing",
   sub: "A lead desk for your brokerage, priced per office. Growth is the plan most brokerages start on.",
-  currency: "Prices in AED, excluding 5% VAT. US dollar amounts are approximate at the 3.6725 peg.",
+  currency:
+    "Prices exclude 5% VAT. Our charges are in AED. US dollar amounts are approximate at 3.6725. You pay all bank transfer fees, so we receive the full amount.",
   home: "Home",
   popular: "Most popular",
   per: "a month",
@@ -107,7 +108,7 @@ const en: PricingCopy = {
         "Routing by area, language or listing",
         "Viewing slots an agent confirms",
         "Dashboard and a multi-agent inbox",
-        `Weekly Lead Leak report, available in the dashboard today. Automatic email ${soonEn}`,
+        `Lead Leak report in the dashboard today. Self-serve ${soonEn}`,
         "Listing answers from your CSV",
       ],
     },
@@ -149,7 +150,7 @@ const en: PricingCopy = {
   trial: [
     "The assistant drafts every reply. Nothing reaches the buyer until an agent approves it.",
     `You can let it reply after hours from day 8 through day 14. ${soonEn}`,
-    "It runs on your own WhatsApp Business account, with Meta’s payment method on file, on one number.",
+    "It runs on your own WhatsApp Business account, with Meta’s payment method on file. The standard trial is 5 agents, 1 WhatsApp number and 100 conversations. Founding trial: no agent cap, 1 WhatsApp number and 100 conversations. Soft cap: replies continue, no overage.",
     `The standard trial is ${siteNumbers.trialDays} days. Founding brokerages (${foundingScope("en")}) get ${siteNumbers.foundingTrialDays} days.`,
   ],
   metaH: "Meta fees are billed separately",
@@ -175,7 +176,7 @@ const en: PricingCopy = {
   guarantee:
     "If the median first reply on leads we handle in your first paid month isn’t under 5 minutes, that month is refunded. It covers reply time, not sales. Once you are live, Sabbaq typically replies in about 1–2 seconds.",
   foundingH: "Founding offer",
-  founding: `For ${foundingScope("en")}: a ${siteNumbers.foundingTrialDays}-day free trial, no card*, your price locked for 12 months (24 with annual prepay) and a free custom CRM integration. No agent cap during the trial. In return: a named case study with before-and-after reply times, your logo on our site, and a 20-minute feedback call each month. *No card required for Sabbaq: nothing to pay Sabbaq during the trial. Meta still bills its own WhatsApp fees to your account.`,
+  founding: `For ${foundingScope("en")}: a ${siteNumbers.foundingTrialDays}-day free trial, no card*, your price locked for 12 months (24 with annual prepay) and a free custom CRM integration. Founding trial: no agent cap, 1 WhatsApp number and 100 conversations (a soft cap: replies continue, no overage). In return: a named case study with before-and-after reply times, your logo on our site, and a 20-minute feedback call each month. *No card required for Sabbaq: nothing to pay Sabbaq during the trial. Meta still bills its own WhatsApp fees to your account.`,
   faqH: "Pricing questions",
   faq: [
     {
@@ -211,10 +212,10 @@ const en: PricingCopy = {
 
 const ar: PricingCopy = {
   title: "الأسعار لوكالات العقارات في دبي | سبّاق",
-  description: `الأساسية ${n("790")} درهماً، والنمو ${n("1,490")}، والتوسّع ${n("2,990")} شهرياً. الإعداد مجاني. تجربة ظل لمدة ${n("14")} يوماً. الأسعار من دون الضريبة، ورسوم واتساب تفوترها Meta.`,
+  description: `الأساسية ${n("790")} درهماً، والنمو ${n("1,490")}، والتوسّع ${n("2,990")}. تجربة ${n("14")} يوماً، أو تجربة تأسيس ${n("30")} يوماً دون بطاقة*. الأسعار من دون الضريبة.`,
   h1: "الأسعار",
   sub: "مكتب استقبال لوكالتكم، والسعر للوكالة لا للوكيل. باقة النمو هي التي تبدأ بها أغلب الوكالات.",
-  currency: `الأسعار بالدرهم الإماراتي ولا تشمل ضريبة القيمة المضافة ${n("5%")}. مبالغ الدولار تقريبية عند سعر الصرف الثابت ${n("3.6725")}.`,
+  currency: `الأسعار بالدرهم الإماراتي ولا تشمل ضريبة القيمة المضافة ${n("5%")}. مبالغ الدولار تقريبية عند سعر الصرف الثابت ${n("3.6725")}. تتحمّلون جميع رسوم التحويل البنكي، لنستلم المبلغ كاملاً.`,
   home: "الرئيسية",
   popular: "الأكثر طلباً",
   per: "شهرياً",
@@ -247,7 +248,7 @@ const ar: PricingCopy = {
         "توجيه حسب المنطقة أو اللغة أو العقار",
         "مواعيد معاينة يؤكّدها الوكيل",
         "لوحة ومتابعة لأكثر من وكيل",
-        `تقرير تسرب العملاء متاح في لوحة المتابعة اليوم. والإرسال الأسبوعي بالبريد ${soonAr}`,
+        `تقرير تسرب العملاء في اللوحة اليوم. والخدمة الذاتية ${soonAr}`,
         `إجابات عن العقارات من ملف ${n("CSV")}`,
       ],
     },
@@ -289,7 +290,7 @@ const ar: PricingCopy = {
   trial: [
     "يكتب المساعد كل رد، ولا يصل شيء إلى المشتري حتى يعتمده وكيل.",
     `من اليوم ${n("8")} إلى اليوم ${n("14")} يمكنكم السماح له بالرد خارج ساعات العمل. ${soonAr}`,
-    "تعمل على حساب واتساب للأعمال الخاص بكم، مع وسيلة دفع Meta محفوظة، وعلى رقم واحد.",
+    `تعمل على حساب واتساب للأعمال الخاص بكم، مع وسيلة دفع Meta محفوظة. التجربة القياسية ${n("5")} وكلاء، ورقم واتساب واحد، و${n("100")} محادثة. تجربة التأسيس: دون حد لعدد الوكلاء، ورقم واتساب واحد، و${n("100")} محادثة. حد مرن: يستمر الرد، ولا رسوم إضافية.`,
     `التجربة المعتادة ${n(String(siteNumbers.trialDays))} يوماً. والوكالات المؤسِّسة (${n(String(siteNumbers.founding.total))} وكالات أو حتى ${siteNumbers.founding.endsLabel.ar}، أيهما أسبق) تحصل على ${n(String(siteNumbers.foundingTrialDays))} يوماً.`,
   ],
   metaH: "رسوم Meta تُفوتر على حدة",
@@ -313,7 +314,7 @@ const ar: PricingCopy = {
   guaranteeH: "ضمان الدقائق الخمس",
   guarantee: `إذا لم يكن وسيط أول رد على العملاء الذين نتولاهم في أول شهر مدفوع أقل من ${n("5")} دقائق، نعيد رسوم ذلك الشهر. الضمان لزمن الرد، لا للمبيعات. بعد التشغيل، يرد سبّاق عادةً خلال ثانية إلى ثانيتين تقريباً.`,
   foundingH: "عرض التأسيس",
-  founding: `لأول ${n(String(siteNumbers.founding.total))} وكالات أو حتى ${siteNumbers.founding.endsLabel.ar}، أيهما أسبق: تجربة مجانية ${n(String(siteNumbers.foundingTrialDays))} يوماً دون بطاقة*، وسعر ثابت ${n("12")} شهراً (${n("24")} شهراً مع الدفع السنوي المسبق)، وربط CRM مخصص مجاناً. دون حد لعدد الوكلاء خلال التجربة. وفي المقابل: دراسة حالة باسمكم بأزمنة الرد قبل وبعد، وشعاركم على موقعنا، ومكالمة ملاحظات لمدة ${n("20")} دقيقة كل شهر. *دون بطاقة لسبّاق: لا تدفعون لسبّاق شيئاً خلال التجربة، وتبقى رسوم رسائل واتساب تُحتسب على حسابكم لدى Meta.`,
+  founding: `لأول ${n(String(siteNumbers.founding.total))} وكالات أو حتى ${siteNumbers.founding.endsLabel.ar}، أيهما أسبق: تجربة مجانية ${n(String(siteNumbers.foundingTrialDays))} يوماً دون بطاقة*، وسعر ثابت ${n("12")} شهراً (${n("24")} شهراً مع الدفع السنوي المسبق)، وربط CRM مخصص مجاناً. تجربة التأسيس: دون حد لعدد الوكلاء، ورقم واتساب واحد و${n("100")} محادثة (حد مرن: يستمر الرد، ولا رسوم إضافية). وفي المقابل: دراسة حالة باسمكم بأزمنة الرد قبل وبعد، وشعاركم على موقعنا، ومكالمة ملاحظات لمدة ${n("20")} دقيقة كل شهر. *دون بطاقة لسبّاق: لا تدفعون لسبّاق شيئاً خلال التجربة، وتبقى رسوم رسائل واتساب تُحتسب على حسابكم لدى Meta.`,
   faqH: "أسئلة عن الأسعار",
   faq: [
     {

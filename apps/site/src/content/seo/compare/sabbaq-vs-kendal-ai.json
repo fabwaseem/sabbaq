@@ -53,7 +53,7 @@
         {
           "label": "Free trial",
           "cells": [
-            "14 days in shadow mode, started when the owner presses Start shadow trial; shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider)",
+            "14 days in shadow mode, started when the owner presses Start shadow trial; shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider). Standard trial: 5 agents, 1 WhatsApp number and 100 conversations. Founding trial: no agent cap, 1 WhatsApp number and 100 conversations. Soft cap: replies continue, no overage.",
             "Not stated publicly"
           ]
         },
@@ -116,7 +116,7 @@
         {
           "label": "Roadmap",
           "cells": [
-            "Multiple numbers, priority support and automatic weekly email: coming soon",
+            "Multiple numbers and priority support: coming soon. Lead Leak report in the dashboard; self-serve coming soon",
             "'AI Workforce' (AI agents incl. cold calling): coming soon, waitlist"
           ]
         }
@@ -268,7 +268,7 @@
         {
           "label": "التجربة المجانية",
           "cells": [
-            "14 يوماً في وضع الظل، تبدأ حين يفعّل المالك تجربة وضع الظل؛ ويمكن أن يعمل الوضع خلال يوم (وحتى أسبوع إذا كان يجب تحرير الرقم من مزوّد آخر أولاً)",
+            "14 يوماً في وضع الظل، تبدأ حين يفعّل المالك تجربة وضع الظل؛ ويمكن أن يعمل الوضع خلال يوم (وحتى أسبوع إذا كان يجب تحرير الرقم من مزوّد آخر أولاً). التجربة القياسية: 5 وكلاء، ورقم واتساب واحد، و100 محادثة. تجربة التأسيس: دون حد لعدد الوكلاء، ورقم واتساب واحد، و100 محادثة. حد مرن: يستمر الرد، ولا رسوم إضافية.",
             "غير مذكور علناً"
           ]
         },
@@ -331,7 +331,7 @@
         {
           "label": "الخارطة",
           "cells": [
-            "أرقام متعددة، ودعم بأولوية، والبريد الأسبوعي التلقائي: قريباً",
+            "أرقام متعددة ودعم بأولوية: قريباً. تقرير تسرب العملاء في اللوحة، والخدمة الذاتية قريباً",
             "«قوة عمل بالذكاء» (وكلاء ذكاء بمن فيهم الاتصال البارد): قريباً، وقائمة انتظار"
           ]
         }

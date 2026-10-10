@@ -11,14 +11,17 @@ import { brand } from "@/lib/brand-facts";
 import { getCopy } from "@/lib/copy";
 import { llmsText } from "@/lib/llms";
 import { plain } from "@/components/Rich";
-import { pricingFaqs } from "@/lib/deck";
+import { pricingFaqs, slot } from "@/lib/deck";
 import { AI_CRAWLERS, homeGraph, languageSwitchHref, pageMetadata, pricingGraph, robotsPolicy } from "@/lib/seo";
 import { decideIndexing, DEFAULT_APP_URL, PRODUCTION_SITE_URL } from "../site.config";
 import { legalDoc, legalMode } from "@/content/legal";
 import { Pricing } from "@/components/Pricing";
 import { LegalPage } from "@/components/LegalPage";
 import { signupHref, validApp } from "@/lib/config";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { foundingScope, siteNumbers } from "@/lib/site-numbers";
+import { pricingCopy } from "@/lib/plans";
 
 const WRITER_NOTES = [
   /\bdo not use\b/i,
@@ -455,13 +458,34 @@ describe("indexing files", () => {
     expect(blob).not.toContain("native-speaker review");
     expect(blob).not.toContain("in the first paid month, or that month is refunded");
     expect(blob).not.toContain("in the first paid month is not under five minutes, that month is refunded");
-    expect(shadow.en.description).toContain("no card for Sabbaq");
+    expect(shadow.en.description).toContain("founding 30-day trial (no card*)");
+    expect(shadow.en.description.length).toBeLessThanOrEqual(155);
     expect(shadow.en.answer).toContain("30 days for founding brokerages");
     expect(shadow.en.sections[0].paragraphs[1]).toContain('href="/en/refund#guarantee"');
     expect(shadow.lastChecked).toBe("2026-10-10");
     const hub = renderToStaticMarkup(createElement(HubPage, { locale: "en", kind: "faq" }));
     expect(hub).toContain("30 days for founding brokerages, with no card for Sabbaq");
     expect(hub).toContain("2026-10-10");
+  });
+
+  it("keeps متوسط for a market average and وسيط for the guarantee median", () => {
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.(json|ts|tsx)$/.test(name)) files.push(path);
+      }
+    };
+    walk("src");
+    const blob = files.map((path) => readFileSync(path, "utf8")).join("\n");
+    expect(blob).toContain("وسيط");
+    expect(blob).not.toContain("30 days' notice");
+    expect(blob).not.toContain("إشعار 30");
+    expect(blob).not.toContain("No agent cap during the trial");
+    for (const part of blob.split("متوسط").slice(1)) {
+      expect(["اً", " دبي", " للسوق", " سوق"].some((suffix) => part.startsWith(suffix)), part.slice(0, 24)).toBe(true);
+    }
   });
 
   it("states founding scope from config and keeps compare pages in the footer only", () => {
@@ -472,6 +496,31 @@ describe("indexing files", () => {
     expect(pricing).toContain(siteNumbers.founding.endsLabel.en);
     expect(pricing).toContain("free custom CRM integration");
     expect(pricing.toLowerCase()).not.toContain("limited time");
+    expect(pricing).toContain("cancel any time");
+    expect(pricing).not.toContain("30 days' notice");
+    expect(pricing).toContain("Founding trial: no agent cap");
+    expect(pricing).not.toContain("No agent cap during the trial");
+    expect(pricing).toContain("5 agents, 1 WhatsApp number and 100 conversations");
+    expect(pricing).toContain("soft cap: replies continue");
+    expect(pricing).toContain(
+      "Our charges are in AED. US dollar amounts are approximate at 3.6725. You pay all bank transfer fees, so we receive the full amount.",
+    );
+    const pricingAr = renderToStaticMarkup(createElement(Pricing, { locale: "ar" }));
+    expect(pricingAr).toContain("الإلغاء في أي وقت");
+    expect(pricingAr).not.toContain("إشعار 30");
+    expect(pricingAr).toContain("تجربة التأسيس: دون حد لعدد الوكلاء");
+    expect(pricingAr).not.toContain("دون حد لعدد الوكلاء خلال التجربة");
+    expect(pricingAr).toContain("تتحمّلون جميع رسوم التحويل البنكي، لنستلم المبلغ كاملاً.");
+    const pricingMeta = slot("en", "pricing.seo.meta");
+    const pricingMetaAr = slot("ar", "pricing.seo.meta");
+    expect(pricingMeta).toContain("founding 30-day trial (no card*)");
+    expect([...pricingMeta].length).toBeLessThanOrEqual(155);
+    expect(pricingMetaAr).toContain("تجربة تأسيس 30 يوماً دون بطاقة*");
+    expect([...pricingMetaAr].length).toBeLessThanOrEqual(155);
+    expect(pricingCopy("en").description).toContain("founding 30-day trial (no card*)");
+    expect([...pricingCopy("en").description].length).toBeLessThanOrEqual(155);
+    expect(readFileSync("src/lib/plans.ts", "utf8")).not.toContain("Google Sheets");
+    expect(readFileSync("src/lib/plans.ts", "utf8")).not.toContain("Automatic email");
     const nav = renderToStaticMarkup(createElement(Nav, { locale: "en", copy: getCopy("en") }));
     const foot = renderToStaticMarkup(createElement(Footer, { locale: "en", copy: getCopy("en") }));
     expect(nav).not.toContain("/compare");
