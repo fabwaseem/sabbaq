@@ -1,9 +1,9 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const cwd = process.cwd();
+const repoRoot = path.basename(cwd) === "e2e" ? path.resolve(cwd, "../..") : cwd;
 const shots = process.env.E2E_SCREENSHOT_DIR?.trim() || path.join(repoRoot, "tmp", "onboarding-e2e");
 const stamp = Date.now().toString(36);
 const ownerEmail = `owner-${stamp}@e2e.sabbaq.test`;
