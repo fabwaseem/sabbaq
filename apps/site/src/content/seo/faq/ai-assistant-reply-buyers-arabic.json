@@ -9,7 +9,7 @@
     "whatsapp-property-enquiries-dubai"
   ],
   "compare": "sabbaq-vs-whatsapp-chatbot-builders",
-  "lastChecked": "2026-10-09",
+  "lastChecked": "2026-10-10",
   "verify": [],
   "en": {
     "status": "published",
@@ -22,14 +22,14 @@
         "h2": "The 1.24 seconds is a demo log",
         "paragraphs": [
           "Palm Crest Properties is a fictional brokerage. The 1.24 second Arabic reply, and a 0.98 second English reply in the same demo, were logged by the app on a WhatsApp simulator. Those times are from the demo. They are not customer results.",
-          "Once Sabbaq is live, the public site states a typical reply in about 1–2 seconds. The guarantee is a median first reply under five minutes in the first paid month, or that month is refunded."
+          "Once Sabbaq is live, the public site states a typical reply in about 1–2 seconds. The guarantee is a median first reply under five minutes in any paid month with at least 20 leads, or that month's fee is refunded in full."
         ]
       },
       {
         "h2": "What the product does with Arabic",
         "paragraphs": [
           "The assistant follows the language the buyer writes in. Voice notes are transcribed. The inbox used by the brokerage is laid out right to left for Arabic. Customer-facing messages go out in the brokerage's name, not as Sabbaq.",
-          "This page does not name a dialect. The Arabic on this website is still waiting on a native-speaker review."
+          "This page does not name a dialect."
         ]
       }
     ],

@@ -47,7 +47,7 @@
     ],
     "sources": [
       {
-        "label": "Meta WhatsApp pricing (message fees, separate from either option)",
+        "label": "Meta WhatsApp pricing (message fees, separate from either option) (checked 9 Oct 2026)",
         "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/"
       }
     ],
@@ -129,7 +129,8 @@
       "paragraphs": [
         "Hire the person if buyers expect a negotiation, a viewing, or a relationship at night, and you can staff the rota including Fridays and sick days. Sabbaq does not replace that person. It covers the first minutes so the lead is still warm when your agent starts."
       ]
-    }
+    },
+    "checkedNote": "Last checked: 9 Oct 2026. Claims about the other option use the sources below, checked on that date."
   },
   "ar": {
     "status": "draft",
@@ -248,6 +249,7 @@
       "paragraphs": [
         "وظّفوا الشخص إذا كان المشتري ينتظر تفاوضاً أو معاينة أو علاقة في الليل، وتستطيعون تغطية التناوب بما فيه الجمعة والمرض. سبّاق لا يحل محل ذلك الشخص. هو يغطي الدقائق الأولى ليبقى العميل دافئاً عندما يبدأ وكيلكم."
       ]
-    }
+    },
+    "checkedNote": "آخر تحقق: 9 أكتوبر 2026."
   }
 }

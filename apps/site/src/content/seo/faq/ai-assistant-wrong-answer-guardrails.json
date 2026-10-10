@@ -31,9 +31,9 @@
         ]
       },
       {
-        "h2": "Shadow mode covers the 14-day trial",
+        "h2": "Shadow mode covers the whole trial",
         "paragraphs": [
-          "During the 14-day shadow-mode trial, an agent approves each draft before it is sent. That is the time to see a wrong phrase while it is still a draft."
+          "During the shadow-mode trial (14 days, or 30 for founding brokerages), an agent approves each draft before it is sent. That is the time to see a wrong phrase while it is still a draft."
         ]
       }
     ],
@@ -77,5 +77,6 @@
         "href": "https://youtu.be/4TG__7X-3-k"
       }
     ]
-  }
+  },
+  "lastChecked": "2026-10-10"
 }

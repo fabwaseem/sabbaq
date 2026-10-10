@@ -3,7 +3,10 @@
   "id": "C9",
   "slug": "sabbaq-vs-kendal-ai",
   "group": "compare",
-  "related": ["reply-time-property-finder-bayut-leads", "what-is-shadow-mode-ai-whatsapp"],
+  "related": [
+    "reply-time-property-finder-bayut-leads",
+    "what-is-shadow-mode-ai-whatsapp"
+  ],
   "lastChecked": "2026-10-10",
   "verify": [],
   "en": {
@@ -27,7 +30,11 @@
     "table": {
       "caption": "Sabbaq vs Kendal AI at a glance",
       "note": "Prices exclude VAT and Meta's WhatsApp fees. \"Not stated publicly\" means we couldn't find it on the company's own pages.",
-      "columns": ["", "Sabbaq", "Kendal AI"],
+      "columns": [
+        "",
+        "Sabbaq",
+        "Kendal AI"
+      ],
       "rows": [
         {
           "label": "What it is",
@@ -166,24 +173,54 @@
         "Start a free 14-day trial in shadow mode: the assistant drafts every reply and your agent approves it, so nothing reaches a buyer you haven't seen. Setup is free, the trial never converts automatically, and once the owner presses Start shadow trial, shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider)."
       ],
       "links": [
-        { "label": "Start my free 14-day trial", "href": "https://app.getsabbaq.com/signup?locale=en" },
-        { "label": "See pricing", "href": "/en/pricing" }
+        {
+          "label": "Start my free 14-day trial",
+          "href": "https://app.getsabbaq.com/signup?locale=en"
+        },
+        {
+          "label": "See pricing",
+          "href": "/en/pricing"
+        }
       ]
     },
     "linksHeading": "Related",
     "links": [
-      { "label": "Sabbaq pricing", "href": "/en/pricing" },
-      { "label": "Property Finder & Bayut leads on WhatsApp", "href": "/en/faq/reply-time-property-finder-bayut-leads" },
-      { "label": "What is shadow mode?", "href": "/en/faq/what-is-shadow-mode-ai-whatsapp" },
-      { "label": "All comparisons", "href": "/en/compare" }
+      {
+        "label": "Sabbaq pricing",
+        "href": "/en/pricing"
+      },
+      {
+        "label": "Property Finder & Bayut leads on WhatsApp",
+        "href": "/en/faq/reply-time-property-finder-bayut-leads"
+      },
+      {
+        "label": "What is shadow mode?",
+        "href": "/en/faq/what-is-shadow-mode-ai-whatsapp"
+      },
+      {
+        "label": "All comparisons",
+        "href": "/en/compare"
+      }
     ],
     "sourcesHeading": "Last checked and sources",
     "sourcesIntro": "Last checked: 10 Oct 2026.",
     "sources": [
-      { "label": "Kendal AI home (checked 10 Oct 2026)", "href": "https://www.kendal.ai/" },
-      { "label": "Kendal AI plans (checked 10 Oct 2026)", "href": "https://www.kendal.ai/plans" },
-      { "label": "Sabbaq home (checked 10 Oct 2026)", "href": "https://getsabbaq.com/en" },
-      { "label": "Sabbaq pricing (checked 10 Oct 2026)", "href": "https://getsabbaq.com/en/pricing" }
+      {
+        "label": "Kendal AI home (checked 10 Oct 2026)",
+        "href": "https://www.kendal.ai/"
+      },
+      {
+        "label": "Kendal AI plans (checked 10 Oct 2026)",
+        "href": "https://www.kendal.ai/plans"
+      },
+      {
+        "label": "Sabbaq home (checked 10 Oct 2026)",
+        "href": "https://getsabbaq.com/en"
+      },
+      {
+        "label": "Sabbaq pricing (checked 10 Oct 2026)",
+        "href": "https://getsabbaq.com/en/pricing"
+      }
     ],
     "disclaimer": "<em>Kendal AI is a trademark of its owner. Sabbaq is not affiliated with Kendal AI. This comparison uses public information on the date shown; spot an error? Email us and we'll fix it.</em>"
   },
@@ -194,6 +231,7 @@
     "h1": "مقارنة",
     "answer": "النسخة العربية من صفحات المقارنة غير منشورة.",
     "sections": [],
-    "sources": []
+    "sources": [],
+    "checkedNote": "آخر تحقق: 10 أكتوبر 2026."
   }
 }

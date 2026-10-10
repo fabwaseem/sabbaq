@@ -40,7 +40,7 @@
     ],
     "sources": [
       {
-        "label": "Vendor-written case study of one 32-agent Dubai brokerage",
+        "label": "Vendor-written case study of one 32-agent Dubai brokerage (checked 9 Oct 2026)",
         "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
       }
     ],
@@ -129,7 +129,8 @@
       "paragraphs": [
         "Build it if the workflow is unusual, you need deep integrations a lead desk does not ship, or a multi-brand group has a technical team to maintain Meta's rule changes. For a brokerage that wants the first reply, the qualification and the hand-off, the published plans are the smaller start."
       ]
-    }
+    },
+    "checkedNote": "Last checked: 9 Oct 2026. Claims about the other option use the sources below, checked on that date."
   },
   "ar": {
     "status": "draft",
@@ -248,6 +249,7 @@
       "paragraphs": [
         "ابنوه إذا كان مسار العمل غير معتاد، أو احتجتم ربطاً عميقاً لا يأتي به مكتب الاستقبال، أو كانت مجموعة بعدة علامات ولديها فريق تقني لمتابعة تغيّر قواعد <bdi dir=\"ltr\">Meta.</bdi> وللوكالة التي تريد الرد الأول والتأهيل والإحالة، الباقات المنشورة بداية أصغر."
       ]
-    }
+    },
+    "checkedNote": "آخر تحقق: 9 أكتوبر 2026."
   }
 }

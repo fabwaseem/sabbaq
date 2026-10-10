@@ -40,7 +40,7 @@
     ],
     "sources": [
       {
-        "label": "Vendor-written case study: 78 minutes and 19% unanswered, one brokerage",
+        "label": "Vendor-written case study: 78 minutes and 19% unanswered, one brokerage (checked 9 Oct 2026)",
         "href": "https://omidsaffari.com/blog/dubai-brokerage-whatsapp-ai-lead-response-stack-playbook"
       }
     ],
@@ -115,7 +115,8 @@
       "paragraphs": [
         "Stay as you are if the team is small, every agent answers within minutes, including at night, and the manager already measures median reply time and the unanswered share. A shared desk earns its place when that measurement is missing."
       ]
-    }
+    },
+    "checkedNote": "Last checked: 9 Oct 2026. Claims about the other option use the sources below, checked on that date."
   },
   "ar": {
     "status": "draft",
@@ -220,6 +221,7 @@
       "paragraphs": [
         "ابقوا كما أنتم إذا كان الفريق صغيراً، وكل وكيل يرد خلال دقائق بما في ذلك الليل، والمدير يقيس أصلاً وسيط الرد ونسبة بلا رد. المكتب المشترك يستحق مكانه عندما يكون هذا القياس غائباً."
       ]
-    }
+    },
+    "checkedNote": "آخر تحقق: 9 أكتوبر 2026."
   }
 }

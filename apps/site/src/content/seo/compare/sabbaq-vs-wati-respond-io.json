@@ -43,15 +43,15 @@
     ],
     "sources": [
       {
-        "label": "Wati pricing (check the live page)",
+        "label": "Wati pricing (checked 9 Oct 2026)",
         "href": "https://www.wati.io/pricing"
       },
       {
-        "label": "respond.io pricing (check the live page)",
+        "label": "respond.io pricing (checked 9 Oct 2026)",
         "href": "https://respond.io/pricing"
       },
       {
-        "label": "Meta WhatsApp pricing",
+        "label": "Meta WhatsApp pricing (checked 9 Oct 2026)",
         "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/"
       }
     ],
@@ -161,7 +161,8 @@
       "paragraphs": [
         "Pick Wati, respond.io, or a product like them if you need marketing broadcasts, several channels, or an in-house team that will configure the inbox for more than property leads. Sabbaq will not be the better tool for that. It is a lead desk for a brokerage."
       ]
-    }
+    },
+    "checkedNote": "Last checked: 9 Oct 2026. Claims about the other option use the sources below, checked on that date."
   },
   "ar": {
     "status": "draft",
@@ -310,6 +311,7 @@
       "paragraphs": [
         "اختاروا <bdi dir=\"ltr\">Wati</bdi> أو <bdi dir=\"ltr\">respond.io</bdi> أو منتجاً مثلهما إذا احتجتم رسائل جماعية تسويقية، أو عدة قنوات، أو فريقاً داخلياً يهيئ الصندوق لأكثر من استفسارات العقار. لن يكون سبّاق الأداة الأنسب لذلك. هو مكتب استقبال لوكالة."
       ]
-    }
+    },
+    "checkedNote": "آخر تحقق: 9 أكتوبر 2026."
   }
 }
