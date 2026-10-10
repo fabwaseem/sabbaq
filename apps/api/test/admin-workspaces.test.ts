@@ -48,6 +48,37 @@ describe("admin workspaces", () => {
       leads: 2,
     });
     expect(JSON.stringify(presented)).not.toMatch(/Enc"/);
+    const trial = presentWorkspaceIdentity({
+      id: "ws_1",
+      slug: "north",
+      name: "North",
+      brandName: "North",
+      timezone: "Asia/Dubai",
+      plan: "trial",
+      billingStatus: "trialing",
+      currentStep: "golive",
+      completed: ["billing"],
+      leads: 140,
+      month: "2026-11",
+      conversations: 140,
+      conversationCap: 100,
+    });
+    expect(trial.usage).toMatchObject({ conversations: 140, cap: 100, trialCap: true });
+    const paid = presentWorkspaceIdentity({
+      id: "ws_1",
+      slug: "north",
+      name: "North",
+      brandName: "North",
+      timezone: "Asia/Dubai",
+      plan: "starter",
+      billingStatus: "active",
+      currentStep: "golive",
+      completed: ["billing"],
+      leads: 350,
+      conversations: 350,
+      conversationCap: 300,
+    });
+    expect(paid.usage).toMatchObject({ trialCap: false, cap: 300 });
     const controller = new AdminWorkspacesController(
       {} as never,
       { record: async () => undefined } as never,

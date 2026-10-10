@@ -416,6 +416,11 @@ export class DeskService implements OnModuleInit {
     return this.progress.goLive(this.requiredWorkspace(workspaceId));
   }
 
+  /** This month's lead conversations against the caps in force. A trial past 100 stays soft. */
+  conversationUsage(workspaceId: string) {
+    return this.billing.usageForWorkspace(workspaceId);
+  }
+
   /**
    * Product workspaces leave shadow only when the live checklist passes. Billing is checked
    * last so a 403 `billing_required` means every other row is already fixed.

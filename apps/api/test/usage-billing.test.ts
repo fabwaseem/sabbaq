@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BillingService } from "../src/billing";
+import { usageNoticeMail } from "../src/mailer";
 import { PaddleClient, PaddleError } from "../src/paddle";
 import { parsePaddleEvent } from "../src/paddle-webhook";
 import type { PrismaService } from "../src/prisma.service";
@@ -211,6 +212,31 @@ describe("usage meter", () => {
     expect((await billing.usage("ws-1", "starter", "Asia/Dubai", new Date("2026-10-30T00:00:00Z"))).usage).toBe(0);
   });
 
+  it("keeps both trials soft past 100, then uses the paid cap after go-live", async () => {
+    const row = ws("ws-1", { plan: "trial", billingStatus: "trialing", founding: false, paddleSubscriptionId: null });
+    const db = usageDb([row], leads("ws-1", 350, "2026-11-04T08:00:00Z"));
+    const billing = new BillingService(db as unknown as PrismaService);
+    const now = new Date("2026-11-20T00:00:00Z");
+    expect(await billing.summary("ws-1", now)).toMatchObject({
+      usage: 350,
+      cap: 100,
+      overageBlocks: 0,
+      limits: { agents: 5, numbers: 1, conversations: 100 },
+    });
+    row.founding = true;
+    expect((await billing.summary("ws-1", now)).limits).toMatchObject({ agents: null, numbers: 1, conversations: 100 });
+    row.plan = "starter";
+    row.billingStatus = "active";
+    expect(await billing.summary("ws-1", now)).toMatchObject({
+      usage: 350,
+      cap: 300,
+      overageBlocks: 1,
+      limits: { agents: 5, numbers: 1, conversations: 300 },
+    });
+    row.plan = "scale";
+    expect((await billing.summary("ws-1", now)).limits).toMatchObject({ agents: null, numbers: 3, conversations: 3000 });
+  });
+
   it("puts usage, cap, and blocks on the billing summary", async () => {
     const db = usageDb([ws("ws-1", { plan: "starter" })], leads("ws-1", 350, "2026-11-04T08:00:00Z"));
     const summary = await new BillingService(db as unknown as PrismaService).summary("ws-1", new Date("2026-11-20T00:00:00Z"));
@@ -289,6 +315,30 @@ describe("overage charge", () => {
 });
 
 describe("usage notices", () => {
+  it("emails a trial once at 100 conversations and does not bill the extra", async () => {
+    const db = usageDb(
+      [ws("ws-1", { plan: "trial", billingStatus: "trialing", founding: true, paddleSubscriptionId: "sub_trial" })],
+      leads("ws-1", 100, "2026-11-10T08:00:00Z"),
+    );
+    const billing = new BillingService(db as unknown as PrismaService, new FakePaddle() as unknown as PaddleClient);
+    const now = new Date("2026-11-20T00:00:00Z");
+    await billing.runUsageNotices(now);
+    await billing.runUsageNotices(now);
+    expect(db.notices.map((row) => row.threshold)).toEqual([100]);
+    db.conversations.push(...leads("ws-1", 40, "2026-11-18T08:00:00Z").map((row, index) => ({ ...row, id: `more-${index}` })));
+    await billing.runUsageNotices(now);
+    expect(db.notices.map((row) => row.threshold)).toEqual([100]);
+    expect(await billing.runOverageCharges(new Date("2026-12-01T06:00:00Z"))).toEqual({ charged: 0, failed: 0 });
+    expect(db.charges).toHaveLength(0);
+    expect(usageNoticeMail({ brand: "Desk", threshold: 100, usage: 140, cap: 100, trial: true, link: "https://app.example/billing" }).text).toMatch(/Replies continue/);
+  });
+
+  it("stays quiet at 80 of a trial's 100 conversations", async () => {
+    const db = usageDb([ws("ws-1", { plan: "trial", billingStatus: "trialing" })], leads("ws-1", 80, "2026-11-10T08:00:00Z"));
+    await new BillingService(db as unknown as PrismaService).runUsageNotices(new Date("2026-11-20T00:00:00Z"));
+    expect(db.notices).toHaveLength(0);
+  });
+
   it("claims the 80% notice once a month, then the 100% one", async () => {
     const db = usageDb([ws("ws-1")], leads("ws-1", 240, "2026-11-10T08:00:00Z"));
     const billing = new BillingService(db as unknown as PrismaService);

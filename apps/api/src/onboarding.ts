@@ -216,7 +216,8 @@ export class OnboardingService {
   async numberCap(workspaceId: string): Promise<number> {
     if (!productMode()) return 1;
     const workspace = this.prisma.workspace?.findUnique ? await this.prisma.workspace.findUnique({ where: { id: workspaceId } }) : null;
-    return whatsappNumberCap((workspace as { plan?: unknown } | null)?.plan);
+    const row = workspace as { plan?: unknown; founding?: boolean | null; billingStatus?: string | null } | null;
+    return whatsappNumberCap(row?.plan, row ?? undefined);
   }
 
   /**

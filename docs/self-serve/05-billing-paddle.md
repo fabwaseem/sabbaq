@@ -87,10 +87,10 @@ Why this and not “card required, not charged yet”:
 Rules:
 
 - Trial starts when they press “Start shadow trial” on the billing step, not at signup. `trialEndsAt = now + 14 days`, `plan = trial`, `billingStatus = trialing`, `paidUntil = trialEndsAt`.
-- Caps: 1 number, 5 agents, 100 lead conversations, `llmMonthlyCapUsd = 10`.
+- Standard trial: 14 days, 5 agents, 1 number, 100 lead conversations. Founding trial: 30 days, no agent cap, 1 number, 100 lead conversations. The conversation cap is soft on a trial: replies continue, there is no overage charge, and the only notices are the desk, admin, and one owner email at 100. `llmMonthlyCapUsd = 10`.
 - `shadowMode` cannot be turned off while `billingStatus` is `trialing`.
 - At `trialEndsAt`, a pg-boss job sets `billingStatus` to `canceled` if there is no subscription, and forces `shadowMode` true. Drafts still work for 7 more days so they can export. Then the assistant stops drafting as well (a banner tells them to choose a plan). Data is not deleted by this job.
-- “Pay now” during the trial opens checkout. On `active`, the trial caps are replaced by the plan caps. Unused trial days are not credited.
+- “Pay now” during the trial opens checkout. On `active` (go-live), the trial caps are replaced by the paid plan’s caps. Unused trial days are not credited.
 
 If trial-to-paid stays under about 30% for four weeks, switch the trial button to a Paddle price that collects a payment method and has a 14-day trial. That is a different price id, not a rewrite, as long as checkout and webhooks already work. Do not build both flows now.
 
@@ -199,7 +199,7 @@ Enforce on the API, not only in the wizard.
 |---|---|
 | `POST /v1/agents` and agent CSV apply | Active agents ≤ plan cap. Trial: 5. |
 | `POST /v1/whatsapp/signup` for a new phone | Numbers ≤ plan cap. |
-| Inbound lead that would count | If the workspace is already at the conversation cap, still store the lead and draft a reply. Do not drop the webhook. Show the overage warning. For trial, stop auto-drafting new leads past 100 and hand them to the manager with “Trial conversation cap”. Do not silently ignore a lead. |
+| Inbound lead that would count | If the workspace is already at the conversation cap, still store the lead and draft a reply. Do not drop the webhook. On a paid plan, show the overage warning. On a trial the 100-conversation cap is soft: replies continue, nothing is charged, and the desk, admin, and one owner email at 100 are the notices. |
 | Knowledge uploads | Caps in doc 06. |
 
 **Usage.** A lead conversation in a calendar month is a distinct `Conversation` where:

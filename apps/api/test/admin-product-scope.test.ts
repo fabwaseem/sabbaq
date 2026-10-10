@@ -227,6 +227,7 @@ function buildControllers() {
   const desk = {
     listWorkspaces: async () => [],
     weeklyReport: async () => ({}),
+    conversationUsage: async () => ({ month: "2026-10", usage: 0, cap: 100, overageBlocks: 0 }),
     guarantee: {
       guaranteeReport: async () => ({}),
       guaranteeRefunds: async () => [],

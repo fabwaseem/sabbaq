@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus } from "@nestjs/common";
-import { PLAN_LIMITS, TRIAL_KNOWLEDGE_CAPS, planLimits, productMode } from "@sabbaq/core";
+import { PLAN_LIMITS, TRIAL_KNOWLEDGE_CAPS, planLimits, productMode, workspacePlanLimits } from "@sabbaq/core";
 
 /** Starter's and the trial's agent count. */
 export const TRIAL_AGENT_CAP = PLAN_LIMITS.trial.agents ?? 5;
@@ -10,10 +10,7 @@ export function agentCap(
   workspace?: { founding?: boolean | null; billingStatus?: string | null },
 ): number | null {
   if (!productMode()) return null;
-  const status = workspace?.billingStatus ?? null;
-  const onTrial = status === null || status === "trialing";
-  if (workspace?.founding === true && onTrial) return null;
-  return planLimits(plan).agents;
+  return workspacePlanLimits({ plan, founding: workspace?.founding, billingStatus: workspace?.billingStatus }).agents;
 }
 
 export function planLimit(limit: number): HttpException {
@@ -31,9 +28,13 @@ export const WHATSAPP_NUMBER_CAPS = {
   scale: PLAN_LIMITS.scale.numbers,
 } as const;
 
-/** An unknown or missing plan is treated as the trial. */
-export function whatsappNumberCap(plan: unknown): number {
-  return planLimits(plan).numbers;
+/** An unknown or missing plan is treated as the trial. A workspace on trial is always one number. */
+export function whatsappNumberCap(
+  plan: unknown,
+  workspace?: { founding?: boolean | null; billingStatus?: string | null },
+): number {
+  if (!workspace) return planLimits(plan).numbers;
+  return workspacePlanLimits({ plan, founding: workspace.founding, billingStatus: workspace.billingStatus }).numbers;
 }
 
 /** Trial knowledge caps from doc 06. Cost caps, not on the pricing page. */

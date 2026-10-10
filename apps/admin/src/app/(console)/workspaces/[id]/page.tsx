@@ -12,7 +12,7 @@ export default async function WorkspaceDetailPage({ params, searchParams }: { pa
     profile?: { name?: string; slug?: string; timezone?: string };
     plan?: { plan?: string | null; billingStatus?: string | null; paidUntil?: string | null };
     onboarding?: { step?: string | null; completed?: string[] };
-    usage?: { leads?: number };
+    usage?: { leads?: number; conversations?: number; cap?: number | null; trialCap?: boolean };
     connections?: { phoneNumberId: string; displayNumber?: string | null; tokenHealth?: string }[];
     templates?: { name: string; language?: string; status: string; error?: string | null }[];
     agents?: { name: string; phone?: string | null }[];
@@ -46,7 +46,14 @@ export default async function WorkspaceDetailPage({ params, searchParams }: { pa
       </section>
       <section className="rounded-lg border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-sm font-medium">Usage</h2>
-        <p className="text-sm text-text-muted">{body?.usage?.leads ?? 0} leads</p>
+        <p className="text-sm text-text-muted">
+          {body?.usage?.conversations != null
+            ? `${body.usage.conversations} of ${body.usage.cap ?? "—"} lead conversations this month`
+            : `${body?.usage?.leads ?? 0} leads`}
+        </p>
+        {body?.usage?.trialCap ? (
+          <p role="status" className="mt-1 text-sm">Trial notice: replies continue past the included conversations, and there is no overage charge.</p>
+        ) : null}
       </section>
       <section className="rounded-lg border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-sm font-medium">Onboarding</h2>
