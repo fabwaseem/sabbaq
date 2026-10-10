@@ -1,20 +1,35 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { adminRequestHeaders, apiOrigin, consoleFailure, demoAdminKey, demoApiOrigin, fieldMessages, listDemoDesk, listWorkspaces, productAdminKey, productApiOrigin } from "../src/lib/api";
+import { readdirSync, readFileSync, statSync } from "fs";
+import { join } from "path";
+import { adminRequestHeaders, consoleFailure, fieldMessages, productAdminKey, productApiOrigin } from "../src/lib/api";
 
 const previousUrl = process.env.API_URL;
 const previousKey = process.env.ADMIN_API_KEY;
+const previousProduct = process.env.PRODUCT_API_URL;
 
 afterEach(() => {
   if (previousUrl === undefined) delete process.env.API_URL;
   else process.env.API_URL = previousUrl;
   if (previousKey === undefined) delete process.env.ADMIN_API_KEY;
   else process.env.ADMIN_API_KEY = previousKey;
+  if (previousProduct === undefined) delete process.env.PRODUCT_API_URL;
+  else process.env.PRODUCT_API_URL = previousProduct;
 });
+
+function sources(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) out.push(...sources(path));
+    else if (name.endsWith(".ts") || name.endsWith(".tsx")) out.push(readFileSync(path, "utf8"));
+  }
+  return out;
+}
 
 describe("admin api client", () => {
   it("uses the origin only and sends the key without browser headers", () => {
     process.env.API_URL = "http://api.internal:3001/v1";
-    expect(apiOrigin()).toBe("http://api.internal:3001");
+    expect(productApiOrigin()).toBe("http://api.internal:3001");
     const headers = adminRequestHeaders("k".repeat(32), "waseem@example.com");
     expect(Object.keys(headers).sort()).toEqual(["accept", "authorization", "x-admin-actor"]);
     expect(headers.authorization).toBe(`Bearer ${"k".repeat(32)}`);
@@ -47,37 +62,24 @@ describe("admin api client", () => {
 
   it("refuses a credential in the api url and a short key", () => {
     process.env.API_URL = "http://user:secret@api.internal:3001";
-    expect(() => apiOrigin()).toThrow(/credentials/);
+    expect(() => productApiOrigin()).toThrow(/credentials/);
     process.env.API_URL = "ftp://api.internal";
-    expect(() => apiOrigin()).toThrow(/invalid/);
+    expect(() => productApiOrigin()).toThrow(/invalid/);
     delete process.env.API_URL;
-    expect(() => apiOrigin()).toThrow(/not set/);
+    delete process.env.PRODUCT_API_URL;
+    expect(() => productApiOrigin()).toThrow(/not set/);
+    process.env.ADMIN_API_KEY = "short";
+    expect(() => productAdminKey()).toThrow(/not set/);
   });
 
-  it("sends the demo desk to API_URL and the console to the product API", async () => {
-    process.env.API_URL = "http://demo.internal:3001";
-    process.env.ADMIN_API_KEY = "d".repeat(32);
-    process.env.PRODUCT_API_URL = "http://product.internal:3001/v1";
-    process.env.PRODUCT_ADMIN_API_KEY = "p".repeat(32);
-    expect(demoApiOrigin()).toBe("http://demo.internal:3001");
-    expect(productApiOrigin()).toBe("http://product.internal:3001");
-    expect(demoAdminKey()).toBe("d".repeat(32));
-    expect(productAdminKey()).toBe("p".repeat(32));
-    const calls: string[] = [];
-    const original = globalThis.fetch;
-    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
-      calls.push(`${new Headers(init?.headers).get("authorization")} ${String(input)}`);
-      return new Response(JSON.stringify({ workspaces: [], items: [], page: 1, pageSize: 20, total: 0, newCount: 0 }), { status: 200 });
-    }) as typeof fetch;
-    try {
-      await listWorkspaces({ email: "ops@example.com" });
-      await listDemoDesk({});
-    } finally {
-      globalThis.fetch = original;
-      delete process.env.PRODUCT_API_URL;
-      delete process.env.PRODUCT_ADMIN_API_KEY;
-    }
-    expect(calls[0]).toContain(`Bearer ${"p".repeat(32)} http://product.internal:3001/v1/admin/console/workspaces`);
-    expect(calls[1]).toContain(`Bearer ${"d".repeat(32)} http://demo.internal:3001/v1/admin/demo-desk`);
+  it("does not read the retired demo or product key names", () => {
+    const text = sources(join(__dirname, "../src")).join("\n");
+    expect(text).not.toContain("DEMO_API_URL");
+    expect(text).not.toContain("DEMO_ADMIN_API_KEY");
+    expect(text).not.toContain("PRODUCT_ADMIN_API_KEY");
+    process.env.API_URL = "http://api.internal:3001";
+    process.env.ADMIN_API_KEY = "k".repeat(32);
+    expect(productAdminKey()).toBe("k".repeat(32));
+    expect(productApiOrigin()).toBe("http://api.internal:3001");
   });
 });
