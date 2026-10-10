@@ -19,6 +19,7 @@ import { AdminFollowUpsController, AdminSalesController } from "./admin/sales.co
 import { AdminSiteController } from "./admin/site.controller";
 import { AdminMailController } from "./admin/mail-admin.controller";
 import { AdminAnnounceController, AnnouncementsController } from "./admin/announce.controller";
+import { AdminSystemController } from "./admin/system.controller";
 import { AdminWebhooksController } from "./admin/webhooks.controller";
 import { AdminWhatsappController } from "./admin/whatsapp-admin.controller";
 import { AdminMembershipsController, AdminUsersController } from "./admin/users.controller";
@@ -50,7 +51,7 @@ import { WebhookJobs } from "./webhook-jobs";
 import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
 
 @Module({
-  controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController, AdminConsoleController, AdminSessionController, AdminMeController, AdminTotpController, AdminSavedViewsController, AdminAuditController, AdminFlagsController, AdminImpersonateController, AdminRollupController, AdminOverviewController, AdminWorkspacesController, AdminUsersController, AdminMembershipsController, AdminInvitesController, AdminSupportController, AdminWhatsappController, AdminWebhooksController, AdminAiController, AdminBillingController, AdminSalesController, AdminFollowUpsController, AdminSiteController, AdminMailController, AdminAnnounceController, AnnouncementsController],
+  controllers: [DeskController, PublicDemoController, DemoRequestAdminController, AdminDemoDeskController, AdminConsoleController, AdminSessionController, AdminMeController, AdminTotpController, AdminSavedViewsController, AdminAuditController, AdminFlagsController, AdminImpersonateController, AdminRollupController, AdminOverviewController, AdminWorkspacesController, AdminUsersController, AdminMembershipsController, AdminInvitesController, AdminSupportController, AdminWhatsappController, AdminWebhooksController, AdminAiController, AdminBillingController, AdminSalesController, AdminFollowUpsController, AdminSiteController, AdminMailController, AdminAnnounceController, AnnouncementsController, AdminSystemController],
   providers: [
     PrismaService,
     AuditLog,

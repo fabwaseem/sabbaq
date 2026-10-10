@@ -60,7 +60,7 @@ export const consoleNav: ConsoleNavGroup[] = [
   {
     label: "System",
     items: [
-      { href: "/system", label: "Health", enabled: false },
+      { href: "/system", label: "Health", enabled: true },
       { href: "/system/queues", label: "Queues", enabled: false },
       { href: "/reports", label: "Reports", enabled: false },
       { href: "/flags", label: "Flags", enabled: true },

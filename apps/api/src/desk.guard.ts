@@ -158,6 +158,10 @@ export function isAdminBillingPath(path: string): boolean {
   return /^(\/v1)?\/admin\/billing(\/.*)?$/.test(path);
 }
 
+export function isAdminSystemPath(path: string): boolean {
+  return /^(\/v1)?\/admin\/system(\/.*)?$/.test(path);
+}
+
 export function isAdminAnnouncePath(path: string): boolean {
   return /^(\/v1)?\/admin\/(announcements|maintenance)$/.test(path);
 }
@@ -194,6 +198,7 @@ export function isAdminKeyPath(path: string): boolean {
     isAdminSalesPath(path) ||
     isAdminSitePath(path) ||
     isAdminMailPath(path) ||
-    isAdminAnnouncePath(path)
+    isAdminAnnouncePath(path) ||
+    isAdminSystemPath(path)
   );
 }
