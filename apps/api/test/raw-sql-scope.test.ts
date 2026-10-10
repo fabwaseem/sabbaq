@@ -47,6 +47,7 @@ const TENANT_TABLES = [
   "MailLog",
   "ConsentEvent",
   "InboundEmail",
+  "CrmDelivery",
 ];
 
 afterEach(() => {

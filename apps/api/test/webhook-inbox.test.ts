@@ -527,6 +527,22 @@ describe("pg-boss schedules", () => {
     await started.jobs.onModuleDestroy();
   });
 
+  it("retries a CRM webhook with backoff", async () => {
+    delete process.env.SCHEDULER_ENABLED;
+    process.env.DATABASE_URL = "postgres://example";
+    const started = await boot();
+    expect(started.boss.queues.get("crm-webhook")).toMatchObject({
+      retryLimit: 5,
+      retryDelay: 60,
+      retryBackoff: true,
+      expireInSeconds: 300,
+    });
+    expect(started.boss.workers).toContain("crm-webhook");
+    await started.jobs.enqueueCrm("del-1");
+    expect(started.boss.sent.some((line) => line.includes("crm-webhook") && line.includes("crm:del-1"))).toBe(true);
+    await started.jobs.onModuleDestroy();
+  });
+
   it("keeps the effective tick cadence at about 15s", () => {
     expect(SCHEDULER_INTERVAL_SECONDS).toBe(15);
     expect(SCHEDULER_SEND_AFTER_SECONDS).toBeLessThan(SCHEDULER_INTERVAL_SECONDS);

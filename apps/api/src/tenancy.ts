@@ -66,6 +66,8 @@ export interface ResolvedWorkspace {
   liveSince: Date | null;
   leadExportUrl: string | null;
   leadExportSecretSet: boolean;
+  crmWebhookUrl: string | null;
+  crmWebhookSecretSet: boolean;
   leadExportStatus: string | null;
   leadExportError: string | null;
   leadExportAt: Date | null;
@@ -132,6 +134,8 @@ type WorkspaceRow = {
   liveSince?: Date | null;
   leadExportUrl?: string | null;
   leadExportSecretEnc?: string | null;
+  crmWebhookUrl?: string | null;
+  crmWebhookSecretEnc?: string | null;
   leadExportStatus?: string | null;
   leadExportError?: string | null;
   leadExportAt?: Date | null;
@@ -218,6 +222,8 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     liveSince: null,
     leadExportUrl: null,
     leadExportSecretSet: false,
+    crmWebhookUrl: null,
+    crmWebhookSecretSet: false,
     leadExportStatus: null,
     leadExportError: null,
     leadExportAt: null,
@@ -295,6 +301,8 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     liveSince: row.liveSince ?? null,
     leadExportUrl: row.leadExportUrl ?? null,
     leadExportSecretSet: Boolean(row.leadExportSecretEnc),
+    crmWebhookUrl: row.crmWebhookUrl ?? null,
+    crmWebhookSecretSet: Boolean(row.crmWebhookSecretEnc),
     leadExportStatus: row.leadExportStatus ?? null,
     leadExportError: row.leadExportError ?? null,
     leadExportAt: row.leadExportAt ?? null,

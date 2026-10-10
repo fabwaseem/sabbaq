@@ -52,4 +52,5 @@ export * from "./pending";
 export * from "./plan-limits";
 export * from "./admin-access";
 export * from "./portal-email";
+export * from "./crm-webhook";
 export * from "./property-finder";

@@ -10,6 +10,7 @@ import { useEmbeddedSignup, type EmbeddedSignupConfig, type SignupMode } from "@
 import { fill, whatsappReady } from "@/lib/onboarding";
 import { TemplateStatusList, WhatsAppTestSend } from "./onboarding-whatsapp";
 import { deskJson } from "./onboarding-request";
+import { CrmWebhookPanel } from "./crm-webhook-panel";
 import { useProductMode } from "./product-mode";
 import { usePrefs } from "./preferences";
 import { btnDanger, btnPrimary, btnSecondary, inputClass, labelClass } from "./ui";
@@ -757,6 +758,7 @@ export function SettingsForm() {
             </button>
           ) : null}
         </div>
+        {product ? <CrmWebhookPanel notice={setNotice} /> : null}
         <div className="flex flex-col gap-2 text-sm">
           <p className="font-medium">Weekly report recipients</p>
           {(recipients ?? []).map((recipient) => (

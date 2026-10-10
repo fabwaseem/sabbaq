@@ -47,6 +47,7 @@ const TENANT_MODELS = new Set([
   "MailLog",
   "ConsentEvent",
   "InboundEmail",
+  "CrmDelivery",
 ]);
 
 const LIST_OPS = new Set([

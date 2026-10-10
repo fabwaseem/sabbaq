@@ -86,6 +86,9 @@ model Workspace {
   webhookOverride      Boolean   @default(false)
   leadExportUrl        String?
   leadExportSecretEnc  String?
+  /// Generic CRM webhook. Null URL means the desk does not POST.
+  crmWebhookUrl        String?
+  crmWebhookSecretEnc  String?
   leadExportStatus     String?
   leadExportError      String?
   leadExportAt         DateTime?
@@ -154,9 +157,30 @@ model Workspace {
   foundingSpot         FoundingSpot?
   paddleCheckouts      PaddleCheckout[]
   inboundEmails        InboundEmail[]
+  crmDeliveries        CrmDelivery[]
 
   @@index([billingStatus, trialEndsAt])
   @@index([paddleCustomerId])
+}
+
+/// One outbound CRM webhook attempt log. pg-boss retries the POST; this row is the desk's record.
+model CrmDelivery {
+  id          String    @id
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  event       String
+  /// Exact JSON bytes that were signed.
+  body        String
+  /// pending | delivered | failed
+  status      String    @default("pending")
+  attempts    Int       @default(0)
+  lastStatus  Int?
+  lastError   String?
+  createdAt   DateTime  @default(now())
+  deliveredAt DateTime?
+
+  @@index([workspaceId, createdAt])
+  @@index([status, createdAt])
 }
 
 /// A Paddle charge we asked for. One overage row per workspace and month; the unique key stops a second job charging twice.

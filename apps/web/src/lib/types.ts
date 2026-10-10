@@ -87,6 +87,8 @@ export interface Settings {
   areas?: SettingsArea[];
   leadExportUrl?: string | null;
   leadExportSecretSet?: boolean;
+  crmWebhookUrl?: string | null;
+  crmWebhookSecretSet?: boolean;
   leadExportStatus?: string | null;
   leadExportError?: string | null;
   leadExportAt?: string | null;

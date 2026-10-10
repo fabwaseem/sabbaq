@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from "@nestjs/common";
 import { productMode, schedulerEnabled, WEEKLY_REPORT_CRON, WEEKLY_REPORT_QUEUE } from "@sabbaq/core";
+import { CRM_EXPIRE_SECONDS, CRM_RETRY_DELAY_SECONDS, CRM_RETRY_LIMIT, CRM_WEBHOOK_QUEUE } from "./crm-webhook";
 import { DeskService, SCHEDULER_TICK_TIMEOUT_MS } from "./desk.service";
 import { InboundEmailService } from "./inbound-email";
 import { KnowledgeIngest } from "./knowledge-ingest";
@@ -144,6 +145,13 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
     await boss.stop({ graceful: true, timeout: 10_000 });
   }
 
+  /** One job per delivery. A second send with the same key stays queued once. */
+  async enqueueCrm(id: string): Promise<void> {
+    const boss = this.boss;
+    if (!boss) throw new Error("CRM webhook queue is not running");
+    await boss.send(CRM_WEBHOOK_QUEUE, { id }, { singletonKey: `crm:${id}` });
+  }
+
   /** One delayed job per viewing start time. A second call with the same key stays queued once. */
   async scheduleViewingReminder(conversationId: string, startsAt: string, at: Date): Promise<void> {
     const boss = this.boss;
@@ -211,6 +219,7 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
       this.desk.setViewingReminderScheduler?.((conversationId, startsAt, at) =>
         this.scheduleViewingReminder(conversationId, startsAt, at),
       );
+      this.desk.setCrmEnqueue?.((id) => this.enqueueCrm(id));
       this.inboundEmail?.attach({
         enqueue: (id, at) => this.enqueueInbound(id, at),
       });
@@ -305,6 +314,22 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
     });
     await boss.schedule(ADMIN_ROLLUP_QUEUE, ADMIN_ROLLUP_CRON, null, { tz: "Asia/Dubai" });
     await boss.schedule(WEEKLY_REPORT_QUEUE, WEEKLY_REPORT_CRON, null, { tz: "Asia/Dubai" });
+    await boss.createQueue(CRM_WEBHOOK_QUEUE, {
+      retryLimit: CRM_RETRY_LIMIT,
+      retryDelay: CRM_RETRY_DELAY_SECONDS,
+      retryBackoff: true,
+      expireInSeconds: CRM_EXPIRE_SECONDS,
+    });
+    await boss.work(CRM_WEBHOOK_QUEUE, { batchSize: 1, pollingIntervalSeconds: 2 }, async (jobs) => {
+      for (const job of jobs) {
+        const id = job.data?.id;
+        if (typeof id !== "string" || !id) continue;
+        const extra = job as { retryCount?: number; retrycount?: number; retryLimit?: number; retrylimit?: number };
+        const retryCount = typeof extra.retryCount === "number" ? extra.retryCount : typeof extra.retrycount === "number" ? extra.retrycount : 0;
+        const retryLimit = typeof extra.retryLimit === "number" ? extra.retryLimit : typeof extra.retrylimit === "number" ? extra.retrylimit : CRM_RETRY_LIMIT;
+        await this.desk.deliverCrmWebhook(id, { attempt: retryCount + 1, final: retryCount >= retryLimit });
+      }
+    });
     await boss.work(VIEWING_REMINDER_QUEUE, { batchSize: 1, pollingIntervalSeconds: 2 }, async (jobs) => {
       for (const job of jobs) {
         const conversationId = job.data?.conversationId;
