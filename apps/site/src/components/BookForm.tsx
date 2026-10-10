@@ -1,8 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import formCopy from "@/content/form.copy.json";
 import { site } from "@/lib/config";
 import type { Locale } from "@/lib/config";
+
+/** Matches the API demo-request time trap. A real lead is created only after this. */
+export const BOOK_MIN_FILL_MS = 3_000;
 
 export function BookForm({
   locale,
@@ -10,16 +14,27 @@ export function BookForm({
   submit,
   success,
   phoneHelp,
+  apiUrl = site.apiUrl,
 }: {
   locale: Locale;
   fields: { name: string; label: string; help?: string }[];
   submit: string;
   success: string;
   phoneHelp: string;
+  apiUrl?: string | null;
 }) {
   const [done, setDone] = useState(false);
-  const [error, setError] = useState(false);
-  if (done) return <p className="lede">{success}</p>;
+  const [fieldError, setFieldError] = useState(false);
+  const [sendError, setSendError] = useState(false);
+  const [startedAt, setStartedAt] = useState("");
+  const copy = formCopy[locale];
+  const failure = `${copy.err_h} ${copy.err_p_nowa}`;
+
+  useEffect(() => {
+    setStartedAt(String(Date.now()));
+  }, []);
+
+  if (done) return <p className="lede" role="status">{success}</p>;
   return (
     <form
       className="card"
@@ -31,18 +46,20 @@ export function BookForm({
         const brokerage = String(data.get("brokerage") ?? "").trim();
         const phone = String(data.get("phone") ?? "").trim();
         if (name.length < 2 || brokerage.length < 2 || phone.length < 8) {
-          setError(true);
+          setFieldError(true);
+          setSendError(false);
           return;
         }
-        setError(false);
-        const api = site.apiUrl;
-        if (!api) {
-          setDone(true);
+        setFieldError(false);
+        const start = Number(data.get("startedAt"));
+        if (!apiUrl || !Number.isFinite(start) || start <= 0) {
+          setSendError(true);
           return;
         }
         const agents = Number(String(data.get("agents") ?? ""));
         const teamSize = agents > 75 ? "76+" : agents > 30 ? "31-75" : agents > 10 ? "11-30" : "1-10";
-        void fetch(`${api}/v1/public/demo-request`, {
+        setSendError(false);
+        void fetch(`${apiUrl}/v1/public/demo-request`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
@@ -55,18 +72,19 @@ export function BookForm({
             locale,
             honeypot: "",
             website: "",
-            startedAt: Date.now(),
-            elapsedMs: 2000,
+            startedAt: start,
+            elapsedMs: Math.max(0, Date.now() - start),
             pagePath: `/${locale}/book`,
           }),
         })
           .then((response) => {
-            if (response.ok) setDone(true);
-            else setError(true);
+            if (response.status === 201) setDone(true);
+            else setSendError(true);
           })
-          .catch(() => setError(true));
+          .catch(() => setSendError(true));
       }}
     >
+      <input type="hidden" name="startedAt" value={startedAt} />
       {fields.map((field) => (
         <label key={field.name}>
           {field.label}
@@ -74,7 +92,8 @@ export function BookForm({
           {field.name === "phone" ? <span className="fine">{phoneHelp}</span> : null}
         </label>
       ))}
-      {error ? <p className="fine">{phoneHelp}</p> : null}
+      {fieldError ? <p className="fine" role="alert">{phoneHelp}</p> : null}
+      {sendError ? <p className="fine" role="alert">{failure}</p> : null}
       <button className="btn btn-primary" type="submit">
         {submit}
       </button>
