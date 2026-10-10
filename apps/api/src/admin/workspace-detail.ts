@@ -1,3 +1,53 @@
+import { adminCan, tokenHealth } from "@sabbaq/core";
+
+export function maskPhone(phone: string): string {
+  const tail = phone.replace(/\D/g, "").slice(-4);
+  return `••••${tail}`;
+}
+
+export function presentWorkspacePeople(
+  input: {
+    connections: Array<{
+      phoneNumberId: string;
+      displayNumber?: string | null;
+      label?: string | null;
+      isPrimary?: boolean;
+      tokenExpiresAt?: Date | null;
+      tokenIsValid?: boolean | null;
+      tokenInvalid?: boolean;
+      tokenCheckedAt?: Date | null;
+      accessTokenEnc?: string | null;
+    }>;
+    templates: Array<{ name: string; language: string; status: string }>;
+    agents: Array<{ id: string; name: string; phone: string; active: boolean }>;
+    members: Array<{ email: string; role: string }>;
+  },
+  role: string,
+) {
+  const unmask = adminCan(role, "support.unmask");
+  const phone = (value: string | null | undefined) => {
+    if (!value) return null;
+    return unmask ? value : maskPhone(value);
+  };
+  return stripEnc({
+    connections: input.connections.map((row) => ({
+      phoneNumberId: row.phoneNumberId,
+      displayNumber: phone(row.displayNumber),
+      label: row.label ?? null,
+      isPrimary: row.isPrimary === true,
+      tokenHealth: tokenHealth({
+        connected: true,
+        expiresAt: row.tokenExpiresAt ?? null,
+        isValid: row.tokenInvalid ? false : row.tokenIsValid,
+        checkedAt: row.tokenCheckedAt ?? null,
+      }),
+    })),
+    templates: input.templates,
+    agents: input.agents.map((row) => ({ id: row.id, name: row.name, phone: phone(row.phone), active: row.active })),
+    members: input.members,
+  });
+}
+
 export function stripEnc<T>(value: T): T {
   if (Array.isArray(value)) return value.map((item) => stripEnc(item)) as T;
   if (!value || typeof value !== "object") return value;

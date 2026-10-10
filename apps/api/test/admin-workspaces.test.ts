@@ -1,7 +1,7 @@
 import { ConflictException, NotFoundException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import { AdminWorkspacesController } from "../src/admin/admin-workspaces.controller";
-import { presentWorkspaceIdentity } from "../src/admin/workspace-detail";
+import { presentWorkspaceIdentity, presentWorkspacePeople } from "../src/admin/workspace-detail";
 import { filterWorkspaces } from "../src/admin/workspaces";
 
 describe("admin workspaces", () => {
@@ -50,6 +50,31 @@ describe("admin workspaces", () => {
       {} as never,
       { workspace: { findUnique: async () => null }, conversation: { count: async () => 0 } } as never,
     );
-    await expect(controller.detail("missing")).rejects.toBeInstanceOf(NotFoundException);
+    await expect(controller.detail({ adminActor: { role: "owner" } } as never, "missing")).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it("masks agent phones for support and omits the access token for the owner", () => {
+    const input = {
+      connections: [{
+        phoneNumberId: "pn_1",
+        displayNumber: "+971501112233",
+        isPrimary: true,
+        tokenExpiresAt: new Date("2030-01-01T00:00:00Z"),
+        tokenIsValid: true,
+        tokenInvalid: false,
+        tokenCheckedAt: new Date("2026-01-01T00:00:00Z"),
+        accessTokenEnc: "v2:secret",
+      }],
+      templates: [{ name: "hello", language: "en", status: "approved" }],
+      agents: [{ id: "ag_1", name: "Sara", phone: "+971501112233", active: true }],
+      members: [{ email: "owner@north.example", role: "owner" }],
+    };
+    const support = presentWorkspacePeople(input, "support");
+    const owner = presentWorkspacePeople(input, "owner");
+    expect(support.agents[0]?.phone).toBe("••••2233");
+    expect(owner.agents[0]?.phone).toBe("+971501112233");
+    expect(owner.connections[0]?.tokenHealth).toBe("ok");
+    expect(JSON.stringify(owner)).not.toContain("accessTokenEnc");
+    expect(JSON.stringify(owner)).not.toContain("v2:secret");
   });
 });

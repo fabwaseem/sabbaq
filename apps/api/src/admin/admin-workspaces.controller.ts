@@ -7,7 +7,7 @@ import { DeskService } from "../desk.service";
 import { isUniqueViolation } from "../prisma-errors";
 import { PrismaService } from "../prisma.service";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
-import { presentWorkspaceIdentity } from "./workspace-detail";
+import { presentWorkspaceIdentity, presentWorkspacePeople } from "./workspace-detail";
 import { filterWorkspaces } from "./workspaces";
 
 @Controller("admin/workspaces")
@@ -31,7 +31,7 @@ export class AdminWorkspacesController {
   @Get(":id")
   @Header("Cache-Control", "no-store")
   @AdminPerm("workspace.read")
-  async detail(@Param("id") id: string) {
+  async detail(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string) {
     const row = await this.prisma.workspace.findUnique({
       where: { id },
       select: {
@@ -46,7 +46,25 @@ export class AdminWorkspacesController {
       },
     });
     if (!row) throw new NotFoundException({ ok: false, error: "not_found" });
-    const leads = await this.prisma.conversation.count({ where: { workspaceId: id, isTest: false } });
+    const [leads, connections, templates, agents, members] = await Promise.all([
+      this.prisma.conversation.count({ where: { workspaceId: id, isTest: false } }),
+      this.prisma.whatsAppConnection.findMany({
+        where: { workspaceId: id },
+        select: {
+          phoneNumberId: true,
+          displayNumber: true,
+          label: true,
+          isPrimary: true,
+          tokenExpiresAt: true,
+          tokenIsValid: true,
+          tokenInvalid: true,
+          tokenCheckedAt: true,
+        },
+      }),
+      this.prisma.whatsAppTemplate.findMany({ where: { workspaceId: id }, select: { name: true, language: true, status: true } }),
+      this.prisma.agent.findMany({ where: { workspaceId: id }, select: { id: true, name: true, phone: true, active: true } }),
+      this.prisma.membership.findMany({ where: { workspaceId: id }, select: { role: true, user: { select: { email: true } } } }),
+    ]);
     return {
       ok: true as const,
       ...presentWorkspaceIdentity({
@@ -61,6 +79,15 @@ export class AdminWorkspacesController {
         completed: row.onboarding?.completed ?? [],
         leads,
       }),
+      ...presentWorkspacePeople(
+        {
+          connections,
+          templates,
+          agents,
+          members: members.map((member) => ({ email: member.user.email, role: member.role })),
+        },
+        req.adminActor?.role ?? "",
+      ),
     };
   }
 

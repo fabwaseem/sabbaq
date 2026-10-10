@@ -5,7 +5,16 @@ export const dynamic = "force-dynamic";
 export default async function WorkspaceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const loaded = await adminGet(`/v1/admin/workspaces/${encodeURIComponent(id)}`);
-  const body = loaded.ok ? (loaded.body as { profile?: { name?: string; slug?: string; timezone?: string }; plan?: { plan?: string | null; billingStatus?: string | null }; onboarding?: { step?: string | null; completed?: string[] }; usage?: { leads?: number } }) : null;
+  const body = loaded.ok ? (loaded.body as {
+    profile?: { name?: string; slug?: string; timezone?: string };
+    plan?: { plan?: string | null; billingStatus?: string | null };
+    onboarding?: { step?: string | null; completed?: string[] };
+    usage?: { leads?: number };
+    connections?: { phoneNumberId: string; displayNumber?: string | null; tokenHealth?: string }[];
+    templates?: { name: string; status: string }[];
+    agents?: { name: string; phone?: string | null }[];
+    members?: { email: string; role: string }[];
+  }) : null;
   return (
     <section className="flex max-w-2xl flex-col gap-4">
       <div>
@@ -28,6 +37,26 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
       <section>
         <h2 className="text-sm font-medium">Onboarding</h2>
         <p className="text-sm text-muted-foreground">{body?.onboarding?.step ?? "—"} · {(body?.onboarding?.completed ?? []).join(", ") || "none"}</p>
+      </section>
+      <section>
+        <h2 className="text-sm font-medium">WhatsApp</h2>
+        <ul className="text-sm text-muted-foreground">
+          {(body?.connections ?? []).map((row) => (
+            <li key={row.phoneNumberId}>{row.displayNumber ?? row.phoneNumberId} · {row.tokenHealth}</li>
+          ))}
+        </ul>
+      </section>
+      <section>
+        <h2 className="text-sm font-medium">Templates</h2>
+        <p className="text-sm text-muted-foreground">{(body?.templates ?? []).map((row) => `${row.name} (${row.status})`).join(", ") || "none"}</p>
+      </section>
+      <section>
+        <h2 className="text-sm font-medium">Agents</h2>
+        <p className="text-sm text-muted-foreground">{(body?.agents ?? []).map((row) => `${row.name} ${row.phone ?? ""}`).join(", ") || "none"}</p>
+      </section>
+      <section>
+        <h2 className="text-sm font-medium">People</h2>
+        <p className="text-sm text-muted-foreground">{(body?.members ?? []).map((row) => `${row.email} ${row.role}`).join(", ") || "none"}</p>
       </section>
     </section>
   );
