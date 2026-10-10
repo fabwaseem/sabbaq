@@ -1602,14 +1602,19 @@ export class DeskService implements OnModuleInit {
         .map((item) => item.contact)
         .filter((contact) => contact.includes("@"));
       if (recipients.length === 0) continue;
-      if (!(await this.claimWeeklyReport(row.id, week))) continue;
       try {
-        const report = await this.weeklyReport(row.id, week);
-        const mail = weeklyReportMail(report, mailLocale(row.mailLocale));
-        for (const to of recipients) await deliverAuthMail({ to, subject: mail.subject, text: mail.text });
-        sent += 1;
+        const delivered = await withWorkspace(row.id, async () => {
+          if (!(await this.claimWeeklyReport(row.id, week))) return false;
+          const report = await this.weeklyReport(row.id, week);
+          const mail = weeklyReportMail(report, mailLocale(row.mailLocale));
+          for (const to of recipients) await deliverAuthMail({ to, subject: mail.subject, text: mail.text });
+          return true;
+        });
+        if (delivered) sent += 1;
       } catch (error) {
-        await this.prisma.reportSend?.deleteMany?.({ where: { workspaceId: row.id, week, actorEmail: WEEKLY_REPORT_ACTOR } });
+        await withWorkspace(row.id, async () => {
+          await this.prisma.reportSend?.deleteMany?.({ where: { workspaceId: row.id, week, actorEmail: WEEKLY_REPORT_ACTOR } });
+        });
         const message = error instanceof Error ? error.message : "error";
         this.log.warn(`Weekly report for ${row.id} ${week} was not sent: ${message}`);
       }

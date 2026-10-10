@@ -1,18 +1,28 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { WEEKLY_REPORT_ACTOR } from "@sabbaq/core";
+import { DEMO_AREAS, DEMO_BUSINESS_HOURS, DEMO_SLOT_RULES, WEEKLY_REPORT_ACTOR } from "@sabbaq/core";
 import { DeskService } from "../src/desk.service";
 import { GeminiService } from "../src/gemini";
 import type { OnboardingService } from "../src/onboarding";
 import type { PrismaService } from "../src/prisma.service";
 import type { WhatsAppService } from "../src/whatsapp";
+import { runScopedOperation, type QueryArgs } from "../src/workspace-scope";
 
 const previousMode = process.env.PRODUCT_MODE;
+const previousKey = process.env.RESEND_API_KEY;
+const previousFrom = process.env.EMAIL_FROM;
 const monday = new Date("2026-10-12T05:00:00.000Z");
+const inWeek = new Date("2026-10-07T08:00:00.000Z");
 
 afterEach(() => {
-  if (previousMode === undefined) delete process.env.PRODUCT_MODE;
-  else process.env.PRODUCT_MODE = previousMode;
+  restore("PRODUCT_MODE", previousMode);
+  restore("RESEND_API_KEY", previousKey);
+  restore("EMAIL_FROM", previousFrom);
 });
+
+function restore(name: "PRODUCT_MODE" | "RESEND_API_KEY" | "EMAIL_FROM", value: string | undefined) {
+  if (value === undefined) delete process.env[name];
+  else process.env[name] = value;
+}
 
 describe("automatic weekly report", () => {
   it("sends once per workspace-week in product mode and skips a workspace with no recipient", async () => {
@@ -76,4 +86,160 @@ describe("automatic weekly report", () => {
     expect(demo.sent).toBe(0);
     expect(claims).toHaveLength(1);
   });
+
+  it("sends each workspace through the real Prisma scope and keeps the other workspace's leads out", async () => {
+    process.env.PRODUCT_MODE = "1";
+    process.env.RESEND_API_KEY = "test-key";
+    process.env.EMAIL_FROM = "reports@getsabbaq.com";
+    const db = scopedWeeklyDb();
+    db.addLead("ws-a");
+    db.addLead("ws-b");
+    db.addLead("ws-b");
+    db.addLead("ws-b");
+    await expect(db.prisma.conversation.findMany()).rejects.toThrow(/Workspace required/);
+    const bodies: string[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (_url: string | URL, init?: RequestInit) => {
+      bodies.push(String(JSON.parse(String(init?.body ?? "{}")).text ?? ""));
+      return new Response("{}", { status: 200 });
+    }) as typeof fetch;
+    try {
+      const desk = new DeskService(db.prisma, {} as WhatsAppService, new GeminiService(), {} as OnboardingService);
+      const first = await desk.sendDueWeeklyReports(monday);
+      expect(first).toEqual({ sent: 2, week: "2026-W41" });
+      expect(bodies).toHaveLength(2);
+      expect(bodies.some((text) => text.includes("Leads: 1"))).toBe(true);
+      expect(bodies.some((text) => text.includes("Leads: 3"))).toBe(true);
+      expect(bodies.some((text) => text.includes("Leads: 4"))).toBe(false);
+      const second = await desk.sendDueWeeklyReports(monday);
+      expect(second.sent).toBe(0);
+      expect(bodies).toHaveLength(2);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
 });
+
+function scopedWeeklyDb() {
+  const workspaces = [
+    workspaceRow("ws-a", "ada@north.example"),
+    workspaceRow("ws-b", "b@south.example"),
+    workspaceRow("ws-c", "0500000000"),
+  ];
+  const conversations: Array<Record<string, unknown>> = [];
+  const claims: Array<{ workspaceId: string; week: string; actorEmail: string }> = [];
+
+  function matches(row: Record<string, unknown> | undefined, where: unknown): boolean {
+    if (!row) return false;
+    if (!where || typeof where !== "object") return true;
+    const spec = where as Record<string, unknown>;
+    if (Array.isArray(spec.AND) && !spec.AND.every((part) => matches(row, part))) return false;
+    for (const [key, value] of Object.entries(spec)) {
+      if (key === "AND" || key === "OR") continue;
+      if (value && typeof value === "object" && !(value instanceof Date)) continue;
+      if (row[key] !== value) return false;
+    }
+    return true;
+  }
+
+  function wrap(model: string, delegate: Record<string, (args: QueryArgs) => Promise<unknown>>) {
+    const wrapped: Record<string, (args?: QueryArgs) => Promise<unknown>> = {};
+    for (const operation of Object.keys(delegate)) {
+      wrapped[operation] = (args?: QueryArgs) =>
+        runScopedOperation({
+          model,
+          operation,
+          args: args ?? {},
+          query: (next) => delegate[operation](next),
+          read: async () => null,
+        });
+    }
+    return wrapped;
+  }
+
+  const prisma = {
+    workspace: wrap("Workspace", {
+      findMany: async () => workspaces,
+      findUnique: async (args: QueryArgs) => {
+        const where = args.where ?? {};
+        return workspaces.find((row) => (where.id ? row.id === where.id : row.slug === where.slug)) ?? null;
+      },
+    }),
+    conversation: wrap("Conversation", {
+      findMany: async (args: QueryArgs) => conversations.filter((row) => matches(row, args.where)),
+    }),
+    reportSend: wrap("ReportSend", {
+      findFirst: async (args: QueryArgs) => claims.find((row) => matches(row, args.where)) ?? null,
+      create: async (args: QueryArgs) => {
+        const data = (args.data ?? {}) as { workspaceId: string; week: string; actorEmail: string };
+        if (claims.some((row) => row.workspaceId === data.workspaceId && row.week === data.week && row.actorEmail === data.actorEmail)) {
+          const error = new Error("unique") as Error & { code: string };
+          error.code = "P2002";
+          throw error;
+        }
+        claims.push(data);
+        return data;
+      },
+      deleteMany: async (args: QueryArgs) => {
+        const before = claims.length;
+        for (let index = claims.length - 1; index >= 0; index -= 1) {
+          if (matches(claims[index], args.where)) claims.splice(index, 1);
+        }
+        return { count: before - claims.length };
+      },
+    }),
+  };
+
+  return {
+    prisma: prisma as unknown as PrismaService,
+    addLead(workspaceId: string) {
+      conversations.push({
+        id: `c-${conversations.length + 1}`,
+        workspaceId,
+        leadPhone: `+9715000000${conversations.length + 1}`,
+        leadName: "Noura",
+        channel: "whatsapp",
+        language: "en",
+        status: "new",
+        systemThread: false,
+        isTest: false,
+        createdAt: inWeek,
+        firstInboundAt: inWeek,
+        firstReplyAt: new Date(inWeek.getTime() + 60_000),
+        handedOffAt: null,
+        agentAckAt: null,
+        slaAlertedAt: null,
+        source: null,
+        sourceReceivedAt: null,
+        qualifiedAt: null,
+        state: {},
+      });
+    },
+  };
+}
+
+function workspaceRow(id: string, contact: string) {
+  return {
+    id,
+    slug: id,
+    name: id,
+    brandName: id,
+    languages: ["en", "ar"],
+    timezone: "Asia/Dubai",
+    businessHours: DEMO_BUSINESS_HOURS,
+    closedDates: null,
+    slotRules: { ...DEMO_SLOT_RULES, fixedDemoSlots: false },
+    slaMinutes: 15,
+    shadowMode: false,
+    shadowForced: false,
+    managerName: "Ada",
+    managerPhone: "+971500000000",
+    rrCursor: 0,
+    areas: DEMO_AREAS,
+    fixedDemoSlots: false,
+    simulatorEnabled: false,
+    webhookOverride: false,
+    mailLocale: "en",
+    reportRecipients: [{ name: "Owner", contact, weekday: 1, time: "09:00" }],
+  };
+}
