@@ -1,11 +1,12 @@
 import { adminGet } from "@/lib/admin-fetch";
 import { workspaceAction } from "./actions";
-import { connectWhatsappManual } from "./whatsapp-action";
+import { connectWhatsappManual, submitWhatsappTemplates } from "./whatsapp-action";
 
 export const dynamic = "force-dynamic";
 
-export default async function WorkspaceDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function WorkspaceDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string }> }) {
   const { id } = await params;
+  const notice = (await searchParams).notice?.trim() ?? "";
   const loaded = await adminGet(`/v1/admin/workspaces/${encodeURIComponent(id)}`);
   const body = loaded.ok ? (loaded.body as {
     profile?: { name?: string; slug?: string; timezone?: string };
@@ -33,6 +34,7 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
         <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">{body?.profile?.name || id}</p>
       </div>
       {loaded.ok ? null : <p className="text-sm text-danger">{loaded.error}</p>}
+      {notice ? <p role="alert" className="text-sm text-danger">{notice}</p> : null}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       <section className="rounded-lg border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-sm font-medium">Profile</h2>
@@ -74,6 +76,10 @@ export default async function WorkspaceDetailPage({ params }: { params: Promise<
             <li key={`${row.name}/${row.language ?? ""}`}>{row.name} {row.language ?? ""} ({row.status}{row.error ? `: ${row.error}` : ""})</li>
           )) : <li>none</li>}
         </ul>
+        <form action={submitWhatsappTemplates} className="mt-3">
+          <input type="hidden" name="id" value={id} />
+          <button className="inline-flex h-9 w-fit items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Submit templates</button>
+        </form>
       </section>
       <section className="rounded-lg border border-border bg-surface p-4 shadow-sm">
         <h2 className="text-sm font-medium">Agents</h2>

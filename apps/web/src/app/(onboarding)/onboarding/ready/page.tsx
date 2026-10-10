@@ -20,6 +20,8 @@ export default function OnboardingReadyPage() {
   const t = copy(locale);
   const o = t.onboarding;
   const loaded = usePoll<OnboardingView>("/api/desk/onboarding", 20000);
+  const settings = usePoll<{ shadowMode?: boolean }>("/api/desk/settings", 20000);
+  const live = settings.data?.shadowMode === false;
 
   useEffect(() => {
     const view = loaded.data;
@@ -37,7 +39,7 @@ export default function OnboardingReadyPage() {
         <Check className="h-6 w-6" strokeWidth={2.25} aria-hidden="true" />
       </span>
       <h1 className="mt-4 text-2xl font-semibold tracking-tight">{o.readyTitle}</h1>
-      <p className="mt-2 max-w-md text-sm leading-6 text-text-muted">{o.readyLede}</p>
+      <p className="mt-2 max-w-md text-sm leading-6 text-text-muted">{live ? o.golive.liveRunning : o.readyLede}</p>
       <Link href="/" className={cn(btnPrimary, "mt-6")}>
         {o.enterDesk}
       </Link>

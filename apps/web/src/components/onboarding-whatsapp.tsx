@@ -233,11 +233,13 @@ export function WhatsAppStep({ t, allowed, onConnected }: { t: Copy; allowed: bo
           </section>
 
           <section className="rounded-lg border border-border bg-surface p-5">
+            {config.data && !available ? (
+              <p className="text-sm text-text-muted" data-testid="whatsapp-ask-sabbaq">{w.unavailable}</p>
+            ) : (
+            <>
             <h2 className="text-[15px] font-semibold">{w.question}</h2>
             {!allowed ? (
               <p className="mt-2 text-sm text-text-muted">{w.noAccess}</p>
-            ) : config.data && !available ? (
-              <p className="mt-2 text-sm text-text-muted">{w.unavailable}</p>
             ) : available && !sdkReady ? (
               <p className="mt-2 text-sm text-text-muted" aria-live="polite">{w.sdkLoading}</p>
             ) : null}
@@ -277,6 +279,8 @@ export function WhatsAppStep({ t, allowed, onConnected }: { t: Copy; allowed: bo
                 {error.detail ? <p className="mt-1 text-[12.5px]">{fill(w.metaSaid, { detail: error.detail })}</p> : null}
               </div>
             ) : null}
+            </>
+            )}
           </section>
         </>
       ) : null}

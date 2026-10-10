@@ -164,6 +164,7 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
           <BillingStep
             t={t}
             allowed={session.data ? canPerform(session.data, "billing") : false}
+            pending={status === "open"}
             onStarted={(next) => {
               setLocal(next);
               setError(null);

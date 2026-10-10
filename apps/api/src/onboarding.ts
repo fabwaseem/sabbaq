@@ -20,14 +20,13 @@ import {
   type TokenHealth,
 } from "@sabbaq/core";
 import { CryptoService, v2Configured } from "./crypto.service";
-import { loadConfig } from "./config";
+import { graphApiBase, loadConfig } from "./config";
 import { whatsappNumberCap } from "./plan-limits";
 import { isUniqueViolation } from "./prisma-errors";
 import { PrismaService } from "./prisma.service";
 import { WhatsAppService, WhatsappPermanentError, redactTokens, type WhatsappContext } from "./whatsapp";
 import { withSystemScope, withWorkspace } from "./workspace-scope";
 
-const GRAPH_BASE = "https://graph.facebook.com";
 /** Ids are interpolated into Graph paths, so slashes, dots and query characters are refused. */
 const META_ID = /^[\w-]{1,64}$/;
 
@@ -897,7 +896,7 @@ export class OnboardingService {
   }
 
   private async exchangeCode(code: string): Promise<string> {
-    const url = new URL(`${GRAPH_BASE}/${this.config.whatsappGraphVersion}/oauth/access_token`);
+    const url = new URL(`${graphApiBase()}/${this.config.whatsappGraphVersion}/oauth/access_token`);
     url.searchParams.set("client_id", this.config.metaAppId);
     url.searchParams.set("client_secret", this.config.whatsappAppSecret);
     url.searchParams.set("code", code);
@@ -913,7 +912,7 @@ export class OnboardingService {
   }
 
   private async registerNumber(phoneNumberId: string, accessToken: string, pin: string): Promise<void> {
-    const res = await fetch(`${GRAPH_BASE}/${this.config.whatsappGraphVersion}/${phoneNumberId}/register`, {
+    const res = await fetch(`${graphApiBase()}/${this.config.whatsappGraphVersion}/${phoneNumberId}/register`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
