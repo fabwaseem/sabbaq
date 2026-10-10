@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { LEGAL_KINDS, legalDoc, legalMode } from "@/content/legal";
-import { allDocuments, hubCopy, pathFor } from "@/content/seo";
+import { allDocuments, hubCopy, pathFor, presentDocument } from "@/content/seo";
 import { site, type Locale } from "@/lib/config";
 import { alternateLanguages } from "@/lib/seo";
 
@@ -30,7 +30,12 @@ function latestChecked(kind: "faq" | "compare", locales: Locale[]): string {
 export default function sitemap(): MetadataRoute.Sitemap {
   const pages: MetadataRoute.Sitemap = [
     ...entry("", LOCALES, UPDATED),
-    ...entry("/pricing", LOCALES, UPDATED),
+    ...entry("/pricing", LOCALES, "2026-10-10"),
+    ...entry("/how-it-works", LOCALES, "2026-10-10"),
+    ...entry("/guarantee", LOCALES, "2026-10-10"),
+    ...entry("/security", LOCALES, "2026-10-10"),
+    ...entry("/book", LOCALES, "2026-10-10"),
+    ...entry("/property-finder-bayut-leads", LOCALES, "2026-10-10"),
   ];
   for (const kind of LEGAL_KINDS) {
     const locales = LOCALES.filter((locale) => legalMode() === "published" && legalDoc(kind, locale).title);
@@ -40,7 +45,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     const locales = LOCALES.filter((locale) => hubCopy(kind, locale).status === "published");
     if (locales.length) pages.push(...entry(kind === "faq" ? "/faq" : "/compare", locales, latestChecked(kind, locales)));
   }
-  for (const doc of allDocuments()) {
+  for (const doc of allDocuments().map(presentDocument)) {
     const locales = LOCALES.filter((locale) => doc[locale].status === "published");
     if (!locales.length) continue;
     pages.push(...entry(pathFor(doc), locales, doc.lastChecked ?? UPDATED));

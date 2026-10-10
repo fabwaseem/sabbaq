@@ -1,7 +1,8 @@
 import { brand } from "./brand-facts";
+import { slot } from "./deck";
 import { aed, siteNumbers } from "./site-numbers";
 import { LEGAL_KINDS, legalDoc } from "@/content/legal";
-import { allDocuments, hubCopy, pathFor, publishedIn } from "@/content/seo";
+import { allDocuments, hubCopy, pathFor, presentDocument, publishedIn } from "@/content/seo";
 import type { Locale } from "./config";
 
 function pageLines(siteUrl: string, full: boolean): string[] {
@@ -11,6 +12,17 @@ function pageLines(siteUrl: string, full: boolean): string[] {
   lines.push(`- [Home (Arabic)](${siteUrl}/ar): ${brand.descriptionAr}`);
   lines.push(`- [Pricing (English)](${siteUrl}/en/pricing): Starter, Growth, Scale and Enterprise plans. Setup is free.`);
   lines.push(`- [Pricing (Arabic)](${siteUrl}/ar/pricing): باقات الأساسية والنمو والتوسّع والمؤسسات. الإعداد مجاني.`);
+  lines.push(`- [How it works](${siteUrl}/en/how-it-works): ${siteNumbers.sla} SLA default. Seven setup steps, listings and AI knowledge optional.`);
+  lines.push(`- [طريقة العمل](${siteUrl}/ar/how-it-works): مهلة ${siteNumbers.sla}. سبع خطوات، والعقارات ومعرفة المساعد اختياريتان.`);
+  lines.push(`- [Guarantee](${siteUrl}/en/guarantee): Median first reply under ${siteNumbers.guaranteeMinutes} minutes in a paid month with at least ${siteNumbers.guaranteeMinLeads} leads, or that month's fee back.`);
+  lines.push(`- [الضمان](${siteUrl}/ar/guarantee): وسيط زمن الرد أقل من ${siteNumbers.guaranteeMinutes} دقائق في شهر مدفوع يضم ${siteNumbers.guaranteeMinLeads} عميلاً فأكثر، أو تُعاد رسوم الشهر.`);
+  lines.push(`- [Security](${siteUrl}/en/security): Primary systems in the EU. Daily backups on that server, kept about 60 days.`);
+  lines.push(`- [الأمان](${siteUrl}/ar/security): الأنظمة الرئيسية في الاتحاد الأوروبي. نسخ احتياطي يومي على الخادم نفسه لنحو 60 يوماً.`);
+  lines.push(`- [Property Finder and Bayut](${siteUrl}/en/property-finder-bayut-leads): Email forwarding is the supported route. No portal API.`);
+  lines.push(`- [بروبرتي فايندر وبيوت](${siteUrl}/ar/property-finder-bayut-leads): تحويل بريد العملاء هو المسار المدعوم. لا واجهة برمجة للبوابات.`);
+  lines.push(`- [Book a demo](${siteUrl}/en/book): Plain Calendly link. No embed.`);
+  lines.push(`- [احجزوا عرضاً](${siteUrl}/ar/book): رابط Calendly مباشر بلا تضمين.`);
+  lines.push(`- [Full text for models](${siteUrl}/llms-full.txt)`);
   for (const kind of LEGAL_KINDS) {
     for (const locale of locales) {
       const doc = legalDoc(kind, locale);
@@ -25,7 +37,7 @@ function pageLines(siteUrl: string, full: boolean): string[] {
       lines.push(`- [${hub.title}](${siteUrl}/${locale}/${path}): ${hub.description}`);
     }
   }
-  for (const doc of allDocuments()) {
+  for (const doc of allDocuments().map(presentDocument)) {
     for (const locale of locales) {
       if (doc[locale].status !== "published") continue;
       const url = `${siteUrl}/${locale}${pathFor(doc)}`;
@@ -76,6 +88,25 @@ export function llmsFullText(siteUrl: string): string {
     "",
     "## Pages",
     ...pageLines(siteUrl, true),
+    "",
+    "## Live page text",
+    ...[
+      "home.s03.h1",
+      "home.s03.sub",
+      "pricing.d1.h1",
+      "pricing.d1.sub",
+      "pricing.d1.x.over",
+      "pricing.d1.f.invoice",
+      "hiw.h1",
+      "hiw.setup.h2",
+      "guar.h1",
+      "guar.m.email",
+      "sec.h1",
+      "sec.ops.backup",
+      "pfb.h1",
+      "pfb.no.body",
+      "pfb.faq.a5",
+    ].map((id) => slot("en", id)),
     "",
   ].join("\n");
 }
