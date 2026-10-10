@@ -47,6 +47,7 @@ export type AuthErrorCode =
   | "terms_required"
   | "workspace_limit"
   | "captcha_failed"
+  | "captcha_required"
   | "signup_unavailable"
   | "google_failed"
   | "google_state"
@@ -65,6 +66,7 @@ const CODES = new Set<AuthErrorCode>([
   "terms_required",
   "workspace_limit",
   "captcha_failed",
+  "captcha_required",
   "signup_unavailable",
   "google_failed",
   "google_state",

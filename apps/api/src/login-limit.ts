@@ -12,6 +12,20 @@ const DEFAULTS: LoginLimitOptions = {
   emailMax: 8,
 };
 
+/**
+ * Failed password attempts before login asks for Turnstile.
+ * The hard lock stays at 8 per email and 30 per IP in the same 15-minute window.
+ * Three is enough to ignore a typo, and early enough that a shared office hits a
+ * challenge before the lock. Signup, magic-link, forgot-password, and verify
+ * resend always require a token. Google sign-in does not: the button must not
+ * wait on a widget, and it already has its own IP limit.
+ */
+export const LOGIN_CAPTCHA_AFTER = 3;
+
+export function loginNeedsCaptcha(counts: { ip: number; email: number }, after = LOGIN_CAPTCHA_AFTER): boolean {
+  return counts.ip >= after || counts.email >= after;
+}
+
 /** Failed sign-in attempts, per IP and per email. Successful sign-ins are not counted. */
 export class LoginRateLimiter {
   private readonly store: RateWindowStore;
@@ -50,6 +64,19 @@ export class LoginRateLimiter {
         "Too many sign-in attempts. Try again shortly.",
         Math.max(1, retryAfterSeconds),
       );
+    }
+  }
+
+  /** Current failure counts in the window. A store error reads as zero so a blip does not force a challenge. */
+  async failures(ip: string, email: string): Promise<{ ip: number; email: number }> {
+    const at = this.now();
+    try {
+      const ipCount = await this.store.count(`login:ip:${ip}`, at, this.options.windowMs);
+      const key = this.emailKey(email);
+      const emailCount = key ? await this.store.count(`login:email:${key}`, at, this.options.windowMs) : 0;
+      return { ip: ipCount, email: emailCount };
+    } catch {
+      return { ip: 0, email: 0 };
     }
   }
 

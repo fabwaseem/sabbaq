@@ -4,8 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AuthPanel } from "@/components/auth-panel";
+import { PasswordField } from "@/components/password-field";
 import { usePrefs } from "@/components/preferences";
-import { btnPrimary, inputClass, labelClass } from "@/components/ui";
+import { btnPrimary } from "@/components/ui";
 import { authErrorCode } from "@/lib/account";
 import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -48,30 +49,21 @@ export default function AcceptInvitePage() {
 
   return (
     <AuthPanel title={a.inviteTitle} lede={a.inviteLede}>
-      <form onSubmit={(event) => void submit(event)}>
-        <label className={labelClass} htmlFor="password">
-          {t.password}
-        </label>
-        <input
+      <form onSubmit={(event) => void submit(event)} className="space-y-3">
+        <PasswordField
           id="password"
-          type="password"
-          dir="ltr"
+          label={t.password}
+          value={password}
+          onChange={setPassword}
           autoComplete="new-password"
           minLength={8}
-          required
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          className={cn(inputClass, "mt-2")}
+          hint={t.passwordHint}
+          error={error ? (error === "invite" ? a.inviteBad : t.authErrors[error]) : undefined}
         />
-        {error ? (
-          <p role="alert" className="mt-2 text-sm text-danger">
-            {error === "invite" ? a.inviteBad : t.authErrors[error]}
-          </p>
-        ) : null}
-        <button type="submit" className={cn(btnPrimary, "mt-5 h-11 w-full")} disabled={busy}>
+        <button type="submit" className={cn(btnPrimary, "h-10 w-full")} disabled={busy} aria-busy={busy}>
           {busy ? t.saving : a.inviteSubmit}
         </button>
-        <p className="mt-4 text-center text-sm">
+        <p className="text-center text-[13px]">
           <Link href="/login" className="text-text-muted hover:text-text">
             {a.inviteHaveLogin}
           </Link>

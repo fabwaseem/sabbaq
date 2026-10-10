@@ -513,14 +513,61 @@ describe("signup abuse", () => {
     expect(await SignupAbuse.fromEnv({ NODE_ENV: "development" }).verify(undefined, "signup")).toBe(true);
   });
 
+  it("requires the widget action and hostname, and replays a token Cloudflare has already burned", async () => {
+    const { abuse } = turnstile(() => ({ success: true, hostname: "app.getsabbaq.com" }), { hostnames: ["app.getsabbaq.com"] });
+    expect(await abuse.verify("bare-token", "signup", "203.0.113.9")).toBe(false);
+
+    let calls = 0;
+    const replay = new SignupAbuse({
+      secret: "s",
+      hostnames: ["app.getsabbaq.com"],
+      fetch: async (_url, init) => {
+        calls += 1;
+        const token = new URLSearchParams(String(init.body)).get("response");
+        if (calls === 1 && token === "once") {
+          return { ok: true, json: async () => ({ success: true, action: "signup", hostname: "app.getsabbaq.com" }) };
+        }
+        return { ok: true, json: async () => ({ success: false, "error-codes": ["timeout-or-duplicate"] }) };
+      },
+    });
+    expect(await replay.verify("once", "signup", "203.0.113.9")).toBe(true);
+    expect(await replay.verify("once", "signup", "203.0.113.9")).toBe(true);
+    expect(calls).toBe(1);
+    expect(await replay.verify("once", "magic", "203.0.113.9")).toBe(false);
+    await expect(replay.verify("once", "signup")).resolves.toBe(true);
+
+    let release: (value: { ok: boolean; json: () => Promise<unknown> }) => void = () => undefined;
+    const gate = new Promise<{ ok: boolean; json: () => Promise<unknown> }>((resolve) => {
+      release = resolve;
+    });
+    let fetches = 0;
+    const shared = new SignupAbuse({
+      secret: "s",
+      fetch: async () => {
+        fetches += 1;
+        return gate;
+      },
+    });
+    const first = shared.verify("same", "forgot", "192.0.2.8");
+    const second = shared.verify("same", "forgot", "192.0.2.8");
+    release({ ok: true, json: async () => ({ success: true, action: "forgot", hostname: "app.getsabbaq.com" }) });
+    expect(await first).toBe(true);
+    expect(await second).toBe(true);
+    expect(fetches).toBe(1);
+    await expect(replay.verify("once", "signup")).resolves.toBe(true);
+  });
+
   it("answers a disposable or env-denied domain like a real signup and writes nothing", async () => {
-    const { abuse } = turnstile(() => ({ success: true }), { denyDomains: parseDenyDomains(" @Spam.example , .junk.test;bad") });
+    let action = "signup";
+    const { abuse } = turnstile(() => ({ success: true, action, hostname: "app.getsabbaq.com" }), { denyDomains: parseDenyDomains(" @Spam.example , .junk.test;bad") });
     const { db, mail, controller, res } = guarded(abuse);
     for (const email of ["x@mailinator.com", "x@eu.Mailinator.com", "x@spam.example", "x@inbox.junk.test", "x@yopmail.fr"]) {
       const result = await controller.signup({ email, password: "palm-pass-1", turnstileToken: "t" }, "198.51.100.2", undefined, res);
       expect(result).toEqual({ ok: true });
     }
+    action = "magic";
     expect(await controller.requestMagic({ email: "x@mailinator.com", turnstileToken: "t" }, "198.51.100.3", undefined, res)).toEqual({ ok: true });
+    action = "resend";
     expect(await controller.resendVerify({ email: "x@mailinator.com", turnstileToken: "t" }, "198.51.100.3", undefined, res)).toEqual({ ok: true });
     expect(db.users).toHaveLength(0);
     expect(db.tokens).toHaveLength(0);
@@ -531,10 +578,10 @@ describe("signup abuse", () => {
   });
 
   it("refuses the 11th signup from one IP with Retry-After, before calling Cloudflare", async () => {
-    const { abuse, sent } = turnstile(() => ({ success: true }));
+    const { abuse, sent } = turnstile(() => ({ success: true, action: "signup", hostname: "app.getsabbaq.com" }));
     const { controller, res, headers } = guarded(abuse);
     for (let i = 0; i < PUBLIC_LIMITS.signupIp; i++) {
-      await controller.signup({ email: `u${i}@broker.ae`, password: "palm-pass-1", turnstileToken: "t" }, "192.0.2.10", undefined, res);
+      await controller.signup({ email: `u${i}@broker.ae`, password: "palm-pass-1", turnstileToken: `t${i}` }, "192.0.2.10", undefined, res);
     }
     const limited = await rejection(
       controller.signup({ email: "u99@broker.ae", password: "palm-pass-1", turnstileToken: "t" }, "192.0.2.10", undefined, res),
@@ -724,7 +771,7 @@ describe("google sign-in", () => {
     expect(db.users).toHaveLength(3);
   });
 
-  it("guards the routes with product mode, Turnstile, the deny list, and hides them when unset", async () => {
+  it("guards the routes with product mode and the deny list, and does not challenge Google with Turnstile", async () => {
     process.env.PRODUCT_MODE = "1";
     const db = memory();
     const { service } = authOf(db);
@@ -733,8 +780,7 @@ describe("google sign-in", () => {
     const store = new MemoryFixedWindowStore();
     const controller = new DeskController({} as DeskService, {} as WhatsAppService, service, undefined, store, undefined, undefined, undefined, abuse, flow.auth);
     const res = { setHeader: () => undefined } as unknown as Response;
-    expect(code(await rejection(controller.startGoogle({ turnstileToken: "bot" }, "192.0.2.30", undefined, res)))).toBe("captcha_failed");
-    const started = await controller.startGoogle({ turnstileToken: "human" }, "192.0.2.30", undefined, res);
+    const started = await controller.startGoogle({}, "192.0.2.30", undefined, res);
     const state = new URL(started.url).searchParams.get("state");
     const denied = await rejection(controller.finishGoogle({ code: "c", state, stateBlob: started.state }, "192.0.2.30", undefined, res));
     expect(code(denied)).toBe("google_failed");

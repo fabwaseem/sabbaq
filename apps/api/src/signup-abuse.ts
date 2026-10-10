@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Logger } from "@nestjs/common";
 import { accountError } from "./account";
 
@@ -8,7 +9,10 @@ const SITEVERIFY_TIMEOUT_MS = 5_000;
 const TOKEN_MAX = 2_048;
 
 /** Widget `action` per form. A token minted for one form cannot be spent on another. */
-export type TurnstileAction = "signup" | "magic" | "forgot" | "resend" | "google";
+export type TurnstileAction = "signup" | "magic" | "forgot" | "resend" | "login" | "google";
+
+/** How long a successful siteverify may be replayed. Cloudflare burns a token on the first call. */
+const VERIFIED_TTL_MS = 2 * 60 * 1000;
 
 /** Well-known throwaway inbox providers. Subdomains of these are denied too. */
 export const DISPOSABLE_DOMAINS: ReadonlySet<string> = new Set([
@@ -114,6 +118,12 @@ export interface SignupAbuseOptions {
  * Turnstile siteverify plus the disposable-domain list. Production with no
  * secret refuses new-account forms rather than shipping them open.
  */
+interface VerifiedToken {
+  action: string;
+  hostname: string;
+  exp: number;
+}
+
 export class SignupAbuse {
   private readonly log = new Logger(SignupAbuse.name);
   private readonly secret: string;
@@ -122,6 +132,10 @@ export class SignupAbuse {
   private readonly failClosed: boolean;
   private readonly fetcher: SiteverifyFetch;
   private warned = false;
+  /** Successful checks, keyed by the token hash, so a retried request is not rejected as a duplicate. */
+  private readonly verified = new Map<string, VerifiedToken>();
+  /** In-flight siteverify calls for the same token share one Cloudflare request. */
+  private readonly inflight = new Map<string, Promise<VerifiedToken | null>>();
 
   constructor(options: SignupAbuseOptions = {}) {
     this.secret = (options.secret ?? "").trim();
@@ -166,7 +180,7 @@ export class SignupAbuse {
 
   async verify(token: unknown, allowed: TurnstileAction | readonly TurnstileAction[], ip?: string): Promise<boolean> {
     const actions: readonly string[] = typeof allowed === "string" ? [allowed] : allowed;
-    const action = actions.join("|");
+    const label = actions.join("|");
     if (!this.secret) {
       if (!this.failClosed) return true;
       if (!this.warned) {
@@ -177,7 +191,36 @@ export class SignupAbuse {
     }
     const value = typeof token === "string" ? token.trim() : "";
     if (!value || value.length > TOKEN_MAX) return false;
-    const form = new URLSearchParams({ secret: this.secret, response: value });
+    if (this.replay(value, actions)) return true;
+    const key = this.digest(value);
+    const pending = this.inflight.get(key);
+    const outcome = pending ?? this.siteverify(value, label, ip);
+    if (!pending) {
+      this.inflight.set(key, outcome);
+      void outcome.finally(() => this.inflight.delete(key));
+    }
+    const row = await outcome;
+    return Boolean(row && actions.includes(row.action) && this.hostnameOk(row.hostname));
+  }
+
+  /** A token we already accepted for this action, including Cloudflare's single-use duplicate response. */
+  private replay(token: string, actions: readonly string[]): boolean {
+    const row = this.verified.get(this.digest(token));
+    if (!row || row.exp <= Date.now()) return false;
+    return actions.includes(row.action) && this.hostnameOk(row.hostname);
+  }
+
+  private hostnameOk(hostname: string): boolean {
+    if (this.hostnames.size === 0) return true;
+    return this.hostnames.has(hostname);
+  }
+
+  private digest(token: string): string {
+    return createHash("sha256").update(token).digest("hex");
+  }
+
+  private async siteverify(token: string, label: string, ip?: string): Promise<VerifiedToken | null> {
+    const form = new URLSearchParams({ secret: this.secret, response: token });
     if (ip && ip !== "unknown") form.set("remoteip", ip);
     let result: SiteverifyResult;
     try {
@@ -188,20 +231,29 @@ export class SignupAbuse {
         signal: AbortSignal.timeout(SITEVERIFY_TIMEOUT_MS),
       });
       if (!response.ok) {
-        this.log.warn(`Turnstile siteverify returned HTTP error for ${action}`);
-        return false;
+        this.log.warn(`Turnstile siteverify returned HTTP error for ${label}`);
+        return null;
       }
       result = ((await response.json()) ?? {}) as SiteverifyResult;
     } catch (error) {
-      this.log.warn(`Turnstile siteverify failed for ${action}: ${error instanceof Error ? error.message : "unknown"}`);
-      return false;
+      this.log.warn(`Turnstile siteverify failed for ${label}: ${error instanceof Error ? error.message : "unknown"}`);
+      return null;
     }
-    if (result.success !== true) return false;
-    if (typeof result.action === "string" && result.action && !actions.includes(result.action)) return false;
-    if (this.hostnames.size > 0) {
-      const host = typeof result.hostname === "string" ? result.hostname.toLowerCase() : "";
-      if (!this.hostnames.has(host)) return false;
+    const codes = Array.isArray(result["error-codes"]) ? result["error-codes"].filter((item): item is string => typeof item === "string") : [];
+    if (codes.includes("timeout-or-duplicate") && this.replay(token, label.split("|"))) return this.verified.get(this.digest(token)) ?? null;
+    if (result.success !== true) return null;
+    const action = typeof result.action === "string" ? result.action : "";
+    if (!action) return null;
+    const hostname = typeof result.hostname === "string" ? result.hostname.toLowerCase() : "";
+    if (!this.hostnameOk(hostname)) return null;
+    const row: VerifiedToken = { action, hostname, exp: Date.now() + VERIFIED_TTL_MS };
+    this.verified.set(this.digest(token), row);
+    if (this.verified.size > 500) {
+      const now = Date.now();
+      for (const [key, cached] of this.verified) {
+        if (cached.exp <= now) this.verified.delete(key);
+      }
     }
-    return true;
+    return row;
   }
 }

@@ -99,7 +99,7 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
     setLocal(nextView);
     setBusy(null);
     if (nextView.finished) {
-      router.push("/");
+      router.push("/onboarding/ready");
       return;
     }
     router.push(`${stepHref(nextView.currentStep)}?done=${step}`);
@@ -127,8 +127,7 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
   }
 
   return (
-    <div className="h-full overflow-auto">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-5 sm:p-8">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
         <OnboardingProgress view={view} active={step} t={t} />
         {justDone && justDone !== step ? (
           <p role="status" className="flex items-center gap-2 text-sm text-success">
@@ -179,7 +178,13 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
             </Link>
           </section>
         ) : step === "golive" ? (
-          <GoLiveStep t={t} onStarted={setLocal} />
+          <GoLiveStep
+            t={t}
+            onStarted={(next) => {
+              setLocal(next);
+              if (next.finished) router.push("/onboarding/ready");
+            }}
+          />
         ) : (
           <section className="rounded-lg border border-border bg-surface p-5 text-sm text-text-muted">{o.unavailable}</section>
         )}
@@ -229,7 +234,6 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
             </button>
           ) : null}
         </div>
-      </div>
     </div>
   );
 }

@@ -2,8 +2,9 @@ import { HttpException, UnauthorizedException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import { DeskController } from "../src/desk.controller";
 import type { DeskService } from "../src/desk.service";
-import { LoginRateLimiter, clientIp } from "../src/login-limit";
+import { LOGIN_CAPTCHA_AFTER, LoginRateLimiter, clientIp, loginNeedsCaptcha } from "../src/login-limit";
 import { MemoryFixedWindowStore } from "../src/rate-limit";
+import { SignupAbuse } from "../src/signup-abuse";
 import type { WhatsAppService } from "../src/whatsapp";
 
 describe("login rate limit", () => {
@@ -105,5 +106,72 @@ describe("login rate limit", () => {
 
     now += 60_000;
     await expect(second.login({ email: "a@b.co", password: "x" }, "203.0.113.9")).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it("asks for Turnstile only after repeated failures, and sends CF-Connecting-IP as remoteip", async () => {
+    expect(LOGIN_CAPTCHA_AFTER).toBe(3);
+    expect(loginNeedsCaptcha({ ip: 2, email: 0 })).toBe(false);
+    expect(loginNeedsCaptcha({ ip: 0, email: 3 })).toBe(true);
+    const sent: string[] = [];
+    const abuse = new SignupAbuse({
+      secret: "s",
+      hostnames: ["app.getsabbaq.com"],
+      fetch: async (_url, init) => {
+        const body = new URLSearchParams(String(init.body));
+        sent.push(`${body.get("remoteip")}:${body.get("response")}`);
+        const token = body.get("response");
+        return {
+          ok: true,
+          json: async () =>
+            token === "human"
+              ? { success: true, action: "login", hostname: "app.getsabbaq.com" }
+              : { success: false, action: "login", hostname: "app.getsabbaq.com" },
+        };
+      },
+    });
+    const calls: string[] = [];
+    const controller = new DeskController(
+      {
+        loginUser: async (email: string, password: string) => {
+          calls.push(`${email}:${password}`);
+          return password === "right" ? { workspaceId: "ws", role: "owner", email, superadmin: false, sessionVersion: 0 } : null;
+        },
+      } as unknown as DeskService,
+      {} as WhatsAppService,
+      undefined,
+      new LoginRateLimiter({ windowMs: 60_000, ipMax: 30, emailMax: 8 }),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      abuse,
+    );
+    const req = { header: () => "198.51.100.20", ip: "10.0.0.1" };
+    for (let i = 0; i < LOGIN_CAPTCHA_AFTER - 1; i++) {
+      await expect(controller.login({ email: "a@b.co", password: "nope" }, "203.0.113.1", req as never)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+    }
+    expect(sent).toEqual([]);
+    const crossed = await controller.login({ email: "a@b.co", password: "nope" }, "203.0.113.1", req as never).catch((error: unknown) => error);
+    expect(crossed).toBeInstanceOf(UnauthorizedException);
+    expect((crossed as UnauthorizedException).getResponse()).toMatchObject({ captchaRequired: true });
+    expect(calls).toHaveLength(LOGIN_CAPTCHA_AFTER);
+
+    const blocked = await controller.login({ email: "a@b.co", password: "right" }, undefined, req as never).catch((error: unknown) => error);
+    expect((blocked as UnauthorizedException).getResponse()).toMatchObject({ code: "captcha_required" });
+    expect(calls).toHaveLength(LOGIN_CAPTCHA_AFTER);
+
+    const wrong = await controller.login({ email: "a@b.co", password: "still-wrong", turnstileToken: "bot" }, undefined, req as never).catch(
+      (error: unknown) => error,
+    );
+    expect((wrong as UnauthorizedException).getResponse()).toMatchObject({ code: "captcha_required" });
+    expect(sent.at(-1)).toBe("198.51.100.20:bot");
+
+    await expect(
+      controller.login({ email: "a@b.co", password: "right", turnstileToken: "human" }, undefined, req as never),
+    ).resolves.toMatchObject({ email: "a@b.co" });
+    expect(sent.at(-1)).toBe("198.51.100.20:human");
+    expect(calls.at(-1)).toBe("a@b.co:right");
   });
 });

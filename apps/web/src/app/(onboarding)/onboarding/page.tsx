@@ -22,7 +22,7 @@ export default function OnboardingIndexPage() {
 
   if (error && !data) {
     return (
-      <div role="alert" className="mx-auto max-w-3xl p-5 text-sm sm:p-8">
+      <div role="alert" className="mx-auto max-w-3xl px-4 py-8 text-sm sm:px-6">
         <p>{t.onboarding.loadFailed}</p>
         <button type="button" className={`${btnSecondary} mt-3`} onClick={() => window.location.reload()}>
           {t.onboarding.retry}
@@ -30,5 +30,5 @@ export default function OnboardingIndexPage() {
       </div>
     );
   }
-  return <div className="mx-auto h-1.5 max-w-3xl animate-pulse rounded-full bg-surface-sunken" aria-busy="true" />;
+  return <div className="mx-auto mt-8 h-1.5 max-w-3xl animate-pulse rounded-full bg-surface-sunken" aria-busy="true" />;
 }

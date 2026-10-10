@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AuthPanel } from "@/components/auth-panel";
 import { usePrefs } from "@/components/preferences";
-import { PrefsToggle } from "@/components/prefs-toggle";
 import { btnPrimary, inputClass, labelClass } from "@/components/ui";
 import { authErrorCode, legalLinks, slugPreview } from "@/lib/account";
 import { copy } from "@/lib/i18n";
@@ -65,7 +64,7 @@ export function WelcomeForm() {
   }
 
   return (
-    <AuthPanel title={t.welcomeTitle} lede={t.welcomeLede} corner={<PrefsToggle />}>
+    <AuthPanel title={t.welcomeTitle} lede={t.welcomeLede}>
       <form onSubmit={(event) => void submit(event)} noValidate>
         <label className={cn(labelClass, "mt-4")} htmlFor="name">
           {t.welcomeName}

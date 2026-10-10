@@ -237,6 +237,28 @@ export function stepHref(step: OnboardingStep): string {
   return `/onboarding/${step}`;
 }
 
+/**
+ * Where the desk sends an owner who still has a required step open.
+ * Superadmins, impersonation sessions, and invited admins or agents stay on the desk.
+ * A `review` workspace (created before the wizard, or by the admin app) keeps the checklist
+ * and is not forced through the flow. Optional steps do not block the desk.
+ */
+export function onboardingRedirectPath(input: {
+  superadmin: boolean;
+  role?: string;
+  impersonating?: boolean;
+  view: Pick<OnboardingView, "review" | "finished" | "checklist" | "currentStep"> | null;
+}): string | null {
+  if (input.superadmin || input.impersonating) return null;
+  if (input.role !== "owner") return null;
+  const view = input.view;
+  if (!view || view.review || view.finished) return null;
+  const requiredOpen = view.checklist.find((item) => item.required && item.status === "open");
+  if (!requiredOpen) return null;
+  const current = view.checklist.find((item) => item.step === view.currentStep);
+  return stepHref(current?.status === "open" ? current.step : requiredOpen.step);
+}
+
 /** Where each step's fields can be edited until the step gets its own form. */
 export function stepEditHref(step: OnboardingStep): string | null {
   if (step === "profile") return "/settings";

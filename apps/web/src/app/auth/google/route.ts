@@ -4,7 +4,7 @@ import { secureRequest } from "@/lib/enter";
 import { GOOGLE_COOKIE_PATH, GOOGLE_STATE_COOKIE, GOOGLE_STATE_MAX_AGE_SEC, googleConsentUrl, googleEnabled, googleStateBlob } from "@/lib/google";
 import { apiUrl, forwardedFor } from "@/lib/session-cookie";
 
-/** Turnstile-checked start. Keeps the signed state in an httpOnly cookie and hands the browser Google's URL. */
+/** Starts Google sign-in. Turnstile is not required. Keeps the signed state in an httpOnly cookie. */
 export async function POST(request: Request) {
   if (!googleEnabled()) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const body = (await request.json().catch(() => ({}))) as { turnstileToken?: unknown };

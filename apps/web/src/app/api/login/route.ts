@@ -5,7 +5,7 @@ import { passwordOk, sessionToken, signSession } from "@/lib/session";
 import { forwardedFor } from "@/lib/session-cookie";
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as { password?: string; email?: string };
+  const body = (await request.json().catch(() => ({}))) as { password?: string; email?: string; turnstileToken?: unknown };
   const email = body.email?.trim().toLowerCase() ?? "";
   if (!email) {
     if (!productMode()) {
@@ -33,18 +33,25 @@ export async function POST(request: Request) {
       "cf-connecting-ip": ip,
       "x-forwarded-for": ip,
     },
-    body: JSON.stringify({ email, password: body.password ?? "" }),
+    body: JSON.stringify({
+      email,
+      password: body.password ?? "",
+      turnstileToken: typeof body.turnstileToken === "string" ? body.turnstileToken : "",
+    }),
   });
   if (!upstream.ok) {
-    const payload = (await upstream.json().catch(() => ({}))) as { message?: string; code?: string };
+    const payload = (await upstream.json().catch(() => ({}))) as { message?: string; code?: string; captchaRequired?: boolean };
     const status = upstream.status === 429 ? 429 : 401;
     const headers = new Headers();
     const retryAfter = upstream.headers.get("retry-after");
     if (status === 429 && retryAfter) headers.set("Retry-After", retryAfter);
+    const code = payload.code === "email_unverified" || payload.code === "captcha_required" ? payload.code : undefined;
+    const captchaRequired = payload.captchaRequired === true || code === "captcha_required";
     return NextResponse.json(
       {
         error: payload.message || (status === 429 ? "Too many sign-in attempts. Try again shortly." : "Wrong password"),
-        ...(payload.code === "email_unverified" ? { code: payload.code } : {}),
+        ...(code ? { code } : {}),
+        ...(captchaRequired ? { captchaRequired: true } : {}),
       },
       { status, headers },
     );
