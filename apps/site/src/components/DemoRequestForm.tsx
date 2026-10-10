@@ -467,7 +467,11 @@ export function DemoRequestForm({
         >
           {busy ? <span className="spin" aria-hidden="true" /> : null}
           {busy ? text(form.sending) : text(form.submit)}
-          {busy ? null : <Arrow />}
+          {busy ? null : (
+            <span className="ic-nest">
+              <Arrow />
+            </span>
+          )}
         </button>
         <p className="privacy">
           <Rich html={privacy} />

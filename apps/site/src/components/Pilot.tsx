@@ -1,3 +1,4 @@
+import { AppLink } from "./AppLink";
 import { Reveal } from "./Reveal";
 import { Arrow, Check } from "./Icons";
 import { Rich } from "./Rich";
@@ -14,7 +15,6 @@ export function Pilot({ locale, copy }: { locale: Locale; copy: Dict }) {
     <section className="sec pilot" id="pilot">
       <div className="wrap">
         <Reveal className="sec-head">
-          <span className="kick">{text(s4.kick)}</span>
           <h2 className="h2">
             <Rich html={text(s4.h)} />
           </h2>
@@ -23,7 +23,7 @@ export function Pilot({ locale, copy }: { locale: Locale; copy: Dict }) {
           </p>
         </Reveal>
         <div className="offer-grid">
-          <Reveal className="price">
+          <Reveal className="price card-dark">
             <span className="tier">{text(s4.tier)}</span>
             <div className="amt">
               <span className="cur">{text(s4.cur)}</span>
@@ -52,16 +52,18 @@ export function Pilot({ locale, copy }: { locale: Locale; copy: Dict }) {
                 ))}
               </div>
             </div>
-            <div style={{ height: 40 }} />
-            <a className="btn btn-primary" href="#request">
+            <div style={{ height: 36 }} />
+            <AppLink className="btn btn-primary" href="#request">
               {text(s4.btn)}
-              <Arrow />
-            </a>
+              <span className="ic-nest">
+                <Arrow />
+              </span>
+            </AppLink>
             <p className="after-pilot">
               <Rich html={text(s4.after_pilot)} />
             </p>
           </Reveal>
-          <Reveal className="incl" delay={80}>
+          <Reveal className="incl card" delay={120}>
             <h3>{text(s4.incl_h)}</h3>
             <ul>
               {incl.map((item) => (

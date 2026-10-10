@@ -1,3 +1,4 @@
+import { AppLink } from "./AppLink";
 import { Rich } from "./Rich";
 import { Shell } from "./Shell";
 import { TrackedLink } from "./TrackedLink";
@@ -104,7 +105,7 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
             <span key={crumb.path}>
               {index > 0 ? <span aria-hidden="true"> · </span> : null}
               {index < crumbs.length - 1 ? (
-                <a href={`/${locale}${crumb.path}`}>{crumb.name}</a>
+                <AppLink href={`/${locale}${crumb.path}`}>{crumb.name}</AppLink>
               ) : (
                 <span>{crumb.name}</span>
               )}
@@ -240,9 +241,9 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
             <ul className="sources">
               {copy.links.map((link) => (
                 <li key={link.href}>
-                  <a href={link.href}>
+                  <AppLink href={link.href}>
                     <Rich html={link.label} />
-                  </a>
+                  </AppLink>
                 </li>
               ))}
             </ul>
@@ -259,9 +260,9 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
             <ul className="sources">
               {copy.sources.map((source) => (
                 <li key={source.href}>
-                  <a href={source.href}>
+                  <AppLink href={source.href}>
                     <Rich html={source.label} />
-                  </a>
+                  </AppLink>
                 </li>
               ))}
             </ul>
@@ -278,9 +279,9 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
             <ul className="sources">
               {related.map((item) => (
                 <li key={item.slug}>
-                  <a href={`/${locale}${pathFor(item)}`}>
+                  <AppLink href={`/${locale}${pathFor(item)}`}>
                     <Rich html={item[locale].h1} />
-                  </a>
+                  </AppLink>
                 </li>
               ))}
             </ul>
@@ -290,9 +291,9 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
           <section>
             <h2>{ui.comparison}</h2>
             <p>
-              <a href={`/${locale}${pathFor(comparison)}`}>
+              <AppLink href={`/${locale}${pathFor(comparison)}`}>
                 <Rich html={comparison[locale].h1} />
-              </a>
+              </AppLink>
             </p>
           </section>
         ) : null}

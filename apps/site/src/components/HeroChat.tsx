@@ -84,8 +84,9 @@ export function HeroChat({ locale, copy }: { locale: Locale; copy: Dict }) {
 
   return (
     <div className="stage" aria-hidden="true" ref={stageRef}>
-      <div className="phone">
-        <div className="scr" lang={locale}>
+      <div className="device">
+        <div className="phone">
+          <div className="scr" lang={locale}>
           <div className="bar">
             <span className="av">PC</span>
             <div>
@@ -149,6 +150,7 @@ export function HeroChat({ locale, copy }: { locale: Locale; copy: Dict }) {
             </div>
             <div className={`sb-system ${held(view.system)}`}>{sys[1]}</div>
           </div>
+          </div>
         </div>
       </div>
       <div className={`float f1 ${held(view.float1)}`}>
@@ -159,7 +161,7 @@ export function HeroChat({ locale, copy }: { locale: Locale; copy: Dict }) {
             {text(copy.f1_chip)}
           </span>
         </div>
-        <p style={{ marginTop: 9, color: "var(--sb-c-fog)" }}>
+        <p style={{ marginTop: 9 }}>
           <Rich html={text(copy.f1_txt)} />
         </p>
       </div>

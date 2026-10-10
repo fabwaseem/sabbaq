@@ -1,6 +1,8 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { AppLink } from "@/components/AppLink";
+import { Arrow } from "@/components/Icons";
 import { Shell } from "@/components/Shell";
 import { getCopy } from "@/lib/copy";
 import type { Locale } from "@/lib/config";
@@ -14,11 +16,15 @@ export default function NotFound() {
   return (
     <Shell locale={locale} copy={copy} legal>
       <main id="content" className="wrap">
-        <h1>{text(ui["404_h"])}</h1>
+        <span className="kick">404</span>
+        <h1 style={{ marginTop: 24 }}>{text(ui["404_h"])}</h1>
         <p className="stub">{text(ui["404_p"])}</p>
-        <a className="back" href={`/${locale}`}>
+        <AppLink className="back" href={`/${locale}`}>
           {text(ui["404_btn"])}
-        </a>
+          <span className="ic-nest">
+            <Arrow />
+          </span>
+        </AppLink>
       </main>
     </Shell>
   );

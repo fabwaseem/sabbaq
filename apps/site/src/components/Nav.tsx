@@ -1,4 +1,6 @@
+import { AppLink } from "./AppLink";
 import { LogoArabic, LogoPrimary } from "./brand/Logo";
+import { MobileMenu } from "./MobileMenu";
 import { Rich } from "./Rich";
 import { TrackedLink } from "./TrackedLink";
 import type { Locale } from "@/lib/config";
@@ -20,25 +22,35 @@ export function Nav({
   const hrefs = ["#problem", "#how", "#demo", `/${locale}/pricing`];
   const ui = copy.ui as Dict;
   const section = (hash: string) => (hash.startsWith("/") ? hash : suffix ? `/${locale}${hash}` : hash);
+  const links = nav.map((label, i) => ({ href: section(hrefs[i]), label }));
+  const ctaHref = section("#request");
   return (
     <header className="nav">
       <div className="wrap">
-        <a className="logo" href={`/${locale}`} aria-label="Sabbaq">
+        <AppLink className="logo" href={`/${locale}`} aria-label="Sabbaq">
           {locale === "ar" ? <LogoArabic /> : <LogoPrimary />}
-        </a>
-        <nav className="links">
-          {nav.map((label, i) => (
-            <a key={hrefs[i]} href={section(hrefs[i])}>
-              {label}
-            </a>
+        </AppLink>
+        <nav className="links" aria-label={locale === "ar" ? "الأقسام" : "Sections"}>
+          {links.map((link) => (
+            <AppLink key={link.href} href={link.href} aria-current={link.href === `/${locale}${suffix}` ? "page" : undefined}>
+              {link.label}
+            </AppLink>
           ))}
         </nav>
-        <a className="lang" href={langHref ?? `/${other}${suffix}`} hrefLang={other} aria-label={text(ui.lang_aria)}>
+        <AppLink className="lang" href={langHref ?? `/${other}${suffix}`} hrefLang={other} aria-label={text(ui.lang_aria)}>
           <span lang={other}>{text(copy.other_label)}</span>
-        </a>
-        <TrackedLink className="btn btn-ghost-dark btn-sm" href={section("#request")} event="cta_book_demo" eventParams={{ section: "nav", locale }}>
+        </AppLink>
+        <TrackedLink className="btn btn-ghost-dark btn-sm" href={ctaHref} event="cta_book_demo" eventParams={{ section: "nav", locale }}>
           <Rich html={text(copy.nav_cta)} />
         </TrackedLink>
+        <MobileMenu
+          locale={locale}
+          links={links}
+          ctaHref={ctaHref}
+          ctaLabel={text(copy.nav_cta)}
+          openLabel={locale === "ar" ? "القائمة" : "Menu"}
+          closeLabel={locale === "ar" ? "إغلاق" : "Close"}
+        />
       </div>
     </header>
   );
