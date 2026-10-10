@@ -13,8 +13,10 @@ const OPT_IN_KEYWORDS = new Set(["start", "ابدا"]);
 const META_OPT_OUT_PAYLOADS = new Set(["stop promotions", "opt out", "opt-out", "opt_out"]);
 
 /** The whole message is STOP, UNSUBSCRIBE, إيقاف, توقف, or الغاء الاشتراك. */
-export function isOptOut(text: string): boolean {
-  return OPT_OUT_KEYWORDS.has(keyword(text));
+export function isOptOut(text: string, extra: readonly string[] = []): boolean {
+  const word = keyword(text);
+  if (OPT_OUT_KEYWORDS.has(word)) return true;
+  return extra.some((item) => item.trim() !== "" && keyword(item) === word);
 }
 
 /** The whole message is START or ابدأ. A later question does not opt the lead back in. */
@@ -27,9 +29,14 @@ export function isMetaOptOutPayload(value: string): boolean {
   return META_OPT_OUT_PAYLOADS.has(keyword(value));
 }
 
-export function isOptOutSignal(text: string, ...payloads: Array<string | null | undefined>): boolean {
-  if (isOptOut(text) || isMetaOptOutPayload(text)) return true;
-  return payloads.some((value) => Boolean(value && (isOptOut(value) || isMetaOptOutPayload(value))));
+export function isOptOutSignal(
+  text: string,
+  selectionId?: string | null,
+  buttonPayload?: string | null,
+  extra: readonly string[] = [],
+): boolean {
+  if (isOptOut(text, extra) || isMetaOptOutPayload(text)) return true;
+  return [selectionId, buttonPayload].some((value) => Boolean(value && (isOptOut(value, extra) || isMetaOptOutPayload(value))));
 }
 
 export function isOptInSignal(text: string, ...payloads: Array<string | null | undefined>): boolean {

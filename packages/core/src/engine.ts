@@ -74,6 +74,8 @@ export interface TurnArgs {
   /** Product threads pause the assistant after AGENT/وكيل and a low-confidence handoff. */
   pauseOnHandoff?: boolean;
   slaMinutes?: number;
+  /** Extra whole-message opt-out words. Built-in STOP still matches. */
+  optOutKeywords?: readonly string[];
 }
 
 export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: number } {
@@ -122,7 +124,7 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     return finish(state, lead, [], events, rrCursor);
   }
   if (state.optedOut) return finish(state, [], [], events, rrCursor);
-  if (isOptOutSignal(text, args.input.selectionId, args.input.buttonPayload)) {
+  if (isOptOutSignal(text, args.input.selectionId, args.input.buttonPayload, args.optOutKeywords)) {
     state.optedOut = true;
     const custom = state.language === "ar" ? args.optOutAr : args.optOutEn;
     lead.push({ text: optOutConfirmation(state.language, custom, args.brokerageName), verbatim: true });

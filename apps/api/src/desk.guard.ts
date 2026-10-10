@@ -174,6 +174,10 @@ export function isAdminSitePath(path: string): boolean {
   return /^(\/v1)?\/admin\/site(\/.*)?$/.test(path);
 }
 
+export function isAdminSettingsPath(path: string): boolean {
+  return path === "/v1/admin/settings" || path === "/admin/settings";
+}
+
 /** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */
 export function isAdminKeyPath(path: string): boolean {
   return (
@@ -197,6 +201,7 @@ export function isAdminKeyPath(path: string): boolean {
     isAdminBillingPath(path) ||
     isAdminSalesPath(path) ||
     isAdminSitePath(path) ||
+    isAdminSettingsPath(path) ||
     isAdminMailPath(path) ||
     isAdminAnnouncePath(path) ||
     isAdminSystemPath(path)

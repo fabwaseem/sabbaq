@@ -13,6 +13,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { killOn, type FlagStore } from "./admin/flags";
+import { disclosureForWorkspace, keywordList, readSettingMap, workspaceInsertDefaults } from "./admin/platform-defaults";
 import { loginEventRow } from "./admin/admin-users-query";
 import { Prisma, type User } from "@prisma/client";
 import {
@@ -2820,6 +2821,8 @@ export class DeskService implements OnModuleInit {
         faq = null;
       }
     }
+    const platform = await readSettingMap(this.prisma);
+    const optOutKeywords = keywordList(platform["optout.keywords"]);
     const turnArgs = (next: DeskState) => ({
       state: next,
       input: { text, selectionId: input.selectionId, buttonPayload: input.buttonPayload, voice },
@@ -2840,9 +2843,10 @@ export class DeskService implements OnModuleInit {
       greetingAr: settings.greetingAr,
       optOutEn: settings.optOutEn,
       optOutAr: settings.optOutAr,
+      optOutKeywords,
       agentHint: settings.agentHint,
-      disclosureEn: settings.disclosureEn,
-      disclosureAr: settings.disclosureAr,
+      disclosureEn: disclosureForWorkspace(settings.disclosureEn, platform["disclosure.en"]),
+      disclosureAr: disclosureForWorkspace(settings.disclosureAr, platform["disclosure.ar"]),
       disclosureRequired: productMode(),
       lastActivityAt: priorActivity,
       pauseOnHandoff: productMode(),
@@ -3108,6 +3112,7 @@ export class DeskService implements OnModuleInit {
     for (const listing of listings) listingCounts[listing.community] = (listingCounts[listing.community] ?? 0) + 1;
     const openLeads = await this.openLeadCounts(settings);
     const routeAgents = agents.map((agent) => routeAgent(agent, openLeads.get(agent.id) ?? 0));
+    const playgroundPlatform = await readSettingMap(this.prisma);
     const turned = handleTurn({
       state: patchChangesReply(state.qualification, extracted.patch) ? { ...state, qualification: applyPatch(state.qualification, extracted.patch) } : state,
       input: { text },
@@ -3128,6 +3133,7 @@ export class DeskService implements OnModuleInit {
       greetingAr: settings.greetingAr,
       optOutEn: settings.optOutEn,
       optOutAr: settings.optOutAr,
+      optOutKeywords: keywordList(playgroundPlatform["optout.keywords"]),
       agentHint: settings.agentHint,
       modelBudget: modelBudget(extracted.patch),
     });
@@ -4034,21 +4040,14 @@ export class DeskService implements OnModuleInit {
     const slug = normalizeSlug(input.slug);
     if (!name || !slug) throw new ForbiddenException("A workspace needs a name and a slug");
     if (!hasWorkspaceModel(this.prisma)) throw new ForbiddenException("Workspaces are not available");
+    const defaults = workspaceInsertDefaults(await readSettingMap(this.prisma));
     const data = {
       slug,
       name,
       brandName,
-      languages: ["en", "ar"],
+      languages: defaults.languages,
       timezone: "Asia/Dubai",
-      businessHours: {
-        sun: { open: "09:00", close: "18:00" },
-        mon: { open: "09:00", close: "18:00" },
-        tue: { open: "09:00", close: "18:00" },
-        wed: { open: "09:00", close: "18:00" },
-        thu: { open: "09:00", close: "18:00" },
-        fri: null,
-        sat: { open: "10:00", close: "16:00" },
-      },
+      businessHours: defaults.businessHours,
       slotRules: { slotMinutes: 60, minNoticeMinutes: 60, maxDaysAhead: 14, maxOffered: 3, fixedDemoSlots: false },
       managerName: "",
       managerPhone: "",
@@ -4059,6 +4058,7 @@ export class DeskService implements OnModuleInit {
       ...newWorkspaceLeakInputs(),
       agentHint: true,
       complaintKeywords: DEFAULT_COMPLAINT_KEYWORDS,
+      ...(defaults.slaMinutes != null ? { slaMinutes: defaults.slaMinutes } : {}),
       ...(owner
         ? {
             termsAcceptedAt: owner.acceptedAt,

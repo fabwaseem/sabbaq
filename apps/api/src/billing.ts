@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { killOn, type FlagStore } from "./admin/flags";
+import { readSettingMap, trialLengthDays } from "./admin/platform-defaults";
 import type { Prisma } from "@prisma/client";
 import {
   FOUNDING_LOCK_MONTHS,
@@ -20,7 +21,6 @@ import {
   previousMonthLabel,
   selectOutcomeLeads,
   trialDaysLeft,
-  trialEndFrom,
   usageThresholdsReached,
   type BillingInterval,
   type OutcomeLead,
@@ -505,7 +505,9 @@ export class BillingService {
     if (current.billingStatus) {
       throw new ConflictException({ code: "trial_used", field: "billing", message: "The trial has already been used. Choose a plan to continue." });
     }
-    const ends = trialEndFrom(now);
+    const saved = await readSettingMap(this.prisma);
+    const days = trialLengthDays({ founding: Boolean(current.founding), standard: saved["trial.days"], foundingDays: saved["trial.founding_days"] });
+    const ends = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
     const claimed = await this.prisma.workspace.updateMany({
       where: { id: workspaceId, billingStatus: null },
       data: {
