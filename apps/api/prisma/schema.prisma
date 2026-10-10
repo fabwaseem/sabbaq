@@ -129,6 +129,8 @@ model Workspace {
   listingFeedCheckedAt DateTime?
   /// Portal lead email is off until the brokerage turns it on. Demo mode never reads this.
   portalEmailEnabled   Boolean   @default(false)
+  /// Day 1, 3 and 7 follow-ups. On until the brokerage turns them off. The job runs in product mode only.
+  followUpsEnabled     Boolean   @default(true)
   /// Random half of leads+<slug>-<token>@in.getsabbaq.com. Rotating it retires the old address.
   inboundEmailToken    String?   @unique
   createdAt            DateTime  @default(now())
@@ -599,6 +601,12 @@ model Conversation {
   viewingRequestedAt DateTime?
   viewingConfirmedAt DateTime?
   viewingReminderFor String?
+  /// Claimed when that day's follow-up is sent. A later day also claims the earlier ones.
+  followUp1At        DateTime?
+  followUp3At        DateTime?
+  followUp7At        DateTime?
+  /// Reply, opt-out, handoff, or a closed lead. The scheduler does not scan these again.
+  followUpsStopped   Boolean     @default(false)
   agentAckAt         DateTime?
   slaAlertedAt    DateTime?
   isTest          Boolean     @default(false)

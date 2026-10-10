@@ -38,6 +38,7 @@ export * from "./reply-guards";
 export * from "./conversation-language";
 export * from "./handoff-policy";
 export * from "./service-window";
+export * from "./follow-up-days";
 export * from "./templates";
 export * from "./token-expiry";
 export * from "./coexistence";

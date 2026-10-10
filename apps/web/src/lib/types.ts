@@ -115,6 +115,7 @@ export interface Settings {
   tone?: "formal" | "warm" | "brief" | null;
   doNotSay?: string[];
   portalEmailEnabled?: boolean;
+  followUpsEnabled?: boolean;
   inboundEmailAddress?: string | null;
 }
 

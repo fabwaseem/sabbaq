@@ -115,7 +115,10 @@ import {
   calendarDate,
   avoidDubaiQuietHours,
   dubaiQuietHours,
+  followUpFreeform,
+  planFollowUp,
   formatConfirmedViewingTime,
+  type FollowUpDay,
   viewingReminderAt,
   reassignAgent,
   roleForClosedWindow,
@@ -886,6 +889,7 @@ export class DeskService implements OnModuleInit {
           ...(agentHint !== undefined ? { agentHint } : {}),
           ...(reportRecipients !== undefined ? { reportRecipients: reportRecipients as unknown as Prisma.InputJsonValue } : {}),
           ...(productMode() && typeof patch.portalEmailEnabled === "boolean" ? { portalEmailEnabled: patch.portalEmailEnabled } : {}),
+          ...(productMode() && typeof patch.followUpsEnabled === "boolean" ? { followUpsEnabled: patch.followUpsEnabled } : {}),
         },
       });
       if (workspace.slug === "demo" && !productMode()) {
@@ -2674,6 +2678,165 @@ export class DeskService implements OnModuleInit {
     }
   }
 
+  /**
+   * Day 1, 3 and 7 follow-ups. Product mode only, and only while the workspace leaves the toggle on.
+   * Quiet hours wait until 08:00 Dubai. A reply, opt-out, handoff, or closed lead is marked and left alone.
+   */
+  private async sendDueFollowUps(now = new Date()): Promise<void> {
+    if (!productMode() || dubaiQuietHours(now)) return;
+    const store = this.prisma.conversation;
+    if (!store || typeof store.findMany !== "function" || typeof store.updateMany !== "function") return;
+    let rows: FollowUpRow[] = [];
+    try {
+      rows = await withSystemScope(
+        async () =>
+          await store.findMany({
+            where: {
+              systemThread: false,
+              isTest: false,
+              followUpsStopped: false,
+              followUp7At: null,
+              firstInboundAt: { not: null },
+            },
+          }),
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`Follow-up scan skipped: ${message}`);
+      return;
+    }
+    const enabled = new Map<string, boolean>();
+    const shadow = new Map<string, boolean>();
+    for (const row of rows) {
+      if (!row?.id) continue;
+      try {
+        await this.sendDueFollowUp(row, now, enabled, shadow);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "error";
+        this.log.warn(`Follow-up for ${row.id} skipped: ${message}`);
+      }
+    }
+  }
+
+  private async sendDueFollowUp(
+    row: FollowUpRow,
+    now: Date,
+    enabled: Map<string, boolean>,
+    shadow: Map<string, boolean>,
+  ): Promise<void> {
+    const plan = planFollowUp(followUpLeadOf(row), now);
+    if (plan.action === "skip" || plan.action === "wait") return;
+    if (plan.action === "stop") {
+      await this.prisma.conversation.updateMany({
+        where: { id: row.id, followUpsStopped: false },
+        data: { followUpsStopped: true },
+      });
+      return;
+    }
+    const workspaceId = String(row.workspaceId ?? "").trim();
+    if (!workspaceId) return;
+    if (!(await this.followUpsAllowed(workspaceId, enabled, shadow))) return;
+    const column = followUpColumn(plan.day);
+    const stamped = new Date(now.getTime());
+    const data: { followUp1At?: Date; followUp3At?: Date; followUp7At?: Date } = {};
+    for (const day of plan.claimDays) data[followUpColumn(day)] = stamped;
+    const claimed = await withWorkspace(
+      workspaceId,
+      async () =>
+        await this.prisma.conversation.updateMany({
+          where: { id: row.id, followUpsStopped: false, [column]: null },
+          data,
+        }),
+    );
+    if (!claimed || claimed.count === 0) return;
+    const language = row.language === "ar" ? "ar" : "en";
+    const text =
+      plan.delivery === "freeform"
+        ? followUpFreeform(language, await this.followUpNames(row, language))
+        : language === "ar"
+          ? "متابعة"
+          : "follow-up";
+    try {
+      const result = await withWorkspace(workspaceId, async () =>
+        this.deliver({
+          conversationId: row.id,
+          audience: "lead",
+          phone: String(row.leadPhone ?? ""),
+          outbound: { text },
+          channel: (row.channel as Channel) || "whatsapp",
+          shadow: shadow.get(workspaceId) === true,
+          workspaceId,
+          templateRole: "follow_up",
+          source: plan.delivery === "freeform" ? "engine" : "template",
+          forceTemplate: plan.delivery === "template",
+          suppressAlert: true,
+        }),
+      );
+      if (result.status === "sent" || result.status === "draft") return;
+      await this.releaseFollowUpClaim(row.id, workspaceId, column, stamped);
+    } catch (error) {
+      await this.releaseFollowUpClaim(row.id, workspaceId, column, stamped);
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`Follow-up for ${row.id} was not sent: ${message}`);
+    }
+  }
+
+  private async followUpsAllowed(workspaceId: string, enabled: Map<string, boolean>, shadow: Map<string, boolean>): Promise<boolean> {
+    if (enabled.has(workspaceId)) return enabled.get(workspaceId) === true;
+    try {
+      const settings = await withWorkspace(workspaceId, async () => await this.getSettings(workspaceId));
+      const on = settings.followUpsEnabled !== false;
+      enabled.set(workspaceId, on);
+      shadow.set(workspaceId, settings.shadowMode === true);
+      return on;
+    } catch (error) {
+      enabled.set(workspaceId, false);
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`Follow-ups skipped for workspace ${workspaceId}: ${message}`);
+      return false;
+    }
+  }
+
+  private async followUpNames(
+    row: FollowUpRow,
+    language: "en" | "ar",
+  ): Promise<{ leadName: string | null; agentName: string | null; listing: string | null }> {
+    const missing = language === "ar" ? "لم يُذكر" : "Not shared yet";
+    const genericAgent = language === "ar" ? "الوكيل" : "your agent";
+    try {
+      const details = await this.templateDetails(row.id, language);
+      return {
+        leadName: followUpName(details.leadName, missing, row.leadPhone),
+        agentName: followUpName(details.agentName, genericAgent),
+        listing: followUpName(details.listing, missing),
+      };
+    } catch {
+      return { leadName: followUpName(row.leadName, missing, row.leadPhone), agentName: null, listing: null };
+    }
+  }
+
+  /** Drops only the day that failed, so an earlier claimed day is not sent later and this day can retry. */
+  private async releaseFollowUpClaim(
+    conversationId: string,
+    workspaceId: string,
+    column: "followUp1At" | "followUp3At" | "followUp7At",
+    stamped: Date,
+  ): Promise<void> {
+    try {
+      await withWorkspace(
+        workspaceId,
+        async () =>
+          await this.prisma.conversation.updateMany({
+            where: { id: conversationId, [column]: stamped },
+            data: { [column]: null },
+          }),
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`Follow-up claim for ${conversationId} was not released: ${message}`);
+    }
+  }
+
   /** SLA and token health for this tick. A second instance skips the tick when the lock is held. */
   async runSchedulerTick(now = new Date()): Promise<void> {
     if (typeof this.prisma.$transaction !== "function") {
@@ -2682,6 +2845,7 @@ export class DeskService implements OnModuleInit {
       await this.runBillingJobs();
       await this.purgeRevokedSessions();
       await this.sendDueViewingReminders(now);
+      await this.sendDueFollowUps(now);
       this.kickListingFeeds();
       return;
     }
@@ -2697,7 +2861,10 @@ export class DeskService implements OnModuleInit {
       },
       { maxWait: 2_000, timeout: SCHEDULER_TICK_TIMEOUT_MS },
     );
-    if (ran) await this.sendDueViewingReminders(now);
+    if (ran) {
+      await this.sendDueViewingReminders(now);
+      await this.sendDueFollowUps(now);
+    }
     this.kickListingFeeds();
   }
 
@@ -3664,6 +3831,8 @@ export class DeskService implements OnModuleInit {
     /** Set only on the disclosure carrier, so a later rewrite can put the line back. */
     disclosure?: string | null;
     templateRole?: TemplateRole | null;
+    /** Days 3 and 7, and a day-1 send after the window closed, always use the approved template. */
+    forceTemplate?: boolean;
   }): Promise<{ sent: boolean; status: string; body: string; reason?: string }> {
     const draft = input.audience === "lead" && input.shadow && !input.compliance;
     let outbound = input.outbound;
@@ -3696,7 +3865,7 @@ export class DeskService implements OnModuleInit {
         input.audience === "lead"
           ? await this.lastLeadInbound(input.conversationId)
           : await this.lastInboundForPhone(input.phone, input.workspaceId);
-      const windowOpen = serviceWindowIsOpen(lastInbound);
+      const windowOpen = serviceWindowIsOpen(lastInbound) && input.forceTemplate !== true;
       if (!ctx) {
         status = "not_sent";
         reason = "no_whatsapp_connection";
@@ -5532,6 +5701,54 @@ function reminderConfirmedAt(value: Date | string | null | undefined): Date {
     if (!Number.isNaN(parsed.getTime())) return parsed;
   }
   return new Date();
+}
+
+interface FollowUpRow {
+  id: string;
+  workspaceId?: string | null;
+  leadPhone?: string | null;
+  leadName?: string | null;
+  channel?: string | null;
+  language?: string | null;
+  status?: string | null;
+  state?: unknown;
+  handedOffAt?: Date | string | null;
+  firstInboundAt?: Date | string | null;
+  firstReplyAt?: Date | string | null;
+  lastInboundAt?: Date | string | null;
+  followUp1At?: Date | string | null;
+  followUp3At?: Date | string | null;
+  followUp7At?: Date | string | null;
+  followUpsStopped?: boolean | null;
+}
+
+function followUpLeadOf(row: FollowUpRow) {
+  const state = asState(row.state);
+  return {
+    followUpsStopped: row.followUpsStopped === true,
+    optedOut: state.optedOut === true,
+    humanHeld: state.humanHeld === true,
+    handedOffAt: row.handedOffAt,
+    status: row.status,
+    firstInboundAt: row.firstInboundAt,
+    firstReplyAt: row.firstReplyAt,
+    lastInboundAt: row.lastInboundAt,
+    followUp1At: row.followUp1At,
+    followUp3At: row.followUp3At,
+    followUp7At: row.followUp7At,
+  };
+}
+
+function followUpColumn(day: FollowUpDay): "followUp1At" | "followUp3At" | "followUp7At" {
+  if (day === 1) return "followUp1At";
+  if (day === 3) return "followUp3At";
+  return "followUp7At";
+}
+
+function followUpName(value: string | null | undefined, placeholder: string, phone?: string | null): string | null {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text || text === placeholder || (phone && text === phone)) return null;
+  return text;
 }
 
 function asState(value: unknown): DeskState {
