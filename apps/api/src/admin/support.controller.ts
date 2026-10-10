@@ -1,14 +1,19 @@
-import { BadRequestException, Controller, Get, Header, NotFoundException, Param, Query, Req, UseGuards } from "@nestjs/common";
-import { adminCan } from "@sabbaq/core";
+import { BadRequestException, ConflictException, Controller, Get, Header, NotFoundException, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { adminCan, serviceWindowIsOpen } from "@sabbaq/core";
 import type { Request } from "express";
+import { AuditLog } from "../audit";
 import { PrismaService } from "../prisma.service";
+import { killOn } from "./flags";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
-import { isExactPhoneQuery, matchConversations, maskLeadPhone, normalPhone, piiAccessRow, presentConversations, presentThread, stripSensitive } from "./support";
+import { isExactPhoneQuery, matchConversations, maskLeadPhone, normalPhone, piiAccessRow, presentConversations, presentThread, retryDecision, stripSensitive } from "./support";
 
 @Controller("admin/support")
 @UseGuards(AdminSessionGuard)
 export class AdminSupportController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditLog,
+  ) {}
 
   @Get("conversations")
   @Header("Cache-Control", "no-store")
@@ -36,15 +41,22 @@ export class AdminSupportController {
     if (unmask && !reason?.trim()) throw new BadRequestException({ ok: false, error: "reason" });
     const row = await this.prisma.conversation.findUnique({
       where: { id },
-      select: { id: true, leadName: true, leadPhone: true, status: true, workspaceId: true, state: true },
+      select: { id: true, leadName: true, leadPhone: true, status: true, workspaceId: true, state: true, lastInboundAt: true },
     });
     if (!row) throw new NotFoundException({ ok: false, error: "not_found" });
-    const messages = await this.prisma.message.findMany({
-      where: { conversationId: id },
-      orderBy: { createdAt: "asc" },
-      take: 200,
-      select: { id: true, direction: true, body: true, status: true, phone: true, meta: true },
-    });
+    const [messages, consent] = await Promise.all([
+      this.prisma.message.findMany({
+        where: { conversationId: id },
+        orderBy: { createdAt: "asc" },
+        take: 200,
+        select: { id: true, direction: true, body: true, status: true, phone: true, meta: true },
+      }),
+      this.prisma.consentEvent.findFirst({
+        where: { conversationId: id },
+        orderBy: { createdAt: "desc" },
+        select: { action: true },
+      }),
+    ]);
     if (unmask) {
       await this.prisma.piiAccessLog.create({
         data: piiAccessRow({ actorEmail: req.adminActor?.email ?? "", conversationId: id, reason: reason ?? "" }),
@@ -59,8 +71,35 @@ export class AdminSupportController {
         status: row.status,
         leadPhone: unmask ? row.leadPhone : maskLeadPhone(row.leadPhone),
         state: stripSensitive(row.state),
+        windowOpen: serviceWindowIsOpen(row.lastInboundAt),
+        consent: consent?.action ?? null,
       },
       ...presentThread({ messages, unmask }),
     };
+  }
+
+  @Post("messages/:id/retry")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("support.write")
+  async retry(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string) {
+    const message = await this.prisma.message.findUnique({
+      where: { id },
+      select: { id: true, status: true, conversation: { select: { lastInboundAt: true } } },
+    });
+    if (!message) throw new NotFoundException({ ok: false, error: "not_found" });
+    const decision = retryDecision({
+      status: message.status,
+      windowOpen: serviceWindowIsOpen(message.conversation.lastInboundAt),
+      sendsKilled: await killOn(this.prisma, "kill.sends"),
+    });
+    if (!decision.ok) throw new ConflictException({ ok: false, error: decision.error });
+    await this.prisma.message.update({ where: { id }, data: { status: "queued" } });
+    await this.audit.record({
+      actorEmail: req.adminActor?.email ?? "",
+      action: "message.retry",
+      targetId: id,
+      meta: { messageId: id },
+    });
+    return { ok: true as const, resent: true };
   }
 }

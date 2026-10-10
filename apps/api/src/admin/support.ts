@@ -67,3 +67,10 @@ export function presentThread(input: {
 export function piiAccessRow(input: { actorEmail: string; conversationId: string; reason: string; body?: string }) {
   return { actorEmail: input.actorEmail, conversationId: input.conversationId, reason: input.reason.trim() };
 }
+
+export function retryDecision(input: { status: string; windowOpen: boolean; sendsKilled: boolean }) {
+  if (input.status === "sent") return { ok: false as const, error: "sent" };
+  if (input.sendsKilled) return { ok: false as const, error: "sends_paused" };
+  if (!input.windowOpen) return { ok: false as const, error: "window_closed" };
+  return { ok: true as const };
+}
