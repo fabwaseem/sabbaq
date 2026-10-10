@@ -5,7 +5,8 @@
       "title": "Questions about WhatsApp leads for Dubai brokerages",
       "description": "Short answers on reply time, WhatsApp pricing, Arabic, hand-off and what Sabbaq does. Outside figures name their source. Demo numbers stay labelled as demos.",
       "h1": "Questions Dubai brokerages ask about WhatsApp leads",
-      "lede": "Each answer is written so it can be quoted on its own. A figure from outside Sabbaq names the source. A figure from the demo is labelled as a demo."
+      "lede": "Each answer is written so it can be quoted on its own. A figure from outside Sabbaq names the source. A figure from the demo is labelled as a demo.",
+      "dateModified": "2026-10-10"
     },
     "ar": {
       "status": "draft",
@@ -15,10 +16,26 @@
       "lede": "كل إجابة مكتوبة لتُقتبس وحدها. الرقم من خارج سبّاق يذكر مصدره. والرقم من العرض يُوصَف كعرض."
     },
     "groups": [
-      { "id": "speed", "en": "Speed and the cost of a missed lead", "ar": "السرعة وتكلفة الاستفسار الفائت" },
-      { "id": "meta", "en": "WhatsApp and Meta", "ar": "واتساب وMeta" },
-      { "id": "trust", "en": "Trust and control", "ar": "الثقة والضبط" },
-      { "id": "how", "en": "How the desk works", "ar": "كيف يعمل المكتب" }
+      {
+        "id": "speed",
+        "en": "Speed and the cost of a missed lead",
+        "ar": "السرعة وتكلفة الاستفسار الفائت"
+      },
+      {
+        "id": "meta",
+        "en": "WhatsApp and Meta",
+        "ar": "واتساب وMeta"
+      },
+      {
+        "id": "trust",
+        "en": "Trust and control",
+        "ar": "الثقة والضبط"
+      },
+      {
+        "id": "how",
+        "en": "How the desk works",
+        "ar": "كيف يعمل المكتب"
+      }
     ]
   },
   "compare": {
@@ -31,8 +48,14 @@
       "dateModified": "2026-10-10",
       "closing": "Ready to see it on your own leads?",
       "links": [
-        { "label": "Start a free 14-day trial", "href": "https://app.getsabbaq.com/signup?locale=en" },
-        { "label": "See pricing", "href": "/en/pricing" }
+        {
+          "label": "Start a free 14-day trial",
+          "href": "https://app.getsabbaq.com/signup?locale=en"
+        },
+        {
+          "label": "See pricing",
+          "href": "/en/pricing"
+        }
       ]
     },
     "ar": {

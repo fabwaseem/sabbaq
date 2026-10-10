@@ -18,9 +18,9 @@ function contentFiles(dir: string): string[] {
 
 describe("verbatim copy", () => {
   it("matches the kit byte for byte", () => {
-    expect(sha("src/content/copy.json")).toBe("2c5f2ee758299ea6b0ccb24ccdaa7106d682e3873f1b8ede810fe98f2cbe2d1d");
+    expect(sha("src/content/copy.json")).toBe("84713bf828efb38c744062890a1faef941004d4b60fe5059399e542b3fdb4b29");
     expect(sha("src/content/copy.overrides.json")).toBe("4d8ae7c88731a97ca9ff55f29f06ce68ee9c03866202a67a8566ba955566e70f");
-    expect(sha("src/content/form.copy.json")).toBe("ca30760db077338f08fd244ba95f890d515965701dfc2599d7d65c197b6eaf9d");
+    expect(sha("src/content/form.copy.json")).toBe("6f17d88e8a112ec98f129345441db8ec99532b3cf9b8178e619e0004ba24967f");
   });
 
   it("renders overrides and form copy", () => {
@@ -28,8 +28,10 @@ describe("verbatim copy", () => {
     const ar = getCopy("ar");
     expect(en.nav_cta).toBe("Book a call");
     expect(en.cta1).toBe("Book a call");
-    expect(en.offer).toContain("Free 14-day trial");
-    expect(en.offer).toContain("30 days for founding brokerages");
+    expect(en.offer).toContain("14-day shadow-mode trial");
+    expect(en.offer).toContain("first 10 brokerages or until 31 Dec 2026, whichever comes first");
+    expect(en.offer).toContain("price locked");
+    expect(en.offer).toContain("custom CRM integration free");
     expect(en.offer).toContain("AED 790/month");
     expect(en.sub).toBe(
       "Every Property Finder and Bayut lead answered in seconds, in Arabic or English, on your existing WhatsApp number. Median under 5 minutes, or your month back.",
@@ -43,7 +45,9 @@ describe("verbatim copy", () => {
     expect(String(en.s4 && (en.s4 as { fine: string }).fine)).toContain(
       "No card: nothing to pay Sabbaq during the trial",
     );
-    expect((getFormCopy("en").next as [string, string][])[2][1]).toContain("14 days, or 30 for founding brokerages");
+    expect((getFormCopy("en").next as [string, string][])[2][1]).toContain(
+      "14 days, or 30 for the first 10 brokerages or until 31 Dec 2026, whichever comes first",
+    );
     expect(en.f1_chip).toBe("0:01");
     expect(String(en.s3 && (en.s3 as { lede: string }).lede)).toContain("75-second");
     expect((en.s3 as { dur: string }).dur).toBe("1:15");

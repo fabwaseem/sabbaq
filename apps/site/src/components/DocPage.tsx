@@ -8,7 +8,6 @@ import {
   hubCopy,
   isViewable,
   lastCheckedLine,
-  linkedComparison,
   pathFor,
   relatedFaqs,
 } from "@/content/seo";
@@ -61,7 +60,6 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
     { name: copy.crumb || plainTitle(copy.h1), path: pathFor(doc) },
   ];
   const related = relatedFaqs(doc, locale);
-  const comparison = doc.kind === "faq" ? linkedComparison(doc, locale) : undefined;
   const graph = [
     organizationNode(site.siteUrl),
     websiteNode(site.siteUrl),
@@ -285,16 +283,6 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
                 </li>
               ))}
             </ul>
-          </section>
-        ) : null}
-        {comparison ? (
-          <section>
-            <h2>{ui.comparison}</h2>
-            <p>
-              <AppLink href={`/${locale}${pathFor(comparison)}`}>
-                <Rich html={comparison[locale].h1} />
-              </AppLink>
-            </p>
           </section>
         ) : null}
       </main>

@@ -1,4 +1,5 @@
 import type { Locale } from "./config";
+import { foundingScope, siteNumbers } from "./site-numbers";
 
 /** Public prices. AED figures exclude VAT. USD is the 3.6725 peg, rounded. */
 export const PLAN_PRICE = {
@@ -145,7 +146,7 @@ const en: PricingCopy = {
     "The assistant drafts every reply. Nothing reaches the buyer until an agent approves it.",
     `You can let it reply after hours from day 8 through day 14. ${soonEn}`,
     "It runs on your own WhatsApp Business account, with Meta’s payment method on file, on one number.",
-    "The standard trial is 14 days. The first 10 brokerages get 30 days.",
+    `The standard trial is ${siteNumbers.trialDays} days. Founding brokerages (${foundingScope("en")}) get ${siteNumbers.foundingTrialDays} days.`,
   ],
   metaH: "Meta fees are billed separately",
   meta: [
@@ -170,8 +171,7 @@ const en: PricingCopy = {
   guarantee:
     "If the median first reply on leads we handle in your first paid month isn’t under 5 minutes, that month is refunded. It covers reply time, not sales. Once you are live, Sabbaq typically replies in about 1–2 seconds.",
   foundingH: "Founding offer",
-  founding:
-    "For the first 10 brokerages, or until 31 December 2026: a 30-day free trial with no card*, your price locked for 12 months, and a free CRM integration, set up on request. Leads can be sent to any system by webhook today. In return, a named case study with before-and-after reply times, your logo on the site, and a 20-minute feedback call each month. *No card: nothing to pay Sabbaq during the trial; your Meta account still needs a payment method for WhatsApp message fees.",
+  founding: `For ${foundingScope("en")}: a ${siteNumbers.foundingTrialDays}-day free trial, no card*, your price locked for 12 months (24 with annual prepay) and a free custom CRM integration. No agent cap during the trial. In return: a named case study with before-and-after reply times, your logo on our site, and a 20-minute feedback call each month. *No card required for Sabbaq: nothing to pay Sabbaq during the trial. Meta still bills its own WhatsApp fees to your account.`,
   faqH: "Pricing questions",
   faq: [
     {
@@ -196,7 +196,7 @@ const en: PricingCopy = {
     },
     {
       q: "Does Sabbaq sync with our CRM?",
-      a: "Leads can be sent to any system by webhook today. A CRM push, and a custom CRM integration at AED 1,500 once, are set up on request. Starter and Growth do not include that setup. The first 10 brokerages, or until 31 December 2026, get a CRM integration included free, set up on request.",
+      a: `Leads can be sent to any system by webhook today. A custom CRM integration is AED 1,500 once, on every plan. ${foundingScope("en").replace(/^the/, "The")} get a free custom CRM integration.`,
     },
   ],
   ctaH: "Start on your own leads.",
@@ -286,7 +286,7 @@ const ar: PricingCopy = {
     "يكتب المساعد كل رد، ولا يصل شيء إلى المشتري حتى يعتمده وكيل.",
     `من اليوم ${n("8")} إلى اليوم ${n("14")} يمكنكم السماح له بالرد خارج ساعات العمل. ${soonAr}`,
     "تعمل على حساب واتساب للأعمال الخاص بكم، مع وسيلة دفع Meta محفوظة، وعلى رقم واحد.",
-    `التجربة المعتادة ${n("14")} يوماً. وأول ${n("10")} وكالات تحصل على ${n("30")} يوماً.`,
+    `التجربة المعتادة ${n(String(siteNumbers.trialDays))} يوماً. والوكالات المؤسِّسة (${n(String(siteNumbers.founding.total))} وكالات أو حتى ${siteNumbers.founding.endsLabel.ar}، أيهما أسبق) تحصل على ${n(String(siteNumbers.foundingTrialDays))} يوماً.`,
   ],
   metaH: "رسوم Meta تُفوتر على حدة",
   meta: [
@@ -309,7 +309,7 @@ const ar: PricingCopy = {
   guaranteeH: "ضمان الدقائق الخمس",
   guarantee: `إذا لم يكن وسيط أول رد على العملاء الذين نتولاهم في أول شهر مدفوع أقل من ${n("5")} دقائق، نعيد رسوم ذلك الشهر. الضمان لزمن الرد، لا للمبيعات. بعد التشغيل، يرد سبّاق عادةً خلال ثانية إلى ثانيتين تقريباً.`,
   foundingH: "عرض التأسيس",
-  founding: `لأول ${n("10")} وكالات، أو حتى ${n("31")} ديسمبر ${n("2026")}: تجربة مجانية لمدة ${n("30")} يوماً دون بطاقة*، وسعر ثابت لمدة ${n("12")} شهراً، وربط نظام العملاء مجاناً ويُجهَّز عند الطلب. ويمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. في المقابل: دراسة حالة باسمكم بأرقام زمن الرد قبل وبعد، وشعاركم على الموقع، ومكالمة ملاحظات مدتها ${n("20")} دقيقة كل شهر. *دون بطاقة: لا تدفعون شيئاً لسبّاق خلال التجربة، لكن حسابكم في Meta يحتاج وسيلة دفع لرسوم رسائل واتساب.`,
+  founding: `لأول ${n(String(siteNumbers.founding.total))} وكالات أو حتى ${siteNumbers.founding.endsLabel.ar}، أيهما أسبق: تجربة مجانية ${n(String(siteNumbers.foundingTrialDays))} يوماً دون بطاقة*، وسعر ثابت ${n("12")} شهراً (${n("24")} شهراً مع الدفع السنوي المسبق)، وربط CRM مخصص مجاناً. دون حد لعدد الوكلاء خلال التجربة. وفي المقابل: دراسة حالة باسمكم بأزمنة الرد قبل وبعد، وشعاركم على موقعنا، ومكالمة ملاحظات لمدة ${n("20")} دقيقة كل شهر. *دون بطاقة لسبّاق: لا تدفعون لسبّاق شيئاً خلال التجربة، وتبقى رسوم رسائل واتساب تُحتسب على حسابكم لدى Meta.`,
   faqH: "أسئلة عن الأسعار",
   faq: [
     {
@@ -334,7 +334,7 @@ const ar: PricingCopy = {
     },
     {
       q: "هل يتزامن سبّاق مع نظام العملاء؟",
-      a: `يمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. دفع العملاء إلى نظامكم، والربط المخصص بـ ${n("1,500")} درهم مرة واحدة، يُجهَّز عند الطلب. الأساسية والنمو لا يشملان هذا التجهيز. وأول ${n("10")} وكالات، أو حتى ${n("31")} ديسمبر ${n("2026")}، لها ربط نظام العملاء مجاناً ويُجهَّز عند الطلب.`,
+      a: `يمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. الربط المخصص بنظام CRM بسعر ${n("1,500")} درهم لمرة واحدة في كل الباقات. وأول ${n(String(siteNumbers.founding.total))} وكالات أو حتى ${siteNumbers.founding.endsLabel.ar}، أيهما أسبق، لها ربط CRM مخصص مجاناً.`,
     },
   ],
   ctaH: "ابدأوا على عملائكم.",

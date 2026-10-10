@@ -41,7 +41,7 @@
     ],
     "sources": [
       {
-        "label": "Meta WhatsApp pricing",
+        "label": "Meta WhatsApp pricing (checked 9 Oct 2026)",
         "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/"
       }
     ],
@@ -130,7 +130,8 @@
       "paragraphs": [
         "Use a builder if an in-house person will maintain the flows, the bot is a short FAQ, or you have many workflows that are not property leads. Sabbaq is narrow on purpose. It is a lead desk for a brokerage, not a general canvas."
       ]
-    }
+    },
+    "checkedNote": "Last checked: 9 Oct 2026. Claims about the other option use the sources below, checked on that date."
   },
   "ar": {
     "status": "draft",
@@ -250,6 +251,7 @@
       "paragraphs": [
         "استخدموا أداة البناء إذا كان شخص في الفريق سيصون المسارات، أو كان الروبوت أسئلة قصيرة، أو كانت لديكم أعمال كثيرة ليست استفسارات عقار. سبّاق ضيق عن قصد. هو مكتب استقبال لوكالة، لا لوحة عامة."
       ]
-    }
+    },
+    "checkedNote": "آخر تحقق: 9 أكتوبر 2026."
   }
 }

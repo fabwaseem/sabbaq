@@ -16,7 +16,9 @@ import { AI_CRAWLERS, homeGraph, languageSwitchHref, pageMetadata, pricingGraph,
 import { decideIndexing, DEFAULT_APP_URL, PRODUCTION_SITE_URL } from "../site.config";
 import { legalDoc, legalMode } from "@/content/legal";
 import { Pricing } from "@/components/Pricing";
+import { LegalPage } from "@/components/LegalPage";
 import { signupHref, validApp } from "@/lib/config";
+import { foundingScope, siteNumbers } from "@/lib/site-numbers";
 
 const WRITER_NOTES = [
   /\bdo not use\b/i,
@@ -389,5 +391,69 @@ describe("indexing files", () => {
     const closed = robotsPolicy(decideIndexing(preview), preview);
     expect(closed).toEqual({ rules: { userAgent: "*", disallow: "/" } });
     expect(closed).not.toHaveProperty("sitemap");
+  });
+
+  it("keeps the ten live EN FAQ sentences and founding scope on the published pages", () => {
+    const shadow = allDocuments().find((doc) => doc.slug === "what-is-shadow-mode-ai-whatsapp")!;
+    const guard = allDocuments().find((doc) => doc.slug === "ai-assistant-wrong-answer-guardrails")!;
+    const arabic = allDocuments().find((doc) => doc.slug === "ai-assistant-reply-buyers-arabic")!;
+    const reply = allDocuments().find((doc) => doc.slug === "reply-time-property-finder-bayut-leads")!;
+    const blob = [shadow, guard, arabic, reply].map((doc) => JSON.stringify(doc.en)).join("\n");
+    expect(blob).not.toContain("Sabbaq's 14-day trial runs this way");
+    expect(blob).not.toContain("From day 8 you can let it reply after hours");
+    expect(blob).not.toContain("covers the first paid month");
+    expect(blob).not.toContain("Shadow mode covers the 14-day trial");
+    expect(blob).not.toContain("During the 14-day shadow-mode trial");
+    expect(blob).not.toContain("native-speaker review");
+    expect(blob).not.toContain("in the first paid month, or that month is refunded");
+    expect(blob).not.toContain("in the first paid month is not under five minutes, that month is refunded");
+    expect(shadow.en.description).toContain("no card for Sabbaq");
+    expect(shadow.en.answer).toContain("30 days for founding brokerages");
+    expect(shadow.en.sections[0].paragraphs[1]).toContain('href="/en/refund#guarantee"');
+    expect(shadow.lastChecked).toBe("2026-10-10");
+    const hub = renderToStaticMarkup(createElement(HubPage, { locale: "en", kind: "faq" }));
+    expect(hub).toContain("30 days for founding brokerages, with no card for Sabbaq");
+    expect(hub).toContain("2026-10-10");
+  });
+
+  it("states founding scope from config and keeps compare pages in the footer only", () => {
+    expect(foundingScope("en")).toBe(
+      `the first ${siteNumbers.founding.total} brokerages or until ${siteNumbers.founding.endsLabel.en}, whichever comes first`,
+    );
+    const pricing = renderToStaticMarkup(createElement(Pricing, { locale: "en" }));
+    expect(pricing).toContain(siteNumbers.founding.endsLabel.en);
+    expect(pricing).toContain("free custom CRM integration");
+    expect(pricing.toLowerCase()).not.toContain("limited time");
+    const nav = renderToStaticMarkup(createElement(Nav, { locale: "en", copy: getCopy("en") }));
+    const foot = renderToStaticMarkup(createElement(Footer, { locale: "en", copy: getCopy("en") }));
+    expect(nav).not.toContain("/compare");
+    expect(foot).toContain('href="/en/compare"');
+    const faq = allDocuments().find((doc) => doc.slug === "what-is-shadow-mode-ai-whatsapp")!;
+    const article = renderToStaticMarkup(createElement(DocPage, { locale: "en", doc: faq }));
+    expect(article).not.toContain("/compare/");
+    for (const doc of allDocuments().filter((item) => item.kind === "compare" && item.en.status === "published")) {
+      expect(doc.lastChecked).toBeTruthy();
+      expect(doc.en.checkedNote?.toLowerCase()).toContain("checked");
+      expect(doc.en.sources.length).toBeGreaterThan(0);
+      for (const source of doc.en.sources) {
+        expect(source.href.startsWith("https://") || source.href.startsWith("/")).toBe(true);
+        expect(source.label.toLowerCase()).toContain("checked");
+      }
+    }
+  });
+
+  it("reopens cookie settings from the cookies page and the footer", () => {
+    const cookies = renderToStaticMarkup(createElement(LegalPage, { kind: "cookies", locale: "en" }));
+    expect(cookies).toContain("Cookie settings");
+    expect(cookies).toContain("cookie-settings");
+    const previous = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+    process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID = "G-XFVC7XBS9S";
+    try {
+      const foot = renderToStaticMarkup(createElement(Footer, { locale: "en", copy: getCopy("en") }));
+      expect(foot).toContain("Cookie settings");
+    } finally {
+      if (previous === undefined) delete process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+      else process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID = previous;
+    }
   });
 });

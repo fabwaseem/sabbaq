@@ -13,15 +13,15 @@
   "en": {
     "status": "published",
     "title": "What is shadow mode for an AI WhatsApp assistant?",
-    "description": "Shadow mode means the assistant drafts every reply and nothing reaches the buyer until an agent approves it. Sabbaq's 14-day trial runs this way.",
+    "description": "Shadow mode: the assistant drafts every reply and nothing reaches the buyer until an agent approves it. Sabbaq's trial (no card for Sabbaq) runs this way.",
     "h1": "What is shadow mode for an AI WhatsApp assistant?",
-    "answer": "Shadow mode means the assistant drafts every reply but nothing reaches the buyer until one of your agents approves it. You see exactly how it writes, in Arabic and English, on your real leads, before you let it reply alone. Sabbaq's 14-day trial runs this way.",
+    "answer": "Shadow mode means the assistant drafts every reply but nothing reaches the buyer until one of your agents approves it. You see exactly how it writes, in Arabic and English, on your real leads, before you let it reply alone. Sabbaq's trial runs this way: 14 days, or 30 days for founding brokerages, with no card for Sabbaq.",
     "sections": [
       {
         "h2": "Drafts first, live replies later",
         "paragraphs": [
-          "The 14-day trial is shadow mode: the assistant writes a draft and an agent approves it. From day 8 you can let it reply after hours. <span class=\"soon\">coming soon</span>",
-          "In shadow mode the speed of the first reply depends on the person approving it. The five-minute guarantee covers the first paid month. If the median first reply on leads Sabbaq handles in that month is not under five minutes, that month is refunded. It does not promise sales."
+          "The trial is shadow mode: the assistant writes a draft and an agent approves it. The trial starts when you switch on the shadow trial on your number, not at signup. The standard trial is 14 days. Founding brokerages (the first 10 brokerages or until 31 Dec 2026, whichever comes first) get 30 days. No card is required for Sabbaq; Meta bills its own WhatsApp fees to your Meta account.",
+          "In shadow mode the speed of the first reply depends on the person approving it. The five-minute guarantee covers every paid month: if the median first reply in a month with at least 20 leads is not under five minutes, that month's fee is refunded in full. It does not promise sales. See the <a href=\"/en/refund#guarantee\">guarantee terms</a>."
         ]
       },
       {
@@ -65,5 +65,6 @@
         "href": "https://youtu.be/4TG__7X-3-k"
       }
     ]
-  }
+  },
+  "lastChecked": "2026-10-10"
 }

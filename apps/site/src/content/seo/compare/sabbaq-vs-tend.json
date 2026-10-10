@@ -3,7 +3,10 @@
   "id": "C7",
   "slug": "sabbaq-vs-tend",
   "group": "compare",
-  "related": ["reply-time-property-finder-bayut-leads", "what-is-shadow-mode-ai-whatsapp"],
+  "related": [
+    "reply-time-property-finder-bayut-leads",
+    "what-is-shadow-mode-ai-whatsapp"
+  ],
   "lastChecked": "2026-10-10",
   "verify": [],
   "en": {
@@ -27,7 +30,11 @@
     "table": {
       "caption": "Sabbaq vs Tend at a glance",
       "note": "Prices exclude VAT and Meta's WhatsApp fees. \"Not stated publicly\" means we couldn't find it on the company's own pages.",
-      "columns": ["", "Sabbaq", "Tend"],
+      "columns": [
+        "",
+        "Sabbaq",
+        "Tend"
+      ],
       "rows": [
         {
           "label": "What it is",
@@ -213,27 +220,66 @@
         "Start a free 14-day trial in shadow mode: the assistant drafts every reply and your agent approves it, so nothing reaches a buyer you haven't seen. Setup is free, the trial never converts automatically, and once the owner presses Start shadow trial, shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider)."
       ],
       "links": [
-        { "label": "Start my free 14-day trial", "href": "https://app.getsabbaq.com/signup?locale=en" },
-        { "label": "See pricing", "href": "/en/pricing" }
+        {
+          "label": "Start my free 14-day trial",
+          "href": "https://app.getsabbaq.com/signup?locale=en"
+        },
+        {
+          "label": "See pricing",
+          "href": "/en/pricing"
+        }
       ]
     },
     "linksHeading": "Related",
     "links": [
-      { "label": "Sabbaq pricing", "href": "/en/pricing" },
-      { "label": "Property Finder & Bayut leads on WhatsApp", "href": "/en/faq/reply-time-property-finder-bayut-leads" },
-      { "label": "What is shadow mode?", "href": "/en/faq/what-is-shadow-mode-ai-whatsapp" },
-      { "label": "All comparisons", "href": "/en/compare" }
+      {
+        "label": "Sabbaq pricing",
+        "href": "/en/pricing"
+      },
+      {
+        "label": "Property Finder & Bayut leads on WhatsApp",
+        "href": "/en/faq/reply-time-property-finder-bayut-leads"
+      },
+      {
+        "label": "What is shadow mode?",
+        "href": "/en/faq/what-is-shadow-mode-ai-whatsapp"
+      },
+      {
+        "label": "All comparisons",
+        "href": "/en/compare"
+      }
     ],
     "sourcesHeading": "Last checked and sources",
     "sourcesIntro": "Last checked: 10 Oct 2026.",
     "sources": [
-      { "label": "Tend home and FAQ (checked 10 Oct 2026)", "href": "https://tend.ae/" },
-      { "label": "Tend pricing (checked 10 Oct 2026)", "href": "https://tend.ae/pricing" },
-      { "label": "Tend integrations, What Tend connects to (checked 10 Oct 2026)", "href": "https://tend.ae/integrations" },
-      { "label": "Tend security, WhatsApp connection and data (checked 10 Oct 2026)", "href": "https://tend.ae/security" },
-      { "label": "Tend founding agency pilot (checked 10 Oct 2026)", "href": "https://tend.ae/pilot" },
-      { "label": "Sabbaq home (checked 10 Oct 2026)", "href": "https://getsabbaq.com/en" },
-      { "label": "Sabbaq pricing (checked 10 Oct 2026)", "href": "https://getsabbaq.com/en/pricing" }
+      {
+        "label": "Tend home and FAQ (checked 10 Oct 2026)",
+        "href": "https://tend.ae/"
+      },
+      {
+        "label": "Tend pricing (checked 10 Oct 2026)",
+        "href": "https://tend.ae/pricing"
+      },
+      {
+        "label": "Tend integrations, What Tend connects to (checked 10 Oct 2026)",
+        "href": "https://tend.ae/integrations"
+      },
+      {
+        "label": "Tend security, WhatsApp connection and data (checked 10 Oct 2026)",
+        "href": "https://tend.ae/security"
+      },
+      {
+        "label": "Tend founding agency pilot (checked 10 Oct 2026)",
+        "href": "https://tend.ae/pilot"
+      },
+      {
+        "label": "Sabbaq home (checked 10 Oct 2026)",
+        "href": "https://getsabbaq.com/en"
+      },
+      {
+        "label": "Sabbaq pricing (checked 10 Oct 2026)",
+        "href": "https://getsabbaq.com/en/pricing"
+      }
     ],
     "disclaimer": "<em>Tend is a trademark of its owner. Sabbaq is not affiliated with Tend. This comparison uses public information on the date shown; spot an error? Email us and we'll fix it.</em>"
   },
@@ -244,6 +290,7 @@
     "h1": "مقارنة",
     "answer": "النسخة العربية من صفحات المقارنة غير منشورة.",
     "sections": [],
-    "sources": []
+    "sources": [],
+    "checkedNote": "آخر تحقق: 10 أكتوبر 2026."
   }
 }
