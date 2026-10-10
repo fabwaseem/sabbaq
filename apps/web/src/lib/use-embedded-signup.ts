@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { embeddedSignupOptions, selectionReady, type SignupMode, type SignupSelection } from "@/lib/embedded-signup";
 
 /**
  * What Meta hands back when the brokerage finishes the popup.
@@ -13,12 +14,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
  */
 export interface EmbeddedSignupResult {
   code: string;
-  phoneNumberId: string;
-  wabaId: string;
-  businessId?: string;
-}
-
-interface SignupSelection {
   phoneNumberId: string;
   wabaId: string;
   businessId?: string;
@@ -39,7 +34,7 @@ declare global {
   }
 }
 
-export type SignupMode = "coexistence" | "new";
+export type { SignupMode } from "@/lib/embedded-signup";
 
 const SELECTION_WAIT_MS = 2_000;
 const SDK_ID = "facebook-jssdk";
@@ -125,7 +120,8 @@ export function useEmbeddedSignup(config: EmbeddedSignupConfig | undefined) {
   }, []);
 
   const launch = useCallback((mode: SignupMode = "coexistence"): Promise<EmbeddedSignupResult | null> => {
-    if (!window.FB || !config?.configId) {
+    const configId = config?.configId;
+    if (!window.FB || !configId) {
       return Promise.reject(new Error("The Facebook SDK is not loaded yet"));
     }
     if (pending.current) return Promise.reject(new Error("WhatsApp signup is already open"));
@@ -145,8 +141,8 @@ export function useEmbeddedSignup(config: EmbeddedSignupConfig | undefined) {
           const started = Date.now();
           const settle = () => {
             if (!pending.current) return;
-            if (selection.current?.phoneNumberId && selection.current?.wabaId) {
-              pending.current.resolve({ code, ...selection.current });
+            if (selectionReady(mode, selection.current)) {
+              pending.current.resolve({ code, ...selection.current! });
               pending.current = null;
               return;
             }
@@ -159,15 +155,7 @@ export function useEmbeddedSignup(config: EmbeddedSignupConfig | undefined) {
           };
           settle();
         },
-        {
-          config_id: config.configId,
-          response_type: "code",
-          override_default_response_type: true,
-          extras:
-            mode === "coexistence"
-              ? { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" }
-              : { setup: {}, sessionInfoVersion: "3" },
-        },
+        embeddedSignupOptions(configId, mode),
       );
     }).finally(() => setLaunching(false));
   }, [config]);

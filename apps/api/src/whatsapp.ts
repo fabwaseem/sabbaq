@@ -277,6 +277,23 @@ export class WhatsAppService {
     return { number: body.display_phone_number ?? "", verifiedName: body.verified_name ?? null };
   }
 
+  /** Coexistence finish events often include only the WABA id. */
+  async listPhoneNumberIds(wabaId: string, accessToken: string): Promise<string[]> {
+    const res = await fetch(`${this.base()}/${wabaId}/phone_numbers?fields=id,display_phone_number`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) {
+      const body = safeJson(await res.text());
+      throw new WhatsappPermanentError(
+        body?.error?.code ?? res.status,
+        redactTokens(body?.error?.message) ?? `Meta did not list phone numbers (HTTP ${res.status})`,
+      );
+    }
+    const body = (await res.json()) as { data?: Array<{ id?: string }> };
+    return (body.data ?? []).map((row) => row.id ?? "").filter(Boolean);
+  }
+
   /**
    * Subscribes this app to the brokerage WABA, including coexistence fields.
    *

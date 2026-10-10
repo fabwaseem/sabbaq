@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { tokenHealth } from "@sabbaq/core";
 import { AdminWhatsappController } from "../src/admin/whatsapp-admin.controller";
 import { presentNumber, refreshFromGraph } from "../src/admin/whatsapp-admin";
+import { isAdminKeyPath } from "../src/desk.guard";
 
 describe("whatsapp inventory", () => {
   it("stores the Graph quality string and never returns the access token", async () => {
@@ -48,5 +49,26 @@ describe("whatsapp inventory", () => {
     expect(result.failed).toHaveLength(1);
     expect(audits[0]?.meta?.count).toBe(2);
     await expect(controller.submit({ adminActor: { email: "ops@getsabbaq.com" } } as never, "ws_1,ws_2")).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("connects a pasted token and audits the ids without the token", async () => {
+    const secret = "EAAmanual-token-not-real-0001";
+    const audits: Array<{ action: string; meta?: Record<string, string> }> = [];
+    const controller = new AdminWhatsappController(
+      {} as never,
+      { connectManual: async () => ({ phoneNumberId: "pn-manual", wabaId: "waba-manual", connected: true }) } as never,
+      { record: async (input: { action: string; meta?: Record<string, string> }) => { audits.push(input); } } as never,
+    );
+    const result = await controller.connect(
+      { adminActor: { email: "ops@getsabbaq.com" } } as never,
+      "ws_1",
+      { wabaId: "waba-manual", phoneNumberId: "pn-manual", token: secret, label: "Main" },
+    );
+    expect(result).toEqual({ ok: true, phoneNumberId: "pn-manual", wabaId: "waba-manual" });
+    expect(audits[0]).toMatchObject({ action: "whatsapp.manual_connect", meta: { wabaId: "waba-manual", phoneNumberId: "pn-manual" } });
+    expect(JSON.stringify({ result, audits })).not.toContain(secret);
+    expect(isAdminKeyPath("/v1/admin/whatsapp/workspaces/ws_1/connect")).toBe(true);
+    expect(isAdminKeyPath("/v1/admin/whatsapp/workspaces/ws_1/templates/submit")).toBe(true);
+    await expect(controller.connect({ adminActor: { email: "ops@getsabbaq.com" } } as never, "ws_1,ws_2", { token: secret })).rejects.toBeInstanceOf(BadRequestException);
   });
 });

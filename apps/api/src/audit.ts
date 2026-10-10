@@ -37,6 +37,7 @@ export const AUDIT_ACTIONS = [
   "invite.revoke",
   "message.retry",
   "whatsapp.templates_submit",
+  "whatsapp.manual_connect",
   "ai.config",
   "ai.prompt",
   "ai.flag",

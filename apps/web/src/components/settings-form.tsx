@@ -8,7 +8,7 @@ import { copy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useEmbeddedSignup, type EmbeddedSignupConfig, type SignupMode } from "@/lib/use-embedded-signup";
 import { fill, whatsappReady } from "@/lib/onboarding";
-import { WhatsAppTestSend } from "./onboarding-whatsapp";
+import { TemplateStatusList, WhatsAppTestSend } from "./onboarding-whatsapp";
 import { deskJson } from "./onboarding-request";
 import { useProductMode } from "./product-mode";
 import { usePrefs } from "./preferences";
@@ -59,10 +59,21 @@ function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: s
   const [systemToken, setSystemToken] = useState("");
   const [newLabel, setNewLabel] = useState("");
   const [removing, setRemoving] = useState<string | null>(null);
+  const templatePoll = usePoll<Array<{ name: string; language: string; status: string; error?: string | null }>>(
+    connection?.connected ? "/api/desk/whatsapp/templates" : null,
+    15000,
+  );
+  const [templateOverride, setTemplateOverride] = useState<Array<{ name: string; language: string; status: string; error?: string | null }> | null>(null);
 
   useEffect(() => {
     setLatest(null);
   }, [connectionPoll.data]);
+
+  useEffect(() => {
+    setTemplateOverride(null);
+  }, [templatePoll.data]);
+
+  const templateRows = templateOverride ?? templatePoll.data ?? [];
 
   async function disconnectNumber(number: ConnectionStatus) {
     if (!number.phoneNumberId || removing) return;
@@ -219,23 +230,30 @@ function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: s
         </form>
       ) : null}
       {allowConnect && connection?.connected ? (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={btnSecondary} onClick={() => void deskSend("/api/desk/whatsapp/templates/sync", "POST").then(() => onNotice("Template statuses synced."))}>
-            Sync template statuses
-          </button>
-          <button type="button" className={btnSecondary} onClick={() =>
-              void deskSend("/api/desk/whatsapp/templates/submit", "POST")
-                .then((result: { failed?: { name: string; language: string }[] }) =>
-                  onNotice(
-                    result?.failed?.length
-                      ? `Submitted. Meta didn't accept: ${result.failed.map((row) => `${row.name} (${row.language})`).join(", ")}`
-                      : "Default templates submitted and synced.",
-                  ),
-                )
-                .catch((error: unknown) => onNotice(error instanceof Error ? error.message : "Template submit failed"))
-            }>
-            Submit default templates
-          </button>
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={btnSecondary} onClick={() => void deskSend("/api/desk/whatsapp/templates/sync", "POST").then((result: Array<{ name: string; language: string; status: string; error?: string | null }>) => {
+              if (Array.isArray(result)) setTemplateOverride(result);
+              onNotice("Template statuses synced.");
+            })}>
+              Sync template statuses
+            </button>
+            <button type="button" className={btnSecondary} onClick={() =>
+                void deskSend("/api/desk/whatsapp/templates/submit", "POST")
+                  .then((result: { templates?: Array<{ name: string; language: string; status: string; error?: string | null }>; failed?: { name: string; language: string }[] }) => {
+                    if (Array.isArray(result?.templates)) setTemplateOverride(result.templates);
+                    onNotice(
+                      result?.failed?.length
+                        ? `Submitted. Meta didn't accept: ${result.failed.map((row) => `${row.name} (${row.language})`).join(", ")}`
+                        : "Default templates submitted and synced.",
+                    );
+                  })
+                  .catch((error: unknown) => onNotice(error instanceof Error ? error.message : "Template submit failed"))
+              }>
+              Submit default templates
+            </button>
+          </div>
+          <TemplateStatusList rows={templateRows} />
         </div>
       ) : null}
       {allowConnect && whatsappReady(connection) ? <WhatsAppTestSend t={t} phoneNumberId={connection?.phoneNumberId} /> : null}

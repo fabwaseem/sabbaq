@@ -18,7 +18,7 @@ export function presentWorkspacePeople(
       tokenCheckedAt?: Date | null;
       accessTokenEnc?: string | null;
     }>;
-    templates: Array<{ name: string; language: string; status: string }>;
+    templates: Array<{ name: string; language: string; status: string; error?: string | null }>;
     agents: Array<{ id: string; name: string; phone: string; active: boolean }>;
     members: Array<{ email: string; role: string }>;
   },

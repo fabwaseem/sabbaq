@@ -616,6 +616,13 @@ export class DeskService implements OnModuleInit {
     return this.onboarding.complete(input, this.requestWorkspace(workspaceId));
   }
 
+  connectManual(
+    input: { wabaId?: string; phoneNumberId?: string; token?: string; label?: string },
+    workspaceId?: string | null,
+  ) {
+    return this.onboarding.connectManual(input, this.requestWorkspace(workspaceId));
+  }
+
   listTemplates(workspaceId?: string | null) {
     return this.onboarding.listTemplates(this.requestWorkspace(workspaceId));
   }

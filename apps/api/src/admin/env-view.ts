@@ -7,6 +7,8 @@ const ALLOWED = [
   "OPENAI_API_KEY",
   "GEMINI_API_KEY",
   "META_APP_ID",
+  "META_ES_CONFIG_ID",
+  "WHATSAPP_APP_SECRET",
   "PADDLE_API_KEY",
   "PADDLE_WEBHOOK_SECRET",
   "PADDLE_PRICE_STARTER_MONTH",
@@ -17,6 +19,7 @@ const ALLOWED = [
   "PADDLE_PRICE_SCALE_YEAR",
   "PADDLE_PRICE_OVERAGE",
   "R2_BUCKET",
+  "R2_JURISDICTION",
   "GIT_SHA",
   "GIT_REF",
   "INDEXNOW_KEY",
@@ -39,6 +42,6 @@ function presentValue(name: string, raw: string, role: string): string {
       return "set";
     }
   }
-  if (name === "GIT_SHA" || name === "GIT_REF" || name === "NODE_ENV" || name === "R2_BUCKET") return raw;
+  if (name === "GIT_SHA" || name === "GIT_REF" || name === "NODE_ENV" || name === "R2_BUCKET" || name === "R2_JURISDICTION") return raw;
   return "set";
 }

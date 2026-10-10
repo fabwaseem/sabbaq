@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Get, Header, NotFoundException, Param, Post, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Header, NotFoundException, Param, Post, Req, UseGuards } from "@nestjs/common";
 import { adminCan } from "@sabbaq/core";
 import type { Request } from "express";
 import { AuditLog } from "../audit";
@@ -64,6 +64,28 @@ export class AdminWhatsappController {
       select: { id: true, workspaceId: true, name: true, language: true, status: true, error: true },
     });
     return { ok: true as const, templates: rows };
+  }
+
+  @Post("workspaces/:id/connect")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("whatsapp.write")
+  async connect(
+    @Req() req: Request & { adminActor?: AdminActor },
+    @Param("id") id: string,
+    @Body() body: { wabaId?: string; phoneNumberId?: string; token?: string; label?: string },
+  ) {
+    const only = oneWorkspace(id);
+    if (!only.ok) throw new BadRequestException({ ok: false, error: only.error });
+    const status = await this.desk.connectManual(body ?? {}, only.id);
+    const wabaId = typeof body?.wabaId === "string" ? body.wabaId.trim() : "";
+    const phoneNumberId = typeof body?.phoneNumberId === "string" ? body.phoneNumberId.trim() : "";
+    await this.audit.record({
+      actorEmail: req.adminActor?.email ?? "",
+      action: "whatsapp.manual_connect",
+      workspaceId: only.id,
+      meta: { wabaId, phoneNumberId },
+    });
+    return { ok: true as const, phoneNumberId: status.phoneNumberId, wabaId: status.wabaId };
   }
 
   @Post("workspaces/:id/templates/sync")
