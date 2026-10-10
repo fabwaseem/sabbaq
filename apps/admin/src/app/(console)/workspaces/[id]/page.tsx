@@ -1,0 +1,34 @@
+import { adminGet } from "@/lib/admin-fetch";
+
+export const dynamic = "force-dynamic";
+
+export default async function WorkspaceDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const loaded = await adminGet(`/v1/admin/workspaces/${encodeURIComponent(id)}`);
+  const body = loaded.ok ? (loaded.body as { profile?: { name?: string; slug?: string; timezone?: string }; plan?: { plan?: string | null; billingStatus?: string | null }; onboarding?: { step?: string | null; completed?: string[] }; usage?: { leads?: number } }) : null;
+  return (
+    <section className="flex max-w-2xl flex-col gap-4">
+      <div>
+        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Workspace</p>
+        <h1 className="text-2xl font-semibold tracking-tight">{body?.profile?.name || id}</h1>
+      </div>
+      {loaded.ok ? null : <p className="text-sm text-destructive">{loaded.error}</p>}
+      <section>
+        <h2 className="text-sm font-medium">Profile</h2>
+        <p className="text-sm text-muted-foreground">{body?.profile?.slug} · {body?.profile?.timezone}</p>
+      </section>
+      <section>
+        <h2 className="text-sm font-medium">Plan</h2>
+        <p className="text-sm text-muted-foreground">{body?.plan?.plan ?? "—"} · {body?.plan?.billingStatus ?? "—"}</p>
+      </section>
+      <section>
+        <h2 className="text-sm font-medium">Usage</h2>
+        <p className="text-sm text-muted-foreground">{body?.usage?.leads ?? 0} leads</p>
+      </section>
+      <section>
+        <h2 className="text-sm font-medium">Onboarding</h2>
+        <p className="text-sm text-muted-foreground">{body?.onboarding?.step ?? "—"} · {(body?.onboarding?.completed ?? []).join(", ") || "none"}</p>
+      </section>
+    </section>
+  );
+}

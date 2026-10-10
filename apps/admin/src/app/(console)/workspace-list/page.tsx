@@ -43,7 +43,7 @@ export default async function WorkspaceListPage({ searchParams }: { searchParams
             ) : (
               rows.map((row) => (
                 <tr key={row.id} className="border-b border-border last:border-b-0">
-                  <td className="px-3 py-2">{row.name}</td>
+                  <td className="px-3 py-2"><a className="text-foreground" href={`/workspaces/${row.id}`}>{row.name}</a></td>
                   <td className="px-3 py-2">{row.slug}</td>
                   <td className="px-3 py-2">{row.plan ?? "—"}</td>
                   <td className="px-3 py-2">{row.billingStatus ?? "—"}</td>

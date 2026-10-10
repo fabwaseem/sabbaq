@@ -1,11 +1,13 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Header, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Get, Header, NotFoundException, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { parseCreateWorkspace, parseInvite } from "../admin-console";
 import { AuditLog } from "../audit";
 import { AuthService } from "../auth.service";
 import { DeskService } from "../desk.service";
 import { isUniqueViolation } from "../prisma-errors";
+import { PrismaService } from "../prisma.service";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
+import { presentWorkspaceIdentity } from "./workspace-detail";
 import { filterWorkspaces } from "./workspaces";
 
 @Controller("admin/workspaces")
@@ -15,6 +17,7 @@ export class AdminWorkspacesController {
     private readonly desk: DeskService,
     private readonly audit: AuditLog,
     private readonly auth: AuthService,
+    private readonly prisma: PrismaService,
   ) {}
 
   @Get()
@@ -23,6 +26,42 @@ export class AdminWorkspacesController {
   async list(@Query("billingStatus") billingStatus?: string, @Query("q") q?: string) {
     const rows = await this.desk.listWorkspaces();
     return { ok: true as const, workspaces: filterWorkspaces(rows, { billingStatus, q }) };
+  }
+
+  @Get(":id")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("workspace.read")
+  async detail(@Param("id") id: string) {
+    const row = await this.prisma.workspace.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        brandName: true,
+        timezone: true,
+        plan: true,
+        billingStatus: true,
+        onboarding: { select: { currentStep: true, completed: true } },
+      },
+    });
+    if (!row) throw new NotFoundException({ ok: false, error: "not_found" });
+    const leads = await this.prisma.conversation.count({ where: { workspaceId: id, isTest: false } });
+    return {
+      ok: true as const,
+      ...presentWorkspaceIdentity({
+        id: row.id,
+        slug: row.slug,
+        name: row.name,
+        brandName: row.brandName,
+        timezone: row.timezone,
+        plan: row.plan,
+        billingStatus: row.billingStatus,
+        currentStep: row.onboarding?.currentStep ?? null,
+        completed: row.onboarding?.completed ?? [],
+        leads,
+      }),
+    };
   }
 
   @Post()
