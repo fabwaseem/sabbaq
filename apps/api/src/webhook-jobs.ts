@@ -2,6 +2,8 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from "@ne
 import { schedulerEnabled } from "@sabbaq/core";
 import { DeskService, SCHEDULER_TICK_TIMEOUT_MS } from "./desk.service";
 import { KnowledgeIngest } from "./knowledge-ingest";
+import { PrismaService } from "./prisma.service";
+import { touchHeartbeat } from "./admin/system-queues";
 import { truncateError, webhookInboxConfig, WebhookInbox } from "./webhook-inbox";
 import { ADMIN_ROLLUP_CRON, ADMIN_ROLLUP_QUEUE } from "./admin/rollup";
 
@@ -107,6 +109,7 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
     private readonly desk: DeskService,
     @Optional() private readonly bossFactory?: BossFactory,
     @Optional() private readonly knowledge?: KnowledgeIngest,
+    @Optional() private readonly prisma?: PrismaService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -150,6 +153,22 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
       { singletonKey: viewingReminderSingletonKey(conversationId, startsAt) },
       seconds,
     );
+  }
+
+  async retryJob(id: string): Promise<void> {
+    const boss = this.boss as { retry?: (queue: string, jobId: string) => Promise<void> } | null;
+    if (!boss?.retry) throw new Error("queue down");
+    await boss.retry(WEBHOOK_QUEUE, id);
+  }
+
+  private async touchScheduler(): Promise<void> {
+    const store = this.prisma?.schedulerHeartbeat;
+    if (!store?.upsert) return;
+    try {
+      await touchHeartbeat(store);
+    } catch {
+      this.log.warn("scheduler heartbeat was not written");
+    }
   }
 
   async enqueue(ids: string[]): Promise<void> {
@@ -242,6 +261,7 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
     };
     await this.ensureSchedulerQueue(boss, schedulerQueue);
     await boss.work(SCHEDULER_QUEUE, { batchSize: 1, pollingIntervalSeconds: 0.5 }, async () => {
+      await this.touchScheduler();
       await this.sweepQueued();
       await this.sweepKnowledge();
       await this.desk.runSchedulerTick();

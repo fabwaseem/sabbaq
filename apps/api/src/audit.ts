@@ -50,6 +50,8 @@ export const AUDIT_ACTIONS = [
   "sales.task",
   "site.indexnow",
   "comms.announce",
+  "system.job_retry",
+  "system.backup_attested",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

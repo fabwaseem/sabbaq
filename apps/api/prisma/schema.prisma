@@ -922,6 +922,23 @@ model Announcement {
   @@index([startsAt, endsAt])
 }
 
+/// One row. The scheduler tick updates beatAt.
+model SchedulerHeartbeat {
+  id     String   @id
+  beatAt DateTime
+}
+
+/// A note that a backup or restore test happened. The page does not take a dump.
+model BackupAttestation {
+  id          String   @id @default(cuid())
+  /// backup | restore_test
+  kind        String
+  ranAt       DateTime
+  note        String   @default("")
+  authorEmail String
+  createdAt   DateTime @default(now())
+}
+
 /// Operator credit. No Paddle adjustment and no foreign key, matching AuditEvent.
 model AdminCredit {
   id          String   @id @default(cuid())
