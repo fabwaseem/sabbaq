@@ -25,6 +25,7 @@ import {
   previousMonthLabel,
   selectOutcomeLeads,
   trialDaysLeft,
+  trialDraftGraceOver,
   usageThresholdsReached,
   type BillingInterval,
   type OutcomeLead,
@@ -898,12 +899,19 @@ export class BillingService {
   }
 
   /**
-   * Daily: a trial past `trialEndsAt` with no subscription becomes `canceled` and shadow is forced.
-   * Data stays. The guarded update means a checkout that landed meanwhile is never overwritten.
+   * Daily: a trial past `trialEndsAt` forces shadow so replies stay drafts for TRIAL_DRAFT_GRACE_DAYS.
+   * After that grace the trial is canceled. Data stays.
+   * The guarded update means a checkout that landed meanwhile is never overwritten.
    */
   async expireTrials(now = new Date()): Promise<number> {
-    const workspaces = this.prisma.workspace as { findMany?: unknown; updateMany?: unknown } | undefined;
-    if (typeof workspaces?.findMany !== "function" || typeof workspaces.updateMany !== "function") return 0;
+    const workspaces = this.prisma.workspace as { findMany?: unknown; updateMany?: unknown; findUnique?: unknown } | undefined;
+    if (
+      typeof workspaces?.findMany !== "function" ||
+      typeof workspaces.updateMany !== "function" ||
+      typeof workspaces.findUnique !== "function"
+    ) {
+      return 0;
+    }
     const due = await withSystemScope(
       async () =>
         await this.prisma.workspace.findMany({
@@ -911,19 +919,35 @@ export class BillingService {
           select: { id: true },
         }),
     );
-    let expired = 0;
+    let changed = 0;
     for (const { id } of due) {
+      const current = await withSystemScope(
+        async () =>
+          await this.prisma.workspace.findUnique({
+            where: { id },
+            select: { billingStatus: true, trialEndsAt: true, shadowForced: true },
+          }),
+      );
+      if (!current || current.billingStatus !== "trialing") continue;
+      const graceOver = trialDraftGraceOver(current.trialEndsAt, now);
+      if (!graceOver && current.shadowForced) continue;
+      const data = graceOver ? { billingStatus: "canceled" as const, shadowForced: true } : { shadowForced: true };
       const result = await withWorkspace(
         id,
         async () =>
           await this.prisma.workspace.updateMany({
-            where: { id, billingStatus: "trialing", trialEndsAt: { lte: now } },
-            data: { billingStatus: "canceled", shadowForced: true },
+            where: {
+              id,
+              billingStatus: "trialing",
+              trialEndsAt: { lte: now },
+              ...(graceOver ? {} : { shadowForced: false }),
+            },
+            data,
           }),
       );
-      expired += result.count;
+      changed += result.count;
     }
-    return expired;
+    return changed;
   }
 
   /** The Paddle customer is the workspace owner, not whoever pressed the button (a superadmin, say). */
