@@ -278,7 +278,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {product && session?.impersonating ? (
             <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 bg-inverse px-4 py-2 text-[13px] text-inverse-fg sm:px-5">
               <span className="font-medium">
-                {t.viewingAs.replace("{name}", name || session.workspaceId || "")}
+                {session.viewOnly ? t.viewingReadOnly.replace("{name}", name || session.workspaceId || "") : t.viewingAs.replace("{name}", name || session.workspaceId || "")}
               </span>
               <span className="opacity-75">{t.viewingEnds}</span>
               <button
@@ -478,6 +478,7 @@ interface DeskSession {
   email?: string;
   workspaceId?: string;
   impersonating?: boolean;
+  viewOnly?: boolean;
   needsWorkspace?: boolean;
 }
 

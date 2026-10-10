@@ -25,6 +25,7 @@ export interface DeskActor {
   membershipId: string | null;
   sessionVersion: number;
   impersonating: boolean;
+  viewOnly: boolean;
 }
 
 type HeaderBag = Record<string, string | string[] | undefined>;
@@ -150,11 +151,12 @@ export async function resolveProductActor(input: {
       workspaceId,
       membershipId: member?.id ?? null,
       impersonating: claims.impersonating === true,
+      viewOnly: claims.impersonating === true && claims.viewOnly !== false,
     };
   }
   const access = membershipForSession(user, claims);
   if (access === "revoked") throw new UnauthorizedException("Sign in required");
-  return { ...base, ...access, superadmin: false, impersonating: false };
+  return { ...base, ...access, superadmin: false, impersonating: false, viewOnly: false };
 }
 
 /** Product mode ignores x-workspace-id and x-superadmin. Demo mode leaves the request alone. */
@@ -179,8 +181,17 @@ export async function authorizeProductRequest(
     sessionRevoked: deps.sessionRevoked,
   });
   writeActor(req, actor);
+  if (actor.viewOnly && !viewOnlyAllows(req.method || "GET", path)) {
+    throw new ForbiddenException({ ok: false, error: "view_only" });
+  }
   if (kind === "deny" || !roleAllows(actor, kind)) throw new ForbiddenException("Not allowed");
   if (workspaceRequired(kind) && !actor.workspaceId) throw new UnauthorizedException("Workspace required");
+}
+
+function viewOnlyAllows(method: string, rawPath: string): boolean {
+  const verb = method.toUpperCase();
+  if (verb === "GET" || verb === "HEAD") return true;
+  return verb === "POST" && stripPrefix(requestPath(rawPath)) === "/auth/impersonate/exit";
 }
 
 function versionsMatch(claims: DeskSessionClaims, user: SessionUser): boolean {

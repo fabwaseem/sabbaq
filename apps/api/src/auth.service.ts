@@ -757,6 +757,7 @@ export class AuthService {
       superadmin: true as const,
       sessionVersion: user.sessionVersion ?? 0,
       impersonating: true as const,
+      viewOnly: true as const,
       maxAgeSec: IMPERSONATE_SESSION_SEC,
     };
   }

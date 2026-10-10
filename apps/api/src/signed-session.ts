@@ -11,6 +11,8 @@ export interface DeskSessionClaims {
   membershipId?: string;
   /** Set only on the 15-minute session the admin app's "Open" issues. */
   impersonating?: boolean;
+  /** Impersonation is read-only. Mutations return 403 except exit. */
+  viewOnly?: boolean;
   /** Missing on cookies signed before per-session logout. */
   sid?: string;
   exp: number;
@@ -24,6 +26,7 @@ export interface DeskSessionInput {
   sessionVersion?: number;
   membershipId?: string | null;
   impersonating?: boolean;
+  viewOnly?: boolean;
   /** Pass null to sign a legacy cookie with no session id. */
   sid?: string | null;
 }
@@ -43,7 +46,7 @@ export function signDeskSession(claims: DeskSessionInput, secret: string, exp: n
     superadmin: claims.superadmin,
     sessionVersion: claims.sessionVersion ?? 0,
     ...(membershipId ? { membershipId } : {}),
-    ...(claims.impersonating ? { impersonating: true } : {}),
+    ...(claims.impersonating ? { impersonating: true, viewOnly: true } : {}),
     ...(sid ? { sid } : {}),
     exp,
   };
@@ -77,7 +80,7 @@ export function readDeskSession(token: string | undefined, secret: string, now =
       superadmin,
       sessionVersion: typeof parsed.sessionVersion === "number" ? parsed.sessionVersion : 0,
       ...(membershipId ? { membershipId } : {}),
-      ...(parsed.impersonating === true && superadmin ? { impersonating: true } : {}),
+      ...(parsed.impersonating === true && superadmin ? { impersonating: true, viewOnly: parsed.viewOnly !== false } : {}),
       ...(sid ? { sid } : {}),
       exp: parsed.exp,
     };

@@ -136,7 +136,7 @@ export class AdminConsoleController {
       workspaceId: minted.workspace.id,
       targetId: minted.workspace.id,
       ip: operatorIp(req),
-      meta: { slug: minted.workspace.slug },
+      meta: { slug: minted.workspace.slug, viewOnly: true },
     });
     const url = new URL("/enter", `${appOrigin()}/`);
     url.searchParams.set("code", minted.code);

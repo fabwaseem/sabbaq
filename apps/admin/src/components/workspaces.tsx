@@ -155,9 +155,9 @@ export function Workspaces({ rows }: { rows: WorkspaceRow[] }) {
                       type="button"
                       onClick={() => void openRow(row)}
                       disabled={opening !== null}
-                      title="Opens the client app in this workspace for 15 minutes. Audited."
+                      title="Opens a read-only view of this workspace for 15 minutes. Audited."
                     >
-                      {opening === row.id ? "Opening…" : "Open"}
+                      {opening === row.id ? "Opening…" : "View"}
                     </button>
                     <button type="button" onClick={() => setPanel({ kind: "invite", row })}>
                       Invite owner

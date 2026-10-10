@@ -11,6 +11,7 @@ export interface SessionClaims {
   membershipId?: string;
   /** Set only on the 15-minute session the admin app's "Open" issues. */
   impersonating?: boolean;
+  viewOnly?: boolean;
   /** Missing on cookies signed before per-session logout. */
   sid?: string;
   exp: number;
@@ -33,6 +34,7 @@ export function signSession(
     sessionVersion?: number;
     membershipId?: string | null;
     impersonating?: boolean;
+    viewOnly?: boolean;
     /** Pass null to keep a legacy cookie with no session id. */
     sid?: string | null;
   },
@@ -47,7 +49,7 @@ export function signSession(
     superadmin: claims.superadmin,
     sessionVersion: claims.sessionVersion ?? 0,
     ...(membershipId ? { membershipId } : {}),
-    ...(claims.impersonating ? { impersonating: true } : {}),
+    ...(claims.impersonating ? { impersonating: true, viewOnly: true } : {}),
     ...(sid ? { sid } : {}),
     exp: Date.now() + maxAgeSec * 1000,
   };
@@ -83,7 +85,7 @@ export function readSession(token: string | undefined): SessionClaims | null {
       superadmin,
       sessionVersion: typeof parsed.sessionVersion === "number" ? parsed.sessionVersion : 0,
       ...(membershipId ? { membershipId } : {}),
-      ...(parsed.impersonating === true && superadmin ? { impersonating: true } : {}),
+      ...(parsed.impersonating === true && superadmin ? { impersonating: true, viewOnly: true } : {}),
       ...(sid ? { sid } : {}),
       exp: parsed.exp,
     };

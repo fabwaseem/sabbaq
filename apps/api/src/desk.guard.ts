@@ -99,6 +99,11 @@ export function isAdminFlagsPath(path: string): boolean {
   return path === "/v1/admin/flags" || path === "/admin/flags" || path === "/v1/admin/kill" || path === "/admin/kill";
 }
 
+/** Read-only view-as. */
+export function isAdminImpersonatePath(path: string): boolean {
+  return path === "/v1/admin/impersonate" || path === "/admin/impersonate";
+}
+
 /** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */
 export function isAdminKeyPath(path: string): boolean {
   return (
@@ -108,6 +113,7 @@ export function isAdminKeyPath(path: string): boolean {
     isAdminTotpPath(path) ||
     isAdminSavedViewPath(path) ||
     isAdminAuditPath(path) ||
-    isAdminFlagsPath(path)
+    isAdminFlagsPath(path) ||
+    isAdminImpersonatePath(path)
   );
 }

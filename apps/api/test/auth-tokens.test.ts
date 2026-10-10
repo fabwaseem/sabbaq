@@ -435,6 +435,7 @@ describe("impersonation codes", () => {
       superadmin: true,
       sessionVersion: 3,
       impersonating: true,
+      viewOnly: true,
       maxAgeSec: IMPERSONATE_SESSION_SEC,
     });
     await expect(service.redeemImpersonation(minted.code)).rejects.toBeInstanceOf(BadRequestException);
