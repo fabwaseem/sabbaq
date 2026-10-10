@@ -1,6 +1,7 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BillingService } from "../src/billing";
 import { DeskService } from "../src/desk.service";
 import { GeminiService } from "../src/gemini";
 import { OnboardingService } from "../src/onboarding";
@@ -23,37 +24,43 @@ afterEach(() => {
 });
 
 describe("self-serve founding flag", () => {
-  it("marks a new owner workspace founding while spots remain, and not an admin-created one", async () => {
+  it("marks the first trial founding while spots remain, and not a workspace that has not started", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-10-10T08:00:00Z"));
     const db = signupDb();
     const desk = deskOf(db);
     const created = await desk.createWorkspace({ name: "Palm Homes", slug: "palm", brandName: "Palm" }, owner);
-    expect(created).toMatchObject({ founding: true });
+    expect(created.founding).not.toBe(true);
+    expect(db.locks).toBe(0);
+
+    const started = await new BillingService(db as never).startTrial(String(created.id), new Date("2026-10-10T08:00:00Z"));
+    expect(started.founding).toBe(true);
+    expect(started.trialEndsAt).toBe(new Date("2026-11-09T08:00:00Z").toISOString());
+    expect(db.rows.find((row) => row.id === created.id)?.priceLockedUntil).toEqual(new Date("2027-10-10T08:00:00Z"));
     expect(db.locks).toBe(1);
 
     const admin = await desk.createWorkspace({ name: "Admin Made", slug: "admin-made", brandName: "Admin" });
     expect(admin.founding).not.toBe(true);
-    expect(db.locks).toBe(1);
   });
 
-  it("stops at 10 even when two signups race, and closes after 31 Dec 2026 in Dubai", async () => {
+  it("stops at 10 even when two trials race, and closes after 31 Dec 2026 in Dubai", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-31T19:59:59Z"));
     const db = signupDb(9);
     const desk = deskOf(db);
-    const [a, b] = await Promise.all([
-      desk.createWorkspace({ name: "Tenth", slug: "tenth", brandName: "Tenth" }, owner),
-      desk.createWorkspace({ name: "Eleventh", slug: "eleventh", brandName: "Eleventh" }, { ...owner, userId: "user-2" }),
-    ]);
-    const flagged = [a, b].filter((row) => row.founding === true);
-    expect(flagged).toHaveLength(1);
+    const a = await desk.createWorkspace({ name: "Tenth", slug: "tenth", brandName: "Tenth" }, owner);
+    const b = await desk.createWorkspace({ name: "Eleventh", slug: "eleventh", brandName: "Eleventh" }, { ...owner, userId: "user-2" });
+    const billing = new BillingService(db as never);
+    const now = new Date("2026-12-31T19:59:59Z");
+    await Promise.all([billing.startTrial(String(a.id), now), billing.startTrial(String(b.id), now)]);
     expect(db.rows.filter((row) => row.founding === true)).toHaveLength(10);
 
     vi.setSystemTime(new Date("2026-12-31T20:00:00Z"));
     const late = signupDb(0);
     const closed = await deskOf(late).createWorkspace({ name: "Late", slug: "late", brandName: "Late" }, owner);
-    expect(closed.founding).not.toBe(true);
+    const started = await new BillingService(late as never).startTrial(String(closed.id), new Date("2026-12-31T20:00:00Z"));
+    expect(started.founding).toBe(false);
+    expect(started.trialEndsAt).toBe(new Date("2027-01-14T20:00:00Z").toISOString());
   });
 });
 
@@ -119,6 +126,10 @@ describe("sla default migration", () => {
     expect(sql).toContain('ALTER TABLE "Settings" ALTER COLUMN "slaMinutes" SET DEFAULT 5');
     expect(sql).toContain('ALTER TABLE "Workspace" ALTER COLUMN "slaMinutes" SET DEFAULT 5');
     expect(sql.toLowerCase()).not.toMatch(/\bupdate\b/);
+    const moved = readFileSync(join(__dirname, "../prisma/migrations/20261011390000_sla_default_five_existing/migration.sql"), "utf8");
+    expect(moved).toContain('UPDATE "Settings" SET "slaMinutes" = 5 WHERE "slaMinutes" = 10');
+    expect(moved).toContain('UPDATE "Workspace" SET "slaMinutes" = 5 WHERE "slaMinutes" = 10');
+    expect(moved).not.toContain("slaMinutes\" = 5 WHERE \"slaMinutes\" <>");
   });
 });
 
@@ -140,11 +151,17 @@ function signupDb(foundingAlready = 0) {
     },
     rows,
     workspace: {
-      findUnique: async () => null,
+      findUnique: async ({ where }: { where: { id: string } }) => rows.find((row) => row.id === where.id) ?? null,
       findMany: async (args?: { where?: { founding?: boolean } }) =>
         rows.filter((row) => args?.where?.founding === undefined || row.founding === args.where.founding),
+      updateMany: async ({ where, data }: { where: { id: string; billingStatus: null }; data: Record<string, unknown> }) => {
+        const row = rows.find((item) => item.id === where.id && (item.billingStatus ?? null) === where.billingStatus);
+        if (!row) return { count: 0 };
+        Object.assign(row, data);
+        return { count: 1 };
+      },
       create: async ({ data }: { data: Record<string, unknown> }) => {
-        const row = { id: `ws-${rows.length + 1}`, ...data };
+        const row = { id: `ws-${rows.length + 1}`, billingStatus: null, founding: false, ...data };
         rows.push(row);
         return row;
       },

@@ -340,6 +340,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </Link>
             </div>
           ) : null}
+          {billing?.status === "trialing" && billing.trialDaysLeft != null && !path.startsWith("/onboarding/billing") ? (
+            <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-surface px-4 py-2 text-[13px] sm:px-5">
+              <span>{fill(t.onboarding.billing.trialBanner, { days: billing.trialDaysLeft })}</span>
+              <Link href="/onboarding/billing" className="ms-auto font-medium underline underline-offset-2">
+                {t.onboarding.billing.trialBannerAction}
+              </Link>
+            </div>
+          ) : null}
           {billingAlert && !path.startsWith("/billing") ? (
             <div role="alert" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-danger-tint px-4 py-2 text-[13px] text-danger sm:px-5">
               <span>

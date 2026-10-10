@@ -117,7 +117,11 @@ export function BillingStatus({ t, state }: { t: Copy; state: BillingState }) {
           {attention.kind === "grace" ? fill(b.pastDueGrace, { date: date(attention.until.toISOString()) }) : b.pastDueForced}
         </p>
       ) : null}
-      {state.founding ? <p className="mt-2 text-text-muted">{b.foundingYours}</p> : null}
+      {state.founding ? (
+        <p className="mt-2 text-text-muted">
+          {b.foundingYours} {b.foundingCrm}
+        </p>
+      ) : null}
       {!state.checkoutEnabled && state.status !== "active" ? <p className="mt-2 text-text-muted">{b.paidSoon}</p> : null}
     </section>
   );

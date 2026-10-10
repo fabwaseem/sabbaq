@@ -9,8 +9,12 @@ import {
   PAST_DUE_GRACE_DAYS,
   PLAN_LIMITS,
   addMonths,
+  contactStart,
   dayKey,
+  foundingSignupOpen,
   foundingSpotsLeft,
+  isPortalSource,
+  PORTAL_INTRO_TEMPLATE,
   isBillingInterval,
   isPaidPlan,
   median,
@@ -194,10 +198,26 @@ export class BillingService {
       if (!ws) throw new NotFoundException({ ok: false, message: "Workspace not found" });
       const timeZone = ws.timezone || DEFAULT_TIMEZONE;
       const query = guaranteeQuery(month, timeZone, ws.liveSince ?? null);
+      const window = { gte: query.from!, lte: query.to! };
       const rows = await this.prisma.conversation.findMany({
-        where: { workspaceId, channel: "whatsapp", isTest: false, systemThread: false, firstInboundAt: { gte: query.from!, lte: query.to! } },
-        select: { status: true, channel: true, createdAt: true, firstInboundAt: true, firstReplyAt: true },
+        where: {
+          workspaceId,
+          channel: "whatsapp",
+          isTest: false,
+          systemThread: false,
+          OR: [{ firstInboundAt: window }, { sourceReceivedAt: window }],
+        },
+        select: {
+          status: true,
+          channel: true,
+          source: true,
+          createdAt: true,
+          firstInboundAt: true,
+          firstReplyAt: true,
+          sourceReceivedAt: true,
+        },
       });
+      const introTemplateApproved = await this.introTemplateApproved(workspaceId);
       const leads: OutcomeLead[] = rows.map((row) => ({
         status: row.status,
         channel: row.channel,
@@ -206,6 +226,8 @@ export class BillingService {
         createdAt: row.createdAt,
         firstInboundAt: row.firstInboundAt,
         firstReplyAt: row.firstReplyAt,
+        contactStartedAt: row.sourceReceivedAt,
+        source: row.source,
         handedOffAt: null,
         agentAckAt: null,
         slaAlerted: false,
@@ -217,7 +239,7 @@ export class BillingService {
       }));
       return {
         workspace: { id: ws.id, slug: ws.slug, brandName: ws.brandName, plan: ws.plan, billingStatus: ws.billingStatus, timezone: timeZone },
-        ...guaranteeFacts(leads, month, timeZone, ws.liveSince ?? null),
+        ...guaranteeFacts(leads, month, timeZone, ws.liveSince ?? null, introTemplateApproved),
         refunds: await this.guaranteeRefunds(workspaceId),
       };
     });
@@ -293,6 +315,17 @@ export class BillingService {
       if (!row) throw new ServiceUnavailableException({ ok: false, message: "The refund was not stored" });
       return row;
     });
+  }
+
+  /** Email leads count toward the guarantee only after Meta approves the intro template. */
+  private async introTemplateApproved(workspaceId: string): Promise<boolean> {
+    const templates = (this.prisma as unknown as { whatsAppTemplate?: { findFirst?: unknown } }).whatsAppTemplate;
+    if (typeof templates?.findFirst !== "function") return false;
+    const row = await this.prisma.whatsAppTemplate.findFirst({
+      where: { workspaceId, name: PORTAL_INTRO_TEMPLATE, status: { equals: "APPROVED", mode: "insensitive" } },
+      select: { id: true },
+    });
+    return Boolean(row);
   }
 
   private async foundingTaken(): Promise<number> {
@@ -506,21 +539,42 @@ export class BillingService {
       throw new ConflictException({ code: "trial_used", field: "billing", message: "The trial has already been used. Choose a plan to continue." });
     }
     const saved = await readSettingMap(this.prisma);
-    const days = trialLengthDays({ founding: Boolean(current.founding), standard: saved["trial.days"], foundingDays: saved["trial.founding_days"] });
-    const ends = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
-    const claimed = await this.prisma.workspace.updateMany({
-      where: { id: workspaceId, billingStatus: null },
-      data: {
-        plan: "trial",
-        billingStatus: "trialing",
-        trialEndsAt: ends,
-        paidUntil: ends,
-        llmMonthlyCapUsd: PLAN_LIMITS.trial.llmMonthlyCapUsd,
-        shadowMode: true,
-      },
-    });
+    const open = async (db: PrismaService) => {
+      if (typeof db.$queryRawUnsafe === "function") {
+        await db.$queryRawUnsafe("SELECT pg_advisory_xact_lock(727002, 11)::text AS locked");
+      }
+      const fresh = await db.workspace.findUnique({
+        where: { id: workspaceId },
+        select: { ...BILLING_SELECT, priceLockedUntil: true },
+      });
+      if (!fresh) throw new NotFoundException("Workspace not found");
+      if (fresh.billingStatus === "trialing" || fresh.billingStatus === "active" || fresh.billingStatus) return;
+      let founding = fresh.founding === true;
+      if (!founding) {
+        const existing = await db.workspace.findMany({ where: { founding: true }, select: { founding: true } });
+        const taken = existing.filter((row) => row.founding === true).length;
+        founding = foundingSignupOpen(taken, now);
+      }
+      const days = trialLengthDays({ founding, standard: saved["trial.days"], foundingDays: saved["trial.founding_days"] });
+      const ends = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+      await db.workspace.updateMany({
+        where: { id: workspaceId, billingStatus: null },
+        data: {
+          plan: "trial",
+          billingStatus: "trialing",
+          trialEndsAt: ends,
+          paidUntil: ends,
+          llmMonthlyCapUsd: PLAN_LIMITS.trial.llmMonthlyCapUsd,
+          shadowMode: true,
+          ...(founding ? { founding: true } : {}),
+          ...(founding && !fresh.priceLockedUntil ? { priceLockedUntil: addMonths(now, FOUNDING_LOCK_MONTHS.month) } : {}),
+        },
+      });
+    };
+    if (typeof this.prisma.$transaction === "function") await this.prisma.$transaction(async (tx) => await open(tx as PrismaService));
+    else await open(this.prisma);
     const after = await this.row(workspaceId);
-    if (claimed.count === 0 && after.billingStatus !== "trialing" && after.billingStatus !== "active") {
+    if (after.billingStatus !== "trialing" && after.billingStatus !== "active") {
       throw new ConflictException({ code: "trial_used", field: "billing", message: "The trial has already been used. Choose a plan to continue." });
     }
     return await this.withMeter(workspaceId, after, now);
@@ -945,6 +999,12 @@ export function guaranteeEmail(): string {
 }
 
 export const GUARANTEE_MEDIAN_MS = 5 * 60 * 1000;
+/** The published policy applies only to a month with at least this many handled leads. */
+export const GUARANTEE_MIN_LEADS = 20;
+
+function emailLead(lead: OutcomeLead): boolean {
+  return Boolean(lead.contactStartedAt) || isPortalSource(lead.source);
+}
 
 /** Live WhatsApp leads whose first message landed inside the month, in the workspace timezone. */
 export function guaranteeQuery(month: string, timeZone: string, liveSince: Date | null): OutcomeQuery {
@@ -963,21 +1023,40 @@ export interface GuaranteeFacts {
   /** Strict median: an unanswered lead counts as the slowest. Null when there are no leads or the median lead was never answered. */
   medianFirstReplyMs: number | null;
   medianUnanswered: boolean;
-  /** `refund`: median not under 5 minutes. `keep`: under. `no_live_leads`: shadow-only months do not qualify. */
+  /** `refund`: median not under 5 minutes, and at least 20 leads. `keep`: under, or below the minimum. `no_live_leads`: none qualify. */
   verdict: "refund" | "keep" | "no_live_leads";
+  /** False when the month has fewer than 20 handled leads. */
+  applies: boolean;
 }
 
 /** The inputs you check by hand before refunding. Read-only: it never touches Paddle or the workspace. */
-export function guaranteeFacts(leads: OutcomeLead[], month: string, timeZone: string, liveSince: Date | null): GuaranteeFacts {
+export function guaranteeFacts(
+  leads: OutcomeLead[],
+  month: string,
+  timeZone: string,
+  liveSince: Date | null,
+  introTemplateApproved = false,
+): GuaranteeFacts {
   const query = guaranteeQuery(month, timeZone, liveSince);
-  const selected = selectOutcomeLeads(leads, query).filter((lead) => lead.firstInboundAt);
-  const replies = selected.map((lead) =>
-    lead.firstReplyAt && lead.firstInboundAt ? Math.max(0, lead.firstReplyAt.getTime() - lead.firstInboundAt.getTime()) : Number.POSITIVE_INFINITY,
-  );
+  const prepared = leads.flatMap((lead) => {
+    const email = emailLead(lead);
+    const whatsapp = Boolean(lead.firstInboundAt);
+    if (email && !whatsapp && !introTemplateApproved) return [];
+    const contactStartedAt = introTemplateApproved && email ? lead.contactStartedAt ?? null : null;
+    return [{ ...lead, contactStartedAt }];
+  });
+  const selected = selectOutcomeLeads(prepared, query).filter((lead) => contactStart(lead));
+  const replies = selected.map((lead) => {
+    const start = contactStart(lead);
+    if (!start || !lead.firstReplyAt) return Number.POSITIVE_INFINITY;
+    return Math.max(0, lead.firstReplyAt.getTime() - start.getTime());
+  });
   const answered = replies.filter(Number.isFinite).length;
   const middle = median(replies);
   const medianUnanswered = middle === Number.POSITIVE_INFINITY;
   const medianFirstReplyMs = middle === null || medianUnanswered ? null : Math.round(middle);
+  const applies = selected.length >= GUARANTEE_MIN_LEADS;
+  const slow = medianUnanswered || (middle ?? 0) >= GUARANTEE_MEDIAN_MS;
   return {
     month,
     from: query.from!.toISOString(),
@@ -988,6 +1067,7 @@ export function guaranteeFacts(leads: OutcomeLead[], month: string, timeZone: st
     unanswered: selected.length - answered,
     medianFirstReplyMs,
     medianUnanswered,
-    verdict: selected.length === 0 ? "no_live_leads" : medianUnanswered || (middle ?? 0) >= GUARANTEE_MEDIAN_MS ? "refund" : "keep",
+    applies,
+    verdict: selected.length === 0 ? "no_live_leads" : applies && slow ? "refund" : "keep",
   };
 }

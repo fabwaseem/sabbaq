@@ -52,7 +52,6 @@ import {
   managerAlert,
   slaDue,
   DEFAULT_SLA_MINUTES,
-  foundingSignupOpen,
   tokenHealth,
   usdToAed,
   whatsAppServiceUsd,
@@ -204,10 +203,6 @@ const WINDOW_CLOSED_MESSAGE = "Window closed, template only";
 /** One scheduler tick across API instances. pg_try_advisory_xact_lock(int, int). */
 const SCHEDULER_LOCK_KEY_1 = 8142;
 const SCHEDULER_LOCK_KEY_2 = 1;
-/** Self-serve founding spots. Distinct from the paying-customer lock (727001, 10). */
-const FOUNDING_SIGNUP_LOCK_1 = 727_002;
-const FOUNDING_SIGNUP_LOCK_2 = 11;
-
 /** Shared with the pg-boss scheduler queue so a tick is not expired while its transaction is open. */
 export const SCHEDULER_TICK_TIMEOUT_MS = 60_000;
 
@@ -4363,43 +4358,9 @@ export class DeskService implements OnModuleInit {
           }
         : {}),
     };
-    const payload = (founding: boolean) =>
-      ({
-        ...(productMode() ? withoutDemoLeakNumbers(data) : data),
-        ...(founding ? { founding: true } : {}),
-      }) as Prisma.WorkspaceUncheckedCreateInput;
-    const claimFounding = async (tx: {
-      workspace: {
-        findMany: (args: { where: { founding: boolean }; select: { id: true; founding: true } }) => Promise<Array<{ founding?: boolean | null }>>;
-        create: (args: { data: Prisma.WorkspaceUncheckedCreateInput }) => Promise<{
-          id: string;
-          slug: string;
-          name: string;
-          brandName: string;
-          shadowMode: boolean;
-          timezone: string;
-          founding?: boolean;
-        }>;
-      };
-      $queryRawUnsafe?: (query: string) => Promise<unknown>;
-    }) => {
-      if (typeof tx.$queryRawUnsafe === "function") {
-        await tx.$queryRawUnsafe(
-          `SELECT pg_advisory_xact_lock(${FOUNDING_SIGNUP_LOCK_1}, ${FOUNDING_SIGNUP_LOCK_2})::text AS locked`,
-        );
-      }
-      const existing = await tx.workspace.findMany({ where: { founding: true }, select: { id: true, founding: true } });
-      const taken = existing.filter((row) => row.founding === true).length;
-      return tx.workspace.create({ data: payload(foundingSignupOpen(taken, new Date())) });
-    };
+    const payload = (productMode() ? withoutDemoLeakNumbers(data) : data) as Prisma.WorkspaceUncheckedCreateInput;
     try {
-      return await withSystemScope(async () => {
-        if (!owner) return await this.prisma.workspace.create({ data: payload(false) });
-        if (typeof this.prisma.$transaction === "function") {
-          return await this.prisma.$transaction((tx) => claimFounding(tx as unknown as Parameters<typeof claimFounding>[0]));
-        }
-        return await claimFounding(this.prisma as unknown as Parameters<typeof claimFounding>[0]);
-      });
+      return await withSystemScope(async () => await this.prisma.workspace.create({ data: payload }));
     } catch (error) {
       if (isUniqueViolation(error, "slug")) throw new ConflictException("That slug is already taken");
       throw error;
