@@ -355,7 +355,7 @@ html.nav-open .nav { z-index: 24; }
 /* ---------- responsive ---------- */
 @media (max-width: 960px) {
   .wrap { padding-inline: 28px; }
-  .nav .links, .nav .btn { display: none; }
+  .nav .links, .nav .wrap > .btn, .nav-signin { display: none; }
   .nav .lang { margin-inline-start: auto; }
   .nav-toggle { display: flex; }
   .sec { padding-block: 80px; }

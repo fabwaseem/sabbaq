@@ -1,6 +1,7 @@
 import { plain } from "@/components/Rich";
 import type { Locale } from "@/lib/config";
 import { site } from "@/lib/config";
+import { applySiteNumbers } from "@/lib/site-numbers";
 import { documents } from "./catalog";
 import hubsJson from "./hubs.json";
 import type { HubCopy, HubFile, PageStatus, SeoDocument, SeoKind } from "./types";
@@ -65,7 +66,7 @@ export function linkedComparison(doc: SeoDocument, locale: Locale): SeoDocument 
 }
 
 export function answerText(doc: SeoDocument, locale: Locale): string {
-  return plain(doc[locale].answer);
+  return plain(applySiteNumbers(doc[locale].answer));
 }
 
 const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

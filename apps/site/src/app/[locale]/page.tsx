@@ -1,20 +1,19 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Home } from "@/components/Home";
-import { getCopy } from "@/lib/copy";
 import { isLocale, site } from "@/lib/config";
+import { slot } from "@/lib/deck";
+import { loadFounding } from "@/lib/founding";
 import { pageMetadata } from "@/lib/seo";
-import { text } from "@/lib/types";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale: raw } = await params;
   const locale = isLocale(raw) ? raw : "en";
-  const copy = getCopy(locale);
   return pageMetadata({
     locale,
     path: "",
-    title: text(copy.title),
-    description: text(copy.desc),
+    title: slot(locale, "home.seo.title"),
+    description: slot(locale, "home.seo.meta"),
     index: site.allowIndexing,
   });
 }
@@ -22,5 +21,6 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  return <Home locale={locale} />;
+  const founding = await loadFounding();
+  return <Home locale={locale} founding={founding} />;
 }

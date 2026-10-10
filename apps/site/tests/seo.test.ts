@@ -11,7 +11,7 @@ import { brand } from "@/lib/brand-facts";
 import { getCopy } from "@/lib/copy";
 import { llmsText } from "@/lib/llms";
 import { plain } from "@/components/Rich";
-import { pricingCopy } from "@/lib/plans";
+import { pricingFaqs } from "@/lib/deck";
 import { AI_CRAWLERS, homeGraph, languageSwitchHref, pageMetadata, pricingGraph, robotsPolicy } from "@/lib/seo";
 import { decideIndexing, DEFAULT_APP_URL, PRODUCTION_SITE_URL } from "../site.config";
 import { legalDoc, legalMode } from "@/content/legal";
@@ -172,16 +172,17 @@ describe("indexing files", () => {
     );
     expect(html).toContain('href="/ar"');
     expect(html).not.toContain(`href="/ar${pathFor(doc!)}"`);
-    expect(html).toContain('href="/en#request"');
-    expect(html).toContain('href="/en#problem"');
+    expect(html).toContain('href="/en/pricing"');
+    expect(html).toContain('href="/en/how-it-works"');
+    expect(html).not.toContain("/compare");
     const foot = renderToStaticMarkup(
       createElement(Footer, { locale: "en", copy: getCopy("en"), suffix: pathFor(doc!), langHref: href }),
     );
     expect(foot).toContain('href="/ar"');
     expect(foot).not.toContain(`href="/ar${pathFor(doc!)}"`);
-    expect(foot).toContain('href="/en#request"');
+    expect(foot).toContain('href="/en/pricing"');
     const home = renderToStaticMarkup(createElement(Nav, { locale: "en", copy: getCopy("en") }));
-    expect(home).toContain('href="#request"');
+    expect(home).not.toContain('href="#request"');
     expect(home).not.toContain('href="/en#request"');
     expect(home).toContain('href="/en/pricing"');
   });
@@ -220,7 +221,7 @@ describe("indexing files", () => {
       for (const kind of ["refund", "terms", "privacy", "dpa", "cookies"]) {
         expect(foot).toContain(`href="/${locale}/${kind}"`);
       }
-      expect(foot).toContain(locale === "ar" ? "ويُدار من لاهور" : "operated from Lahore, Pakistan");
+      expect(foot).toContain(locale === "ar" ? "يعمل من لاهور" : "operated from Lahore, Pakistan");
       expect(foot).toContain('href="/llms.txt"');
     }
   });
@@ -233,7 +234,7 @@ describe("indexing files", () => {
     expect(validApp("http://localhost:3000/x")).toBe("http://localhost:3000");
     for (const locale of ["en", "ar"] as const) {
       const html = renderToStaticMarkup(createElement(Pricing, { locale }));
-      expect(html).toContain(`/signup?locale=${locale}"`);
+      expect(html).toContain(`/signup?locale=${locale}`);
       expect(html).toContain(`href="/${locale}/refund"`);
     }
   });
@@ -265,11 +266,16 @@ describe("indexing files", () => {
           billingDuration: "P1M",
         });
       }
-      const copy = pricingCopy(locale);
+      const faqs = pricingFaqs(locale);
       const faq = graph.find((node) => node["@type"] === "FAQPage");
       const entities = faq?.mainEntity as { name: string; acceptedAnswer: { text: string } }[];
-      expect(entities.map((item) => item.name)).toEqual(copy.faq.map((item) => item.q));
-      expect(entities.map((item) => item.acceptedAnswer.text)).toEqual(copy.faq.map((item) => plain(item.a)));
+      expect(entities.map((item) => item.name)).toEqual(faqs.map((item) => item.q));
+      expect(entities.map((item) => item.acceptedAnswer.text)).toEqual(faqs.map((item) => item.a));
+      const page = renderToStaticMarkup(createElement(Pricing, { locale }));
+      for (const item of faqs) {
+        expect(page).toContain(item.q);
+        expect(page).toContain(item.a);
+      }
       const crumbs = graph.find((node) => node["@type"] === "BreadcrumbList");
       const items = crumbs?.itemListElement as { name: string }[];
       expect(items.map((item) => item.name)).toEqual(locale === "ar" ? ["الرئيسية", "الأسعار"] : ["Home", "Pricing"]);

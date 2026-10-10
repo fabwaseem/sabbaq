@@ -11,6 +11,8 @@ export function Shell({
   langHref,
   children,
   legal = false,
+  sticky = false,
+  banner,
 }: {
   locale: Locale;
   copy: Dict;
@@ -19,16 +21,19 @@ export function Shell({
   children: ReactNode;
   /** Article layout (legal, FAQ, compare, 404). */
   legal?: boolean;
+  sticky?: boolean;
+  banner?: ReactNode;
 }) {
   const ui = copy.ui as Dict;
-  const pageClass = ["page", legal ? "legal" : ""].filter(Boolean).join(" ");
+  const pageClass = ["page", legal ? "legal" : "", sticky ? "has-sticky" : ""].filter(Boolean).join(" ");
   return (
     <>
       <a className="skip" href="#content">
         {text(ui.skip)}
       </a>
       <div className={pageClass}>
-        <Nav locale={locale} copy={copy} suffix={suffix} langHref={langHref} />
+        {banner}
+        <Nav locale={locale} suffix={suffix} langHref={langHref} sticky={sticky} />
         {children}
         <Footer locale={locale} copy={copy} suffix={suffix} langHref={langHref} />
       </div>

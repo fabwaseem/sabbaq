@@ -1,12 +1,16 @@
 import type { Locale } from "./config";
-import { foundingScope, siteNumbers } from "./site-numbers";
+import { aed, foundingScope, siteNumbers, usdFromAed } from "./site-numbers";
 
-/** Public prices. AED figures exclude VAT. USD is the 3.6725 peg, rounded. */
+/** Public prices. AED figures exclude VAT. USD is the peg in siteNumbers, rounded. */
+function priceOf(amount: number) {
+  return { price: String(amount), display: aed(amount), usd: usdFromAed(amount) };
+}
+
 export const PLAN_PRICE = {
-  starter: { price: "790", display: "790", usd: "215" },
-  growth: { price: "1490", display: "1,490", usd: "406" },
-  scale: { price: "2990", display: "2,990", usd: "814" },
-  enterprise: { price: "4990", display: "4,990", usd: "1,359" },
+  starter: priceOf(siteNumbers.plans.starter.price),
+  growth: priceOf(siteNumbers.plans.growth.price),
+  scale: priceOf(siteNumbers.plans.scale.price),
+  enterprise: priceOf(siteNumbers.plans.enterprise.price),
 } as const;
 
 export const META_PRICING_URL = "https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing";

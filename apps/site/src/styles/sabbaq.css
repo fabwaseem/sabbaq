@@ -1,8 +1,8 @@
 /* Sabbaq design tokens: CSS custom properties. v2.0, 2026-10-10.
    Usage: import once. Light is the default; dark via .dark or [data-theme="dark"] on <html>.
    Fonts: no @font-face here (safe to import in Next.js). Families read the next/font variables
-   --font-jakarta / --font-plex-mono / --font-plex-arabic first, then the plain family names.
-   Brand colors are unchanged. Plus Jakarta Sans, IBM Plex Mono, and IBM Plex Sans Arabic are SIL OFL. */
+   --font-geist-sans / --font-geist-mono / --font-readex-pro. Brand colors are unchanged.
+   Geist, Geist Mono and Readex Pro are SIL OFL, self-hosted, same files as the app. */
 
 :root {
   color-scheme: light;
@@ -40,9 +40,9 @@
   --sb-c-chat-wall-dot: #E4E4DF;
   --sb-c-chat-wall-dot-dark: #17191C;
   /* families */
-  --sb-font-sans: var(--font-jakarta, 'Plus Jakarta Sans'), ui-sans-serif, system-ui, sans-serif;
-  --sb-font-mono: var(--font-plex-mono, 'IBM Plex Mono'), ui-monospace, SFMono-Regular, monospace;
-  --sb-font-arabic: var(--font-plex-arabic, 'IBM Plex Sans Arabic'), var(--font-jakarta, 'Plus Jakarta Sans'), ui-sans-serif, sans-serif;
+  --sb-font-sans: var(--font-geist-sans, 'Geist'), ui-sans-serif, system-ui, sans-serif;
+  --sb-font-mono: var(--font-geist-mono, 'Geist Mono'), ui-monospace, SFMono-Regular, monospace;
+  --sb-font-arabic: var(--font-readex-pro, 'Readex Pro'), var(--font-geist-sans, 'Geist'), ui-sans-serif, sans-serif;
   /* type scale (size / leading latin / leading arabic / weight / tracking) */
   --sb-text-display: 56px; --sb-leading-display: 60px; --sb-leading-display-ar: 72px; --sb-weight-display: 600; --sb-tracking-display: -0.02em;
   --sb-text-h1: 40px; --sb-leading-h1: 44px; --sb-leading-h1-ar: 56px; --sb-weight-h1: 600; --sb-tracking-h1: -0.015em;
