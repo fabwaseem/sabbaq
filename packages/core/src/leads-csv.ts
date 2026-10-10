@@ -18,6 +18,8 @@ export interface LeadExportRecord {
   budgetMaxAed: number | null;
   bedrooms: number | null;
   isTest: boolean;
+  source?: string | null;
+  sourceReceivedAt?: Date | null;
 }
 
 export interface LeadExportQuery {
@@ -51,6 +53,9 @@ const HEADERS = [
   "budget_max_aed",
   "bedrooms",
   "is_test",
+  "source",
+  "source_received_at",
+  "first_contact_ms",
 ];
 
 export function selectLeadExport(rows: LeadExportRecord[], query: LeadExportQuery): LeadExportRecord[] {
@@ -61,7 +66,7 @@ export function selectLeadExport(rows: LeadExportRecord[], query: LeadExportQuer
     } else if (query.agentId && row.agentId !== query.agentId) {
       return false;
     }
-    const at = row.firstInboundAt ?? row.createdAt;
+    const at = row.sourceReceivedAt ?? row.firstInboundAt ?? row.createdAt;
     if (query.from && at < query.from) return false;
     if (query.to && at > query.to) return false;
     return true;
@@ -84,6 +89,7 @@ export function leadExportWhere(query: LeadExportQuery, workspaceId: string | nu
       OR: [
         { firstInboundAt: DateBounds },
         { AND: [{ firstInboundAt: null }, { createdAt: DateBounds }] },
+        { AND: [{ firstInboundAt: null }, { sourceReceivedAt: DateBounds }] },
       ];
     }>;
   } = {
@@ -107,9 +113,14 @@ export function leadExportWhere(query: LeadExportQuery, workspaceId: string | nu
     ...where,
     AND: [
       {
-        OR: [{ firstInboundAt: inbound }, { AND: [{ firstInboundAt: null }, { createdAt: created }] }] as [
+        OR: [
+          { firstInboundAt: inbound },
+          { AND: [{ firstInboundAt: null }, { createdAt: created }] },
+          { AND: [{ firstInboundAt: null }, { sourceReceivedAt: inbound }] },
+        ] as [
           { firstInboundAt: DateBounds },
           { AND: [{ firstInboundAt: null }, { createdAt: DateBounds }] },
+          { AND: [{ firstInboundAt: null }, { sourceReceivedAt: DateBounds }] },
         ],
       },
     ],
@@ -137,6 +148,9 @@ export function leadsCsv(rows: LeadExportRecord[]): string {
       row.budgetMaxAed == null ? "" : String(row.budgetMaxAed),
       row.bedrooms == null ? "" : String(row.bedrooms),
       row.isTest ? "true" : "false",
+      row.source ?? "",
+      row.sourceReceivedAt ? iso(row.sourceReceivedAt) : "",
+      firstContactMs(row),
     ]),
   ];
   return lines.map((line) => csvLine(line)).join("\n") + "\n";
@@ -144,4 +158,10 @@ export function leadsCsv(rows: LeadExportRecord[]): string {
 
 function iso(date: Date): string {
   return date.toISOString();
+}
+
+function firstContactMs(row: LeadExportRecord): string {
+  const started = row.sourceReceivedAt ?? row.firstInboundAt;
+  if (!started || !row.firstReplyAt) return "";
+  return String(Math.max(0, row.firstReplyAt.getTime() - started.getTime()));
 }

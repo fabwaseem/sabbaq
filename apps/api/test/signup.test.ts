@@ -171,12 +171,12 @@ describe("embedded signup", () => {
     };
 
     const saved = await onboarding.submitDefaultTemplates("demo");
-    expect(saved.templates).toHaveLength(16);
+    expect(saved.templates).toHaveLength(DEFAULT_TEMPLATES.length);
     const rejected = saved.templates.find((row) => row.name === "lead_assigned_v2" && row.language === "en");
     expect(rejected?.status).toBe("ERROR");
     expect(rejected?.error).toMatch(/variables cannot start the body/);
     const others = saved.templates.filter((row) => !(row.name === "lead_assigned_v2" && row.language === "en"));
-    expect(others).toHaveLength(15);
+    expect(others).toHaveLength(DEFAULT_TEMPLATES.length - 1);
     expect(others.every((row) => row.status === "PENDING" && !row.error)).toBe(true);
   });
 

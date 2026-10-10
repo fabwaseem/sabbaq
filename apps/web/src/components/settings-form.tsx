@@ -243,6 +243,73 @@ function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: s
   );
 }
 
+interface InboundReview {
+  id: string;
+  subject: string;
+  fromAddress: string;
+  receivedAt: string;
+  parseStatus: string;
+  status: string;
+  portal: string | null;
+}
+
+function PortalEmailPanel({ notice }: { notice: (message: string) => void }) {
+  const inbound = usePoll<{ address: string | null; portalEmailEnabled: boolean; review: InboundReview[] }>("/api/desk/inbound-email", 15000);
+  const view = inbound.data;
+  if (!view) return null;
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+      <p className="text-sm font-medium">Portal lead email</p>
+      <p className="text-sm text-text-muted">
+        Forward Property Finder, Bayut, and Dubizzle notifications to this address. The first WhatsApp message is an approved template, and it waits until 08:00 Dubai time.
+      </p>
+      <p className="font-mono text-sm" dir="ltr">
+        {view.address ?? "Generating an address…"}
+      </p>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={view.portalEmailEnabled}
+          onChange={(event) => {
+            void deskSend("/api/desk/settings", "PUT", { portalEmailEnabled: event.target.checked })
+              .then(() => {
+                notice(event.target.checked ? "Portal email is on." : "Portal email is off.");
+                inbound.reload();
+              })
+              .catch((error: unknown) => notice(error instanceof Error ? error.message : "Could not save"));
+          }}
+        />
+        Accept portal emails
+      </label>
+      <button
+        type="button"
+        className={btnSecondary}
+        onClick={() => {
+          void deskSend("/api/desk/inbound-email/rotate", "POST")
+            .then(() => {
+              notice("Inbound address rotated. Update the portals.");
+              inbound.reload();
+            })
+            .catch((error: unknown) => notice(error instanceof Error ? error.message : "Could not rotate"));
+        }}
+      >
+        Rotate address
+      </button>
+      {view.review.length ? (
+        <ul className="flex flex-col gap-1 text-sm text-text-muted">
+          {view.review.map((row) => (
+            <li key={row.id}>
+              {row.parseStatus === "low_confidence" ? "Low confidence" : "Unparsed"} · {row.subject || "(no subject)"} · {row.fromAddress}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-text-muted">No unparsed portal emails.</p>
+      )}
+    </div>
+  );
+}
+
 export function SettingsForm() {
   const { locale } = usePrefs();
   const product = useProductMode();
@@ -553,6 +620,7 @@ export function SettingsForm() {
           {t.managerPhone}
           <input className={cn(inputClass, "mt-1 font-mono")} dir="ltr" value={form.managerPhone} onChange={(event) => setForm({ ...form, managerPhone: event.target.value })} />
         </label>
+        {product ? <PortalEmailPanel notice={setNotice} /> : null}
         <p className="text-sm text-text-muted">The lead's phone number and name are sent to this URL.</p>
         <label className={labelClass}>
           Lead export URL

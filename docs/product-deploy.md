@@ -64,6 +64,8 @@ Generate these for the product deployment. Do not reuse the demo values.
 | `APP_ORIGIN` | Public dashboard origin, no trailing slash. Example shape: `https://app.getsabbaq.com`. Invite and reset links use it. When unset, links point at `http://127.0.0.1:3000` |
 | `RESEND_API_KEY` | Resend API key for invite and password-reset email. When unset, the API does not send mail |
 | `EMAIL_FROM` | From address Resend will accept, for example `Sabbaq <desk@getsabbaq.com>`. Both this and `RESEND_API_KEY` must be set or mail is skipped |
+| `INBOUND_EMAIL_ENABLED` | `true` to accept `POST /v1/webhooks/inbound-email`. Unset or anything else leaves the route dark. Product mode is also required, and each workspace still has to turn portal email on |
+| `INBOUND_EMAIL_SECRET` | Shared secret for the inbound mail webhook. The Cloudflare worker sends hex HMAC-SHA256 in `x-sabbaq-signature`. A Resend inbound webhook can use the same value as its Svix `whsec_` secret |
 
 `DEMO_PASSWORD` is ignored while `PRODUCT_MODE=1`.
 

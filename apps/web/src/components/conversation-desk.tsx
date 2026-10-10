@@ -45,6 +45,7 @@ interface Detail {
   assignedAgent: { id?: string; name: string; phone: string } | null;
   cost: { usd: number; aed: number; whatsappMessages: number; inputTokens: number; outputTokens: number };
   firstInboundAt: string | null;
+  sourceReceivedAt?: string | null;
   firstReplyAt: string | null;
   handedOffAt: string | null;
   agentAckAt: string | null;
@@ -100,15 +101,15 @@ export function ConversationDesk({
   const brokerage = settings?.brokerageName?.trim() || "Brokerage";
   const assistant = assistantLabel(brokerage, arabic || data?.language === "ar");
   const agentName = data?.assignedAgent?.name || data?.state.agentName || t.unassigned;
-  const replyMs =
-    data?.firstInboundAt && data.firstReplyAt ? new Date(data.firstReplyAt).getTime() - new Date(data.firstInboundAt).getTime() : null;
+  const contactAt = data?.sourceReceivedAt ?? data?.firstInboundAt;
+  const replyMs = contactAt && data?.firstReplyAt ? new Date(data.firstReplyAt).getTime() - new Date(contactAt).getTime() : null;
 
   const sla = data
     ? slaOf({
         status: data.status,
         agent: data.assignedAgent,
         firstReplyMs: replyMs,
-        waitingMs: data.firstInboundAt && !data.firstReplyAt ? now - new Date(data.firstInboundAt).getTime() : null,
+        waitingMs: contactAt && !data.firstReplyAt ? now - new Date(contactAt).getTime() : null,
         slaRemainingMs:
           data.handedOffAt && !data.agentAckAt && !data.slaAlertedAt
             ? new Date(data.handedOffAt).getTime() + (settings?.slaMinutes ?? 10) * 60_000 - now
