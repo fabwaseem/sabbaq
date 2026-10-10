@@ -11,6 +11,19 @@ export type GuardrailKind =
   | "viewing_confirm"
   | "id_document";
 
+const GUARDRAIL_NAME_SET: Record<GuardrailKind, true> = {
+  ok: true,
+  off_topic: true,
+  negotiate: true,
+  legal: true,
+  mortgage_advice: true,
+  human: true,
+  viewing_confirm: true,
+  id_document: true,
+};
+
+export const GUARDRAIL_NAMES = Object.keys(GUARDRAIL_NAME_SET) as GuardrailKind[];
+
 /** Identity and payment-card numbers. The assistant never asks for them and never takes them in chat. */
 const ID_DOCUMENT =
   /\b(emirates id|eid number|eid copy|passport (number|copy|no)|national id|id number|id card|card number|credit card|debit card|cvv|cvc|card details|iban)\b|الهويه الاماراتيه|رقم الهويه|صوره الهويه|الهويه|رقم الجواز|صوره الجواز|جواز السفر|رقم البطاقه|بطاقه الائتمان|البطاقه البنكيه|رمز cvv/;

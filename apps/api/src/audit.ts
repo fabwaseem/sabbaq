@@ -37,6 +37,7 @@ export const AUDIT_ACTIONS = [
   "message.retry",
   "whatsapp.templates_submit",
   "ai.config",
+  "ai.prompt",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

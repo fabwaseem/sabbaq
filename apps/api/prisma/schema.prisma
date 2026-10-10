@@ -836,6 +836,19 @@ model PlatformSetting {
   updatedAt DateTime @updatedAt
 }
 
+/// A saved persona or note. Restore inserts a new row instead of rewriting history.
+model PromptVersion {
+  id          String   @id @default(cuid())
+  workspaceId String?
+  /// persona | note
+  kind        String
+  body        String
+  createdBy   String
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, kind, createdAt])
+}
+
 /// Operator credit. No Paddle adjustment and no foreign key, matching AuditEvent.
 model AdminCredit {
   id          String   @id @default(cuid())

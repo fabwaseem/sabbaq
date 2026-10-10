@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Header, NotFoundException, Param, Put, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Get, Header, NotFoundException, Param, Post, Put, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { activeProvider } from "../llm";
 import { geminiUsable } from "../llm-gate";
@@ -7,6 +7,8 @@ import { PrismaService } from "../prisma.service";
 import { killOn } from "./flags";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
 import { effectiveProvider, parseAiOverride } from "./ai-config";
+import { parseFaqs } from "../tenancy";
+import { GUARDRAIL_NAMES } from "@sabbaq/core";
 
 @Controller("admin/ai")
 @UseGuards(AdminSessionGuard)
@@ -31,6 +33,7 @@ export class AdminAiController {
       }),
       geminiDisclosed: geminiUsable(),
       killLlm: killed,
+      guards: GUARDRAIL_NAMES,
     };
   }
 
@@ -61,6 +64,50 @@ export class AdminAiController {
       meta: { provider: parsed.provider, model: parsed.model },
     });
     return { ok: true as const, provider: parsed.provider, model: parsed.model };
+  }
+
+  @Get("prompts")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("ai.read")
+  async prompts() {
+    const rows = await this.prisma.promptVersion.findMany({ orderBy: { createdAt: "desc" }, take: 50 });
+    return { ok: true as const, prompts: rows, guards: GUARDRAIL_NAMES };
+  }
+
+  @Post("prompts")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("ai.write")
+  async savePrompt(@Req() req: Request & { adminActor?: AdminActor }, @Body() body: { workspaceId?: string | null; kind?: string; body?: string; restoreId?: string }) {
+    const actor = req.adminActor?.email ?? "";
+    if (body.restoreId) {
+      const previous = await this.prisma.promptVersion.findUnique({ where: { id: body.restoreId } });
+      if (!previous) throw new NotFoundException({ ok: false, error: "not_found" });
+      const created = await this.prisma.promptVersion.create({
+        data: { workspaceId: previous.workspaceId, kind: previous.kind, body: previous.body, createdBy: actor },
+      });
+      await this.audit.record({ actorEmail: actor, action: "ai.prompt", workspaceId: previous.workspaceId, targetId: created.id, meta: { kind: previous.kind } });
+      return { ok: true as const, id: created.id, restored: true };
+    }
+    const kind = body.kind === "note" ? "note" : "persona";
+    const text = (body.body ?? "").trim();
+    if (!text) throw new BadRequestException({ ok: false, error: "body" });
+    const created = await this.prisma.promptVersion.create({
+      data: { workspaceId: body.workspaceId ?? null, kind, body: text, createdBy: actor },
+    });
+    await this.audit.record({ actorEmail: actor, action: "ai.prompt", workspaceId: body.workspaceId ?? null, targetId: created.id, meta: { kind } });
+    return { ok: true as const, id: created.id };
+  }
+
+  @Put("workspaces/:id/faqs")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("ai.write")
+  async faqs(@Param("id") id: string, @Body() body: { faqs?: unknown }) {
+    const faqs = parseFaqs(body.faqs);
+    if (!faqs) throw new BadRequestException({ ok: false, error: "faqs" });
+    const row = await this.prisma.workspace.findUnique({ where: { id }, select: { id: true } });
+    if (!row) throw new NotFoundException({ ok: false, error: "not_found" });
+    await this.prisma.workspace.update({ where: { id }, data: { faqs } });
+    return { ok: true as const, count: faqs.length };
   }
 
   private parsed(body: { provider?: string; model?: string }) {

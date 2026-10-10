@@ -518,7 +518,7 @@ function parseQuestionSteps(value: unknown): QuestionStep[] | null {
   return steps.length ? steps : null;
 }
 
-function parseFaqs(value: unknown): FaqEntry[] | null {
+export function parseFaqs(value: unknown): FaqEntry[] | null {
   if (!Array.isArray(value)) return null;
   const faqs: FaqEntry[] = [];
   for (const item of value) {
