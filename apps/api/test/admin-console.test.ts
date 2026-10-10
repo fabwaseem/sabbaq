@@ -265,7 +265,7 @@ describe("admin console impersonation", () => {
         action: "impersonate.start",
         workspaceId: "ws_new_1",
         ip: "203.0.113.9",
-        meta: { slug: "palm-crest" },
+        meta: { slug: "palm-crest", viewOnly: true },
       }),
     ]);
     expect(JSON.stringify(auditRows)).not.toContain("raw-impersonation-code");

@@ -8,6 +8,7 @@ export interface ImpersonationClaims {
   superadmin: true;
   sessionVersion: number;
   impersonating: true;
+  viewOnly: true;
 }
 
 /** Base64url from the API. Anything else is not worth a round trip. */
@@ -31,6 +32,7 @@ export function impersonationClaims(body: unknown): ImpersonationClaims | null {
     superadmin: true,
     sessionVersion: typeof row.sessionVersion === "number" ? row.sessionVersion : 0,
     impersonating: true,
+    viewOnly: true,
   };
 }
 

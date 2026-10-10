@@ -65,7 +65,13 @@ model Workspace {
   approverName         String?
   approverPhone        String?
   liveSince            DateTime?
+  /// Set when an operator confirms deletion. Login stops immediately; anonymise waits 14 days.
+  deletedAt            DateTime?
   llmMonthlyCapUsd     Float?
+  /// openai | gemini | off. Null uses the process default.
+  llmProvider          String?
+  /// A known reply model, or "default". Null uses the process default.
+  llmReplyModel        String?
   llmCapNotifiedAt     DateTime?
   rrCursor             Int       @default(0)
   /// Null until the brokerage enters them. Unsourced shopper figures are not a default.
@@ -353,6 +359,8 @@ model User {
   superadmin     Boolean    @default(false)
   /// Bumped to revoke every signed session for this user.
   sessionVersion Int        @default(0)
+  /// Set by an admin disable. Desk login treats it as no user.
+  disabledAt     DateTime?
   /// Null only for a superadmin who is not a member of one brokerage.
   /// Legacy: kept in step with the first Membership until every reader uses Membership.
   workspaceId     String?
@@ -366,6 +374,34 @@ model User {
   createdAt       DateTime     @default(now())
 
   @@index([workspaceId])
+}
+
+/// Sign-in attempt. No password. userId is null when the email is unknown.
+model LoginEvent {
+  id        String   @id @default(cuid())
+  userId    String?
+  email     String
+  success   Boolean
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([email, createdAt])
+}
+
+/// Who opened a lead thread or a webhook payload, and why. Message bodies stay out of this table.
+model PiiAccessLog {
+  id             String   @id @default(cuid())
+  actorEmail     String
+  conversationId String?
+  /// conversation | webhook
+  targetType     String   @default("conversation")
+  targetId       String?
+  reason         String
+  createdAt      DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([targetType, targetId])
 }
 
 /// One person, many brokerages. Not a tenant model: login reads it before a workspace is known.
@@ -466,6 +502,12 @@ model WhatsAppConnection {
   tokenAlertedAt      DateTime?
   /// Last expiry email threshold sent (14, 7 or 3 days). Cleared when a fresh token lands.
   tokenReminderStage  Int?
+  /// Graph quality_rating, stored as returned. Null until a refresh.
+  qualityRating       String?
+  /// Graph messaging_limit_tier. Null until a refresh.
+  messagingLimitTier  String?
+  /// Graph account subscription or mode. Null until a refresh.
+  subscriptionStatus  String?
   /// UTC day (YYYY-MM-DD) a scheduler instance claimed the daily token check.
   tokenHealthDay      String?
   systemUserTokenEnc  String?
@@ -564,6 +606,9 @@ model Conversation {
 
   @@unique([workspaceId, leadPhone])
   @@index([workspaceId])
+  @@index([workspaceId, firstInboundAt])
+  @@index([leadPhone])
+  @@index([updatedAt])
 }
 
 model Message {
@@ -583,6 +628,7 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@index([audience, phone])
+  @@index([createdAt])
 }
 
 model CostEvent {
@@ -608,6 +654,7 @@ model CostEvent {
 
   @@index([conversationId])
   @@index([workspaceId])
+  @@index([workspaceId, createdAt])
 }
 
 /// Sales enquiries from the Sabbaq marketing site (Sabbaq's own leads, not a brokerage's).
@@ -697,6 +744,7 @@ model WebhookEvent {
   @@index([status, nextAttemptAt])
   @@index([workspaceId])
   @@index([lane, status, receivedAt])
+  @@index([provider, status, receivedAt])
 }
 
 /// Append-only record of operator actions (admin app and superadmin sessions).
@@ -715,6 +763,7 @@ model AuditEvent {
 
   @@index([workspaceId, createdAt])
   @@index([action, createdAt])
+  @@index([actorEmail, createdAt])
 }
 
 /// Shared fixed-window counters for public POST limits. Not brokerage data.
@@ -725,4 +774,294 @@ model RateLimitCounter {
 
   @@id([key, windowStart])
   @@index([windowStart])
+}
+
+/// One platform total for a Dubai calendar day. Replaced, never doubled.
+model PlatformDay {
+  day                DateTime @id @db.Date
+  mrrUsd             Float    @default(0)
+  arrUsd             Float    @default(0)
+  trialsStarted      Int      @default(0)
+  activeWorkspaces   Int      @default(0)
+  signups            Int      @default(0)
+  workspacesCreated  Int      @default(0)
+  leads              Int      @default(0)
+  messagesIn         Int      @default(0)
+  messagesOut        Int      @default(0)
+  medianFirstReplyMs Int?
+  slaMisses          Int      @default(0)
+  aiCostUsd          Float    @default(0)
+  failedSends        Int      @default(0)
+  errorCount         Int      @default(0)
+  trialsConverted    Int      @default(0)
+  churned            Int      @default(0)
+}
+
+/// Per-workspace counts for a Dubai day.
+model WorkspaceDay {
+  day                DateTime @db.Date
+  workspaceId        String
+  leads              Int      @default(0)
+  conversations      Int      @default(0)
+  messagesIn         Int      @default(0)
+  messagesOut        Int      @default(0)
+  medianFirstReplyMs Int?
+  slaMisses          Int      @default(0)
+  aiCostUsd          Float    @default(0)
+  failedSends        Int      @default(0)
+  leaked             Int      @default(0)
+  revenueUsd         Float    @default(0)
+
+  @@id([day, workspaceId])
+  @@index([workspaceId, day])
+}
+
+/// Internal console login. Not a brokerage user and not a tenant model.
+model AdminUser {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  passwordHash   String
+  /// owner | ops | support | finance | readonly
+  role           String
+  sessionVersion  Int       @default(0)
+  totpSecretEnc   String?
+  totpConfirmedAt DateTime?
+  disabledAt      DateTime?
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  recoveryCodes   AdminRecoveryCode[]
+  sessions        AdminSession[]
+  savedViews      AdminSavedView[]
+}
+
+/// One signed-in console browser. Deleting the row signs that browser out.
+model AdminSession {
+  sid         String    @id
+  adminUserId String
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  ip          String?
+  userAgent   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([adminUserId])
+}
+
+/// A private table filter. One admin cannot read another's rows.
+model AdminSavedView {
+  id          String   @id @default(cuid())
+  adminUserId String
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  resource    String
+  name        String
+  query       Json
+  createdAt   DateTime @default(now())
+
+  @@index([adminUserId, resource])
+}
+
+/// A switch read on each send, reply, and checkout. Missing means off.
+model FeatureFlag {
+  id          String   @id @default(cuid())
+  key         String
+  enabled     Boolean  @default(false)
+  /// global | workspace
+  scope       String   @default("global")
+  workspaceId String?
+  updatedBy   String
+  updatedAt   DateTime @updatedAt
+
+  @@unique([key, scope, workspaceId])
+  @@index([key])
+}
+
+/// Global defaults. Empty means the code default.
+model PlatformSetting {
+  key       String   @id
+  value     String
+  updatedBy String
+  updatedAt DateTime @updatedAt
+}
+
+/// A saved persona or note. Restore inserts a new row instead of rewriting history.
+model PromptVersion {
+  id          String   @id @default(cuid())
+  workspaceId String?
+  /// persona | note
+  kind        String
+  body        String
+  createdBy   String
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, kind, createdAt])
+}
+
+/// One fixture run. No model call and no API key.
+model EvalRun {
+  id        String   @id @default(cuid())
+  suite     String
+  gitSha    String?
+  passed    Int
+  failed    Int
+  total     Int
+  createdAt DateTime @default(now())
+
+  @@index([suite, createdAt])
+}
+
+/// One rating per message and author. A second save updates the rating.
+model ReplyFlag {
+  id          String   @id @default(cuid())
+  messageId   String
+  workspaceId String
+  /// up | down
+  rating      String
+  note        String   @default("")
+  authorEmail String
+  createdAt   DateTime @default(now())
+
+  @@unique([messageId, authorEmail])
+  @@index([rating, createdAt])
+}
+
+/// Append-only projection of a Paddle transaction or adjustment. Unmatched rows have no workspace.
+model BillingTransaction {
+  id                   String   @id
+  workspaceId          String?
+  /// charge | refund | adjustment
+  kind                 String
+  status               String
+  amountUsd            Float?
+  paddleSubscriptionId String?
+  occurredAt           DateTime
+  rawEventId           String
+  createdAt            DateTime @default(now())
+
+  @@index([workspaceId, occurredAt])
+  @@index([kind, occurredAt])
+}
+
+/// A reminder for the sales desk. Completing it sets doneAt. It does not email the brokerage.
+model SalesTask {
+  id            String    @id @default(cuid())
+  demoRequestId String?
+  workspaceId   String?
+  dueOn         DateTime
+  note          String    @default("")
+  doneAt        DateTime?
+  authorEmail   String
+  createdAt     DateTime  @default(now())
+
+  @@index([doneAt, dueOn])
+}
+
+/// One global banner. A second row that overlaps in time and locale is refused.
+model Announcement {
+  id        String   @id @default(cuid())
+  body      String
+  /// en | ar | all
+  locale    String
+  startsAt  DateTime
+  endsAt    DateTime
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@index([startsAt, endsAt])
+}
+
+/// One row. The scheduler tick updates beatAt.
+model SchedulerHeartbeat {
+  id     String   @id
+  beatAt DateTime
+}
+
+/// A note that a backup or restore test happened. The page does not take a dump.
+model BackupAttestation {
+  id          String   @id @default(cuid())
+  /// backup | restore_test
+  kind        String
+  ranAt       DateTime
+  note        String   @default("")
+  authorEmail String
+  createdAt   DateTime @default(now())
+}
+
+/// One weekly report email. A second send inside an hour is refused.
+model ReportSend {
+  id          String   @id @default(cuid())
+  workspaceId String
+  week        String
+  actorEmail  String
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+/// Operator credit. No Paddle adjustment and no foreign key, matching AuditEvent.
+model AdminCredit {
+  id          String   @id @default(cuid())
+  workspaceId String
+  amountUsd   Float
+  reason      String
+  actorEmail  String
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+/// Operator note. No foreign key, so a later delete does not cascade the text away.
+model AdminNote {
+  id          String   @id @default(cuid())
+  workspaceId String
+  body        String
+  authorEmail String
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+/// Lowercase tag, unique per workspace. No foreign key.
+model WorkspaceTag {
+  id          String   @id @default(cuid())
+  workspaceId String
+  tag         String
+  createdAt   DateTime @default(now())
+
+  @@unique([workspaceId, tag])
+}
+
+/// Single-use TOTP recovery codes. Only the SHA-256 hash is stored.
+model AdminRecoveryCode {
+  id          String    @id @default(cuid())
+  adminUserId String
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  codeHash    String    @unique
+  usedAt      DateTime?
+
+  @@index([adminUserId])
+}
+
+/// An export or delete request. Creating a delete request does not delete the workspace.
+model DataRequest {
+  id          String    @id @default(cuid())
+  workspaceId String
+  /// export | delete
+  kind        String
+  /// open | done | rejected
+  status      String    @default("open")
+  requestedBy String
+  note        String    @default("")
+  createdAt   DateTime  @default(now())
+  closedAt    DateTime?
+
+  @@index([workspaceId, status])
+}
+
+/// One retention pass. Consent and audit rows are not deleted.
+model RetentionRun {
+  id                      String    @id @default(cuid())
+  startedAt               DateTime  @default(now())
+  finishedAt              DateTime?
+  conversationsAnonymised Int       @default(0)
+  error                   String    @default("")
 }

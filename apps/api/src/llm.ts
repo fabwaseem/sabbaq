@@ -1,10 +1,13 @@
-import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
+import { Injectable, Logger, OnModuleInit, Optional } from "@nestjs/common";
 import { asksForIdDocument, doNotSayHits, productMode, type AgentGender, type KnowledgeHit, type Outbound, type Qualification } from "@sabbaq/core";
+import { killOn, type FlagStore } from "./admin/flags";
+import { effectiveProvider } from "./admin/ai-config";
 import { GeminiService } from "./gemini";
 import type { PersonaPrompt } from "./llm-prompt";
 import { geminiBlockedWarning, geminiUsable, llmStartupFault, openaiKeyPresent } from "./llm-gate";
 import type { LlmUsage } from "./llm-types";
 import { OpenAIService } from "./openai";
+import { PrismaService } from "./prisma.service";
 
 export type LlmProviderName = "openai" | "gemini" | "off";
 
@@ -48,6 +51,7 @@ export class LlmService implements OnModuleInit {
   constructor(
     private readonly gemini: GeminiService,
     private readonly openai: OpenAIService,
+    @Optional() private readonly prisma?: PrismaService,
   ) {}
 
   onModuleInit(): void {
@@ -59,6 +63,33 @@ export class LlmService implements OnModuleInit {
 
   get provider(): LlmProviderName {
     return activeProvider();
+  }
+
+  /** The env pick, then the platform and workspace overrides, then kill.llm. Read on each call. */
+  async providerNow(workspaceId?: string): Promise<LlmProviderName> {
+    const envProvider = this.provider;
+    if (!this.prisma) return envProvider;
+    let platformProvider: string | null = null;
+    let workspaceProvider: string | null = null;
+    try {
+      const setting = await this.prisma.platformSetting.findUnique({ where: { key: "llm.provider" } });
+      platformProvider = setting?.value?.trim() || null;
+      if (workspaceId) {
+        const row = await this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { llmProvider: true } });
+        workspaceProvider = row?.llmProvider ?? null;
+      }
+    } catch {
+      platformProvider = null;
+    }
+    const killed = await killOn(this.prisma as unknown as FlagStore, "kill.llm");
+    return effectiveProvider({ envProvider, platformProvider, workspaceProvider, killed });
+  }
+
+  private async live(): Promise<GeminiService | OpenAIService | null> {
+    const name = await this.providerNow();
+    if (name === "openai" && this.openai.configured) return this.openai;
+    if (name === "gemini" && this.gemini.configured) return this.gemini;
+    return null;
   }
 
   private get active(): GeminiService | OpenAIService | null {
@@ -88,9 +119,7 @@ export class LlmService implements OnModuleInit {
     labels: string[],
     timeoutMs?: number,
   ): Promise<{ label: string | null; usage: LlmUsage | null }> {
-    const client = this.active;
-    if (!client) return Promise.resolve({ label: null, usage: null });
-    return client.classifyFaq(text, labels, timeoutMs);
+    return this.live().then((client) => (client ? client.classifyFaq(text, labels, timeoutMs) : { label: null, usage: null }));
   }
 
   /** An answer drawn only from retrieved passages, or null when they do not answer it. */
@@ -100,15 +129,11 @@ export class LlmService implements OnModuleInit {
     language: "en" | "ar",
     timeoutMs?: number,
   ): Promise<{ text: string | null; usage: LlmUsage | null }> {
-    const client = this.active;
-    if (!client) return Promise.resolve({ text: null, usage: null });
-    return client.answerFromKnowledge(question, hits, language, timeoutMs);
+    return this.live().then((client) => (client ? client.answerFromKnowledge(question, hits, language, timeoutMs) : { text: null, usage: null }));
   }
 
   extract(text: string, timeoutMs?: number): Promise<{ patch: Partial<Qualification>; usage: LlmUsage | null }> {
-    const client = this.active;
-    if (!client) return Promise.resolve({ patch: {}, usage: null });
-    return client.extract(text, timeoutMs);
+    return this.live().then((client) => (client ? client.extract(text, timeoutMs) : { patch: {}, usage: null }));
   }
 
   polish(
@@ -121,12 +146,24 @@ export class LlmService implements OnModuleInit {
     persona: PersonaPrompt | null = null,
   ): Promise<{ text: string; usage: LlmUsage | null }> {
     if (outbound.verbatim) return Promise.resolve({ text: outbound.text, usage: null });
-    const client = this.active;
-    if (!client) return Promise.resolve({ text: outbound.text, usage: null });
-    return client
-      .polish(outbound, language, allowedAmounts, timeoutMs, agentGender, protectedNames, persona)
-      .then((result) => guardDoNotSay(outbound.text, result, persona?.doNotSay ?? []))
-      .then((result) => guardIdRequest(outbound.text, result));
+    return this.live().then(async (client) => {
+      if (!client) return { text: outbound.text, usage: null };
+      if (client === this.gemini) await this.applyFallbackSetting();
+      return client
+        .polish(outbound, language, allowedAmounts, timeoutMs, agentGender, protectedNames, persona)
+        .then((result) => guardDoNotSay(outbound.text, result, persona?.doNotSay ?? []))
+        .then((result) => guardIdRequest(outbound.text, result));
+    });
+  }
+
+  private async applyFallbackSetting() {
+    if (!this.prisma) return;
+    try {
+      const setting = await this.prisma.platformSetting.findUnique({ where: { key: "llm.fallback" } });
+      this.gemini.allowFallback(setting?.value !== "off");
+    } catch {
+      this.gemini.allowFallback(true);
+    }
   }
 
   transcribe(
@@ -134,8 +171,6 @@ export class LlmService implements OnModuleInit {
     mimeType: string,
     timeoutMs?: number,
   ): Promise<{ text: string; usage: LlmUsage | null }> {
-    const client = this.active;
-    if (!client) return Promise.resolve({ text: "", usage: null });
-    return client.transcribe(buffer, mimeType, timeoutMs);
+    return this.live().then((client) => (client ? client.transcribe(buffer, mimeType, timeoutMs) : { text: "", usage: null }));
   }
 }

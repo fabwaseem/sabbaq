@@ -3,7 +3,10 @@ import { schedulerEnabled } from "@sabbaq/core";
 import { DeskService, SCHEDULER_TICK_TIMEOUT_MS } from "./desk.service";
 import { InboundEmailService } from "./inbound-email";
 import { KnowledgeIngest } from "./knowledge-ingest";
+import { PrismaService } from "./prisma.service";
+import { touchHeartbeat } from "./admin/system-queues";
 import { truncateError, webhookInboxConfig, WebhookInbox } from "./webhook-inbox";
+import { ADMIN_ROLLUP_CRON, ADMIN_ROLLUP_QUEUE } from "./admin/rollup";
 
 /** Previous live queue. Its policy stays `standard` and it is not deleted. New work uses WEBHOOK_QUEUE. */
 export const WEBHOOK_QUEUE_PREVIOUS = "webhook-ingest";
@@ -108,6 +111,7 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
     private readonly desk: DeskService,
     @Optional() private readonly bossFactory?: BossFactory,
     @Optional() private readonly knowledge?: KnowledgeIngest,
+    @Optional() private readonly prisma?: PrismaService,
     @Optional() private readonly inboundEmail?: InboundEmailService,
   ) {}
 
@@ -153,6 +157,22 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
       { singletonKey: viewingReminderSingletonKey(conversationId, startsAt) },
       seconds,
     );
+  }
+
+  async retryJob(id: string): Promise<void> {
+    const boss = this.boss as { retry?: (queue: string, jobId: string) => Promise<void> } | null;
+    if (!boss?.retry) throw new Error("queue down");
+    await boss.retry(WEBHOOK_QUEUE, id);
+  }
+
+  private async touchScheduler(): Promise<void> {
+    const store = this.prisma?.schedulerHeartbeat;
+    if (!store?.upsert) return;
+    try {
+      await touchHeartbeat(store);
+    } catch {
+      this.log.warn("scheduler heartbeat was not written");
+    }
   }
 
   async enqueue(ids: string[]): Promise<void> {
@@ -248,6 +268,7 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
     };
     await this.ensureSchedulerQueue(boss, schedulerQueue);
     await boss.work(SCHEDULER_QUEUE, { batchSize: 1, pollingIntervalSeconds: 0.5 }, async () => {
+      await this.touchScheduler();
       await this.sweepQueued();
       await this.sweepKnowledge();
       await this.inboundEmail?.sweepDue();
@@ -274,6 +295,10 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
       expireInSeconds: 120,
       policy: "exclusive",
     });
+    await boss.createQueue(ADMIN_ROLLUP_QUEUE, { retryLimit: 1, expireInSeconds: 600 });
+    await boss.work(ADMIN_ROLLUP_QUEUE, { batchSize: 1 }, async () => undefined);
+    const schedule = (boss as { schedule?: (name: string, cron: string, data: null, options: { tz: string }) => Promise<void> }).schedule;
+    if (schedule) await schedule(ADMIN_ROLLUP_QUEUE, ADMIN_ROLLUP_CRON, null, { tz: "Asia/Dubai" });
     await boss.work(VIEWING_REMINDER_QUEUE, { batchSize: 1, pollingIntervalSeconds: 2 }, async (jobs) => {
       for (const job of jobs) {
         const conversationId = job.data?.conversationId;

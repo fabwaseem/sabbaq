@@ -1026,15 +1026,18 @@ export class DeskController {
     @Res({ passthrough: true }) res?: Response,
   ) {
     this.assertProduct();
-    if (!signupOpen()) throw signupUnavailable();
+    const saved = await this.desk.platformSettings();
+    if (!signupOpen(process.env, { open: saved["signup.open"] })) throw signupUnavailable();
     const input = parseSignup(body);
     const ip = clientIp(forwarded, req?.ip, req?.header?.("cf-connecting-ip"));
     await this.rejectWhenLimited(res, [
       { key: `signup:ip:${ip}`, limit: PUBLIC_LIMITS.signupIp, windowMs: PUBLIC_LIMITS.authWindowMs },
       { key: `signup:email:${input.email}`, limit: PUBLIC_LIMITS.signupEmail, windowMs: PUBLIC_LIMITS.authWindowMs },
     ]);
-    await this.abuse.assertHuman(turnstileToken(body), "signup", ip);
-    if (this.abuse.deniedEmail(input.email)) return { ok: true as const };
+    if (!(saved["signup.captcha"] === "off" && process.env.NODE_ENV !== "production")) {
+      await this.abuse.assertHuman(turnstileToken(body), "signup", ip);
+    }
+    if (this.abuse.blockedEmail(input.email, { allowlist: saved["signup.allowlist"], denylist: saved["signup.denylist"] })) return { ok: true as const };
     return this.authService().signup(input);
   }
 

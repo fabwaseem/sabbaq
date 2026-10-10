@@ -71,6 +71,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { data: whatsapp } = usePoll<{ numbers?: WhatsappNumberHealth[] }>(watchWhatsapp ? "/api/desk/whatsapp/connection" : null, 60000);
   const attention = watchWhatsapp ? whatsappAttention(whatsapp?.numbers) : null;
   const { data: billing } = usePoll<BillingState>(product && !parked ? "/api/desk/billing" : null, 300000);
+  const { data: banner } = usePoll<{ announcement?: { body: string } | null }>(parked ? null : `/api/desk/announcements?locale=${locale}`, 60000);
   const billingAlert = product && !parked ? billingAttention(billing) : null;
   const [q, setQ] = useState("");
   const [shadowBusy, setShadowBusy] = useState(false);
@@ -278,7 +279,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {product && session?.impersonating ? (
             <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 bg-inverse px-4 py-2 text-[13px] text-inverse-fg sm:px-5">
               <span className="font-medium">
-                {t.viewingAs.replace("{name}", name || session.workspaceId || "")}
+                {session.viewOnly ? t.viewingReadOnly.replace("{name}", name || session.workspaceId || "") : t.viewingAs.replace("{name}", name || session.workspaceId || "")}
               </span>
               <span className="opacity-75">{t.viewingEnds}</span>
               <button
@@ -390,6 +391,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </Link>
             ) : null}
           </header>
+          {banner?.announcement?.body ? (
+            <div className="border-b border-border bg-surface-sunken px-5 py-2 text-[13px]">{banner.announcement.body}</div>
+          ) : null}
           {shadowError ? (
             <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-danger-tint px-5 py-2 text-[13px] text-danger">
               <span>{t.onboarding.errors[shadowError]}</span>
@@ -478,6 +482,7 @@ interface DeskSession {
   email?: string;
   workspaceId?: string;
   impersonating?: boolean;
+  viewOnly?: boolean;
   needsWorkspace?: boolean;
 }
 

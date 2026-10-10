@@ -26,6 +26,7 @@
     "libphonenumber-js": "^1.13.14",
     "mammoth": "1.13.0",
     "openai": "^7.30.0",
+    "otpauth": "^9.5.2",
     "pdf-parse": "2.4.5",
     "pg-boss": "12.37.1",
     "reflect-metadata": "^0.2.2",

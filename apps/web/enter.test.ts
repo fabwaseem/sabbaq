@@ -16,7 +16,7 @@ test("only a base64url code is sent to the API", () => {
 });
 
 test("only a complete impersonating superadmin claim set becomes a cookie", () => {
-  const good = { workspaceId: "ws-1", role: "owner", email: "w@getsabbaq.com", superadmin: true, sessionVersion: 3, impersonating: true };
+  const good = { workspaceId: "ws-1", role: "owner", email: "w@getsabbaq.com", superadmin: true, sessionVersion: 3, impersonating: true, viewOnly: true };
   assert.deepEqual(impersonationClaims(good), good);
   assert.equal(impersonationClaims({ ...good, superadmin: false }), null);
   assert.equal(impersonationClaims({ ...good, impersonating: undefined }), null);

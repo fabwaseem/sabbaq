@@ -20,33 +20,14 @@ function keyOf(name: string, raw: string | undefined): string {
   return key;
 }
 
-/** Demo-request desk. DEMO_API_URL wins; API_URL still works when the split vars are unset. */
-export function demoApiOrigin(): string {
-  return originOf("DEMO_API_URL", env("DEMO_API_URL")?.trim() || env("API_URL")?.trim());
-}
-
-/** SS-01 console on the product API. */
+/** Product API. API_URL is the base; PRODUCT_API_URL still works for an older setup. */
 export function productApiOrigin(): string {
-  return originOf("PRODUCT_API_URL", env("PRODUCT_API_URL")?.trim());
-}
-
-/** @deprecated Prefer demoApiOrigin. Kept so existing API_URL setups keep loading the demo desk. */
-export function apiOrigin(): string {
-  return demoApiOrigin();
-}
-
-export function demoAdminKey(): string {
-  const dedicated = env("DEMO_ADMIN_API_KEY")?.trim();
-  return keyOf(dedicated ? "DEMO_ADMIN_API_KEY" : "ADMIN_API_KEY", dedicated || env("ADMIN_API_KEY"));
+  const dedicated = env("API_URL")?.trim();
+  return originOf(dedicated ? "API_URL" : "PRODUCT_API_URL", dedicated || env("PRODUCT_API_URL")?.trim());
 }
 
 export function productAdminKey(): string {
-  return keyOf("PRODUCT_ADMIN_API_KEY", env("PRODUCT_ADMIN_API_KEY"));
-}
-
-/** @deprecated Prefer demoAdminKey. */
-export function adminKey(): string {
-  return demoAdminKey();
+  return keyOf("ADMIN_API_KEY", env("ADMIN_API_KEY"));
 }
 
 /** Headers the admin server sends. No Origin, cookie, or browser fetch metadata. */
@@ -205,7 +186,7 @@ export async function recordRefund(
 
 function deskUrl(id?: string): URL {
   const path = id ? `/v1/admin/demo-desk/${encodeURIComponent(id)}` : "/v1/admin/demo-desk";
-  return new URL(path, `${demoApiOrigin()}/`);
+  return new URL(path, `${productApiOrigin()}/`);
 }
 
 function failureMessage(status: number, action: "load" | "save"): string {
@@ -236,7 +217,7 @@ export async function listDemoDesk(query: { status?: string; q?: string; page?: 
   if (query.q) url.searchParams.set("q", query.q);
   if (query.page) url.searchParams.set("page", query.page);
   const res = await fetch(url, {
-    headers: adminRequestHeaders(demoAdminKey()),
+    headers: adminRequestHeaders(productAdminKey()),
     cache: "no-store",
     signal: AbortSignal.timeout(8_000),
   });
@@ -262,7 +243,7 @@ export async function updateDemoRequest(
 ): Promise<DemoItem> {
   const res = await fetch(deskUrl(id), {
     method: "PATCH",
-    headers: { ...adminRequestHeaders(demoAdminKey(), actor), "content-type": "application/json" },
+    headers: { ...adminRequestHeaders(productAdminKey(), actor), "content-type": "application/json" },
     body: JSON.stringify({ status: patch.status, notes: patch.notes }),
     cache: "no-store",
     signal: AbortSignal.timeout(8_000),

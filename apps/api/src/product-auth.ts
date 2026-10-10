@@ -22,6 +22,7 @@ export interface SessionUser extends MemberUser {
   superadmin: boolean;
   sessionVersion: number;
   workspaceId: string | null;
+  disabledAt?: Date | null;
 }
 
 export interface DeskActor {
@@ -33,6 +34,7 @@ export interface DeskActor {
   membershipId: string | null;
   sessionVersion: number;
   impersonating: boolean;
+  viewOnly: boolean;
 }
 
 type HeaderBag = Record<string, string | string[] | undefined>;
@@ -52,6 +54,7 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   if (verb === "POST" && (isPaddleWebhookPath(path) || isInboundEmailWebhookPath(path))) return "public";
   if (isPublicDemoPath(requestPath(rawPath)) || isPublicDemoPath(path)) return "public";
   if (verb === "GET" && (isPublicSignupStatusPath(requestPath(rawPath)) || isPublicSignupStatusPath(path))) return "public";
+  if (verb === "GET" && (requestPath(rawPath) === "/v1/maintenance" || path === "/maintenance")) return "public";
   if (isAdminKeyPath(requestPath(rawPath)) || isAdminKeyPath(path)) return "public";
   if (
     verb === "POST" &&
@@ -95,6 +98,7 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   if (verb === "POST" && /^\/conversations\/[^/]+\/(reply|approve|agent|handoff)$/.test(path)) return "reply";
   // Read-only for anyone who works the inbox: SLA, shadow flag, brand name, and the agent roster.
   if (verb === "GET" && (path === "/settings" || path === "/agents")) return "inbox";
+  if (verb === "GET" && path === "/announcements") return "inbox";
   if (verb === "GET" && (path === "/onboarding" || path === "/onboarding/golive")) return "inbox";
   if (verb === "PUT" && path === "/onboarding") return "settings";
   if (verb === "POST" && path === "/playground/turn") return "settings";
@@ -146,7 +150,7 @@ export async function resolveProductActor(input: {
     throw new UnauthorizedException("Sign in required");
   }
   const user = await input.loadUser(claims.email);
-  if (!user) throw new UnauthorizedException("Sign in required");
+  if (!user || user.disabledAt) throw new UnauthorizedException("Sign in required");
   if (!versionsMatch(claims, user)) throw new UnauthorizedException("Sign in required");
   const base = { userId: user.id, email: user.email, sessionVersion: user.sessionVersion ?? 0 };
   // Superadmin comes from User.superadmin only. An owner membership never grants it.
@@ -160,11 +164,12 @@ export async function resolveProductActor(input: {
       workspaceId,
       membershipId: member?.id ?? null,
       impersonating: claims.impersonating === true,
+      viewOnly: claims.impersonating === true && claims.viewOnly !== false,
     };
   }
   const access = membershipForSession(user, claims);
   if (access === "revoked") throw new UnauthorizedException("Sign in required");
-  return { ...base, ...access, superadmin: false, impersonating: false };
+  return { ...base, ...access, superadmin: false, impersonating: false, viewOnly: false };
 }
 
 /** Product mode ignores x-workspace-id and x-superadmin. Demo mode leaves the request alone. */
@@ -189,8 +194,17 @@ export async function authorizeProductRequest(
     sessionRevoked: deps.sessionRevoked,
   });
   writeActor(req, actor);
+  if (actor.viewOnly && !viewOnlyAllows(req.method || "GET", path)) {
+    throw new ForbiddenException({ ok: false, error: "view_only" });
+  }
   if (kind === "deny" || !roleAllows(actor, kind)) throw new ForbiddenException("Not allowed");
   if (workspaceRequired(kind) && !actor.workspaceId) throw new UnauthorizedException("Workspace required");
+}
+
+function viewOnlyAllows(method: string, rawPath: string): boolean {
+  const verb = method.toUpperCase();
+  if (verb === "GET" || verb === "HEAD") return true;
+  return verb === "POST" && stripPrefix(requestPath(rawPath)) === "/auth/impersonate/exit";
 }
 
 function versionsMatch(claims: DeskSessionClaims, user: SessionUser): boolean {

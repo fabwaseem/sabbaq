@@ -14,7 +14,8 @@ export interface SignupEnv {
   NEXT_PUBLIC_CALENDAR_URL?: string;
 }
 
-export function signupOpen(env: SignupEnv = process.env): boolean {
+export function signupOpen(env: SignupEnv = process.env, gate?: { open?: string | null }): boolean {
+  if (gate?.open === "off") return false;
   if (env.NODE_ENV !== "production") return true;
   const secret = (env.TURNSTILE_SECRET_KEY ?? "").trim();
   const site = (env.TURNSTILE_SITE_KEY || env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "").trim();
@@ -34,8 +35,8 @@ export function bookingUrl(env: SignupEnv = process.env): string | null {
   }
 }
 
-export function readSignupStatus(env: SignupEnv = process.env): { open: boolean; bookingUrl: string | null } {
-  return { open: signupOpen(env), bookingUrl: bookingUrl(env) };
+export function readSignupStatus(env: SignupEnv = process.env, gate?: { open?: string | null }): { open: boolean; bookingUrl: string | null } {
+  return { open: signupOpen(env, gate), bookingUrl: bookingUrl(env) };
 }
 
 export function signupUnavailable(): ServiceUnavailableException {

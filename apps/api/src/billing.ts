@@ -1,4 +1,6 @@
 import { BadRequestException, ConflictException, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { killOn, type FlagStore } from "./admin/flags";
+import { readSettingMap, trialLengthDays } from "./admin/platform-defaults";
 import type { Prisma } from "@prisma/client";
 import {
   FOUNDING_LOCK_MONTHS,
@@ -19,7 +21,6 @@ import {
   previousMonthLabel,
   selectOutcomeLeads,
   trialDaysLeft,
-  trialEndFrom,
   usageThresholdsReached,
   type BillingInterval,
   type OutcomeLead,
@@ -29,6 +30,7 @@ import {
 } from "@sabbaq/core";
 import type { AuditInput, AuditStore } from "./audit";
 import { paddleConfig, planForPrice } from "./config";
+import { billingStatusAudit, projectBillingTransaction, saveBillingTransaction } from "./admin/billing-transactions";
 import { appOrigin, deliverAuthMail, mailConfigured, usageNoticeMail } from "./mailer";
 import { PaddleClient, PaddleError } from "./paddle";
 import { paddleFacts, type PaddleEvent, type PaddleFacts } from "./paddle-webhook";
@@ -503,7 +505,9 @@ export class BillingService {
     if (current.billingStatus) {
       throw new ConflictException({ code: "trial_used", field: "billing", message: "The trial has already been used. Choose a plan to continue." });
     }
-    const ends = trialEndFrom(now);
+    const saved = await readSettingMap(this.prisma);
+    const days = trialLengthDays({ founding: Boolean(current.founding), standard: saved["trial.days"], foundingDays: saved["trial.founding_days"] });
+    const ends = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
     const claimed = await this.prisma.workspace.updateMany({
       where: { id: workspaceId, billingStatus: null },
       data: {
@@ -528,7 +532,8 @@ export class BillingService {
    */
   async checkout(workspaceId: string, body: { plan?: unknown; interval?: unknown }, callerEmail?: string | null): Promise<CheckoutSession> {
     const config = paddleConfig();
-    if (!config.checkoutEnabled) {
+    const killed = await killOn(this.prisma as unknown as FlagStore, "kill.checkout");
+    if (!config.checkoutEnabled || killed) {
       throw new ServiceUnavailableException({ code: "checkout_unavailable", message: "Paid plans are not open yet" });
     }
     const plan = typeof body?.plan === "string" ? body.plan.trim().toLowerCase() : "";
@@ -581,6 +586,7 @@ export class BillingService {
    * write is absolute (period end, not "+1 month"), so a replay changes nothing.
    */
   async applyPaddleEvent(event: PaddleEvent): Promise<PaddleOutcome> {
+    await this.rememberTransaction(event);
     if (event.eventType === "transaction.completed") return await this.linkOverageTransaction(event);
     if (!event.eventType.startsWith("subscription.")) return { applied: false, reason: "ignored_type" };
     const facts = paddleFacts(event);
@@ -652,10 +658,42 @@ export class BillingService {
         : await apply(this.prisma),
     );
     if (result.count === 0) return { applied: false, reason: "stale", workspaceId: workspace.id };
+    await this.noteStatusFlip(workspace.billingStatus, String(data.billingStatus ?? ""), workspace.id, facts.subscriptionId);
     this.log.log(
       `Paddle ${event.eventType} moved workspace ${workspace.id} to ${String(data.billingStatus)}${result.spot ? ` (founding spot ${result.spot})` : ""}`,
     );
     return { applied: true, workspaceId: workspace.id, status: target };
+  }
+
+  private async rememberTransaction(event: PaddleEvent): Promise<void> {
+    const store = (this.prisma as unknown as { billingTransaction?: { findUnique?: unknown; create?: unknown } }).billingTransaction;
+    if (typeof store?.findUnique !== "function" || typeof store.create !== "function") return;
+    try {
+      const projected = projectBillingTransaction(event, event.eventId, paddleConfig());
+      if (!projected) return;
+      const facts = paddleFacts(event);
+      const workspace = await this.workspaceForPaddle(facts);
+      await saveBillingTransaction(
+        store as Parameters<typeof saveBillingTransaction>[0],
+        projected,
+        workspace?.id ?? null,
+      );
+    } catch {
+      this.log.warn(`Paddle ${event.eventId} was not projected`);
+    }
+  }
+
+  private async noteStatusFlip(previous: string | null, next: string, workspaceId: string, subscriptionId: string | null): Promise<void> {
+    const action = billingStatusAudit(previous, next);
+    const audit = (this.prisma as unknown as { auditEvent?: { create?: (args: unknown) => Promise<unknown> } }).auditEvent;
+    if (!action || typeof audit?.create !== "function") return;
+    try {
+      await audit.create({
+        data: { actorEmail: "paddle@getsabbaq.com", action, workspaceId, targetId: subscriptionId, meta: { status: next } },
+      });
+    } catch {
+      this.log.warn(`Paddle status audit ${action} was not written for ${workspaceId}`);
+    }
   }
 
   /**

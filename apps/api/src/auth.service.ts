@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { signupOpen, signupUnavailable } from "./signup-availability";
+import { readSettingMap } from "./admin/platform-defaults";
 import { hash } from "bcryptjs";
 import { createHash, randomBytes } from "crypto";
 import { secretsEqual } from "./admin-demo";
@@ -55,6 +56,7 @@ interface UserRow {
   lastWorkspaceId?: string | null;
   createdAt?: Date;
   passwordHash?: string;
+  disabledAt?: Date | null;
 }
 
 type GoogleUserRow = UserRow & { emailVerifiedAt: Date | null; googleSub: string | null };
@@ -80,9 +82,9 @@ export class AuthService {
       async () =>
         await this.prisma.user.findUnique({
           where: { email: email.trim().toLowerCase() },
-          include: { memberships: { select: MEMBERSHIP_SELECT, orderBy: { createdAt: "asc" } } },
+          include: { memberships: { select: { ...MEMBERSHIP_SELECT, workspace: { select: { deletedAt: true } } }, orderBy: { createdAt: "asc" } } },
         }),
-    )) as (UserRow & { memberships?: MembershipRow[] }) | null;
+    )) as (UserRow & { memberships?: Array<MembershipRow & { workspace?: { deletedAt: Date | null } }> }) | null;
     if (!user) return null;
     return {
       id: user.id,
@@ -92,7 +94,17 @@ export class AuthService {
       sessionVersion: user.sessionVersion ?? 0,
       workspaceId: user.workspaceId ?? null,
       lastWorkspaceId: user.lastWorkspaceId ?? null,
-      ...(Array.isArray(user.memberships) ? { memberships: user.memberships } : {}),
+      disabledAt: user.disabledAt ?? null,
+      ...(Array.isArray(user.memberships)
+        ? {
+            memberships: user.memberships.map((row) => ({
+              id: row.id,
+              workspaceId: row.workspaceId,
+              role: row.role,
+              deleted: Boolean(row.workspace?.deletedAt),
+            })),
+          }
+        : {}),
     };
   }
 
@@ -230,6 +242,16 @@ export class AuthService {
 
   async requestReset(email: string) {
     return withSystemScope(async () => await this.requestResetUnscoped(email));
+  }
+
+  /** Admin reset. The link stays inside mail delivery and never comes back to the caller. */
+  async adminReset(userId: string) {
+    return withSystemScope(async () => {
+      const user = (await this.prisma.user.findUnique({ where: { id: userId } })) as UserRow | null;
+      if (!user) throw new NotFoundException("User not found");
+      const sent = (await this.issueReset(user, false)) as { emailed: boolean; link?: string };
+      return { emailed: sent.emailed };
+    });
   }
 
   private async requestResetUnscoped(email: string) {
@@ -598,7 +620,8 @@ export class AuthService {
         }
         return await this.sessionFor(existing.email);
       }
-      if (!signupOpen()) throw signupUnavailable();
+      const saved = await readSettingMap(this.prisma);
+      if (!signupOpen(process.env, { open: saved["signup.open"] })) throw signupUnavailable();
       try {
         await this.prisma.user.create({
           data: {
@@ -757,6 +780,7 @@ export class AuthService {
       superadmin: true as const,
       sessionVersion: user.sessionVersion ?? 0,
       impersonating: true as const,
+      viewOnly: true as const,
       maxAgeSec: IMPERSONATE_SESSION_SEC,
     };
   }

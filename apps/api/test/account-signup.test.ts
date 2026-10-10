@@ -361,7 +361,7 @@ describe("signup abuse", () => {
     const db = memory();
     const { service, mail } = authOf(db);
     const controller = new DeskController(
-      {} as DeskService,
+      { platformSettings: async () => ({}) } as unknown as DeskService,
       {} as WhatsAppService,
       service,
       undefined,
@@ -474,7 +474,7 @@ describe("signup abuse", () => {
     expect(closedSite.db.users).toHaveLength(0);
   });
 
-  it("publishes signup status without a session and keeps http booking links off", () => {
+  it("publishes signup status without a session and keeps http booking links off", async () => {
     expect(signupOpen({ NODE_ENV: "development" })).toBe(true);
     expect(signupOpen({ NODE_ENV: "production", RESEND_API_KEY: "k", EMAIL_FROM: "a@b.co", TURNSTILE_SECRET_KEY: "s" })).toBe(false);
     expect(
@@ -493,7 +493,7 @@ describe("signup abuse", () => {
     delete process.env.EMAIL_FROM;
     delete process.env.TURNSTILE_SECRET_KEY;
     process.env.BOOKING_URL = "https://calendly.com/sabbaq/demo";
-    const body = new PublicDemoController({} as never).signupStatus();
+    const body = await new PublicDemoController({} as never).signupStatus();
     expect(body).toEqual({ open: false, bookingUrl: "https://calendly.com/sabbaq/demo" });
     expect(readSignupStatus({ NODE_ENV: "test" }).open).toBe(true);
     expect(permissionFor("GET", "/v1/public/signup-status")).toBe("public");

@@ -48,5 +48,6 @@ export * from "./labels";
 export * from "./inbox-preview";
 export * from "./pending";
 export * from "./plan-limits";
+export * from "./admin-access";
 export * from "./portal-email";
 export * from "./property-finder";

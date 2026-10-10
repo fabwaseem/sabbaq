@@ -51,6 +51,7 @@ export class GeminiService {
   private readonly log = new Logger(GeminiService.name);
   private readonly config = loadConfig();
   private readonly circuit = new LlmCircuit(this.log, "Gemini");
+  private fallbackOn = true;
 
   readonly provider = "gemini" as const;
 
@@ -73,6 +74,11 @@ export class GeminiService {
   /** Tests advance the breaker without waiting out the cooldown. */
   setClock(now: () => number) {
     this.circuit.now = now;
+  }
+
+  /** Off skips the second model after a primary failure. Unset stays on. */
+  allowFallback(on: boolean) {
+    this.fallbackOn = on;
   }
 
   async extract(
@@ -239,6 +245,7 @@ export class GeminiService {
     deadline: number,
   ): Promise<{ result: GeminiSuccess; model: string } | null> {
     if (primary.ok) return { result: primary, model: this.config.geminiReplyModel };
+    if (!this.fallbackOn) return null;
     const model = this.config.geminiReplyFallbackModel;
     const remaining = deadline - this.circuit.now();
     if (!model || model === this.config.geminiReplyModel || !primary.fast || remaining < MIN_FALLBACK_MS) {

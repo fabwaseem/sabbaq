@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { productMode, resolveSessionSecret } from "@sabbaq/core";
 import { linkedLocale } from "./lib/account";
+import { maintenanceRedirect } from "./lib/maintenance";
 import { isOpenAppPath, workspaceLessAllows } from "./lib/open-paths";
 import { publicUrl } from "./lib/public-url";
 import { dashboardSecurityHeaders } from "./lib/security-headers";
@@ -10,8 +11,28 @@ function withSecurityHeaders(response: NextResponse): NextResponse {
   return response;
 }
 
+let maintenanceCache: { at: number; on: boolean } | null = null;
+
+async function maintenanceOn(): Promise<boolean> {
+  if (maintenanceCache && Date.now() - maintenanceCache.at < 30_000) return maintenanceCache.on;
+  const base = process.env.API_URL || "http://127.0.0.1:3001";
+  try {
+    const response = await fetch(`${base}/v1/maintenance`, { signal: AbortSignal.timeout(800), cache: "no-store" });
+    if (!response.ok) return false;
+    const body = (await response.json()) as { on?: boolean };
+    maintenanceCache = { at: Date.now(), on: body.on === true };
+    return maintenanceCache.on;
+  } catch {
+    return false;
+  }
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const host = request.headers.get("host") ?? "";
+  if (maintenanceRedirect(pathname, true, host) && (await maintenanceOn())) {
+    return withSecurityHeaders(NextResponse.redirect(publicUrl("/maintenance", request)));
+  }
   if (isOpenAppPath(pathname)) {
     const locale = linkedLocale(pathname, request.nextUrl.search, request.cookies.get("sb-locale")?.value);
     if (!locale) return withSecurityHeaders(NextResponse.next());
