@@ -8,7 +8,6 @@
     "what-is-shadow-mode-ai-whatsapp",
     "ai-assistant-wrong-answer-guardrails"
   ],
-  "compare": "sabbaq-vs-whatsapp-chatbot-builders",
   "verify": [
     "Do not state that UAE law requires, or does not require, telling a consumer they are talking to an AI, until a sourced legal text says so."
   ],

@@ -66,14 +66,17 @@ describe("page status", () => {
     }
   });
 
-  it("keeps Arabic, the legal page, the pricing page and the measurement page in draft", () => {
-    for (const doc of allDocuments()) expect(doc.ar.status).toBe("draft");
+  it("keeps unpublished Arabic pages in draft and publishes the four compare pages", () => {
+    const publishedArabicCompare = ["C7", "C8", "C9", "C10"];
+    for (const doc of allDocuments()) {
+      expect(doc.ar.status).toBe(publishedArabicCompare.includes(doc.id) ? "published" : "draft");
+    }
     for (const id of ["F6", "F15", "F17"]) {
       expect(allDocuments().find((doc) => doc.id === id)?.en.status).toBe("draft");
     }
     expect(hubCopy("faq", "ar").status).toBe("published");
     expect(hubCopy("compare", "en").status).toBe("published");
-    expect(hubCopy("compare", "ar").status).toBe("draft");
+    expect(hubCopy("compare", "ar").status).toBe("published");
     const cost = renderedBlob(allDocuments().find((doc) => doc.id === "F2")!, "en").toLowerCase();
     expect(cost).not.toContain("35");
     expect(cost).not.toContain("portal lead price of");
@@ -139,7 +142,18 @@ describe("indexing files", () => {
     expect(urls.some((url) => url.endsWith("/en/compare/sabbaq-vs-conversure"))).toBe(true);
     expect(urls.some((url) => url.endsWith("/en/compare/sabbaq-vs-kendal-ai"))).toBe(true);
     expect(urls.some((url) => url.endsWith("/en/compare/sabbaq-vs-ai-agency"))).toBe(true);
-    expect(urls.some((url) => url.includes("/ar/compare"))).toBe(false);
+    expect(urls.some((url) => url.endsWith("/ar/compare"))).toBe(true);
+    for (const slug of ["sabbaq-vs-tend", "sabbaq-vs-conversure", "sabbaq-vs-kendal-ai", "sabbaq-vs-ai-agency"]) {
+      expect(urls.some((url) => url.endsWith(`/ar/compare/${slug}`))).toBe(true);
+    }
+    expect(urls.some((url) => url.includes("sabbaq-vs-custom-whatsapp"))).toBe(false);
+    expect(urls.some((url) => url.includes("sabbaq-vs-whatsapp-chatbot"))).toBe(false);
+    const tend = entries.find((entry) => entry.url.endsWith("/en/compare/sabbaq-vs-tend"));
+    expect(tend?.alternates?.languages).toMatchObject({
+      en: expect.stringContaining("/en/compare/sabbaq-vs-tend"),
+      ar: expect.stringContaining("/ar/compare/sabbaq-vs-tend"),
+      "x-default": expect.stringContaining("/en/compare/sabbaq-vs-tend"),
+    });
     expect(urls.some((url) => url.includes("sabbaq-vs-wati"))).toBe(false);
     expect(urls.some((url) => url.includes("sabbaq-vs-respond-io"))).toBe(false);
     expect(urls.some((url) => url.includes("sabbaq-vs-propspace"))).toBe(false);
@@ -319,7 +333,25 @@ describe("indexing files", () => {
     for (const slug of ["sabbaq-vs-tend", "sabbaq-vs-conversure", "sabbaq-vs-kendal-ai", "sabbaq-vs-ai-agency"]) {
       const doc = allDocuments().find((item) => item.slug === slug);
       expect(doc?.en.status).toBe("published");
-      expect(doc?.ar.status).toBe("draft");
+      expect(doc?.ar.status).toBe("published");
+      const arHtml = renderToStaticMarkup(createElement(DocPage, { locale: "ar", doc: doc! }));
+      expect(arHtml).toContain("وسيط");
+      expect(arHtml).not.toContain("متوسط");
+      expect(arHtml).not.toContain("شات بوت");
+      const meta = pageMetadata({
+        locale: "ar",
+        path: pathFor(doc!),
+        title: doc!.ar.title,
+        description: doc!.ar.description,
+        index: true,
+        locales: publishedLocales(doc!),
+      });
+      expect(meta.alternates?.languages).toMatchObject({
+        en: `/en${pathFor(doc!)}`,
+        ar: `/ar${pathFor(doc!)}`,
+        "x-default": `/en${pathFor(doc!)}`,
+      });
+      expect(meta.robots).toMatchObject({ index: true });
       expect(doc!.en.title.length).toBeLessThanOrEqual(60);
       expect(doc!.en.description.length).toBeLessThanOrEqual(155);
       const html = renderToStaticMarkup(createElement(DocPage, { locale: "en", doc: doc! }));
