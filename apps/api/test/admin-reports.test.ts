@@ -13,6 +13,7 @@ describe("admin reports", () => {
     expect(adminCan("finance", "billing.read")).toBe(true);
     expect(adminCan("finance", "support.read")).toBe(false);
     let mails = 0;
+    const sent: Array<{ subject: string; text: string }> = [];
     let last: { createdAt: Date } | null = null;
     const controller = new AdminReportsController(
       {
@@ -24,18 +25,41 @@ describe("admin reports", () => {
           },
         },
         workspace: {
-          findUnique: async () => ({ reportRecipients: [{ name: "Ada", contact: "ada@getsabbaq.com", weekday: 1, time: "09:00" }] }),
+          findUnique: async () => ({
+            mailLocale: "en",
+            reportRecipients: [{ name: "Ada", contact: "ada@getsabbaq.com", weekday: 1, time: "09:00" }],
+          }),
         },
       } as never,
-      { weeklyReport: async () => ({ week: "2026-W41" }) } as never,
+      {
+        weeklyReport: async () => ({
+          week: "2026-W41",
+          leads: { numerator: 4, denominator: 4 },
+          medianFirstReply: { numerator: 120_000, denominator: 4, unanswered: false },
+          underFiveMinPct: 25,
+          handoffs: { numerator: 1, denominator: 4 },
+          viewingsRequested: { numerator: 2, denominator: 4 },
+          viewingsConfirmed: { numerator: 1, denominator: 4 },
+          recovered: { numerator: 3, denominator: 4 },
+        }),
+      } as never,
       { record: async () => undefined } as never,
-      async () => {
+      async (message: { subject: string; text: string }) => {
         mails += 1;
+        sent.push(message);
       },
     );
     const actor = { adminActor: { email: "ops@getsabbaq.com", role: "ops" } } as never;
     await controller.send(actor, { workspaceId: "ws-1", week: "2026-W41" });
     await expect(controller.send(actor, { workspaceId: "ws-1", week: "2026-W41" })).rejects.toBeInstanceOf(ConflictException);
     expect(mails).toBe(1);
+    expect(sent[0]?.subject).toBe("Weekly report 2026-W41");
+    expect(sent[0]?.text).toContain("Leads: 4");
+    expect(sent[0]?.text).toContain("Median first reply: 2 min");
+    expect(sent[0]?.text).toContain("Under 5 minutes: 25%");
+    expect(sent[0]?.text).toContain("Handoffs: 1");
+    expect(sent[0]?.text).toContain("Viewings: 2 requested, 1 confirmed");
+    expect(sent[0]?.text).toContain("Recovered leads: 3");
+    expect(sent[0]?.text).not.toBe(sent[0]?.subject);
   });
 });

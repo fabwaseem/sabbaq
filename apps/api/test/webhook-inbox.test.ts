@@ -466,7 +466,7 @@ describe("pg-boss schedules", () => {
     process.env.SCHEDULER_ENABLED = "false";
     process.env.DATABASE_URL = "postgres://example";
     const started = await boot();
-    expect(started.options.schedule).toBe(false);
+    expect(started.options.schedule).toBe(true);
     expect(started.boss.sent).toEqual([]);
     expect(started.boss.workers).toContain(WEBHOOK_QUEUE);
     expect(started.boss.workers).toContain(SCHEDULER_QUEUE);
@@ -490,10 +490,15 @@ describe("pg-boss schedules", () => {
     delete process.env.SCHEDULER_ENABLED;
     process.env.DATABASE_URL = "postgres://example";
     const started = await boot();
-    expect(started.options.schedule).toBe(false);
+    expect(started.options.schedule).toBe(true);
     expect(started.boss.sent).toEqual([
       `${SCHEDULER_QUEUE} scheduler-tick ${SCHEDULER_SEND_AFTER_SECONDS}`,
     ]);
+    expect(started.boss.schedules).toEqual(expect.arrayContaining([
+      "admin-rollup 5 0 * * * Asia/Dubai",
+      "weekly-report 0 9 * * 1 Asia/Dubai",
+    ]));
+    expect(started.boss.workers).toContain("weekly-report");
     expect(started.boss.unscheduled).toEqual([SCHEDULER_QUEUE]);
     expect(started.boss.deletedQueued).toContain(SCHEDULER_QUEUE);
     expect(started.boss.deletedStored).toContain(SCHEDULER_QUEUE);
@@ -818,6 +823,7 @@ function fakeBoss(): BossHandle & {
   deletedQueued: string[];
   deletedStored: string[];
   handlers: Map<string, (jobs: Array<{ data?: { id?: string } }>) => Promise<void>>;
+  schedules: string[];
   stopped: boolean;
 } {
   const sent: string[] = [];
@@ -829,6 +835,7 @@ function fakeBoss(): BossHandle & {
   const deletedQueued: string[] = [];
   const deletedStored: string[] = [];
   const handlers = new Map<string, (jobs: Array<{ data?: { id?: string } }>) => Promise<void>>();
+  const schedules: string[] = [];
   const policies = new Map<string, string>();
   const boss = {
     sent,
@@ -840,6 +847,7 @@ function fakeBoss(): BossHandle & {
     deletedQueued,
     deletedStored,
     handlers,
+    schedules,
     stopped: false,
     on() {
       return undefined;
@@ -882,6 +890,9 @@ function fakeBoss(): BossHandle & {
     async sendAfter(name: string, _data: object | null, options: { singletonKey?: string } | null, seconds: number) {
       sent.push(`${name} ${options?.singletonKey ?? ""} ${seconds}`);
       return "job";
+    },
+    async schedule(name: string, cron: string, _data: null, options: { tz: string }) {
+      schedules.push(`${name} ${cron} ${options.tz}`);
     },
     async unschedule(name: string) {
       unscheduled.push(name);

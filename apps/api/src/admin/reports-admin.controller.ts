@@ -1,9 +1,9 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, Header, Inject, Optional, Post, Query, Req, UseGuards } from "@nestjs/common";
-import { normalizeReportRecipients } from "@sabbaq/core";
+import { normalizeReportRecipients, weeklyReportMail } from "@sabbaq/core";
 import type { Request } from "express";
 import { AuditLog } from "../audit";
 import { DeskService } from "../desk.service";
-import { deliverAuthMail, type OutboundMail } from "../mailer";
+import { deliverAuthMail, mailLocale, type OutboundMail } from "../mailer";
 import { PrismaService } from "../prisma.service";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
 import { channelCounts, cohortTable, funnelCounts, leakTable, sendTooSoon } from "./reports";
@@ -86,10 +86,11 @@ export class AdminReportsController {
     if (sendTooSoon(last?.createdAt ?? null)) throw new ConflictException({ ok: false, error: "recent" });
     const report = await this.desk?.weeklyReport(workspaceId, body.week);
     const week = body.week?.trim() || "current";
-    const workspace = await this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { reportRecipients: true } });
+    const workspace = await this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { reportRecipients: true, mailLocale: true } });
     const recipients = normalizeReportRecipients(workspace?.reportRecipients).map((row) => row.contact).filter((contact) => contact.includes("@"));
+    const mail = weeklyReportMail(report, mailLocale(workspace?.mailLocale));
     for (const to of recipients) {
-      await this.mailer({ to, subject: `Weekly report ${week}`, text: `Weekly report ${week}` });
+      await this.mailer({ to, subject: mail.subject, text: mail.text });
     }
     const actor = req.adminActor?.email ?? "";
     await this.prisma.reportSend.create({ data: { workspaceId, week, actorEmail: actor } });

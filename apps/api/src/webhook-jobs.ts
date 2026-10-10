@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from "@nestjs/common";
-import { schedulerEnabled } from "@sabbaq/core";
+import { productMode, schedulerEnabled, WEEKLY_REPORT_CRON, WEEKLY_REPORT_QUEUE } from "@sabbaq/core";
 import { DeskService, SCHEDULER_TICK_TIMEOUT_MS } from "./desk.service";
 import { InboundEmailService } from "./inbound-email";
 import { KnowledgeIngest } from "./knowledge-ingest";
@@ -86,6 +86,7 @@ export interface BossHandle {
     options: { singletonKey?: string } | null,
     seconds: number,
   ): Promise<string | null>;
+  schedule(name: string, cron: string, data: null, options: { tz: string }): Promise<void>;
   unschedule(name: string): Promise<void>;
   /** created and retry jobs. Does not drop the queue. */
   deleteQueuedJobs(name: string): Promise<void>;
@@ -198,7 +199,7 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
       boss = await factory({
         connectionString: this.databaseUrl,
         schema: limits.schema,
-        schedule: false,
+        schedule: true,
       });
       boss.on("error", (error) => {
         const message = error instanceof Error ? error.message : "error";
@@ -297,8 +298,13 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
     });
     await boss.createQueue(ADMIN_ROLLUP_QUEUE, { retryLimit: 1, expireInSeconds: 600 });
     await boss.work(ADMIN_ROLLUP_QUEUE, { batchSize: 1 }, async () => undefined);
-    const schedule = (boss as { schedule?: (name: string, cron: string, data: null, options: { tz: string }) => Promise<void> }).schedule;
-    if (schedule) await schedule(ADMIN_ROLLUP_QUEUE, ADMIN_ROLLUP_CRON, null, { tz: "Asia/Dubai" });
+    await boss.createQueue(WEEKLY_REPORT_QUEUE, { retryLimit: 1, expireInSeconds: 600 });
+    await boss.work(WEEKLY_REPORT_QUEUE, { batchSize: 1 }, async () => {
+      if (!productMode()) return;
+      await this.desk.sendDueWeeklyReports();
+    });
+    await boss.schedule(ADMIN_ROLLUP_QUEUE, ADMIN_ROLLUP_CRON, null, { tz: "Asia/Dubai" });
+    await boss.schedule(WEEKLY_REPORT_QUEUE, WEEKLY_REPORT_CRON, null, { tz: "Asia/Dubai" });
     await boss.work(VIEWING_REMINDER_QUEUE, { batchSize: 1, pollingIntervalSeconds: 2 }, async (jobs) => {
       for (const job of jobs) {
         const conversationId = job.data?.conversationId;
@@ -513,6 +519,7 @@ async function defaultBoss(options: BossStartOptions): Promise<BossHandle> {
     work: (name, workOptions, handler) => boss.work(name, workOptions, handler),
     send: (name, data, sendOptions) => boss.send(name, data, sendOptions),
     sendAfter: (name, data, sendOptions, seconds) => boss.sendAfter(name, data, sendOptions, seconds),
+    schedule: (name, cron, data, options) => boss.schedule(name, cron, data, options),
     unschedule: (name) => boss.unschedule(name),
     deleteQueuedJobs: (name) => boss.deleteQueuedJobs(name),
     deleteStoredJobs: (name) => boss.deleteStoredJobs(name),
