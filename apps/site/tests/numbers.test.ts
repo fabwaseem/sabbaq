@@ -1,6 +1,25 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { applySiteNumbers, siteNumbers, type SiteNumbers } from "@/lib/site-numbers";
+import { Home } from "@/components/Home";
+import { Pricing } from "@/components/Pricing";
 import { slot } from "@/lib/deck";
+import { llmsText } from "@/lib/llms";
+import {
+  applySiteNumbers,
+  backupLine,
+  foundingBar,
+  foundingPlaces,
+  guaranteeSentence,
+  hostingLine,
+  overageNote,
+  planLimitLines,
+  planTeaserLine,
+  siteNumbers,
+  trialCapNote,
+  trialUsageNote,
+  type SiteNumbers,
+} from "@/lib/site-numbers";
 
 describe("site numbers", () => {
   it("reproduces the deck at the default config and rewrites a changed price", () => {
@@ -18,5 +37,73 @@ describe("site numbers", () => {
     expect(slot("ar", "home.s03.h1")).toBe("لا تخسروا عميلاً بسبب ردٍّ متأخر.");
     expect(slot("en", "home.s03.mock.b5")).toContain("4:12");
     expect(slot("en", "home.s07.badge.soon")).toBe("");
+  });
+
+  it("holds the approved prices, caps, trial, founding, overage, SLA and guarantee", () => {
+    expect(siteNumbers.plans.starter).toMatchObject({ price: 790, agents: 5, numbers: 1, conversations: 300 });
+    expect(siteNumbers.plans.growth).toMatchObject({ price: 1490, agents: 20, numbers: 1, conversations: 1000 });
+    expect(siteNumbers.plans.scale).toMatchObject({ price: 2990, agents: null, numbers: 3, conversations: 3000 });
+    expect(siteNumbers.plans.enterprise).toMatchObject({ price: 4990, agents: null, numbers: 10, conversations: null });
+    expect(siteNumbers.trial).toMatchObject({ agents: 5, numbers: 1, conversations: 100, soft: true });
+    expect(siteNumbers.trialDays).toBe(14);
+    expect(siteNumbers.foundingTrial).toMatchObject({ agents: null, numbers: 1, conversations: 100, soft: true });
+    expect(siteNumbers.foundingTrialDays).toBe(30);
+    expect(siteNumbers.founding.total).toBe(10);
+    expect(siteNumbers.founding.endsLabel).toEqual({ en: "31 Dec 2026", ar: "31 ديسمبر 2026" });
+    expect(siteNumbers.overage).toMatchObject({ aed: 50, per: 100, paidPlansOnly: true });
+    expect(siteNumbers.usageEmailAtPercent).toEqual([80, 100]);
+    expect(siteNumbers.slaMinutes).toBe(5);
+    expect(siteNumbers.sla).toBe("5:00");
+    expect(siteNumbers.annual).toEqual({ payMonths: 10, receiveMonths: 12 });
+    expect(guaranteeSentence("en")).toBe("median first reply under 5 minutes in a calendar month, or that month's fee back");
+    expect(guaranteeSentence("ar")).toContain("وسيط");
+    expect(guaranteeSentence("ar")).not.toContain("متوسط");
+    expect(backupLine("en")).toBe("Daily backups are encrypted and copied off-site to EU storage, retained for 30 days; restores are tested.");
+    expect(`${backupLine("en")} ${backupLine("ar")} ${hostingLine("en", "knowledge")}`.toLowerCase()).not.toContain("encrypted at rest");
+    expect(hostingLine("en", "primary")).toContain("Contabo");
+    expect(hostingLine("en", "knowledge")).toContain("Cloudflare R2");
+    expect(hostingLine("ar", "knowledge")).not.toContain("آسيا");
+  });
+
+  it("renders pricing and the home teaser from the same config in English and Arabic", () => {
+    expect(planTeaserLine("en", "starter")).toBe("5 agents · 1 number · 300 conversations a month");
+    expect(planTeaserLine("ar", "growth")).toBe("20 وكيلاً · رقم واحد · 1,000 محادثة شهرياً");
+    expect(planTeaserLine("en", "scale")).toBe("Unlimited agents · 3 numbers · 3,000 a month");
+    expect(planTeaserLine("ar", "enterprise")).toBe("وكلاء بلا حد · حتى 10 أرقام · حسب الاتفاق");
+    expect(planLimitLines("en", "enterprise")).toEqual(["Up to 10 WhatsApp numbers", "Unlimited agents", "Conversation volume agreed with you"]);
+    expect(trialCapNote("en")).toContain("5 agents, 1 WhatsApp number and 100 conversations");
+    expect(trialCapNote("en")).toContain("Founding trial: no agent cap");
+    expect(trialCapNote("en")).not.toContain("No agent cap during the trial");
+    expect(trialCapNote("ar")).toContain("5 وكلاء");
+    expect(trialCapNote("ar")).toContain("100 محادثة");
+    expect(overageNote("en")).toContain("AED 50 per 100");
+    expect(overageNote("en")).toContain("paid plans only");
+    expect(overageNote("ar")).toContain("50 درهماً لكل 100");
+    expect(trialUsageNote("en")).toContain("at 80% and at 100%");
+    expect(trialUsageNote("ar")).toContain("80% و100%");
+    expect(foundingBar("en")).toBe("30-day trial, no card*: first 10 brokerages or until 31 Dec 2026, whichever comes first");
+    expect(foundingPlaces("ar", 3)).toBe("بقي 3 من 10");
+
+    const en = renderToStaticMarkup(createElement(Pricing, { locale: "en" }));
+    const ar = renderToStaticMarkup(createElement(Pricing, { locale: "ar" }));
+    const home = renderToStaticMarkup(createElement(Home, { locale: "en" }));
+    const homeAr = renderToStaticMarkup(createElement(Home, { locale: "ar" }));
+    for (const amount of ["790", "1,490", "2,990", "4,990"]) {
+      expect(en).toContain(amount);
+      expect(ar).toContain(amount);
+      expect(home).toContain(amount);
+      expect(homeAr).toContain(amount);
+    }
+    expect(en).toContain(trialCapNote("en"));
+    expect(ar).toContain(trialCapNote("ar"));
+    expect(en).toContain(overageNote("en"));
+    expect(home).toContain(planTeaserLine("en", "starter"));
+    expect(homeAr).toContain(planTeaserLine("ar", "scale"));
+    expect(en).toContain(foundingBar("en"));
+    expect(ar).toContain(foundingBar("ar"));
+    const text = llmsText("https://example.test");
+    expect(text).toContain(backupLine("en"));
+    expect(text).not.toContain("60 days");
+    expect(text.toLowerCase()).not.toContain("encrypted at rest");
   });
 });
