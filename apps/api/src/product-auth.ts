@@ -14,6 +14,7 @@ export interface SessionUser extends MemberUser {
   superadmin: boolean;
   sessionVersion: number;
   workspaceId: string | null;
+  disabledAt?: Date | null;
 }
 
 export interface DeskActor {
@@ -137,7 +138,7 @@ export async function resolveProductActor(input: {
     throw new UnauthorizedException("Sign in required");
   }
   const user = await input.loadUser(claims.email);
-  if (!user) throw new UnauthorizedException("Sign in required");
+  if (!user || user.disabledAt) throw new UnauthorizedException("Sign in required");
   if (!versionsMatch(claims, user)) throw new UnauthorizedException("Sign in required");
   const base = { userId: user.id, email: user.email, sessionVersion: user.sessionVersion ?? 0 };
   // Superadmin comes from User.superadmin only. An owner membership never grants it.

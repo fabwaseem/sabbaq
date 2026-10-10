@@ -4124,7 +4124,7 @@ export class DeskService implements OnModuleInit {
     } catch {
       ok = false;
     }
-    if (!user || !ok) return null;
+    if (!user || !ok || user.disabledAt) return null;
     // Null means a signup that never clicked its link. Legacy rows without the column pass.
     const emailVerified = user.superadmin || user.emailVerifiedAt !== null;
     const member = defaultMembership(user);

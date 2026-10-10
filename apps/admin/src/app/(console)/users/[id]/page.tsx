@@ -1,4 +1,5 @@
 import { adminGet } from "@/lib/admin-fetch";
+import { userAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +17,26 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
       <p className="text-sm text-muted-foreground">{user?.role} · {user?.disabledAt ? "disabled" : "active"}</p>
       <ul className="text-sm">
         {(user?.memberships ?? []).map((membership) => (
-          <li key={membership.id}>{membership.workspaceName ?? membership.id} · {membership.role}{membership.roleMismatch ? " · role mismatch" : ""}</li>
+          <li key={membership.id} className="flex flex-wrap items-center gap-2">
+            <span>{membership.workspaceName ?? membership.id} · {membership.role}{membership.roleMismatch ? " · role mismatch" : ""}</span>
+            <form action={userAction} className="flex gap-2">
+              <input type="hidden" name="id" value={id} />
+              <input type="hidden" name="action" value="role" />
+              <input type="hidden" name="membershipId" value={membership.id} />
+              <input name="role" defaultValue={membership.role} aria-label="Role" className="h-9 w-24 rounded-md border border-input bg-card px-3" />
+              <button className="h-9 rounded-md border border-border px-3 text-sm">Change role</button>
+            </form>
+          </li>
         ))}
       </ul>
+      <form action={userAction} className="flex flex-wrap gap-2">
+        <input type="hidden" name="id" value={id} />
+        <button name="action" value="verify" className="h-9 rounded-md border border-border px-3 text-sm">Verify</button>
+        <button name="action" value="reset" className="h-9 rounded-md border border-border px-3 text-sm">Send reset</button>
+        <button name="action" value="revoke" className="h-9 rounded-md border border-border px-3 text-sm">Revoke sessions</button>
+        <button name="action" value="disable" className="h-9 rounded-md border border-border px-3 text-sm">Disable</button>
+        <button name="action" value="enable" className="h-9 rounded-md border border-border px-3 text-sm">Enable</button>
+      </form>
     </section>
   );
 }

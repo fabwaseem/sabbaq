@@ -27,3 +27,35 @@ export function presentAdminUser(row: AdminUserRow) {
     })),
   };
 }
+
+const MEMBER_ROLES = ["owner", "manager", "agent"] as const;
+
+export function accountDisabled(user: { disabledAt?: Date | null } | null | undefined): boolean {
+  return Boolean(user?.disabledAt);
+}
+
+export function disablePatch(user: { superadmin: boolean; sessionVersion: number }, now: Date) {
+  if (user.superadmin) return { ok: false as const, error: "superadmin_user" };
+  return { ok: true as const, data: { disabledAt: now, sessionVersion: user.sessionVersion + 1 } };
+}
+
+export function enablePatch() {
+  return { disabledAt: null as null };
+}
+
+export function membershipRoleChange(input: {
+  role: string;
+  currentRole: string;
+  ownerCount: number;
+  homeWorkspace: boolean;
+}) {
+  if (!(MEMBER_ROLES as readonly string[]).includes(input.role)) return { ok: false as const, error: "role" };
+  if (input.currentRole === "owner" && input.role !== "owner" && input.ownerCount <= 1) {
+    return { ok: false as const, error: "last_owner" };
+  }
+  return { ok: true as const, role: input.role, updateUserRole: input.homeWorkspace };
+}
+
+export function resetAuditMeta(sent: { emailed: boolean; link?: string }) {
+  return { emailed: sent.emailed };
+}

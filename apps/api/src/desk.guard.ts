@@ -121,7 +121,7 @@ export function isAdminWorkspacesPath(path: string): boolean {
 
 /** Brokerage people. */
 export function isAdminUsersPath(path: string): boolean {
-  return /^(\/v1)?\/admin\/users(\/[A-Za-z0-9_-]+)?$/.test(path);
+  return /^(\/v1)?\/admin\/users(\/[A-Za-z0-9_-]+(\/(verify|reset|revoke|disable|enable))?)?$/.test(path) || /^(\/v1)?\/admin\/memberships\/[A-Za-z0-9_-]+\/role$/.test(path);
 }
 
 /** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */

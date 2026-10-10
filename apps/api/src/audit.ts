@@ -27,6 +27,12 @@ export const AUDIT_ACTIONS = [
   "workspace.export",
   "workspace.delete",
   "workspace.delete_cancel",
+  "user.verify",
+  "user.reset",
+  "user.revoke",
+  "user.disable",
+  "user.enable",
+  "user.role",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

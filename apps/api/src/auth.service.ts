@@ -55,6 +55,7 @@ interface UserRow {
   lastWorkspaceId?: string | null;
   createdAt?: Date;
   passwordHash?: string;
+  disabledAt?: Date | null;
 }
 
 type GoogleUserRow = UserRow & { emailVerifiedAt: Date | null; googleSub: string | null };
@@ -92,6 +93,7 @@ export class AuthService {
       sessionVersion: user.sessionVersion ?? 0,
       workspaceId: user.workspaceId ?? null,
       lastWorkspaceId: user.lastWorkspaceId ?? null,
+      disabledAt: user.disabledAt ?? null,
       ...(Array.isArray(user.memberships)
         ? {
             memberships: user.memberships.map((row) => ({
@@ -239,6 +241,16 @@ export class AuthService {
 
   async requestReset(email: string) {
     return withSystemScope(async () => await this.requestResetUnscoped(email));
+  }
+
+  /** Admin reset. The link stays inside mail delivery and never comes back to the caller. */
+  async adminReset(userId: string) {
+    return withSystemScope(async () => {
+      const user = (await this.prisma.user.findUnique({ where: { id: userId } })) as UserRow | null;
+      if (!user) throw new NotFoundException("User not found");
+      const sent = (await this.issueReset(user, false)) as { emailed: boolean; link?: string };
+      return { emailed: sent.emailed };
+    });
   }
 
   private async requestResetUnscoped(email: string) {
