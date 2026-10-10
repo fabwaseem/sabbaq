@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { signupOpen, signupUnavailable } from "./signup-availability";
+import { readSettingMap } from "./admin/platform-defaults";
 import { hash } from "bcryptjs";
 import { createHash, randomBytes } from "crypto";
 import { secretsEqual } from "./admin-demo";
@@ -619,7 +620,8 @@ export class AuthService {
         }
         return await this.sessionFor(existing.email);
       }
-      if (!signupOpen()) throw signupUnavailable();
+      const saved = await readSettingMap(this.prisma);
+      if (!signupOpen(process.env, { open: saved["signup.open"] })) throw signupUnavailable();
       try {
         await this.prisma.user.create({
           data: {

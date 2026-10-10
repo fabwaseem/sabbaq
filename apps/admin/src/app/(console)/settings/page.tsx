@@ -19,6 +19,10 @@ const FIELDS = [
   ["disclosure.ar", "Arabic disclosure"],
   ["optout.keywords", "Extra opt-out keywords"],
   ["languages", "Languages"],
+  ["signup.open", "Signup open"],
+  ["signup.captcha", "Captcha"],
+  ["signup.allowlist", "Signup allowlist"],
+  ["signup.denylist", "Signup denylist"],
 ] as const;
 
 export default async function SettingsPage() {
@@ -31,7 +35,7 @@ export default async function SettingsPage() {
         <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Settings</p>
         <h1 className="text-2xl font-semibold tracking-tight">Defaults</h1>
       </div>
-      <p className="text-sm text-muted-foreground">Quiet hours and SLA apply to a new workspace. Existing rows keep their own hours.</p>
+      <p className="text-sm text-muted-foreground">Quiet hours and SLA apply to a new workspace. Existing rows keep their own hours. Signup off stays closed even when mail is configured. Captcha off is ignored in production.</p>
       {loaded.ok ? null : <p className="text-sm text-destructive">{loaded.error}</p>}
       <form action={saveSettings} className="flex flex-col gap-2 text-sm">
         {FIELDS.map(([key, label]) => (

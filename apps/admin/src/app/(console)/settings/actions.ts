@@ -15,6 +15,10 @@ const KEYS = [
   "disclosure.ar",
   "optout.keywords",
   "languages",
+  "signup.open",
+  "signup.captcha",
+  "signup.allowlist",
+  "signup.denylist",
 ];
 
 export async function saveSettings(form: FormData): Promise<void> {

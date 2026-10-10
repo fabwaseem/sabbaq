@@ -16,6 +16,7 @@ import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { handleDemoRequest, type DemoRequestHttp } from "./demo-request";
 import { readSignupStatus } from "./signup-availability";
+import { readSettingMap } from "./admin/platform-defaults";
 import { PrismaService } from "./prisma.service";
 import { RATE_LIMIT_STORE, limiterForDemo, type RateWindowStore } from "./rate-limit";
 
@@ -29,8 +30,9 @@ export class PublicDemoController {
   ) {}
 
   @Get("signup-status")
-  signupStatus() {
-    return readSignupStatus();
+  async signupStatus() {
+    const saved = await readSettingMap(this.prisma);
+    return readSignupStatus(process.env, { open: saved["signup.open"] });
   }
 
   @Post("demo-request")

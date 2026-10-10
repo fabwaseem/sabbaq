@@ -4,7 +4,7 @@ import type { Request } from "express";
 import { AuditLog } from "../audit";
 import { PrismaService } from "../prisma.service";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
-import { SETTING_KEYS, parseSettings, readSettingMap, settingsAuditValue } from "./platform-defaults";
+import { SETTING_KEYS, keywordList, parseSettings, readSettingMap, settingsAuditValue } from "./platform-defaults";
 
 @Controller("admin/settings")
 @UseGuards(AdminSessionGuard)
@@ -40,7 +40,7 @@ export class AdminSettingsController {
         actorEmail: actor,
         action: "settings.put",
         targetId: entry.key,
-        meta: { key: entry.key, value: settingsAuditValue(entry.value) },
+        meta: { key: entry.key, value: entry.key.endsWith("list") ? String(keywordList(entry.value).length) : settingsAuditValue(entry.value) },
       });
     }
     return { ok: true as const };

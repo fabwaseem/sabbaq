@@ -11,6 +11,10 @@ export const SETTING_KEYS = [
   "disclosure.ar",
   "optout.keywords",
   "languages",
+  "signup.open",
+  "signup.captcha",
+  "signup.allowlist",
+  "signup.denylist",
 ] as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[number];
@@ -100,6 +104,10 @@ function checkSetting(key: SettingKey, value: string): { ok: true; value: string
     const list = keywordList(value);
     if (!list.includes("ar") || !list.includes("en")) return { ok: false, error: "languages" };
     return { ok: true, value: list.join(",") };
+  }
+  if (key === "signup.open" || key === "signup.captcha") {
+    if (value !== "on" && value !== "off") return { ok: false, error: "signup" };
+    return { ok: true, value };
   }
   return { ok: true, value: keywordList(value).join(",") };
 }

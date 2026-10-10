@@ -148,6 +148,15 @@ export class SignupAbuse {
     return isDeniedDomain(email, this.denyDomains);
   }
 
+  /** Deny list, extra domains, or an allowlist miss. The caller keeps the generic signup response. */
+  blockedEmail(email: string, gate?: { allowlist?: string | null; denylist?: string | null }): boolean {
+    if (this.deniedEmail(email) || isDeniedDomain(email, parseDenyDomains(gate?.denylist ?? undefined))) return true;
+    const allow = parseDenyDomains(gate?.allowlist ?? undefined);
+    if (allow.size === 0) return false;
+    const domain = emailDomain(email);
+    return !domain || !allow.has(domain);
+  }
+
   /** Throws a 400 `captcha_failed` unless Cloudflare accepts the token for this action. */
   async assertHuman(token: unknown, action: TurnstileAction | readonly TurnstileAction[], ip?: string): Promise<void> {
     if (!(await this.verify(token, action, ip))) {

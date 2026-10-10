@@ -244,6 +244,11 @@ export class DeskService implements OnModuleInit {
     this.lifecycle = new LifecycleMail(prisma);
   }
 
+  /** Platform defaults for a new workspace and for signup. Missing table reads as unset. */
+  async platformSettings(): Promise<Record<string, string>> {
+    return readSettingMap(this.prisma);
+  }
+
   /** Fire and forget from a request: the hourly sweep retries what this misses. */
   sendLifecycleMail(workspaceId: string, kind: LifecycleKind): void {
     if (!productMode()) return;
