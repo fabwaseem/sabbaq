@@ -48,6 +48,7 @@ export const AUDIT_ACTIONS = [
   "sales.status",
   "sales.note",
   "sales.task",
+  "site.indexnow",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

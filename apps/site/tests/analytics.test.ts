@@ -143,6 +143,8 @@ describe("IndexNow", () => {
   });
 
   it("builds the IndexNow body from every sitemap url", () => {
+    process.env.INDEXNOW_KEY = "042fe4d680815bf7b231d645f35f058b";
+    expect(readFileSync("scripts/indexnow.mjs", "utf8")).not.toContain("042fe4d680815bf7b231d645f35f058b");
     const urls = urlsFromSitemap(`<?xml version="1.0"?>
       <urlset>
         <url><loc>https://getsabbaq.com/en</loc></url>

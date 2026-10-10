@@ -152,6 +152,10 @@ export function isAdminBillingPath(path: string): boolean {
   return /^(\/v1)?\/admin\/billing(\/.*)?$/.test(path);
 }
 
+export function isAdminSitePath(path: string): boolean {
+  return /^(\/v1)?\/admin\/site(\/.*)?$/.test(path);
+}
+
 /** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */
 export function isAdminKeyPath(path: string): boolean {
   return (
@@ -173,6 +177,7 @@ export function isAdminKeyPath(path: string): boolean {
     isAdminWebhooksPath(path) ||
     isAdminAiPath(path) ||
     isAdminBillingPath(path) ||
-    isAdminSalesPath(path)
+    isAdminSalesPath(path) ||
+    isAdminSitePath(path)
   );
 }
