@@ -115,7 +115,15 @@ export function presentWorkspaceIdentity(input: {
   currentStep: string | null;
   completed: string[];
   leads: number;
+  month?: string | null;
+  conversations?: number | null;
+  conversationCap?: number | null;
 }) {
+  const trialCap =
+    input.billingStatus === "trialing" &&
+    input.conversationCap != null &&
+    input.conversations != null &&
+    input.conversations >= input.conversationCap;
   return stripEnc({
     profile: { id: input.id, slug: input.slug, name: input.name, brandName: input.brandName, timezone: input.timezone },
     plan: {
@@ -124,6 +132,11 @@ export function presentWorkspaceIdentity(input: {
       ...(input.paidUntil ? { paidUntil: input.paidUntil.toISOString() } : {}),
     },
     onboarding: { step: input.currentStep, completed: input.completed },
-    usage: { leads: input.leads },
+    usage: {
+      leads: input.leads,
+      ...(input.conversations != null
+        ? { month: input.month ?? null, conversations: input.conversations, cap: input.conversationCap ?? null, trialCap }
+        : {}),
+    },
   });
 }

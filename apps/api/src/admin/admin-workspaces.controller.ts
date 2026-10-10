@@ -59,8 +59,9 @@ export class AdminWorkspacesController {
       },
     });
     if (!row) throw new NotFoundException({ ok: false, error: "not_found" });
-    const [leads, connections, templates, agents, members, sources, listingCounts, consentRows, cost, auditRows] = await Promise.all([
+    const [leads, meter, connections, templates, agents, members, sources, listingCounts, consentRows, cost, auditRows] = await Promise.all([
       this.prisma.conversation.count({ where: { workspaceId: id, isTest: false } }),
+      this.desk.conversationUsage(id),
       this.prisma.whatsAppConnection.findMany({
         where: { workspaceId: id },
         select: {
@@ -112,6 +113,9 @@ export class AdminWorkspacesController {
         currentStep: row.onboarding?.currentStep ?? null,
         completed: row.onboarding?.completed ?? [],
         leads,
+        month: meter?.month ?? null,
+        conversations: meter?.usage ?? null,
+        conversationCap: meter?.cap ?? null,
       }),
       ...presentWorkspacePeople(
         {

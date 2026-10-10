@@ -10,8 +10,10 @@ import {
   billingStarted,
   effectiveShadow,
   overageBlocks,
+  conversationAllowance,
   planLimits,
   planOf,
+  workspacePlanLimits,
   previousMonthLabel,
   trialDaysLeft,
   trialEndFrom,
@@ -69,11 +71,13 @@ describe("usage and overage", () => {
     expect(overageBlocks(10_000, null)).toBe(0);
   });
 
-  it("reports the 80% and 100% thresholds", () => {
+  it("reports the 80% and 100% thresholds, and only 100% on a trial", () => {
     expect(usageThresholdsReached(239, 300)).toEqual([]);
     expect(usageThresholdsReached(240, 300)).toEqual([80]);
     expect(usageThresholdsReached(300, 300)).toEqual([80, 100]);
     expect(usageThresholdsReached(5, null)).toEqual([]);
+    expect(usageThresholdsReached(80, 100, true)).toEqual([]);
+    expect(usageThresholdsReached(100, 100, true)).toEqual([100]);
   });
 
   it("steps back a month across the year", () => {
@@ -88,6 +92,35 @@ describe("plan limits", () => {
     expect(PLAN_LIMITS.starter).toMatchObject({ agents: 5, numbers: 1, conversations: 300 });
     expect(PLAN_LIMITS.growth).toMatchObject({ agents: 20, numbers: 1, conversations: 1000 });
     expect(PLAN_LIMITS.scale).toMatchObject({ agents: null, numbers: 3, conversations: 3000 });
+  });
+
+  it("keeps trial caps until go-live, then uses the paid plan", () => {
+    expect(workspacePlanLimits({ plan: "trial", founding: false, billingStatus: "trialing" })).toEqual(PLAN_LIMITS.trial);
+    expect(workspacePlanLimits({ plan: "trial", founding: true, billingStatus: "trialing" })).toEqual({
+      agents: null,
+      numbers: 1,
+      conversations: 100,
+      llmMonthlyCapUsd: 10,
+    });
+    expect(workspacePlanLimits({ plan: "starter", founding: true, billingStatus: "active" })).toEqual(PLAN_LIMITS.starter);
+    expect(workspacePlanLimits({ plan: "growth", billingStatus: "active" })).toMatchObject({ agents: 20, numbers: 1, conversations: 1000 });
+    expect(workspacePlanLimits({ plan: "scale", founding: true, billingStatus: "active" })).toMatchObject({
+      agents: null,
+      numbers: 3,
+      conversations: 3000,
+    });
+  });
+
+  it("counts a trial past 100 without an overage charge, and bills a paid plan", () => {
+    expect(conversationAllowance(150, { plan: "trial", billingStatus: "trialing" })).toEqual({ cap: 100, overageBlocks: 0, soft: true });
+    expect(conversationAllowance(150, { plan: "trial", founding: true, billingStatus: "trialing" })).toEqual({
+      cap: 100,
+      overageBlocks: 0,
+      soft: true,
+    });
+    expect(conversationAllowance(301, { plan: "starter", billingStatus: "active" })).toEqual({ cap: 300, overageBlocks: 1, soft: false });
+    expect(conversationAllowance(1000, { plan: "growth", founding: true, billingStatus: "active" }).overageBlocks).toBe(0);
+    expect(conversationAllowance(1001, { plan: "growth", billingStatus: "active" }).overageBlocks).toBe(1);
   });
 
   it("treats an unknown or missing plan as the trial", () => {

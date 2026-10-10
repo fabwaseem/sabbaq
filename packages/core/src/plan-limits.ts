@@ -54,6 +54,8 @@ export function planPrice(plan: PaidPlan, interval: BillingInterval): { aed: num
 }
 
 export const TRIAL_DAYS = 14;
+/** First brokerages, or until the founding window closes. */
+export const FOUNDING_TRIAL_DAYS = 30;
 /** After an ended trial, drafts keep working this long so the brokerage can export. */
 export const TRIAL_DRAFT_GRACE_DAYS = 7;
 /** `past_due` keeps its current shadow flag this long before shadow is forced. */
@@ -78,6 +80,49 @@ export function planOf(value: unknown): Plan {
 
 export function planLimits(plan: unknown): PlanLimits {
   return PLAN_LIMITS[planOf(plan)];
+}
+
+export interface WorkspacePlan {
+  plan?: unknown;
+  founding?: boolean | null;
+  billingStatus?: string | null;
+}
+
+/**
+ * Caps in force for this workspace.
+ * A standard trial is 5 agents, 1 number, and 100 conversations.
+ * A founding trial has no agent cap, and the same number and conversation caps.
+ * Go-live replaces them: an active paid plan uses that plan's caps.
+ */
+export function workspacePlanLimits(input: WorkspacePlan = {}): PlanLimits {
+  const plan = planOf(input.plan);
+  const status = input.billingStatus ?? null;
+  const onCardlessTrial = status === "trialing" || (status === null && plan === "trial");
+  if (onCardlessTrial) {
+    return { ...PLAN_LIMITS.trial, agents: input.founding === true ? null : PLAN_LIMITS.trial.agents };
+  }
+  if (input.founding === true && status === null) return { ...planLimits(plan), agents: null };
+  return planLimits(plan);
+}
+
+/** The 100-conversation trial cap is a notice. Replies continue and nothing is billed. */
+export function trialConversationSoft(input: WorkspacePlan = {}): boolean {
+  const plan = planOf(input.plan);
+  const status = input.billingStatus ?? null;
+  return status === "trialing" || (status === null && plan === "trial");
+}
+
+export function conversationAllowance(
+  usage: number,
+  input: WorkspacePlan = {},
+): { cap: number | null; overageBlocks: number; soft: boolean } {
+  const limits = workspacePlanLimits(input);
+  const soft = trialConversationSoft(input);
+  return {
+    cap: limits.conversations,
+    overageBlocks: soft ? 0 : overageBlocks(usage, limits.conversations),
+    soft,
+  };
 }
 
 /** Only an active subscription may reply without approval. */
@@ -177,10 +222,14 @@ export function overageBlocks(usage: number, cap: number | null): number {
   return Math.ceil((usage - cap) / OVERAGE_BLOCK_SIZE);
 }
 
-/** The thresholds this usage has reached, lowest first. */
-export function usageThresholdsReached(usage: number, cap: number | null): UsageThreshold[] {
+/**
+ * The thresholds this usage has reached, lowest first.
+ * A trial emails once, at 100%. A paid plan still emails at 80% and at 100%.
+ */
+export function usageThresholdsReached(usage: number, cap: number | null, trial = false): UsageThreshold[] {
   if (cap === null || cap <= 0) return [];
-  return USAGE_NOTICE_THRESHOLDS.filter((threshold) => usage * 100 >= cap * threshold);
+  const thresholds: readonly UsageThreshold[] = trial ? [100] : USAGE_NOTICE_THRESHOLDS;
+  return thresholds.filter((threshold) => usage * 100 >= cap * threshold);
 }
 
 /** `YYYY-MM` of the month before. */

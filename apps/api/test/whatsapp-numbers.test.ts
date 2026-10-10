@@ -55,6 +55,24 @@ describe("more than one WhatsApp number", () => {
     expect(db.rows).toHaveLength(1);
   });
 
+  it("allows one number on a standard or founding trial, then Scale's cap after go-live", async () => {
+    productEnv();
+    const db = numbersDb("trial");
+    db.rows.push(row("conn-1", "ws-1", "pn-1", "waba-1", true));
+    const onboarding = service(db);
+    metaFetch();
+    const standard = await failure(() => onboarding.complete({ code: "c", phoneNumberId: "pn-2", wabaId: "waba-1", label: "Leasing" }, "ws-1"));
+    expect(standard.getResponse()).toMatchObject({ code: "plan_limit", field: "numbers", limit: 1 });
+    db.state.founding = true;
+    const founding = await failure(() => onboarding.complete({ code: "c", phoneNumberId: "pn-2", wabaId: "waba-1", label: "Leasing" }, "ws-1"));
+    expect(founding.getResponse()).toMatchObject({ code: "plan_limit", field: "numbers", limit: 1 });
+    db.state.plan = "scale";
+    db.state.billingStatus = "active";
+    const second = await onboarding.complete({ code: "c", phoneNumberId: "pn-2", wabaId: "waba-1", label: "Leasing" }, "ws-1");
+    expect(second.numberLimit).toBe(3);
+    expect(second.numbers).toHaveLength(2);
+  });
+
   it("stores a second number on Scale, keeps the first primary, and reconnect updates the same row", async () => {
     productEnv();
     const db = numbersDb("scale");
@@ -187,11 +205,22 @@ function row(id: string, workspaceId: string, phoneNumberId: string, wabaId: str
 
 function numbersDb(plan: string) {
   const rows: Row[] = [];
+  const state = { plan, billingStatus: plan === "trial" ? "trialing" : "active", founding: false };
   const matches = (item: Row, where: Record<string, unknown> = {}) =>
     Object.entries(where).every(([key, value]) => value === undefined || item[key] === value);
   return {
     rows,
-    workspace: { findUnique: async ({ where }: { where: { id: string } }) => ({ id: where.id, slug: where.id, plan, webhookOverride: false }) },
+    state,
+    workspace: {
+      findUnique: async ({ where }: { where: { id: string } }) => ({
+        id: where.id,
+        slug: where.id,
+        plan: state.plan,
+        billingStatus: state.billingStatus,
+        founding: state.founding,
+        webhookOverride: false,
+      }),
+    },
     conversation: { findUnique: async () => null },
     whatsAppConnection: {
       findMany: async ({ where }: { where?: Record<string, unknown> } = {}) => rows.filter((item) => matches(item, where)),

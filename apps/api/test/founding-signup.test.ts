@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "fs";
 import { join } from "path";
+import { HttpException } from "@nestjs/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BillingService } from "../src/billing";
 import { DeskService } from "../src/desk.service";
@@ -88,6 +89,29 @@ describe("founding trial agent cap", () => {
     const desk = new DeskService(prisma as unknown as PrismaService, {} as WhatsAppService, new GeminiService(), {} as OnboardingService);
     vi.spyOn(desk, "getSettings").mockResolvedValue(workspace({ founding: true, billingStatus: "trialing", plan: "trial" }));
     await desk.createAgent({ name: "Sixth", phone: "+971509999999", languages: ["en"], areas: [] }, "ws-1");
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the paid plan's agent cap once billing is active", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const agents = Array.from({ length: 5 }, (_, index) => ({
+      id: `a${index}`,
+      phone: `+97150000000${index}`,
+      active: true,
+      sortOrder: index,
+      isFallback: false,
+    }));
+    const create = vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: "a-new", ...data }));
+    const prisma = { agent: { findMany: async () => agents, create, update: vi.fn() } };
+    const desk = new DeskService(prisma as unknown as PrismaService, {} as WhatsAppService, new GeminiService(), {} as OnboardingService);
+    vi.spyOn(desk, "getSettings").mockResolvedValue(workspace({ founding: true, billingStatus: "active", plan: "starter" }));
+    const blocked = await desk.createAgent({ name: "Sixth", phone: "+971509999999", languages: ["en"], areas: [] }, "ws-1").catch((error: unknown) => error);
+    expect(blocked).toBeInstanceOf(HttpException);
+    expect((blocked as HttpException).getStatus()).toBe(402);
+    expect((blocked as HttpException).getResponse()).toMatchObject({ code: "plan_limit", field: "agents", limit: 5 });
+    expect(create).not.toHaveBeenCalled();
+    vi.spyOn(desk, "getSettings").mockResolvedValue(workspace({ founding: true, billingStatus: "active", plan: "scale" }));
+    await desk.createAgent({ name: "Sixth", phone: "+971509999998", languages: ["en"], areas: [] }, "ws-1");
     expect(create).toHaveBeenCalledTimes(1);
   });
 });

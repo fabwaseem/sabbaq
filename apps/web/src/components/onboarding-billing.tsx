@@ -90,7 +90,7 @@ export function BillingStep({
           </ul>
           {(state.foundingSpotsLeft ?? 0) > 0 ? (
             <p className="mt-3 text-sm font-medium">
-              {fill(b.foundingLeft, { left: state.foundingSpotsLeft ?? 0, total: FOUNDING_SPOTS })}
+              {fill(b.foundingLeft, { left: state.foundingSpotsLeft ?? 0, total: FOUNDING_SPOTS })} {b.foundingCaps}
             </p>
           ) : null}
           <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -137,7 +137,21 @@ export function BillingStatus({ t, state }: { t: Copy; state: BillingState }) {
   return (
     <section className="rounded-lg border border-border bg-surface p-5 text-sm" role="status">
       {state.status === "trialing" ? (
-        <p className="font-medium">{fill(b.running, { days: state.trialDaysLeft ?? 0, date: date(state.trialEndsAt) })}</p>
+        <>
+          <p className="font-medium">{fill(b.running, { days: state.trialDaysLeft ?? 0, date: date(state.trialEndsAt) })}</p>
+          <p className="mt-2 text-text-muted">
+            {state.founding
+              ? fill(b.trialCapsFounding, {
+                  numbers: state.limits.numbers,
+                  conversations: state.limits.conversations ?? 100,
+                })
+              : fill(b.trialCapsStandard, {
+                  agents: state.limits.agents ?? 5,
+                  numbers: state.limits.numbers,
+                  conversations: state.limits.conversations ?? 100,
+                })}
+          </p>
+        </>
       ) : state.status === "canceled" && state.plan === "trial" ? (
         <p className="font-medium text-danger">{fill(b.ended, { date: date(state.trialEndsAt) })}</p>
       ) : (

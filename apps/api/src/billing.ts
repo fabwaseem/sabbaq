@@ -9,6 +9,7 @@ import {
   PAST_DUE_GRACE_DAYS,
   PLAN_LIMITS,
   addMonths,
+  conversationAllowance,
   contactStart,
   dayKey,
   foundingSignupOpen,
@@ -19,14 +20,15 @@ import {
   isPaidPlan,
   median,
   monthBounds,
-  overageBlocks,
   planLimits,
   planPrice,
   previousMonthLabel,
   selectOutcomeLeads,
   trialDaysLeft,
+  trialConversationSoft,
   trialDraftGraceOver,
   usageThresholdsReached,
+  workspacePlanLimits,
   type BillingInterval,
   type OutcomeLead,
   type OutcomeQuery,
@@ -181,10 +183,23 @@ export class BillingService {
     return await this.withMeter(workspaceId, await this.row(workspaceId), now);
   }
 
+  /** Monthly lead count for the desk and admin. Missing workspaces return an empty meter. */
+  async usageForWorkspace(workspaceId: string, now = new Date()): Promise<UsageMeter | null> {
+    const row = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { plan: true, billingStatus: true, founding: true, timezone: true },
+    });
+    if (!row) return null;
+    return await this.usage(workspaceId, row.plan, row.timezone || DEFAULT_TIMEZONE, now, undefined, {
+      founding: row.founding === true,
+      billingStatus: row.billingStatus,
+    });
+  }
+
   private async withMeter(workspaceId: string, row: BillingRow, now: Date): Promise<BillingSummary> {
     return {
       ...present(row, now),
-      ...(await this.usage(workspaceId, row.plan, row.timezone, now)),
+      ...(await this.usage(workspaceId, row.plan, row.timezone, now, undefined, row)),
       foundingSpotsLeft: foundingSpotsLeft(await this.foundingTaken(), now),
     };
   }
@@ -339,12 +354,26 @@ export class BillingService {
    * The commercial meter (doc 05), not CostEvent: distinct WhatsApp leads with at least one inbound
    * message in the calendar month, in the workspace timezone. A lead who writes twice counts once.
    */
-  async usage(workspaceId: string, plan: string | null, timeZone: string, now = new Date(), month?: string): Promise<UsageMeter> {
+  async usage(
+    workspaceId: string,
+    plan: string | null,
+    timeZone: string,
+    now = new Date(),
+    month?: string,
+    workspace?: { founding?: boolean | null; billingStatus?: string | null },
+  ): Promise<UsageMeter> {
     const zone = timeZone?.trim() || DEFAULT_TIMEZONE;
     const label = month ?? dayKey(now, zone).slice(0, 7);
-    const cap = planLimits(plan).conversations;
+    const context = {
+      plan,
+      founding: workspace?.founding,
+      billingStatus: workspace?.billingStatus ?? (plan === "trial" || plan === null ? "trialing" : "active"),
+    };
     const conversations = (this.prisma as unknown as { conversation?: { count?: unknown } }).conversation;
-    if (typeof conversations?.count !== "function") return { month: label, usage: 0, cap, overageBlocks: 0 };
+    if (typeof conversations?.count !== "function") {
+      const empty = conversationAllowance(0, context);
+      return { month: label, usage: 0, cap: empty.cap, overageBlocks: empty.overageBlocks };
+    }
     const { start, end } = monthBounds(label, zone);
     const used = await withWorkspace(
       workspaceId,
@@ -359,7 +388,8 @@ export class BillingService {
           },
         }),
     );
-    return { month: label, usage: used, cap, overageBlocks: overageBlocks(used, cap) };
+    const allowance = conversationAllowance(used, context);
+    return { month: label, usage: used, cap: allowance.cap, overageBlocks: allowance.overageBlocks };
   }
 
   /**
@@ -372,14 +402,15 @@ export class BillingService {
       async () =>
         await this.prisma.workspace.findMany({
           where: { billingStatus: { in: METERED_STATUSES } },
-          select: { id: true, plan: true, timezone: true, brandName: true, billingStatus: true },
+          select: { id: true, plan: true, timezone: true, brandName: true, billingStatus: true, founding: true },
         }),
     );
     let sent = 0;
     for (const workspace of workspaces) {
       try {
-        const meter = await this.usage(workspace.id, workspace.plan, workspace.timezone, now);
-        for (const threshold of usageThresholdsReached(meter.usage, meter.cap)) {
+        const meter = await this.usage(workspace.id, workspace.plan, workspace.timezone, now, undefined, workspace);
+        const trial = trialConversationSoft(workspace);
+        for (const threshold of usageThresholdsReached(meter.usage, meter.cap, trial)) {
           const claimed = await withWorkspace(workspace.id, async () => {
             try {
               return await this.prisma.usageNotice.create({
@@ -1010,7 +1041,7 @@ function present(row: BillingRow, now: Date): Omit<BillingSummary, keyof UsageMe
     trialEndsAt: iso(row.trialEndsAt),
     trialDaysLeft: row.billingStatus === "trialing" ? trialDaysLeft(row.trialEndsAt, now) : null,
     shadowForced: row.shadowForced,
-    limits: planLimits(row.plan),
+    limits: workspacePlanLimits(row),
     founding: row.founding,
     checkoutEnabled,
     checkout: checkoutEnabled ? { clientToken: config.clientToken, environment: config.environment } : null,

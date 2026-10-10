@@ -73,7 +73,7 @@ describe("shadow trial", () => {
       trialDaysLeft: 30,
       checkoutEnabled: false,
     });
-    expect(started.limits).toMatchObject({ agents: 5, numbers: 1, conversations: 100 });
+    expect(started.limits).toMatchObject({ agents: null, numbers: 1, conversations: 100 });
     expect(db.rows[0]).toMatchObject({ plan: "trial", billingStatus: "trialing", founding: true, llmMonthlyCapUsd: 10, shadowMode: true });
     expect(db.rows[0].paidUntil?.toISOString()).toBe("2026-11-08T10:00:00.000Z");
 

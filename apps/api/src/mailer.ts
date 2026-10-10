@@ -115,7 +115,7 @@ export function usageNoticeMail(input: {
   const brand = input.brand.trim() || "your brokerage";
   const reached = input.threshold >= 100;
   const next = input.trial
-    ? "The trial covers this many lead conversations. New leads past it still reach you, but choose a plan to keep the assistant on them."
+    ? "This trial includes that many lead conversations. Replies continue past it, and the trial is not charged for extra conversations."
     : "Leads past the allowance are still answered. Extra conversations are billed at AED 50 (USD 13.61) per 100 at the end of the month, or you can move to the next plan.";
   return {
     subject: reached

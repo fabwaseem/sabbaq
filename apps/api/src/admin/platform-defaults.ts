@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import { TRIAL_DAYS, disclosureIdentifiesAssistant } from "@sabbaq/core";
+import { FOUNDING_TRIAL_DAYS, TRIAL_DAYS, disclosureIdentifiesAssistant } from "@sabbaq/core";
 
 export const SETTING_KEYS = [
   "trial.days",
@@ -22,7 +22,7 @@ export type SettingKey = (typeof SETTING_KEYS)[number];
 const HOURS = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 export function trialLengthDays(input: { founding: boolean; standard?: string | null; foundingDays?: string | null }): number {
-  if (input.founding) return positiveInt(input.foundingDays, 30, 90);
+  if (input.founding) return positiveInt(input.foundingDays, FOUNDING_TRIAL_DAYS, 90);
   return positiveInt(input.standard, TRIAL_DAYS, 90);
 }
 
