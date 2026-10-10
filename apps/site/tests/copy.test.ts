@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { getCopy, getFormCopy } from "@/lib/copy";
 
@@ -7,11 +8,19 @@ function sha(path: string) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
+function contentFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return contentFiles(path);
+    return [path];
+  });
+}
+
 describe("verbatim copy", () => {
   it("matches the kit byte for byte", () => {
-    expect(sha("src/content/copy.json")).toBe("6c1db57a21ed960c41cddb2dfff526667e663b1849059fb160ef08546f79b90c");
+    expect(sha("src/content/copy.json")).toBe("d2b61fa334191f30c1f47e4e6f72b0d14dfd816bf50134d9d3ef99b1a841cc6a");
     expect(sha("src/content/copy.overrides.json")).toBe("b795ace574948d09c3fe90fcf49a77df2f1ede6f6db7881f6e16927bd33014e0");
-    expect(sha("src/content/form.copy.json")).toBe("04325940e1a43bd95f2ac19cdd1b58a97b3e44e67bc04b096ccaf3bcbbc39542");
+    expect(sha("src/content/form.copy.json")).toBe("d55ab6c4e30fd38009ef36a14b696dd229fa68a9628c6e0868c996cf605b22d3");
   });
 
   it("renders overrides and form copy", () => {
@@ -20,7 +29,21 @@ describe("verbatim copy", () => {
     expect(en.nav_cta).toBe("Book a call");
     expect(en.cta1).toBe("Book a call");
     expect(en.offer).toContain("Free 14-day trial");
-    expect(en.offer).toContain("AED 1,490/month");
+    expect(en.offer).toContain("30 days for founding brokerages");
+    expect(en.offer).toContain("AED 790/month");
+    expect(en.sub).toBe(
+      "Every Property Finder and Bayut lead answered in seconds, in Arabic or English, on your existing WhatsApp number. Median under 5 minutes, or your month back.",
+    );
+    expect(String(ar.sub)).toContain("على رقم واتساب الحالي لديكم");
+    const content = contentFiles("src/content")
+      .map((path) => readFileSync(path, "utf8"))
+      .join("\n");
+    expect(content).not.toContain("يستخدمه " + "وكلاؤكم");
+    expect(content).not.toContain("agents already " + "use");
+    expect(String(en.s4 && (en.s4 as { fine: string }).fine)).toContain(
+      "No card: nothing to pay Sabbaq during the trial",
+    );
+    expect((getFormCopy("en").next as [string, string][])[2][1]).toContain("14 days, or 30 for founding brokerages");
     expect(en.f1_chip).toBe("0:01");
     expect(String(en.s3 && (en.s3 as { lede: string }).lede)).toContain("75-second");
     expect((en.s3 as { dur: string }).dur).toBe("1:15");

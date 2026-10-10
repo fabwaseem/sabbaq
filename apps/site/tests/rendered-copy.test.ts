@@ -19,6 +19,11 @@ const pages = [
   ".next/server/app/en/faq/whatsapp-property-enquiries-dubai.html",
   ".next/server/app/en/faq/route-property-leads-by-area-language.html",
   ".next/server/app/en/faq/what-is-shadow-mode-ai-whatsapp.html",
+  ".next/server/app/en/compare.html",
+  ".next/server/app/en/compare/sabbaq-vs-tend.html",
+  ".next/server/app/en/compare/sabbaq-vs-conversure.html",
+  ".next/server/app/en/compare/sabbaq-vs-kendal-ai.html",
+  ".next/server/app/en/compare/sabbaq-vs-ai-agency.html",
   ".next/server/app/en/faq/ai-assistant-wrong-answer-guardrails.html",
   ".next/server/app/_not-found.html",
 ];

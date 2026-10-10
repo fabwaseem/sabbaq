@@ -224,6 +224,10 @@ html[data-motion=on] .float.f2.hero-show .sla-live i {
 [lang=ar] .doc .answer { line-height: 34px; }
 .doc h2 { margin-top: 36px; font-size: 22px; line-height: 28px; font-weight: 600; }
 [lang=ar] .doc h2 { line-height: 34px; }
+.doc h3 { margin-top: 18px; font-size: 18px; line-height: 26px; font-weight: 600; }
+[lang=ar] .doc h3 { line-height: 32px; }
+.doc .points { padding-inline-start: 1.2em; }
+.doc .disclaimer { color: var(--sb-c-steel); font-size: 14px; }
 .doc p, .doc li { margin-top: 12px; font-size: 16px; line-height: 26px; }
 [lang=ar] .doc p, [lang=ar] .doc li { line-height: 30px; }
 .doc .checked { margin-top: 16px; color: var(--sb-c-steel); font-size: 14px; }

@@ -17,10 +17,10 @@
   "nav_cta": "Book a call",
   "kick": "WhatsApp AI lead desk for Dubai real estate",
   "h1": "Not one enquiry left <em>unanswered.</em>",
-  "sub": "Sabbaq replies to every portal lead on WhatsApp in under five minutes, in Arabic or English, day and night. It qualifies the lead and hands it to the right agent, in your brokerage's name.",
+  "sub": "Every Property Finder and Bayut lead answered in seconds, in Arabic or English, on your existing WhatsApp number. Median under 5 minutes, or your month back.",
   "cta1": "Book a call",
   "cta2": "Watch the demo",
-  "offer": "<b>Free 14-day trial</b> · free setup · Growth from AED 1,490/month",
+  "offer": "<b>Free 14-day trial</b> (30 days for founding brokerages) · plans from AED 790/month · 5-minute guarantee on your first paid month",
   "facts": [
    [
     "24/7",
@@ -238,14 +238,14 @@
    "terms": [
     [
      "Founding offer",
-     "For the first 10 brokerages, or until 31 December 2026: your price stays locked for 12 months, and a CRM integration is included free, set up on request, in return for a case study and your logo. Leads can be sent to any system by webhook today."
+     "First 10 brokerages: a 30-day free trial with no card*, your price locked for 12 months and a free CRM integration, in return for a case study and your logo."
     ],
     [
      "No lock-in",
      "Your number, your Meta account, your data. Monthly plans are billed month to month. Export any time."
     ]
    ],
-   "fine": "Prices in AED per month, excluding VAT. Standard setup is free. A lead conversation is one unique lead who messages in a calendar month; extra conversations are AED 50 per 100. Meta’s WhatsApp fees are billed by Meta directly to your account, at cost, with no markup. The trial never converts automatically. Our charges are in AED. US dollar amounts are approximate at 3.6725."
+   "fine": "Prices in AED per month, excluding VAT. Standard setup is free. A lead conversation is one unique lead who messages in a calendar month; extra conversations are AED 50 per 100. Meta’s WhatsApp fees are billed by Meta directly to your account, at cost, with no markup. The trial never converts automatically. Our charges are in AED. US dollar amounts are approximate at 3.6725. *No card: nothing to pay Sabbaq during the trial; your Meta account still needs a payment method for WhatsApp message fees."
   },
   "s5": {
    "kick": "Book a call",
@@ -294,10 +294,10 @@
   "nav_cta": "احجزوا مكالمة",
   "kick": "مكتب واتساب الذكي لعملاء العقارات في دبي",
   "h1": "ولا استفسار <em>بلا رد.</em>",
-  "sub": "يرد سبّاق على كل عميل من البوابات العقارية عبر واتساب خلال أقل من خمس دقائق، بالعربية أو الإنجليزية، ليلاً ونهاراً. يؤهّل العميل ويحيله إلى الوكيل المناسب، باسم وكالتكم.",
+  "sub": "كل استفسار من بروبرتي فايندر وبيوت يُرد عليه خلال ثوانٍ، بالعربية أو الإنجليزية، على رقم واتساب الحالي لديكم. متوسط الرد أقل من <bdi dir=\"ltr\">5</bdi> دقائق، أو نعيد لكم رسوم الشهر.",
   "cta1": "احجزوا مكالمة",
   "cta2": "شاهدوا العرض",
-  "offer": "<b>تجربة مجانية لمدة <bdi dir=\"ltr\">14</bdi> يوماً</b> · الإعداد مجاني · باقة النمو من <bdi dir=\"ltr\">1,490</bdi> درهماً شهرياً",
+  "offer": "<b>تجربة مجانية لمدة <bdi dir=\"ltr\">14</bdi> يوماً</b> (<bdi dir=\"ltr\">30</bdi> يوماً للوكالات المؤسِّسة) · باقات تبدأ من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً · ضمان الدقائق الخمس في أول شهر مدفوع",
   "facts": [
    [
     "<bdi dir=\"ltr\">24/7</bdi>",
@@ -515,14 +515,14 @@
    "terms": [
     [
      "عرض المؤسسين",
-     "لأول <bdi dir=\"ltr\">10</bdi> وكالات، أو حتى <bdi dir=\"ltr\">31</bdi> ديسمبر <bdi dir=\"ltr\">2026</bdi>: سعر ثابت لمدة <bdi dir=\"ltr\">12</bdi> شهراً، وربط نظام العملاء مجاناً ويُجهَّز عند الطلب، مقابل دراسة حالة وشعاركم. ويمكن إرسال العملاء إلى أي نظام عبر <bdi dir=\"ltr\">webhook</bdi> اليوم."
+     "لأول <bdi dir=\"ltr\">10</bdi> وكالات: تجربة مجانية لمدة <bdi dir=\"ltr\">30</bdi> يوماً دون بطاقة*، وسعر ثابت لمدة <bdi dir=\"ltr\">12</bdi> شهراً وربط CRM مجاني، مقابل دراسة حالة وشعاركم."
     ],
     [
      "بلا التزام",
      "الرقم رقمكم، وحساب Meta حسابكم، والبيانات بياناتكم. الباقات الشهرية تُفوتر شهراً بشهر، وصدّروا بياناتكم متى شئتم."
     ]
    ],
-   "fine": "الأسعار بالدرهم الإماراتي شهرياً ولا تشمل ضريبة القيمة المضافة. الإعداد الأساسي مجاني. المحادثة الواحدة تعني عميلاً واحداً يراسلكم خلال الشهر، والمحادثات الإضافية بـ <bdi dir=\"ltr\">50</bdi> درهماً لكل <bdi dir=\"ltr\">100</bdi>. تُفوتَر رسوم واتساب من Meta مباشرة على حسابكم بسعر التكلفة ودون أي هامش. لا تتحوّل التجربة إلى اشتراك تلقائياً. رسومنا بالدرهم. ومبالغ الدولار تقريبية عند <bdi dir=\"ltr\">3.6725</bdi>."
+   "fine": "الأسعار بالدرهم الإماراتي شهرياً ولا تشمل ضريبة القيمة المضافة. الإعداد الأساسي مجاني. المحادثة الواحدة تعني عميلاً واحداً يراسلكم خلال الشهر، والمحادثات الإضافية بـ <bdi dir=\"ltr\">50</bdi> درهماً لكل <bdi dir=\"ltr\">100</bdi>. تُفوتَر رسوم واتساب من Meta مباشرة على حسابكم بسعر التكلفة ودون أي هامش. لا تتحوّل التجربة إلى اشتراك تلقائياً. رسومنا بالدرهم. ومبالغ الدولار تقريبية عند <bdi dir=\"ltr\">3.6725</bdi>. *دون بطاقة: لا تدفعون شيئاً لسبّاق خلال التجربة، لكن حسابكم في Meta يحتاج وسيلة دفع لرسوم رسائل واتساب."
   },
   "s5": {
    "kick": "احجزوا مكالمة",
