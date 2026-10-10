@@ -380,6 +380,17 @@ model LoginEvent {
   @@index([email, createdAt])
 }
 
+/// Who opened a lead thread, and why. Message bodies stay out of this table.
+model PiiAccessLog {
+  id             String   @id @default(cuid())
+  actorEmail     String
+  conversationId String
+  reason         String
+  createdAt      DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
 /// One person, many brokerages. Not a tenant model: login reads it before a workspace is known.
 model Membership {
   id          String    @id @default(cuid())

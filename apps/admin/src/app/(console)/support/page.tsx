@@ -34,7 +34,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
               <tr><td colSpan={3} className="px-3 py-8 text-center text-muted-foreground">No conversations</td></tr>
             ) : rows.map((row) => (
               <tr key={row.id} className="border-b border-border last:border-b-0">
-                <td className="px-3 py-2">{row.leadName ?? row.id}</td>
+                <td className="px-3 py-2"><a href={`/support/${row.id}`}>{row.leadName ?? row.id}</a></td>
                 <td className="px-3 py-2">{row.leadPhone}</td>
                 <td className="px-3 py-2">{row.status}</td>
               </tr>

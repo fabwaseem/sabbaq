@@ -34,3 +34,36 @@ export function presentConversations<T extends { id: string; leadPhone: string; 
     leadPhone: unmask ? row.leadPhone : maskLeadPhone(row.leadPhone),
   }));
 }
+
+const SENSITIVE_KEY = /token|password|secret|phone|body|text|code|link/i;
+
+export function stripSensitive(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((item) => stripSensitive(item));
+  if (!value || typeof value !== "object") return value;
+  const out: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    if (SENSITIVE_KEY.test(key)) continue;
+    out[key] = stripSensitive(item);
+  }
+  return out;
+}
+
+export function presentThread(input: {
+  messages: Array<{ id: string; direction: string; body: string; status: string; phone: string; meta: unknown }>;
+  unmask: boolean;
+}) {
+  return {
+    messages: input.messages.slice(0, 200).map((message) => ({
+      id: message.id,
+      direction: message.direction,
+      body: message.body,
+      status: message.status,
+      phone: input.unmask ? message.phone : maskLeadPhone(message.phone),
+      meta: stripSensitive(message.meta),
+    })),
+  };
+}
+
+export function piiAccessRow(input: { actorEmail: string; conversationId: string; reason: string; body?: string }) {
+  return { actorEmail: input.actorEmail, conversationId: input.conversationId, reason: input.reason.trim() };
+}
