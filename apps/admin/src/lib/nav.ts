@@ -63,7 +63,7 @@ export const consoleNav: ConsoleNavGroup[] = [
       { href: "/system", label: "Health", enabled: true },
       { href: "/system/env", label: "Env", enabled: true },
       { href: "/system/queues", label: "Queues", enabled: true },
-      { href: "/reports", label: "Reports", enabled: false },
+      { href: "/reports", label: "Reports", enabled: true },
       { href: "/flags", label: "Flags", enabled: true },
     ],
   },

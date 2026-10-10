@@ -53,6 +53,7 @@ export const AUDIT_ACTIONS = [
   "system.job_retry",
   "system.backup_attested",
   "settings.put",
+  "report.send",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

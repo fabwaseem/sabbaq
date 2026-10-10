@@ -1,0 +1,99 @@
+import { BadRequestException, Body, ConflictException, Controller, Get, Header, Inject, Optional, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { normalizeReportRecipients } from "@sabbaq/core";
+import type { Request } from "express";
+import { AuditLog } from "../audit";
+import { DeskService } from "../desk.service";
+import { deliverAuthMail, type OutboundMail } from "../mailer";
+import { PrismaService } from "../prisma.service";
+import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
+import { channelCounts, cohortTable, funnelCounts, leakTable, sendTooSoon } from "./reports";
+
+type Mailer = (message: OutboundMail) => Promise<unknown>;
+
+@Controller("admin/reports")
+@UseGuards(AdminSessionGuard)
+export class AdminReportsController {
+  private readonly mailer: Mailer;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() @Inject(DeskService) private readonly desk?: DeskService,
+    @Optional() private readonly audit?: AuditLog,
+    @Optional() mail?: Mailer,
+  ) {
+    this.mailer = mail ?? deliverAuthMail;
+  }
+
+  @Get("cohort")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("billing.read")
+  async cohort() {
+    const workspaces = await this.prisma.workspace.findMany({ select: { id: true, createdAt: true } });
+    const days = await this.prisma.workspaceDay.findMany({ select: { workspaceId: true, day: true, leads: true } });
+    return { ok: true as const, rows: cohortTable(workspaces, days) };
+  }
+
+  @Get("funnel")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("billing.read")
+  async funnel() {
+    const rows = await this.prisma.workspace.findMany({ select: { billingStatus: true } });
+    return { ok: true as const, ...funnelCounts(rows) };
+  }
+
+  @Get("channels")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("billing.read")
+  async channels() {
+    const rows = await this.prisma.conversation.findMany({ select: { channel: true } });
+    return { ok: true as const, rows: channelCounts(rows) };
+  }
+
+  @Get("leak")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("support.read")
+  async leak() {
+    const days = await this.prisma.workspaceDay.findMany({ select: { workspaceId: true, leads: true, leaked: true } });
+    const totals = new Map<string, { leads: number; leaked: number }>();
+    for (const day of days) {
+      const row = totals.get(day.workspaceId) ?? { leads: 0, leaked: 0 };
+      row.leads += day.leads;
+      row.leaked += day.leaked;
+      totals.set(day.workspaceId, row);
+    }
+    const names = await this.prisma.workspace.findMany({ select: { id: true, name: true } });
+    const byId = new Map(names.map((row) => [row.id, row.name]));
+    const rows = [...totals.entries()].map(([workspaceId, row]) => ({ workspaceId, name: byId.get(workspaceId) ?? workspaceId, ...row }));
+    return { ok: true as const, rows: leakTable(rows) };
+  }
+
+  @Get("weekly")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("billing.read")
+  async weekly(@Query("workspaceId") workspaceId?: string, @Query("week") week?: string) {
+    if (!workspaceId?.trim()) throw new BadRequestException({ ok: false, error: "workspace" });
+    const report = await this.desk?.weeklyReport(workspaceId.trim(), week);
+    return { ok: true as const, report };
+  }
+
+  @Post("weekly/send")
+  @Header("Cache-Control", "no-store")
+  @AdminPerm("sales.write")
+  async send(@Req() req: Request & { adminActor?: AdminActor }, @Body() body: { workspaceId?: string; week?: string }) {
+    const workspaceId = body.workspaceId?.trim() ?? "";
+    if (!workspaceId) throw new BadRequestException({ ok: false, error: "workspace" });
+    const last = await this.prisma.reportSend.findFirst({ where: { workspaceId }, orderBy: { createdAt: "desc" } });
+    if (sendTooSoon(last?.createdAt ?? null)) throw new ConflictException({ ok: false, error: "recent" });
+    const report = await this.desk?.weeklyReport(workspaceId, body.week);
+    const week = body.week?.trim() || "current";
+    const workspace = await this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { reportRecipients: true } });
+    const recipients = normalizeReportRecipients(workspace?.reportRecipients).map((row) => row.contact).filter((contact) => contact.includes("@"));
+    for (const to of recipients) {
+      await this.mailer({ to, subject: `Weekly report ${week}`, text: `Weekly report ${week}` });
+    }
+    const actor = req.adminActor?.email ?? "";
+    await this.prisma.reportSend.create({ data: { workspaceId, week, actorEmail: actor } });
+    await this.audit?.record({ actorEmail: actor, action: "report.send", targetId: workspaceId, meta: { week } });
+    return { ok: true as const, sent: recipients.length, report };
+  }
+}

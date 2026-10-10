@@ -939,6 +939,17 @@ model BackupAttestation {
   createdAt   DateTime @default(now())
 }
 
+/// One weekly report email. A second send inside an hour is refused.
+model ReportSend {
+  id          String   @id @default(cuid())
+  workspaceId String
+  week        String
+  actorEmail  String
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
 /// Operator credit. No Paddle adjustment and no foreign key, matching AuditEvent.
 model AdminCredit {
   id          String   @id @default(cuid())
