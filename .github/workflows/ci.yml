@@ -12,7 +12,7 @@ jobs:
       DATABASE_URL: postgres://postgres@localhost:5432/sabbaq
       SABBAQ_SCOPE_INTEGRATION: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Postgres 18 + pgvector 0.8.x from apt.postgresql.org. No Docker Hub pull:
       # anonymous runners are rate-limited on pgvector/pgvector.
@@ -61,11 +61,11 @@ jobs:
             *) echo "expected pgvector 0.8.x on Postgres 18, got ${ver}"; exit 1 ;;
           esac
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 10.33.3
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: pnpm
@@ -105,6 +105,17 @@ jobs:
 
       - name: Migrate API database
         run: pnpm --filter @sabbaq/api exec prisma migrate deploy
+
+      # Web, site, and admin are Next servers. Site already builds in this job.
+      # Starting them needs a full production build, and they do not import express.
+      - name: Boot API
+        run: |
+          pnpm --filter @sabbaq/core build
+          pnpm --filter @sabbaq/api build
+          sh apps/api/scripts/boot-smoke.sh
+
+      - name: Test email worker
+        run: node --test infra/email-worker/src/forward.test.js
 
       - name: Test
         run: |

@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { AppLink } from "./AppLink";
 
 const ALLOWED = new Set(["b", "em", "br", "sup", "bdi", "a", "span"]);
 
@@ -40,7 +41,7 @@ function element(tag: string, props: Record<string, string>, children: ReactNode
   if (tag === "em") return <em key={key}>{children}</em>;
   if (tag === "sup") return <sup key={key}>{children}</sup>;
   if (tag === "bdi") return <bdi key={key} dir={props.dir === "rtl" ? "rtl" : "ltr"}>{children}</bdi>;
-  if (tag === "a") return <a key={key} href={props.href}>{children}</a>;
+  if (tag === "a") return <AppLink key={key} href={props.href}>{children}</AppLink>;
   if (tag === "span") return <span key={key} className={props.className}>{children}</span>;
   return <Fragment key={key}>{children}</Fragment>;
 }

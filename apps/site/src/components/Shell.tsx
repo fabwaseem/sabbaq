@@ -11,19 +11,17 @@ export function Shell({
   langHref,
   children,
   legal = false,
-  navBand = false,
 }: {
   locale: Locale;
   copy: Dict;
   suffix?: string;
   langHref?: string;
   children: ReactNode;
+  /** Article layout (legal, FAQ, compare, 404). */
   legal?: boolean;
-  /** Dark strip behind the absolute nav. Legal pages already paint one. */
-  navBand?: boolean;
 }) {
   const ui = copy.ui as Dict;
-  const pageClass = ["page", legal ? "legal" : "", navBand ? "nav-band" : ""].filter(Boolean).join(" ");
+  const pageClass = ["page", legal ? "legal" : ""].filter(Boolean).join(" ");
   return (
     <>
       <a className="skip" href="#content">

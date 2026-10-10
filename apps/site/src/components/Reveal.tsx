@@ -15,9 +15,18 @@ export function Reveal({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const arm = () => el.classList.add("is-in");
+    let settle = 0;
+    const arm = () => {
+      el.classList.add("is-in");
+      // After the entrance resolves, drop the stagger delay so hover transitions respond instantly.
+      settle = window.setTimeout(() => {
+        el.style.transitionDelay = "";
+        el.classList.add("is-set");
+      }, 950 + delay);
+    };
     if (!document.documentElement.hasAttribute("data-motion")) {
-      arm();
+      el.classList.add("is-in", "is-set");
+      el.style.transitionDelay = "";
       return;
     }
     const io = new IntersectionObserver(
@@ -30,8 +39,11 @@ export function Reveal({
       { threshold: 0.2 },
     );
     io.observe(el);
-    return () => io.disconnect();
-  }, []);
+    return () => {
+      io.disconnect();
+      window.clearTimeout(settle);
+    };
+  }, [delay]);
   return (
     <div ref={ref} className={`reveal-pending ${className}`.trim()} style={delay ? { transitionDelay: `${delay}ms` } : undefined}>
       {children}

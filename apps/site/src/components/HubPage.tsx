@@ -1,3 +1,4 @@
+import { AppLink } from "./AppLink";
 import { Rich, plain } from "./Rich";
 import { Shell } from "./Shell";
 import { JsonLd } from "./JsonLd";
@@ -55,7 +56,7 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
       <JsonLd graph={graph} />
       <main id="content" className="wrap doc">
         <nav className="crumbs" aria-label={locale === "ar" ? "مسار التنقل" : "Breadcrumb"}>
-          <a href={`/${locale}`}>{ui.home}</a>
+          <AppLink href={`/${locale}`}>{ui.home}</AppLink>
           <span aria-hidden="true"> · </span>
           <span>{kind === "faq" ? ui.faq : ui.compare}</span>
         </nav>
@@ -73,9 +74,9 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
                   <ul className="sources">
                     {groupItems.map((doc) => (
                       <li key={doc.slug}>
-                        <a href={`/${locale}${pathFor(doc)}`}>
+                        <AppLink href={`/${locale}${pathFor(doc)}`}>
                           <Rich html={doc[locale].h1} />
-                        </a>
+                        </AppLink>
                         <p>
                           <Rich html={doc[locale].answer} />
                         </p>
@@ -90,9 +91,9 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
           <ul className="sources">
             {items.map((doc) => (
               <li key={doc.slug}>
-                <a href={`/${locale}${pathFor(doc)}`}>
+                <AppLink href={`/${locale}${pathFor(doc)}`}>
                   <Rich html={doc[locale].cardTitle || doc[locale].h1} />
-                </a>
+                </AppLink>
                 <p>
                   <Rich html={doc[locale].card || doc[locale].answer} />
                 </p>
@@ -108,7 +109,7 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
                   <span key={link.href}>
                     {index === 0 ? " " : null}
                     {index > 0 ? <span aria-hidden="true"> · </span> : null}
-                    <a href={link.href}>{link.label}</a>
+                    <AppLink href={link.href}>{link.label}</AppLink>
                   </span>
                 ))
               : null}

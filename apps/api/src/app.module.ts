@@ -48,6 +48,7 @@ import { OnboardingService } from "./onboarding";
 import { PrismaService } from "./prisma.service";
 import { WhatsAppService } from "./whatsapp";
 import { PrismaWebhookStore, WebhookInbox } from "./webhook-inbox";
+import { InboundEmailService } from "./inbound-email";
 import { WebhookJobs } from "./webhook-jobs";
 import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
 
@@ -82,6 +83,7 @@ import { WorkspaceScopeInterceptor } from "./workspace-scope.interceptor";
       useFactory: (prisma: PrismaService, desk: DeskService) => new WebhookInbox(new PrismaWebhookStore(prisma), desk),
       inject: [PrismaService, DeskService],
     },
+    InboundEmailService,
     WebhookJobs,
     { provide: APP_GUARD, useClass: DeskGuard },
     { provide: APP_GUARD, useClass: ProductAuthGuard },

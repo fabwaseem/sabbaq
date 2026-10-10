@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from "@nestjs/common";
 import { schedulerEnabled } from "@sabbaq/core";
 import { DeskService, SCHEDULER_TICK_TIMEOUT_MS } from "./desk.service";
+import { InboundEmailService } from "./inbound-email";
 import { KnowledgeIngest } from "./knowledge-ingest";
 import { PrismaService } from "./prisma.service";
 import { touchHeartbeat } from "./admin/system-queues";
@@ -15,6 +16,7 @@ export const KNOWLEDGE_QUEUE = "knowledge-ingest";
 /** One source per job. Embedding concurrency is capped separately in the OpenAI client. */
 const KNOWLEDGE_EXPIRE_SECONDS = 15 * 60;
 export const VIEWING_REMINDER_QUEUE = "viewing-reminder";
+export const INBOUND_EMAIL_QUEUE = "inbound-email";
 
 export function viewingReminderSingletonKey(conversationId: string, startsAt: string): string {
   return `viewing:${conversationId}:${startsAt}`;
@@ -110,6 +112,7 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
     @Optional() private readonly bossFactory?: BossFactory,
     @Optional() private readonly knowledge?: KnowledgeIngest,
     @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly inboundEmail?: InboundEmailService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -125,6 +128,7 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
   async onModuleDestroy(): Promise<void> {
     this.stopped = true;
     this.knowledge?.attach(null);
+    this.inboundEmail?.attach(null);
     if (this.retryTimer) {
       clearTimeout(this.retryTimer);
       this.retryTimer = null;
@@ -206,6 +210,9 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
       this.desk.setViewingReminderScheduler?.((conversationId, startsAt, at) =>
         this.scheduleViewingReminder(conversationId, startsAt, at),
       );
+      this.inboundEmail?.attach({
+        enqueue: (id, at) => this.enqueueInbound(id, at),
+      });
       await this.adoptQueued();
       await this.sweepQueued();
       await this.startKnowledge(boss, publishSchedule);
@@ -264,7 +271,22 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
       await this.touchScheduler();
       await this.sweepQueued();
       await this.sweepKnowledge();
+      await this.inboundEmail?.sweepDue();
       await this.desk.runSchedulerTick();
+    });
+    await boss.createQueue(INBOUND_EMAIL_QUEUE, {
+      retryLimit: 2,
+      retryDelay: 30,
+      retryBackoff: true,
+      expireInSeconds: 120,
+      policy: "exclusive",
+    });
+    await boss.work(INBOUND_EMAIL_QUEUE, { batchSize: 1, pollingIntervalSeconds: 1 }, async (jobs) => {
+      for (const job of jobs) {
+        const id = job.data?.id;
+        if (typeof id !== "string" || !id || !this.inboundEmail) continue;
+        await this.completeInbound(id);
+      }
     });
     await boss.createQueue(VIEWING_REMINDER_QUEUE, {
       retryLimit: 2,
@@ -320,6 +342,33 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
       } catch (retryError) {
         const retryMessage = retryError instanceof Error ? retryError.message : "error";
         this.log.warn(`Webhook ${id} retry was not scheduled: ${truncateError(retryMessage)}`);
+      }
+    }
+  }
+
+  private async enqueueInbound(id: string, at: Date): Promise<void> {
+    const boss = this.boss;
+    if (!boss) return;
+    const seconds = Math.max(0, Math.ceil((at.getTime() - Date.now()) / 1000));
+    const options = { singletonKey: `mail:${id}` };
+    if (seconds <= 1) await boss.send(INBOUND_EMAIL_QUEUE, { id }, options);
+    else await boss.sendAfter(INBOUND_EMAIL_QUEUE, { id }, options, seconds);
+  }
+
+  private async completeInbound(id: string): Promise<void> {
+    if (!this.inboundEmail) return;
+    try {
+      const outcome = await this.inboundEmail.process(id);
+      if (outcome.retryAt) await this.enqueueInbound(id, outcome.retryAt);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`Inbound email ${id} failed: ${truncateError(message)}`);
+      try {
+        const retry = await this.inboundEmail.release(id, message);
+        if (retry) await this.enqueueInbound(id, new Date(Date.now() + 30_000));
+      } catch (retryError) {
+        const retryMessage = retryError instanceof Error ? retryError.message : "error";
+        this.log.warn(`Inbound email ${id} retry was not scheduled: ${truncateError(retryMessage)}`);
       }
     }
   }

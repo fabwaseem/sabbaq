@@ -712,6 +712,7 @@ const en = {
         payment: "A payment method is added to the WhatsApp Business Account.",
       },
       ownership: "The number stays in your own Meta account. You can disconnect it here or remove our access in Meta at any time.",
+      portalHint: "Portal leads: in Settings, copy the inbound address and forward Property Finder, Bayut, and Dubizzle emails there. The first WhatsApp reply uses an approved template.",
       question: "Do leads already message this number in the WhatsApp Business app?",
       coexistence: "Yes, keep using the app",
       coexistenceHint: "The app keeps working on your phone. We reply on the same number.",
@@ -996,6 +997,13 @@ const en = {
   todaysViewings: "Today's viewings",
   todaysViewingsHelp: "Confirmed viewings for today, by agent.",
   noViewingsToday: "No viewings today",
+  forwardingConfirmTitle: "Gmail forwarding confirmation",
+  forwardingConfirmHelp: "Gmail sent a confirmation to this address. Enter the code in Gmail forwarding settings, or open the link while signed in to that Gmail account.",
+  forwardingConfirmCode: "Code",
+  forwardingConfirmOpen: "Open Gmail confirmation link",
+  forwardingConfirmFrom: "Requested by",
+  portalEmailHelp:
+    "Forward Property Finder, Bayut, and Dubizzle notifications to this address. The first WhatsApp message is an approved template. During quiet hours (21:00–08:00 Dubai) it waits until 08:00.",
 };
 
 const ar: typeof en = {
@@ -1708,6 +1716,7 @@ const ar: typeof en = {
         payment: "وسيلة دفع مضافة إلى حساب واتساب للأعمال.",
       },
       ownership: "يبقى الرقم في حسابك على ميتا. يمكنك فصله من هنا أو سحب صلاحيتنا من ميتا في أي وقت.",
+      portalHint: "عملاء البوابات: من الإعدادات انسخ عنوان الاستلام وحوّل إليه رسائل بروبرتي فايندر وبيوت ودوبيزل. أول رد على واتساب يستخدم قالباً معتمداً.",
       question: "هل يراسلك العملاء على هذا الرقم في تطبيق واتساب للأعمال؟",
       coexistence: "نعم، أواصل استخدام التطبيق",
       coexistenceHint: "يبقى التطبيق يعمل على هاتفك، ونرد نحن على الرقم نفسه.",
@@ -1992,6 +2001,13 @@ const ar: typeof en = {
   todaysViewings: "معاينات اليوم",
   todaysViewingsHelp: "المعاينات المؤكدة لليوم، حسب الوكيل.",
   noViewingsToday: "لا معاينات اليوم",
+  forwardingConfirmTitle: "تأكيد إعادة التوجيه في Gmail",
+  forwardingConfirmHelp: "أرسل Gmail رسالة تأكيد إلى هذا العنوان. أدخل الرمز في إعدادات إعادة التوجيه في Gmail، أو افتح الرابط وأنت مسجّل الدخول إلى حساب Gmail نفسه.",
+  forwardingConfirmCode: "الرمز",
+  forwardingConfirmOpen: "افتح رابط التأكيد من Gmail",
+  forwardingConfirmFrom: "طلبه",
+  portalEmailHelp:
+    "حوّل إشعارات بروبرتي فايندر وبيوت ودوبيزل إلى هذا العنوان. أول رسالة واتساب قالب معتمد. خلال ساعات الهدوء (21:00–08:00 بتوقيت دبي) تنتظر حتى 08:00.",
 };
 
 export type Copy = typeof en;

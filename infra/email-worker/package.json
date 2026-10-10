@@ -1,0 +1,5 @@
+{
+  "name": "sabbaq-inbound-email",
+  "private": true,
+  "type": "module"
+}

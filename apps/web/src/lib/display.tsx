@@ -241,6 +241,10 @@ export function listingPriceParts(priceAed: number): TextPart[] {
 export function sourceLabel(channel: string, locale: Locale): { text: string; latin: boolean } {
   if (channel === "whatsapp") return locale === "ar" ? { text: "واتساب", latin: false } : { text: "WA", latin: true };
   if (channel === "simulator") return locale === "ar" ? { text: "محاكاة", latin: false } : { text: "SIM", latin: true };
+  if (channel === "property_finder") return { text: "PF", latin: true };
+  if (channel === "bayut") return { text: "Bayut", latin: true };
+  if (channel === "dubizzle") return { text: "Dubizzle", latin: true };
+  if (channel === "unknown") return locale === "ar" ? { text: "بوابة", latin: false } : { text: "Portal", latin: true };
   return { text: channel.slice(0, 8).toUpperCase(), latin: true };
 }
 

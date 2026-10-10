@@ -22,6 +22,7 @@
     "@sabbaq/core": "workspace:*",
     "aws4fetch": "1.0.20",
     "bcryptjs": "^3.0.3",
+    "express": "5.2.1",
     "libphonenumber-js": "^1.13.14",
     "mammoth": "1.13.0",
     "openai": "^7.30.0",

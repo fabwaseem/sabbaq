@@ -15,7 +15,7 @@ export class DeskGuard implements CanActivate {
     }>();
     const path = requestPath(req.path || req.url || "");
     if (isHealthPath(path) || path.includes("/webhooks/whatsapp")) return true;
-    if (req.method === "POST" && isPaddleWebhookPath(path)) return true;
+    if (req.method === "POST" && (isPaddleWebhookPath(path) || isInboundEmailWebhookPath(path))) return true;
     if (req.method === "POST" && isPublicDemoPath(path)) return true;
     if (req.method === "GET" && isPublicSignupStatusPath(path)) return true;
     if (req.method === "GET" && isPublicMaintenancePath(path)) return true;
@@ -43,6 +43,11 @@ export function isHealthPath(path: string): boolean {
 /** Paddle signs its body; the route checks that instead of a desk key or session. */
 export function isPaddleWebhookPath(path: string): boolean {
   return path === "/v1/webhooks/paddle" || path === "/webhooks/paddle";
+}
+
+/** The inbound mail worker signs the raw bytes. A desk key is not the check. */
+export function isInboundEmailWebhookPath(path: string): boolean {
+  return path === "/v1/webhooks/inbound-email" || path === "/webhooks/inbound-email";
 }
 
 /** Exact demo-request paths only. The global prefix is sometimes present and sometimes not. */

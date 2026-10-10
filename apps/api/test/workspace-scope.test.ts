@@ -47,6 +47,15 @@ describe("workspace scope", () => {
 
     const missed = await withWorkspace("alpha", () => capture("Agent", "findUnique", { where: { id: "agent-b" } }, { row: null }));
     expect(missed.result).toBeNull();
+
+    const mail = await withWorkspace("alpha", () => capture("InboundEmail", "findMany", { where: { parseStatus: "unparsed" } }));
+    expect(mail.calls[0]?.where).toEqual({ AND: [{ parseStatus: "unparsed" }, { workspaceId: "alpha" }] });
+    const hiddenMail = await withWorkspace("alpha", () => capture("InboundEmail", "findUnique", { where: { id: "mail-b" } }, { row: null }));
+    expect(hiddenMail.result).toBeNull();
+    expect(hiddenMail.reads[0]).toMatchObject({
+      op: "findFirst",
+      args: { where: { AND: [{ id: "mail-b" }, { workspaceId: "alpha" }] } },
+    });
     expect(missed.calls).toEqual([]);
     expect(missed.reads[0]).toMatchObject({
       op: "findFirst",

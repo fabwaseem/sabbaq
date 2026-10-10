@@ -109,7 +109,7 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
     return (
       <div className="mx-auto w-full max-w-3xl p-5 sm:p-8" aria-busy={!loaded.error}>
         {loaded.error ? (
-          <div role="alert" className="rounded-lg border border-border bg-surface p-5 text-sm">
+          <div role="alert" className="rounded-2xl border border-border shadow-sm bg-surface p-5 text-sm">
             <p>{o.loadFailed}</p>
             <button type="button" className={cn(btnSecondary, "mt-3")} onClick={() => window.location.reload()}>
               {o.retry}
@@ -172,7 +172,7 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
             }}
           />
         ) : editHref ? (
-          <section className="rounded-lg border border-border bg-surface p-5">
+          <section className="rounded-2xl border border-border shadow-sm bg-surface p-5">
             <p className="text-sm text-text-muted">{o.editHint}</p>
             <Link href={editHref} className={cn(btnSecondary, "mt-3 inline-flex")}>
               {o.editHere}
@@ -181,7 +181,7 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
         ) : step === "golive" ? (
           <GoLiveStep t={t} onStarted={setLocal} />
         ) : (
-          <section className="rounded-lg border border-border bg-surface p-5 text-sm text-text-muted">{o.unavailable}</section>
+          <section className="rounded-2xl border border-border shadow-sm bg-surface p-5 text-sm text-text-muted">{o.unavailable}</section>
         )}
 
         {step === "knowledge" && status === "open" && owner ? (

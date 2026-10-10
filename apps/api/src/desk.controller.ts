@@ -24,6 +24,7 @@ import {
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { parseCloudWebhook, productMode, resolveSessionSecret, weeklyReportCsv } from "@sabbaq/core";
+import { checkInboundSignature, InboundEmailService } from "./inbound-email";
 import {
   ACCOUNT_LIMITS,
   DPA_VERSION,
@@ -81,6 +82,7 @@ export class DeskController {
     @Optional() private readonly audit?: AuditLog,
     @Optional() @Inject(SIGNUP_ABUSE) abuse?: SignupAbuse,
     @Optional() @Inject(GOOGLE_AUTH) google?: GoogleAuth,
+    @Optional() private readonly inboundEmail?: InboundEmailService,
   ) {
     this.abuse = abuse ?? SignupAbuse.fromEnv();
     this.google = google ?? GoogleAuth.fromEnv();
@@ -346,6 +348,55 @@ export class DeskController {
   @Post("whatsapp/disconnect")
   disconnectWhatsapp(@Headers("x-workspace-id") workspaceId?: string, @Query("phoneNumberId") phoneNumberId?: string) {
     return this.desk.disconnectWhatsapp(workspaceId, typeof phoneNumberId === "string" ? phoneNumberId : undefined);
+  }
+
+  @Post("webhooks/inbound-email")
+  async inboundEmailWebhook(@Req() req: RawBodyRequest<Request>, @Res() res: Response) {
+    const forwarded = typeof req.header === "function" ? req.header("x-forwarded-for") : undefined;
+    const decision = await take(
+      this.rates,
+      `webhook:ip:${clientIp(forwarded, req.ip, typeof req.header === "function" ? req.header("cf-connecting-ip") : undefined)}`,
+      PUBLIC_LIMITS.webhookIp,
+      PUBLIC_LIMITS.webhookWindowMs,
+    );
+    if (!decision.allowed) {
+      if (typeof res.setHeader === "function") res.setHeader("Retry-After", String(decision.retryAfterSeconds));
+      res.status(429).json({ message: "Too many requests. Try again shortly." });
+      return;
+    }
+    const raw = req.rawBody;
+    const secret = process.env.INBOUND_EMAIL_SECRET?.trim() ?? "";
+    const header = (name: string) => (typeof req.header === "function" ? req.header(name) : undefined);
+    const verified = raw
+      ? checkInboundSignature(raw, {
+          sabbaq: header("x-sabbaq-signature"),
+          envelopeTo: header("x-sabbaq-envelope-to"),
+          envelopeFrom: header("x-sabbaq-envelope-from"),
+          svixId: header("svix-id"),
+          svixTimestamp: header("svix-timestamp"),
+          svixSignature: header("svix-signature"),
+        }, secret)
+      : { ok: false as const };
+    if (!raw || !verified.ok) {
+      res.status(401).send("Invalid signature");
+      return;
+    }
+    if (!this.inboundEmail) {
+      res.status(404).json({ ok: false });
+      return;
+    }
+    const result = await this.inboundEmail.accept(raw, header("content-type") ?? "", verified.envelope);
+    res.status(result.status).json({ ok: result.status === 200 });
+  }
+
+  @Get("inbound-email")
+  inboundEmailView(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.inboundEmailView(workspaceId);
+  }
+
+  @Post("inbound-email/rotate")
+  rotateInboundEmail(@Headers("x-workspace-id") workspaceId?: string) {
+    return this.desk.rotateInboundEmail(workspaceId);
   }
 
   @Get("settings")

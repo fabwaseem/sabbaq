@@ -1,7 +1,7 @@
 import { Reveal } from "./Reveal";
 import { QualifyChips } from "./QualifyChips";
 import { Rich } from "./Rich";
-import { Bolt, Check, Clock } from "./Icons";
+import { Bolt, Clock } from "./Icons";
 import type { Locale } from "@/lib/config";
 import { text, type Dict } from "@/lib/types";
 
@@ -21,16 +21,17 @@ export function HowItWorks({ locale, copy }: { locale: Locale; copy: Dict }) {
   return (
     <section className="sec how" id="how">
       <div className="wrap">
-        <Reveal className="sec-head">
-          <span className="kick">{text(s2.kick)}</span>
+        <Reveal className="sec-head row">
           <h2 className="h2">{text(s2.h)}</h2>
           <p className="lede">{text(s2.lede)}</p>
         </Reveal>
         <div className="steps">
-          <Reveal className="step">
-            <span className="num" />
-            <h3>{steps[0][0]}</h3>
-            <p>{steps[0][1]}</p>
+          <Reveal className="step wide card">
+            <div className="step-copy">
+              <span className="num" />
+              <h3>{steps[0][0]}</h3>
+              <p>{steps[0][1]}</p>
+            </div>
             <div className="vig">
               <div className="sb-bubble sb-bubble--in">{v1[0][1]}</div>
               <div className="sb-bubble sb-bubble--ai">
@@ -39,22 +40,26 @@ export function HowItWorks({ locale, copy }: { locale: Locale; copy: Dict }) {
               </div>
             </div>
           </Reveal>
-          <Reveal className="step" delay={80}>
-            <span className="num" />
-            <h3>{steps[1][0]}</h3>
-            <p>
-              <Rich html={steps[1][1]} />
-            </p>
+          <Reveal className="step card" delay={100}>
+            <div className="step-copy">
+              <span className="num" />
+              <h3>{steps[1][0]}</h3>
+              <p>
+                <Rich html={steps[1][1]} />
+              </p>
+            </div>
             <div className="vig">
               <QualifyChips items={v2} />
             </div>
           </Reveal>
-          <Reveal className="step" delay={160}>
-            <span className="num" />
-            <h3>{steps[2][0]}</h3>
-            <p>
-              <Rich html={steps[2][1]} />
-            </p>
+          <Reveal className="step card" delay={200}>
+            <div className="step-copy">
+              <span className="num" />
+              <h3>{steps[2][0]}</h3>
+              <p>
+                <Rich html={steps[2][1]} />
+              </p>
+            </div>
             <div className="vig">
               <div className="row">
                 <div className="agent">
@@ -80,12 +85,12 @@ export function HowItWorks({ locale, copy }: { locale: Locale; copy: Dict }) {
             </div>
           </Reveal>
         </div>
-        <div className="guard">
+        <Reveal className="guard" delay={120}>
           <Bolt />
           <p>
             <Rich html={text(s2.guard)} />
           </p>
-        </div>
+        </Reveal>
       </div>
     </section>
   );

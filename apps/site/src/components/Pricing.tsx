@@ -1,5 +1,8 @@
-import { Check } from "./Icons";
+import { AppLink } from "./AppLink";
+import { Arrow, Check } from "./Icons";
+import { FaqList } from "./FaqList";
 import { JsonLd } from "./JsonLd";
+import { Reveal } from "./Reveal";
 import { Rich } from "./Rich";
 import { Shell } from "./Shell";
 import { TrackedLink } from "./TrackedLink";
@@ -24,14 +27,36 @@ export function Pricing({ locale }: { locale: Locale }) {
   const trialHref = signupHref(locale);
   const demoHref = booking ?? `/${locale}#request`;
   const demoExternal = Boolean(booking);
+  const plans = page.plans.filter((plan) => plan.id !== "enterprise");
+  const enterprise = page.plans.find((plan) => plan.id === "enterprise");
+
+  const cta = (plan: PricingPlan, className: string) => {
+    const href = plan.cta === "demo" ? demoHref : trialHref;
+    const event = plan.cta === "demo" ? "cta_pricing_demo" : "cta_pricing_trial";
+    return (
+      <TrackedLink
+        className={className}
+        href={href}
+        event={event}
+        eventParams={{ section: "plan", locale, plan: plan.id }}
+        {...(plan.cta === "demo" && demoExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      >
+        <Rich html={plan.cta === "demo" ? page.demoCta : page.trialCta} />
+        <span className="ic-nest">
+          <Arrow />
+        </span>
+      </TrackedLink>
+    );
+  };
+
   return (
-    <Shell locale={locale} copy={copy} suffix="/pricing" navBand>
+    <Shell locale={locale} copy={copy} suffix="/pricing">
       <JsonLd graph={pricingGraph(site.siteUrl, locale)} />
       <main id="content" className="pricing">
         <header className="sec pricing-top">
           <div className="wrap">
             <nav className="crumbs" aria-label={locale === "ar" ? "مسار الصفحة" : "Breadcrumb"}>
-              <a href={`/${locale}`}>{page.home}</a>
+              <AppLink href={`/${locale}`}>{page.home}</AppLink>
               <span aria-hidden="true">/</span>
               <span>{page.h1}</span>
             </nav>
@@ -45,15 +70,13 @@ export function Pricing({ locale }: { locale: Locale }) {
           </div>
         </header>
 
-        <section className="sec" aria-labelledby="pricing-h">
+        <section className="sec plans" aria-labelledby="pricing-h">
           <div className="wrap">
             <div className="plan-grid">
-              {page.plans.map((plan) => {
+              {plans.map((plan, index) => {
                 const price = PLAN_PRICE[plan.id];
-                const href = plan.cta === "demo" ? demoHref : trialHref;
-                const event = plan.cta === "demo" ? "cta_pricing_demo" : "cta_pricing_trial";
                 return (
-                  <article key={plan.id} className={plan.id === "growth" ? "plan is-popular" : "plan"}>
+                  <Reveal key={plan.id} className={plan.id === "growth" ? "plan is-popular" : "plan"} delay={index * 90}>
                     <p className="plan-badge">{plan.id === "growth" ? page.popular : ""}</p>
                     <h3>{plan.name}</h3>
                     <p className="who">
@@ -78,79 +101,113 @@ export function Pricing({ locale }: { locale: Locale }) {
                         </li>
                       ))}
                     </ul>
-                    <TrackedLink
-                      className="btn btn-primary"
-                      href={href}
-                      event={event}
-                      eventParams={{ section: "plan", locale, plan: plan.id }}
-                      {...(plan.cta === "demo" && demoExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                    >
-                      <Rich html={plan.cta === "demo" ? page.demoCta : page.trialCta} />
-                    </TrackedLink>
-                  </article>
+                    {cta(plan, "btn btn-primary")}
+                  </Reveal>
                 );
               })}
             </div>
+            {enterprise ? (
+              <Reveal className="plan-enterprise" delay={120}>
+                <div className="pe-head">
+                  <h3>{enterprise.name}</h3>
+                  <p className="who">
+                    <Rich html={enterprise.who} />
+                  </p>
+                </div>
+                <div className="pe-price">
+                  <p className="amt">
+                    <Rich html={money(locale, enterprise.id, enterprise.from)} />
+                  </p>
+                  <p className="per">
+                    {page.per}
+                    {" · "}
+                    <Rich html={page.usd(PLAN_PRICE[enterprise.id].usd)} />
+                    {enterprise.from ? "+" : ""}
+                  </p>
+                </div>
+                <ul>
+                  {enterprise.features.map((feature) => (
+                    <li key={feature}>
+                      <Check />
+                      <span>
+                        <Rich html={feature} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {cta(enterprise, "btn btn-dark")}
+              </Reveal>
+            ) : null}
           </div>
         </section>
 
         <section className="sec pricing-block" aria-labelledby="included-h">
-          <div className="wrap incl">
-            <h2 id="included-h">{page.includedH}</h2>
-            <p className="lede">
-              <Rich html={page.includedLede} />
-            </p>
-            <ul>
-              {page.included.map((item) => (
-                <li key={item}>
-                  <Check />
-                  <span>
-                    <Rich html={item} />
-                  </span>
-                </li>
-              ))}
-            </ul>
+          <div className="wrap">
+            <Reveal className="incl card">
+              <div className="incl-head">
+                <h2 id="included-h">{page.includedH}</h2>
+                <p className="lede">
+                  <Rich html={page.includedLede} />
+                </p>
+              </div>
+              <ul>
+                {page.included.map((item) => (
+                  <li key={item}>
+                    <Check />
+                    <span>
+                      <Rich html={item} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Reveal>
           </div>
         </section>
 
         <Section id="trial-h" title={page.trialH} lede={page.trialLede} items={page.trial} />
+
         <section className="sec pricing-block" aria-labelledby="meta-h">
-          <div className="wrap narrow">
-            <h2 id="meta-h">{page.metaH}</h2>
-            {page.meta.map((paragraph) => (
-              <p key={paragraph}>
-                <Rich html={paragraph} />
+          <div className="wrap pb-grid">
+            <Reveal className="pb-head">
+              <h2 id="meta-h">{page.metaH}</h2>
+            </Reveal>
+            <Reveal className="pb-body" delay={100}>
+              {page.meta.map((paragraph) => (
+                <p key={paragraph}>
+                  <Rich html={paragraph} />
+                </p>
+              ))}
+              <p>
+                <a href={META_PRICING_URL} rel="noopener noreferrer">
+                  <Rich html={page.metaLink} />
+                </a>
               </p>
-            ))}
-            <p>
-              <a href={META_PRICING_URL} rel="noopener noreferrer">
-                <Rich html={page.metaLink} />
-              </a>
-            </p>
+            </Reveal>
           </div>
         </section>
+
         <Section id="setup-h" title={page.setupH} lede={page.setupLede} items={page.setup} />
 
         <section className="sec pricing-block" aria-labelledby="annual-h">
           <div className="wrap split">
-            <div>
+            <Reveal>
               <h2 id="annual-h">{page.annualH}</h2>
               <p>
                 <Rich html={page.annual} />
               </p>
-            </div>
-            <div>
+            </Reveal>
+            <Reveal delay={100}>
               <h2 id="overage-h">{page.overageH}</h2>
               <p>
                 <Rich html={page.overage} />
               </p>
-            </div>
+            </Reveal>
           </div>
         </section>
 
         <section className="sec pricing-block" aria-labelledby="guarantee-h">
           <div className="wrap">
-            <div className="guarantee">
+            <Reveal className="guarantee">
               <div className="badge">
                 <b className="ltr">5:00</b>
                 <small>{locale === "ar" ? "ضمان" : "guarantee"}</small>
@@ -161,40 +218,39 @@ export function Pricing({ locale }: { locale: Locale }) {
                   <Rich html={page.guarantee} />
                 </p>
                 <p>
-                  <a href={legalHref(locale, site.refundUrl)}>{locale === "ar" ? "سياسة الاسترداد" : "Refund policy"}</a>
+                  <AppLink href={legalHref(locale, site.refundUrl)}>{locale === "ar" ? "سياسة الاسترداد" : "Refund policy"}</AppLink>
                 </p>
               </div>
-            </div>
+            </Reveal>
           </div>
         </section>
 
         <section className="sec pricing-block" aria-labelledby="founding-h">
-          <div className="wrap narrow">
-            <h2 id="founding-h">{page.foundingH}</h2>
-            <p>
-              <Rich html={page.founding} />
-            </p>
+          <div className="wrap pb-grid">
+            <Reveal className="pb-head">
+              <h2 id="founding-h">{page.foundingH}</h2>
+            </Reveal>
+            <Reveal className="pb-body" delay={100}>
+              <p>
+                <Rich html={page.founding} />
+              </p>
+            </Reveal>
           </div>
         </section>
 
         <section className="sec pricing-block" aria-labelledby="faq-h">
-          <div className="wrap narrow">
-            <h2 id="faq-h">{page.faqH}</h2>
-            <div className="faq-list">
-              {page.faq.map((item) => (
-                <details key={item.q}>
-                  <summary>{item.q}</summary>
-                  <p>
-                    <Rich html={item.a} />
-                  </p>
-                </details>
-              ))}
-            </div>
+          <div className="wrap pb-grid">
+            <Reveal className="pb-head">
+              <h2 id="faq-h">{page.faqH}</h2>
+            </Reveal>
+            <Reveal className="pb-body" delay={100}>
+              <FaqList items={page.faq} />
+            </Reveal>
           </div>
         </section>
 
         <section className="sec cta" aria-labelledby="pricing-cta">
-          <div className="wrap">
+          <Reveal className="wrap">
             <h2 className="h2" id="pricing-cta">
               <Rich html={page.ctaH} />
             </h2>
@@ -204,6 +260,9 @@ export function Pricing({ locale }: { locale: Locale }) {
             <div className="ctas">
               <TrackedLink className="btn btn-primary" href={trialHref} event="cta_pricing_trial" eventParams={{ section: "band", locale }}>
                 <Rich html={page.trialCta} />
+                <span className="ic-nest">
+                  <Arrow />
+                </span>
               </TrackedLink>
               <TrackedLink
                 className="btn btn-ghost-dark"
@@ -215,7 +274,7 @@ export function Pricing({ locale }: { locale: Locale }) {
                 <Rich html={page.demoCta} />
               </TrackedLink>
             </div>
-          </div>
+          </Reveal>
         </section>
       </main>
     </Shell>
@@ -225,20 +284,24 @@ export function Pricing({ locale }: { locale: Locale }) {
 function Section({ id, title, lede, items }: { id: string; title: string; lede: string; items: string[] }) {
   return (
     <section className="sec pricing-block" aria-labelledby={id}>
-      <div className="wrap narrow">
-        <h2 id={id}>
-          <Rich html={title} />
-        </h2>
-        <p className="lede">
-          <Rich html={lede} />
-        </p>
-        <ul className="pricing-points">
-          {items.map((item) => (
-            <li key={item}>
-              <Rich html={item} />
-            </li>
-          ))}
-        </ul>
+      <div className="wrap pb-grid">
+        <Reveal className="pb-head">
+          <h2 id={id}>
+            <Rich html={title} />
+          </h2>
+          <p className="lede">
+            <Rich html={lede} />
+          </p>
+        </Reveal>
+        <Reveal className="pb-body" delay={100}>
+          <ul className="pricing-points">
+            {items.map((item) => (
+              <li key={item}>
+                <Rich html={item} />
+              </li>
+            ))}
+          </ul>
+        </Reveal>
       </div>
     </section>
   );

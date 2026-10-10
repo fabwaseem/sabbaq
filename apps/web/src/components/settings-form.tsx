@@ -110,7 +110,7 @@ function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: s
   }
 
   return (
-    <div id="whatsapp" className="mt-4 flex scroll-mt-4 flex-col gap-2 rounded-lg border border-border bg-bg p-4">
+    <div id="whatsapp" className="mt-4 flex scroll-mt-4 flex-col gap-2 rounded-2xl border border-border shadow-sm bg-bg p-4">
       <h2 className="text-xl font-semibold">{t.connectTitle}</h2>
       <p className="text-sm text-text-muted">{t.connectHelp}</p>
       {!configPoll.data?.available ? <p className="text-sm">{t.signupMissing}</p> : null}
@@ -239,6 +239,129 @@ function WhatsAppConnect({ onNotice, allowConnect = true }: { onNotice: (text: s
         </div>
       ) : null}
       {allowConnect && whatsappReady(connection) ? <WhatsAppTestSend t={t} phoneNumberId={connection?.phoneNumberId} /> : null}
+    </div>
+  );
+}
+
+interface InboundReview {
+  id: string;
+  subject: string;
+  fromAddress: string;
+  receivedAt: string;
+  parseStatus: string;
+  status: string;
+  portal: string | null;
+}
+
+interface ForwardingConfirmation {
+  id: string;
+  receivedAt: string;
+  requester: string | null;
+  code: string | null;
+  link: string | null;
+}
+
+/** Only Google's own settings links are shown as links. The API already filters, this is a second check. */
+function googleLink(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== "https:") return null;
+    return host === "mail-settings.google.com" || host === "mail.google.com" || host === "isolated.mail.google.com" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function PortalEmailPanel({ notice }: { notice: (message: string) => void }) {
+  const { locale } = usePrefs();
+  const t = copy(locale);
+  const inbound = usePoll<{
+    address: string | null;
+    portalEmailEnabled: boolean;
+    review: InboundReview[];
+    forwardingConfirmations?: ForwardingConfirmation[];
+  }>("/api/desk/inbound-email", 15000);
+  const view = inbound.data;
+  if (!view) return null;
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+      <p className="text-sm font-medium">Portal lead email</p>
+      <p className="text-sm text-text-muted">{t.portalEmailHelp}</p>
+      <p className="font-mono text-sm" dir="ltr">
+        {view.address ?? "Generating an address…"}
+      </p>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={view.portalEmailEnabled}
+          onChange={(event) => {
+            void deskSend("/api/desk/settings", "PUT", { portalEmailEnabled: event.target.checked })
+              .then(() => {
+                notice(event.target.checked ? "Portal email is on." : "Portal email is off.");
+                inbound.reload();
+              })
+              .catch((error: unknown) => notice(error instanceof Error ? error.message : "Could not save"));
+          }}
+        />
+        Accept portal emails
+      </label>
+      <button
+        type="button"
+        className={btnSecondary}
+        onClick={() => {
+          void deskSend("/api/desk/inbound-email/rotate", "POST")
+            .then(() => {
+              notice("Inbound address rotated. Update the portals.");
+              inbound.reload();
+            })
+            .catch((error: unknown) => notice(error instanceof Error ? error.message : "Could not rotate"));
+        }}
+      >
+        Rotate address
+      </button>
+      {view.forwardingConfirmations?.length ? (
+        <div className="flex flex-col gap-2 rounded-md border border-border p-2" data-testid="forwarding-confirmations">
+          <p className="text-sm font-medium">{t.forwardingConfirmTitle}</p>
+          <p className="text-sm text-text-muted">{t.forwardingConfirmHelp}</p>
+          <ul className="flex flex-col gap-2 text-sm">
+            {view.forwardingConfirmations.map((row) => {
+              const link = googleLink(row.link);
+              return (
+                <li key={row.id} className="flex flex-col gap-1">
+                  {row.requester ? (
+                    <span className="text-text-muted">
+                      {t.forwardingConfirmFrom}: <span dir="ltr">{row.requester}</span>
+                    </span>
+                  ) : null}
+                  {row.code ? (
+                    <span>
+                      {t.forwardingConfirmCode}: <span className="font-mono" dir="ltr">{row.code}</span>
+                    </span>
+                  ) : null}
+                  {link ? (
+                    <a className="underline" href={link} target="_blank" rel="noopener noreferrer">
+                      {t.forwardingConfirmOpen}
+                    </a>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+      {view.review.length ? (
+        <ul className="flex flex-col gap-1 text-sm text-text-muted">
+          {view.review.map((row) => (
+            <li key={row.id}>
+              {row.parseStatus === "low_confidence" ? "Low confidence" : "Unparsed"} · {row.subject || "(no subject)"} · {row.fromAddress}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-text-muted">No unparsed portal emails.</p>
+      )}
     </div>
   );
 }
@@ -396,7 +519,7 @@ export function SettingsForm() {
 
   return (
     <div className="grid h-full gap-4 overflow-auto p-5 sm:p-6 lg:grid-cols-2">
-      <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5">
+      <section className="flex flex-col gap-3 rounded-2xl border border-border shadow-sm bg-surface p-5">
         <h1 className="text-[28px] font-semibold tracking-tight">{t.settingsTitle}</h1>
         <p className="text-sm text-text-muted">{t.settingsHelp}</p>
         <label className={labelClass}>
@@ -512,7 +635,7 @@ export function SettingsForm() {
         </div>
         <div id="faqs" className="flex scroll-mt-4 flex-col gap-2 text-sm">
           {(faqs ?? []).map((faq) => (
-            <div key={faq.label} className="rounded-md border border-border p-2">
+            <div key={faq.label} className="rounded-xl border border-border p-2">
               <div className="flex items-center justify-between gap-2">
                 <b>{faq.label}</b>
                 <button type="button" className={btnSecondary} onClick={() => setFaqs((current) => (current ?? []).filter((item) => item.label !== faq.label))}>
@@ -553,6 +676,7 @@ export function SettingsForm() {
           {t.managerPhone}
           <input className={cn(inputClass, "mt-1 font-mono")} dir="ltr" value={form.managerPhone} onChange={(event) => setForm({ ...form, managerPhone: event.target.value })} />
         </label>
+        {product ? <PortalEmailPanel notice={setNotice} /> : null}
         <p className="text-sm text-text-muted">The lead's phone number and name are sent to this URL.</p>
         <label className={labelClass}>
           Lead export URL
@@ -653,7 +777,7 @@ export function SettingsForm() {
         {notice ? <p className="text-sm text-success">{notice}</p> : null}
         <WhatsAppConnect onNotice={setNotice} allowConnect={allowConnect} />
       </section>
-      <section id="agents" className="rounded-lg border border-border bg-surface p-5">
+      <section id="agents" className="rounded-2xl border border-border shadow-sm bg-surface p-5">
         <h2 className="text-2xl font-semibold">{t.agentsTitle}</h2>
         <p className="mb-3 text-sm text-text-muted">{t.agentsHelp}</p>
         <div className="flex flex-col gap-3">
@@ -777,7 +901,7 @@ function AgentRow({ agent, areaNames, onChange }: { agent: Agent; areaNames: str
   }
 
   return (
-    <div className="rounded-lg border border-border p-3 text-sm">
+    <div className="rounded-2xl border border-border shadow-sm p-3 text-sm">
       <div className="grid grid-cols-2 gap-2">
         <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} />
         <input className={cn(inputClass, "font-mono")} dir="ltr" value={phone} onChange={(event) => setPhone(event.target.value)} />

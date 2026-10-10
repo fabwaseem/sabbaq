@@ -6,7 +6,7 @@ export function templateForOutbound(audience: string, body: string): "lead_assig
   return null;
 }
 
-export type TemplateRole = "assignment" | "sla" | "nudge" | "viewing_confirmed" | "follow_up" | "viewing_reminder";
+export type TemplateRole = "assignment" | "sla" | "nudge" | "viewing_confirmed" | "follow_up" | "viewing_reminder" | "portal_intro";
 
 /** Prefer the variable template, then the approved static one. */
 export function closedWindowTemplates(role: TemplateRole): string[] {
@@ -22,6 +22,8 @@ export function closedWindowTemplates(role: TemplateRole): string[] {
       return ["lead_followup_v2"];
     case "viewing_reminder":
       return ["viewing_reminder_v2"];
+    case "portal_intro":
+      return ["portal_lead_intro_v1"];
   }
 }
 
@@ -35,6 +37,7 @@ export function roleForClosedWindow(audience: string, body: string): TemplateRol
   if (/viewing is confirmed|تم تأكيد المعاينة/i.test(body)) return "viewing_confirmed";
   if (/viewing reminder|تذكير بالمعاينة/i.test(body)) return "viewing_reminder";
   if (/\b(follow[- ]?up|nudge)\b|متابعة/i.test(body)) return "follow_up";
+  if (/enquiry about|لاستفساركم/.test(body)) return "portal_intro";
   return null;
 }
 
@@ -47,6 +50,8 @@ export interface TemplateDetails {
   leadLink: string;
   /** Viewing date and time, such as "Saturday at 11:00 GST". */
   when?: string;
+  /** Portal name for portal_lead_intro_v1, such as "Property Finder". */
+  portal?: string;
   language: "en" | "ar";
 }
 
@@ -68,6 +73,8 @@ export function templateParams(name: string, details: TemplateDetails): string[]
       return [leadName, agentName, listing, area, budget];
     case "viewing_reminder_v2":
       return [leadName, agentName, listing, realDetail(details.when, details.language)];
+    case "portal_lead_intro_v1":
+      return [listing, realDetail(details.portal, details.language)];
     default:
       return [];
   }
@@ -206,6 +213,20 @@ export const DEFAULT_TEMPLATES: UtilityTemplate[] = [
     category: "UTILITY",
     body: "مرحباً {{1}}، هذا تذكير بالمعاينة مع {{2}}. العقار هو {{3}} والموعد هو {{4}}. ردّوا هنا إذا احتجتم أي شيء.",
     example: ["Amina Al Farsi", "Layla Hassan", "2 bed in Palm Vista Tower", "السبت الساعة 11:00 صباحاً"],
+  },
+  {
+    name: "portal_lead_intro_v1",
+    language: "en",
+    category: "UTILITY",
+    body: "Thanks for your enquiry about {{1}} on {{2}}. Reply here and we will help.",
+    example: ["2 bed in Marina Gate", "Property Finder"],
+  },
+  {
+    name: "portal_lead_intro_v1",
+    language: "ar",
+    category: "UTILITY",
+    body: "شكراً لاستفساركم عن {{1}} على {{2}}. ردّوا هنا وسنساعدكم.",
+    example: ["شقة في مارينا جيت", "Property Finder"],
   },
 ];
 

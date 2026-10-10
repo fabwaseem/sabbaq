@@ -127,6 +127,10 @@ model Workspace {
   listingFeedStatus    String?
   listingFeedError     String?
   listingFeedCheckedAt DateTime?
+  /// Portal lead email is off until the brokerage turns it on. Demo mode never reads this.
+  portalEmailEnabled   Boolean   @default(false)
+  /// Random half of leads+<slug>-<token>@in.getsabbaq.com. Rotating it retires the old address.
+  inboundEmailToken    String?   @unique
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
   agents               Agent[]
@@ -147,6 +151,7 @@ model Workspace {
   mailLogs             MailLog[]
   foundingSpot         FoundingSpot?
   paddleCheckouts      PaddleCheckout[]
+  inboundEmails        InboundEmail[]
 
   @@index([billingStatus, trialEndsAt])
   @@index([paddleCustomerId])
@@ -568,6 +573,13 @@ model Conversation {
   leadPhone       String
   leadName        String?
   channel         String      @default("simulator")
+  /// property_finder | bayut | dubizzle | unknown. Null for a lead who wrote on WhatsApp first.
+  source          String?
+  /// When the portal email arrived. First-contact SLA starts here, not at the later WhatsApp reply.
+  sourceReceivedAt DateTime?
+  listingRef      String?
+  /// Shown in the intro template when the reference is not in the brokerage inventory.
+  listingLabel    String?
   state           Json
   status          String      @default("new")
   language        String      @default("en")
@@ -673,6 +685,39 @@ model DemoRequest {
   @@index([whatsapp, createdAt])
   @@index([ipHash, createdAt])
   @@index([status, createdAt])
+}
+
+/// Portal lead mail. Message-ID is unique so a second delivery is a no-op.
+/// Tenant table: a workspace query cannot read another brokerage's mail.
+/// Unmatched recipients stay with a null workspaceId and are written under system scope.
+model InboundEmail {
+  id             String     @id @default(cuid())
+  workspaceId    String?
+  workspace      Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  provider       String     @default("inbound")
+  messageId      String     @unique
+  toAddress      String     @default("")
+  fromAddress    String     @default("")
+  subject        String     @default("")
+  textBody       String     @default("")
+  /// parsed | low_confidence | unparsed | pending
+  parseStatus    String     @default("pending")
+  portal         String?
+  parsed         Json?
+  /// pending | processing | done | failed | dead | held
+  status         String     @default("pending")
+  attempts       Int        @default(0)
+  lastError      String?
+  receivedAt     DateTime   @default(now())
+  processedAt    DateTime?
+  nextAttemptAt  DateTime   @default(now())
+  conversationId String?
+  rawBytes       Int        @default(0)
+  strippedAttachments Int   @default(0)
+
+  @@index([status, nextAttemptAt])
+  @@index([workspaceId, receivedAt])
+  @@index([workspaceId, parseStatus])
 }
 
 /// Meta webhook deliveries. Inserted before the HTTP 200. Not a tenant table:

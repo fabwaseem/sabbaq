@@ -1,8 +1,8 @@
-/* Sabbaq design tokens: CSS custom properties. v1.0, 2026-10-07.
+/* Sabbaq design tokens: CSS custom properties. v2.0, 2026-10-10.
    Usage: import once. Light is the default; dark via .dark or [data-theme="dark"] on <html>.
    Fonts: no @font-face here (safe to import in Next.js). Families read the next/font variables
-   --font-geist-sans / --font-geist-mono / --font-readex-pro first, then the plain family names.
-   For static HTML without next/font, also load tokens/sabbaq-fonts.css (self-hosted /fonts, SIL OFL). */
+   --font-jakarta / --font-plex-mono / --font-plex-arabic first, then the plain family names.
+   Brand colors are unchanged. Plus Jakarta Sans, IBM Plex Mono, and IBM Plex Sans Arabic are SIL OFL. */
 
 :root {
   color-scheme: light;
@@ -40,9 +40,9 @@
   --sb-c-chat-wall-dot: #E4E4DF;
   --sb-c-chat-wall-dot-dark: #17191C;
   /* families */
-  --sb-font-sans: var(--font-geist-sans, 'Geist'), ui-sans-serif, system-ui, sans-serif;
-  --sb-font-mono: var(--font-geist-mono, 'Geist Mono'), ui-monospace, SFMono-Regular, monospace;
-  --sb-font-arabic: var(--font-readex-pro, 'Readex Pro'), var(--font-geist-sans, 'Geist'), ui-sans-serif, sans-serif;
+  --sb-font-sans: var(--font-jakarta, 'Plus Jakarta Sans'), ui-sans-serif, system-ui, sans-serif;
+  --sb-font-mono: var(--font-plex-mono, 'IBM Plex Mono'), ui-monospace, SFMono-Regular, monospace;
+  --sb-font-arabic: var(--font-plex-arabic, 'IBM Plex Sans Arabic'), var(--font-jakarta, 'Plus Jakarta Sans'), ui-sans-serif, sans-serif;
   /* type scale (size / leading latin / leading arabic / weight / tracking) */
   --sb-text-display: 56px; --sb-leading-display: 60px; --sb-leading-display-ar: 72px; --sb-weight-display: 600; --sb-tracking-display: -0.02em;
   --sb-text-h1: 40px; --sb-leading-h1: 44px; --sb-leading-h1-ar: 56px; --sb-weight-h1: 600; --sb-tracking-h1: -0.015em;
@@ -69,19 +69,19 @@
   --sb-space-20: 80px;
   /* radius */
   --sb-radius-none: 0px;
-  --sb-radius-sm: 4px;
-  --sb-radius-md: 8px;
-  --sb-radius-lg: 12px;
-  --sb-radius-xl: 16px;
+  --sb-radius-sm: 6px;
+  --sb-radius-md: 12px;
+  --sb-radius-lg: 16px;
+  --sb-radius-xl: 24px;
   --sb-radius-full: 9999px;
   /* motion */
   --sb-duration-instant: 80ms;
-  --sb-duration-fast: 120ms;
-  --sb-duration-base: 200ms;
-  --sb-duration-slow: 320ms;
+  --sb-duration-fast: 180ms;
+  --sb-duration-base: 280ms;
+  --sb-duration-slow: 560ms;
   --sb-duration-sla-tick: 1000ms;
-  --sb-ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --sb-ease-enter: cubic-bezier(0, 0, 0, 1);
+  --sb-ease-standard: cubic-bezier(0.32, 0.72, 0, 1);
+  --sb-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --sb-ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --sb-ease-linear: cubic-bezier(0, 0, 1, 1);
   /* semantic: light */
@@ -120,9 +120,10 @@
   --sb-chart-3: var(--sb-c-steel);
   --sb-chart-4: var(--sb-c-ok);
   --sb-chart-5: var(--sb-c-line-strong);
-  --sb-shadow-sm: 0 1px 2px rgba(17,19,21,0.06);
-  --sb-shadow-md: 0 4px 12px rgba(17,19,21,0.08);
-  --sb-shadow-lg: 0 16px 40px rgba(17,19,21,0.14);
+  --sb-shadow-sm: 0 1px 2px rgba(17,19,21,0.04);
+  --sb-shadow-md: 0 8px 24px -12px rgba(17,19,21,0.12);
+  --sb-shadow-lg: 0 30px 60px -30px rgba(17,19,21,0.18);
+  --sb-bezel: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(17, 19, 21, 0.06), 0 0 0 7px rgba(17, 19, 21, 0.028), 0 0 0 8px rgba(17, 19, 21, 0.05), 0 24px 48px -28px rgba(17, 19, 21, 0.16);
   /* WhatsApp thread / simulator */
   --sb-chat-wallpaper: var(--sb-c-paper);
   --sb-chat-wallpaper-dot: var(--sb-c-chat-wall-dot);
@@ -182,9 +183,10 @@
   --sb-chart-3: var(--sb-c-fog);
   --sb-chart-4: var(--sb-c-ok-dark);
   --sb-chart-5: var(--sb-c-line-dark-strong);
-  --sb-shadow-sm: 0 1px 2px rgba(0,0,0,0.5);
-  --sb-shadow-md: 0 4px 12px rgba(0,0,0,0.5);
-  --sb-shadow-lg: 0 16px 40px rgba(0,0,0,0.6);
+  --sb-shadow-sm: 0 1px 2px rgba(0,0,0,0.35);
+  --sb-shadow-md: 0 8px 24px -12px rgba(0,0,0,0.45);
+  --sb-shadow-lg: 0 30px 60px -30px rgba(0,0,0,0.55);
+  --sb-bezel: inset 0 1px 0 rgba(242, 242, 238, 0.06), 0 0 0 1px rgba(242, 242, 238, 0.08), 0 0 0 7px rgba(0, 0, 0, 0.2), 0 0 0 8px rgba(0, 0, 0, 0.28), 0 30px 60px -30px rgba(0, 0, 0, 0.55);
   /* WhatsApp thread / simulator */
   --sb-chat-wallpaper: var(--sb-c-void);
   --sb-chat-wallpaper-dot: var(--sb-c-chat-wall-dot-dark);
@@ -248,14 +250,14 @@ body { font-size: var(--sb-text-body); line-height: var(--sb-leading-body); }
 .sb-label { font-family: var(--sb-font-mono); font-size: var(--sb-text-label); letter-spacing: var(--sb-tracking-label); text-transform: uppercase; color: var(--sb-text-muted); }
 
 /* ---------- Arabic + RTL ---------- */
-/* 1. Switch family by language, not direction (an English snippet inside an RTL page stays Geist). */
+/* 1. Switch family by language, not direction (an English snippet inside an RTL page stays Jakarta). */
 :lang(ar) { font-family: var(--sb-font-arabic); letter-spacing: 0 !important; text-transform: none !important; }
 :lang(ar) body, body:lang(ar) { line-height: var(--sb-leading-body-ar); }
 /* Scale with the heading size. A fixed 56px leading made 18px titles fill the top bar. */
 :lang(ar) h1 { line-height: 1.25; }
 :lang(ar) h2 { line-height: 1.3; }
 :lang(ar) h3 { line-height: 1.35; }
-/* Mono labels never go uppercase/tracked in Arabic; use Readex Pro 500 instead. */
+/* Mono labels never go uppercase/tracked in Arabic; use Plex Arabic 500 instead. */
 :lang(ar) .sb-label,
 [dir="rtl"] .sb-label,
 :lang(ar) .sb-chip,
