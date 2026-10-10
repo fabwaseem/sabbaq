@@ -39,19 +39,22 @@ async function main() {
   });
 
   for (const agent of SEED_AGENTS) {
+    const row = {
+      name: agent.name,
+      phone: agent.phone,
+      languages: agent.languages,
+      areas: agent.areas,
+      active: agent.active,
+      sortOrder: agent.sortOrder,
+      gender: agent.gender ?? null,
+      isFallback: agent.isFallback ?? false,
+      maxOpenLeads: agent.maxOpenLeads ?? null,
+      workingHours: agent.workingHours == null ? undefined : (agent.workingHours as Prisma.InputJsonValue),
+    };
     await prisma.agent.upsert({
       where: { id: agent.id },
-      update: {
-        name: agent.name,
-        phone: agent.phone,
-        languages: agent.languages,
-        areas: agent.areas,
-        active: agent.active,
-        sortOrder: agent.sortOrder,
-        gender: agent.gender ?? null,
-        workspaceId: "demo",
-      },
-      create: { ...agent, workspaceId: "demo" },
+      update: { ...row, workspaceId: "demo" },
+      create: { id: agent.id, workspaceId: "demo", ...row },
     });
   }
 
