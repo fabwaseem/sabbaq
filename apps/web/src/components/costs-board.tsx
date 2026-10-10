@@ -37,7 +37,7 @@ export function CostsBoard() {
   }
   return (
     <div className="h-full overflow-auto p-5 sm:p-6">
-      <article className="overflow-hidden rounded-lg border border-border bg-surface">
+      <article className="overflow-hidden rounded-2xl border border-border shadow-sm bg-surface">
         <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border px-6 py-5">
           <div>
             <h1 className="text-[32px] font-semibold tracking-tight">{t.costsTitle}</h1>
@@ -97,7 +97,7 @@ function money(amount: number, currency: string): string {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-border bg-bg p-3">
+    <div className="rounded-2xl border border-border shadow-sm bg-bg p-3">
       <div className="sb-label">{label}</div>
       <div className="mt-1 font-mono text-xl font-semibold tabular-nums">{value}</div>
     </div>

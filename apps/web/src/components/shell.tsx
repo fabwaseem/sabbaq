@@ -38,7 +38,7 @@ import { usePrefs } from "./preferences";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 import { deskJson } from "./onboarding-request";
 import { Lockup } from "./logo";
-import { btnGhost, btnPrimary } from "./ui";
+import { btnIcon, btnPrimary, btnSm } from "./ui";
 
 const ADMIN_APP_URL = "https://admin.getsabbaq.com";
 
@@ -172,17 +172,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryContext.Provider value={{ q, setQ }}>
-      <div className="flex h-screen flex-col bg-bg text-text lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
-        <aside className="hidden h-screen flex-col border-e border-border bg-surface px-3.5 py-[18px] lg:flex">
-          <Link href="/" className="flex items-center px-2 pb-[18px] pt-1" aria-label="Sabbaq">
+      <div className="sb-desk flex h-screen flex-col text-text lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
+        <aside className="sb-desk-aside hidden h-screen flex-col px-3.5 py-5 lg:flex">
+          <Link href="/" className="flex items-center px-2.5 pb-5 pt-1" aria-label="Sabbaq">
             <Lockup />
           </Link>
           <WorkspaceSwitcher
             enabled={product && !parked && !session?.superadmin && !session?.impersonating}
             currentId={session?.workspaceId}
-            className="mb-4 flex items-center gap-2.5 rounded-md border border-border p-2.5"
+            className="mb-5 flex items-center gap-2.5 rounded-2xl border border-border bg-surface/70 p-2.5 shadow-sm"
           >
-            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-inverse text-[11px] font-semibold text-inverse-fg">
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-inverse text-[11px] font-semibold text-inverse-fg">
               {name ? workspaceInitials(name) : "…"}
             </div>
             <div className="min-w-0">
@@ -206,13 +206,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </WorkspaceSwitcher>
           {noWorkspace ? null : (
             <>
-              <nav className="flex flex-col gap-0.5">
+              <nav className="sb-desk-nav flex flex-col gap-1">
                 {links.map((link) => (
                   <NavLink key={link.id} {...link} on={active(link.id)} />
                 ))}
               </nav>
-              <div className="sb-label mb-1.5 ms-2.5 mt-[18px]">{t.workspace}</div>
-              <nav className="flex flex-col gap-0.5">
+              <div className="sb-label mb-2 ms-3 mt-6">{t.workspace}</div>
+              <nav className="sb-desk-nav flex flex-col gap-1">
                 {product && showSettings ? (
                   <NavLink
                     href="/onboarding"
@@ -247,17 +247,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </nav>
             </>
           )}
-          <div className="mt-auto flex items-center gap-2.5 border-t border-border px-2.5 pt-3">
-            <div className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface-sunken text-[12px] font-semibold">
+          <div className="mt-auto flex items-center gap-2.5 rounded-2xl border border-border bg-surface/80 px-2.5 py-3 shadow-sm">
+            <div className="grid h-9 w-9 place-items-center rounded-full border border-border bg-surface-sunken text-[12px] font-semibold">
               {workspaceInitials(manager)}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-medium">{manager}</div>
-              <button type="button" onClick={() => void logout()} className="text-[11.5px] text-text-muted hover:text-text">
+              <div className="truncate text-[13px] font-semibold">{manager}</div>
+              <button type="button" onClick={() => void logout()} className="text-[11.5px] text-text-muted transition duration-fast hover:text-text">
                 {t.signOut}
               </button>
               {product ? (
-                <button type="button" onClick={() => void signOutEverywhere()} className="block text-[11.5px] text-text-muted hover:text-text">
+                <button type="button" onClick={() => void signOutEverywhere()} className="block text-[11.5px] text-text-muted transition duration-fast hover:text-text">
                   Sign out everywhere
                 </button>
               ) : null}
@@ -265,11 +265,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </aside>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex items-center gap-3 border-b border-border bg-surface px-4 py-3 lg:hidden">
+          <div className="sb-desk-header flex items-center gap-3 px-4 py-3 lg:hidden">
             <Lockup />
-            <nav className="flex gap-1 overflow-auto">
+            <nav className="flex gap-1.5 overflow-auto">
               {(noWorkspace ? [] : links).map((link) => (
-                <Link key={link.id} href={link.href} className={cn("shrink-0 rounded-md px-2 py-1 text-sm", active(link.id) ? "bg-surface-sunken font-medium" : "text-text-muted")}>
+                <Link
+                  key={link.id}
+                  href={link.href}
+                  className={cn(
+                    "shrink-0 rounded-full px-3 py-1.5 text-[13px] font-medium transition duration-fast",
+                    active(link.id) ? "bg-inverse text-inverse-fg" : "bg-surface-sunken text-text-muted",
+                  )}
+                >
                   {link.label}
                 </Link>
               ))}
@@ -331,8 +338,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
               ) : null}
             </div>
           ) : null}
-          <header className="sb-app-header flex h-[60px] shrink-0 items-center gap-2 border-b border-border bg-bg px-4 sm:px-5">
-            <h1 className="shrink-0 whitespace-nowrap text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">
+          <header className="sb-desk-header flex h-16 shrink-0 items-center gap-2.5 px-4 sm:px-5">
+            <h1 className="shrink-0 whitespace-nowrap text-[18px] font-semibold leading-[26px] tracking-[-0.02em]">
               {name ? (
                 <>
                   <span lang={/[A-Za-z]/.test(name) ? "en" : undefined}>{name}</span>{" "}
@@ -341,12 +348,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
               ) : noWorkspace ? (
                 section
               ) : (
-                <span className="inline-block h-5 w-56 animate-pulse rounded bg-surface-sunken align-middle" />
+                <span className="inline-block h-5 w-56 animate-pulse rounded-full bg-surface-sunken align-middle" />
               )}
             </h1>
             <div className="flex-1" />
-            <label className="hidden h-9 min-w-[9.5rem] max-w-[200px] flex-1 items-center gap-2 rounded-md border border-border-strong bg-surface px-2.5 text-text-subtle xl:flex">
-              <Search className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+            <label className="sb-desk-search hidden min-w-[10rem] max-w-[240px] flex-1 items-center gap-2 px-3 text-text-subtle xl:flex">
+              <Search className="h-[17px] w-[17px] shrink-0" strokeWidth={1.6} />
               <input
                 id="desk-search"
                 value={q}
@@ -357,18 +364,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 placeholder={t.search}
                 className="w-full min-w-0 bg-transparent text-[13px] text-text outline-none placeholder:text-text-subtle"
               />
-              <kbd className="ms-auto hidden shrink-0 rounded border border-border px-1 font-mono text-[10.5px] text-text-muted 2xl:inline">⌘K</kbd>
+              <kbd className="ms-auto hidden shrink-0 rounded-md border border-border px-1.5 font-mono text-[10.5px] text-text-muted 2xl:inline">⌘K</kbd>
             </label>
-            <div className="flex shrink-0 items-center rounded-md border border-border p-0.5 text-[12px] font-medium">
-              <button type="button" onClick={() => setLocale("en")} className={cn("rounded px-1.5 py-0.5", locale === "en" && "bg-surface-sunken")} lang="en">
+            <div className="sb-seg shrink-0">
+              <button type="button" onClick={() => setLocale("en")} className={cn(locale === "en" && "is-on")} lang="en">
                 EN
               </button>
-              <button type="button" onClick={() => setLocale("ar")} className={cn("rounded px-1.5 py-0.5", locale === "ar" && "bg-surface-sunken")} lang="ar">
+              <button type="button" onClick={() => setLocale("ar")} className={cn(locale === "ar" && "is-on")} lang="ar">
                 ع
               </button>
             </div>
-            <button type="button" onClick={toggleTheme} className={btnGhost + " h-9 w-9 shrink-0 px-0"} aria-label={theme === "dark" ? "light" : "dark"}>
-              {theme === "dark" ? <Sun className="h-4 w-4" strokeWidth={1.75} /> : <Moon className="h-4 w-4" strokeWidth={1.75} />}
+            <button type="button" onClick={toggleTheme} className={btnIcon} aria-label={theme === "dark" ? "light" : "dark"}>
+              {theme === "dark" ? <Sun className="h-4 w-4" strokeWidth={1.6} /> : <Moon className="h-4 w-4" strokeWidth={1.6} />}
             </button>
             <button
               type="button"
@@ -376,16 +383,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
               disabled={!showSettings || shadowBusy}
               aria-busy={shadowBusy}
               aria-pressed={Boolean(settings?.shadowMode)}
-              className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-text-muted disabled:cursor-default disabled:opacity-70"
+              className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-surface px-3 py-2 text-[13px] text-text-muted transition duration-base disabled:cursor-default disabled:opacity-70"
             >
-              <span className={cn("relative h-[18px] w-8 shrink-0 rounded-full transition duration-fast", settings?.shadowMode ? "bg-accent" : "bg-border-strong")}>
-                <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-surface transition duration-fast", settings?.shadowMode ? "start-4" : "start-0.5")} />
+              <span className={cn("relative h-[18px] w-8 shrink-0 rounded-full transition duration-base", settings?.shadowMode ? "bg-accent" : "bg-border-strong")}>
+                <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-surface shadow-sm transition duration-base", settings?.shadowMode ? "start-4" : "start-0.5")} />
               </span>
               <span className="hidden md:inline">{t.shadow}</span>
             </button>
             {path === "/" && !product ? (
-              <Link href="/simulator" className={cn(btnPrimary, "shrink-0 whitespace-nowrap px-3")}>
-                <Plus className="h-4 w-4" strokeWidth={1.75} />
+              <Link href="/simulator" className={cn(btnPrimary, btnSm, "shrink-0 whitespace-nowrap")}>
+                <Plus className="h-4 w-4" strokeWidth={1.6} />
                 {t.newLead}
               </Link>
             ) : null}
@@ -444,18 +451,17 @@ function NavLink({
     <Link
       href={href}
       className={cn(
-        "relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-text-muted transition duration-fast ease-standard hover:bg-surface-sunken hover:text-text",
-        on && "bg-surface-sunken font-medium text-text",
+        "relative flex items-center gap-2.5 px-3 py-2.5 text-sm text-text-muted hover:bg-surface-sunken/80 hover:text-text",
+        on && "is-on",
       )}
     >
-      {on ? <span className="absolute inset-y-2 -start-3.5 w-[3px] rounded-e-[3px] bg-accent" /> : null}
-      <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+      <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.6} />
       <span className="truncate">{label}</span>
       {count > 0 ? (
         <span
           className={cn(
             "ms-auto rounded-full px-1.5 font-mono text-[11px] tabular-nums",
-            on || live ? "bg-accent font-semibold text-accent-fg" : "bg-surface-sunken text-text-muted",
+            on || live ? "bg-accent font-semibold text-accent-fg" : "bg-surface text-text-muted shadow-[inset_0_0_0_1px_var(--sb-border)]",
           )}
         >
           {count}
