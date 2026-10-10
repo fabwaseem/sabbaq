@@ -157,6 +157,13 @@ export function pastDueGraceOver(since: Date | string | null | undefined, now = 
   return !Number.isNaN(start) && now.getTime() - start >= PAST_DUE_GRACE_DAYS * 24 * 60 * 60 * 1000;
 }
 
+/** An ended trial keeps drafting until this is true, then it is canceled. */
+export function trialDraftGraceOver(endsAt: Date | string | null | undefined, now = new Date()): boolean {
+  if (!endsAt) return false;
+  const end = new Date(endsAt).getTime();
+  return !Number.isNaN(end) && now.getTime() - end >= TRIAL_DRAFT_GRACE_DAYS * 24 * 60 * 60 * 1000;
+}
+
 /** Extra lead conversations are sold in blocks of 100: AED 50, charged as USD 13.61 (doc 05). */
 export const OVERAGE_BLOCK_SIZE = 100;
 export const OVERAGE_BLOCK_PRICE = { aed: 50, usd: 13.61 } as const;

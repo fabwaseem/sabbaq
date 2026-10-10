@@ -6,6 +6,7 @@ import {
   foundingSignupOpen,
   foundingSpotsLeft,
   pastDueGraceOver,
+  trialDraftGraceOver,
   billingStarted,
   effectiveShadow,
   overageBlocks,
@@ -48,6 +49,13 @@ describe("founding and dunning", () => {
     expect(pastDueGraceOver(since, new Date("2026-11-03T00:00:00Z"))).toBe(false);
     expect(pastDueGraceOver(since, new Date("2026-11-04T00:00:00Z"))).toBe(true);
     expect(pastDueGraceOver(null)).toBe(false);
+  });
+
+  it("keeps trial drafts for 7 days after the trial ends", () => {
+    const end = new Date("2026-10-16T00:00:00Z");
+    expect(trialDraftGraceOver(end, new Date("2026-10-22T23:59:59Z"))).toBe(false);
+    expect(trialDraftGraceOver(end, new Date("2026-10-23T00:00:00Z"))).toBe(true);
+    expect(trialDraftGraceOver(null)).toBe(false);
   });
 });
 

@@ -86,18 +86,20 @@ describe("shadow trial", () => {
     expect(used.getResponse()).toMatchObject({ code: "trial_used" });
   });
 
-  it("ends a lapsed trial as canceled with shadow forced, and leaves paid and running ones alone", async () => {
+  it("keeps drafts for 7 days after a trial ends, then cancels, and leaves paid and running ones alone", async () => {
     const now = new Date("2026-10-30T00:00:00Z");
     const db = billingDb([
-      row("lapsed", { plan: "trial", billingStatus: "trialing", trialEndsAt: new Date(now.getTime() - DAY) }),
+      row("recent", { plan: "trial", billingStatus: "trialing", trialEndsAt: new Date(now.getTime() - DAY) }),
+      row("lapsed", { plan: "trial", billingStatus: "trialing", trialEndsAt: new Date(now.getTime() - 8 * DAY) }),
       row("running", { plan: "trial", billingStatus: "trialing", trialEndsAt: new Date(now.getTime() + DAY) }),
       row("paid", { plan: "starter", billingStatus: "active", trialEndsAt: new Date(now.getTime() - 10 * DAY) }),
     ]);
     const billing = new BillingService(db as unknown as PrismaService);
-    expect(await billing.expireTrials(now)).toBe(1);
-    expect(db.rows[0]).toMatchObject({ billingStatus: "canceled", shadowForced: true, plan: "trial" });
-    expect(db.rows[1]).toMatchObject({ billingStatus: "trialing", shadowForced: false });
-    expect(db.rows[2]).toMatchObject({ billingStatus: "active", shadowForced: false });
+    expect(await billing.expireTrials(now)).toBe(2);
+    expect(db.rows[0]).toMatchObject({ billingStatus: "trialing", shadowForced: true, plan: "trial" });
+    expect(db.rows[1]).toMatchObject({ billingStatus: "canceled", shadowForced: true, plan: "trial" });
+    expect(db.rows[2]).toMatchObject({ billingStatus: "trialing", shadowForced: false });
+    expect(db.rows[3]).toMatchObject({ billingStatus: "active", shadowForced: false });
     expect(await billing.expireTrials(now)).toBe(0);
   });
 
