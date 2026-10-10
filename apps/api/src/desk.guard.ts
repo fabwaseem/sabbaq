@@ -128,6 +128,10 @@ export function isAdminInvitesPath(path: string): boolean {
   return /^(\/v1)?\/admin\/invites(\/[A-Za-z0-9_-]+\/revoke)?$/.test(path);
 }
 
+export function isAdminSupportPath(path: string): boolean {
+  return /^(\/v1)?\/admin\/support\/conversations(\/[A-Za-z0-9_-]+)?$/.test(path);
+}
+
 /** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */
 export function isAdminKeyPath(path: string): boolean {
   return (
@@ -143,6 +147,7 @@ export function isAdminKeyPath(path: string): boolean {
     isAdminOverviewPath(path) ||
     isAdminWorkspacesPath(path) ||
     isAdminUsersPath(path) ||
-    isAdminInvitesPath(path)
+    isAdminInvitesPath(path) ||
+    isAdminSupportPath(path)
   );
 }
