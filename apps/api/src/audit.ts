@@ -13,6 +13,7 @@ export const AUDIT_ACTIONS = [
   "export.csv",
   "admin.login",
   "admin.login_failed",
+  "flag.set",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

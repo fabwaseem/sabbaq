@@ -727,6 +727,29 @@ model AdminSavedView {
   @@index([adminUserId, resource])
 }
 
+/// A switch read on each send, reply, and checkout. Missing means off.
+model FeatureFlag {
+  id          String   @id @default(cuid())
+  key         String
+  enabled     Boolean  @default(false)
+  /// global | workspace
+  scope       String   @default("global")
+  workspaceId String?
+  updatedBy   String
+  updatedAt   DateTime @updatedAt
+
+  @@unique([key, scope, workspaceId])
+  @@index([key])
+}
+
+/// Global defaults. Empty means the code default.
+model PlatformSetting {
+  key       String   @id
+  value     String
+  updatedBy String
+  updatedAt DateTime @updatedAt
+}
+
 /// Single-use TOTP recovery codes. Only the SHA-256 hash is stored.
 model AdminRecoveryCode {
   id          String    @id @default(cuid())

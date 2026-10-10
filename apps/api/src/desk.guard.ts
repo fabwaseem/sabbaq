@@ -94,7 +94,20 @@ export function isAdminAuditPath(path: string): boolean {
   return path === "/v1/admin/audit" || path === "/admin/audit";
 }
 
+/** Flags and kill switches. */
+export function isAdminFlagsPath(path: string): boolean {
+  return path === "/v1/admin/flags" || path === "/admin/flags" || path === "/v1/admin/kill" || path === "/admin/kill";
+}
+
 /** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */
 export function isAdminKeyPath(path: string): boolean {
-  return isAdminDemoDeskPath(path) || isAdminConsolePath(path) || isAdminSessionPath(path) || isAdminTotpPath(path) || isAdminSavedViewPath(path) || isAdminAuditPath(path);
+  return (
+    isAdminDemoDeskPath(path) ||
+    isAdminConsolePath(path) ||
+    isAdminSessionPath(path) ||
+    isAdminTotpPath(path) ||
+    isAdminSavedViewPath(path) ||
+    isAdminAuditPath(path) ||
+    isAdminFlagsPath(path)
+  );
 }

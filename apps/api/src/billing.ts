@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { killOn, type FlagStore } from "./admin/flags";
 import type { Prisma } from "@prisma/client";
 import {
   FOUNDING_LOCK_MONTHS,
@@ -528,7 +529,8 @@ export class BillingService {
    */
   async checkout(workspaceId: string, body: { plan?: unknown; interval?: unknown }, callerEmail?: string | null): Promise<CheckoutSession> {
     const config = paddleConfig();
-    if (!config.checkoutEnabled) {
+    const killed = await killOn(this.prisma as unknown as FlagStore, "kill.checkout");
+    if (!config.checkoutEnabled || killed) {
       throw new ServiceUnavailableException({ code: "checkout_unavailable", message: "Paid plans are not open yet" });
     }
     const plan = typeof body?.plan === "string" ? body.plan.trim().toLowerCase() : "";

@@ -12,6 +12,7 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from "@nestjs/common";
+import { killOn, type FlagStore } from "./admin/flags";
 import { Prisma, type User } from "@prisma/client";
 import {
   SEED_AGENTS,
@@ -3354,6 +3355,10 @@ export class DeskService implements OnModuleInit {
       status = "not_sent";
       reason = "opted_out";
       this.log.warn(`WhatsApp reply not sent for conversation ${input.conversationId}: opted_out`);
+    } else if (!draft && input.channel === "whatsapp" && (await killOn(this.prisma as unknown as FlagStore, "kill.sends"))) {
+      status = "not_sent";
+      reason = "sends_paused";
+      this.log.warn(`WhatsApp reply not sent for conversation ${input.conversationId}: sends_paused`);
     } else if (!draft && input.channel === "whatsapp") {
       // Leads hear back on the number they wrote to; agent and manager alerts use the primary.
       const line = input.audience === "lead" ? await this.conversationLine(input.conversationId) : null;
