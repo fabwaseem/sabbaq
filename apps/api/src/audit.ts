@@ -41,6 +41,8 @@ export const AUDIT_ACTIONS = [
   "ai.flag",
   "ai.cap",
   "ai.reprocess",
+  "billing.activated",
+  "billing.canceled",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

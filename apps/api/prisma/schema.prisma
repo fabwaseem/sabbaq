@@ -877,6 +877,23 @@ model ReplyFlag {
   @@index([rating, createdAt])
 }
 
+/// Append-only projection of a Paddle transaction or adjustment. Unmatched rows have no workspace.
+model BillingTransaction {
+  id                   String   @id
+  workspaceId          String?
+  /// charge | refund | adjustment
+  kind                 String
+  status               String
+  amountUsd            Float?
+  paddleSubscriptionId String?
+  occurredAt           DateTime
+  rawEventId           String
+  createdAt            DateTime @default(now())
+
+  @@index([workspaceId, occurredAt])
+  @@index([kind, occurredAt])
+}
+
 /// Operator credit. No Paddle adjustment and no foreign key, matching AuditEvent.
 model AdminCredit {
   id          String   @id @default(cuid())

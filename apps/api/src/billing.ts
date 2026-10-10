@@ -30,6 +30,7 @@ import {
 } from "@sabbaq/core";
 import type { AuditInput, AuditStore } from "./audit";
 import { paddleConfig, planForPrice } from "./config";
+import { billingStatusAudit, projectBillingTransaction, saveBillingTransaction } from "./admin/billing-transactions";
 import { appOrigin, deliverAuthMail, mailConfigured, usageNoticeMail } from "./mailer";
 import { PaddleClient, PaddleError } from "./paddle";
 import { paddleFacts, type PaddleEvent, type PaddleFacts } from "./paddle-webhook";
@@ -583,6 +584,7 @@ export class BillingService {
    * write is absolute (period end, not "+1 month"), so a replay changes nothing.
    */
   async applyPaddleEvent(event: PaddleEvent): Promise<PaddleOutcome> {
+    await this.rememberTransaction(event);
     if (event.eventType === "transaction.completed") return await this.linkOverageTransaction(event);
     if (!event.eventType.startsWith("subscription.")) return { applied: false, reason: "ignored_type" };
     const facts = paddleFacts(event);
@@ -654,10 +656,42 @@ export class BillingService {
         : await apply(this.prisma),
     );
     if (result.count === 0) return { applied: false, reason: "stale", workspaceId: workspace.id };
+    await this.noteStatusFlip(workspace.billingStatus, String(data.billingStatus ?? ""), workspace.id, facts.subscriptionId);
     this.log.log(
       `Paddle ${event.eventType} moved workspace ${workspace.id} to ${String(data.billingStatus)}${result.spot ? ` (founding spot ${result.spot})` : ""}`,
     );
     return { applied: true, workspaceId: workspace.id, status: target };
+  }
+
+  private async rememberTransaction(event: PaddleEvent): Promise<void> {
+    const store = (this.prisma as unknown as { billingTransaction?: { findUnique?: unknown; create?: unknown } }).billingTransaction;
+    if (typeof store?.findUnique !== "function" || typeof store.create !== "function") return;
+    try {
+      const projected = projectBillingTransaction(event, event.eventId, paddleConfig());
+      if (!projected) return;
+      const facts = paddleFacts(event);
+      const workspace = await this.workspaceForPaddle(facts);
+      await saveBillingTransaction(
+        store as Parameters<typeof saveBillingTransaction>[0],
+        projected,
+        workspace?.id ?? null,
+      );
+    } catch {
+      this.log.warn(`Paddle ${event.eventId} was not projected`);
+    }
+  }
+
+  private async noteStatusFlip(previous: string | null, next: string, workspaceId: string, subscriptionId: string | null): Promise<void> {
+    const action = billingStatusAudit(previous, next);
+    const audit = (this.prisma as unknown as { auditEvent?: { create?: (args: unknown) => Promise<unknown> } }).auditEvent;
+    if (!action || typeof audit?.create !== "function") return;
+    try {
+      await audit.create({
+        data: { actorEmail: "paddle@getsabbaq.com", action, workspaceId, targetId: subscriptionId, meta: { status: next } },
+      });
+    } catch {
+      this.log.warn(`Paddle status audit ${action} was not written for ${workspaceId}`);
+    }
   }
 
   /**
