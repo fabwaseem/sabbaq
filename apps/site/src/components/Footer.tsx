@@ -1,3 +1,4 @@
+import { AppLink } from "./AppLink";
 import { LogoArabic, LogoPrimary } from "./brand/Logo";
 import { CookieSettings } from "./CookieSettings";
 import { Rich } from "./Rich";
@@ -35,9 +36,9 @@ export function Footer({
     <footer className="foot">
       <div className="wrap top">
         <div>
-          <a className="logo" href={`/${locale}`} aria-label="Sabbaq">
+          <AppLink className="logo" href={`/${locale}`} aria-label="Sabbaq">
             {locale === "ar" ? <LogoArabic /> : <LogoPrimary />}
-          </a>
+          </AppLink>
           <p className="tag">
             {text(foot.tag)}
             <span lang={locale === "ar" ? "en" : "ar"}>
@@ -55,9 +56,9 @@ export function Footer({
                     <Rich html={label} />
                   </TrackedLink>
                 ) : (
-                  <a href={section(product[i])}>
+                  <AppLink href={section(product[i])}>
                     <Rich html={label} />
-                  </a>
+                  </AppLink>
                 )}
               </li>
             ))}
@@ -74,7 +75,7 @@ export function Footer({
               </li>
             ) : null}
             <li>
-              <a href={privacy}>{l2[1]}</a>
+              <AppLink href={privacy}>{l2[1]}</AppLink>
             </li>
             {ga ? (
               <li>
@@ -82,19 +83,19 @@ export function Footer({
               </li>
             ) : null}
             <li>
-              <a href={terms}>{l2[2]}</a>
+              <AppLink href={terms}>{l2[2]}</AppLink>
             </li>
             <li>
-              <a href={refund}>{locale === "ar" ? "سياسة الاسترداد" : "Refund policy"}</a>
+              <AppLink href={refund}>{locale === "ar" ? "سياسة الاسترداد" : "Refund policy"}</AppLink>
             </li>
             <li>
-              <a href={langHref ?? `/${other}${suffix}`} hrefLang={other}>
+              <AppLink href={langHref ?? `/${other}${suffix}`} hrefLang={other}>
                 {l2[3]}
-              </a>
+              </AppLink>
             </li>
             {isViewable(hubCopy("faq", locale).status) ? (
               <li>
-                <a href={`/${locale}/faq`}>{locale === "ar" ? "الأسئلة الشائعة" : "FAQ"}</a>
+                <AppLink href={`/${locale}/faq`}>{locale === "ar" ? "الأسئلة الشائعة" : "FAQ"}</AppLink>
               </li>
             ) : null}
           </ul>
