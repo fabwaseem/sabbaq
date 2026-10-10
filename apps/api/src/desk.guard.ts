@@ -114,6 +114,11 @@ export function isAdminOverviewPath(path: string): boolean {
   return path === "/v1/admin/overview" || path === "/admin/overview";
 }
 
+/** Workspace list, create, and invites. */
+export function isAdminWorkspacesPath(path: string): boolean {
+  return /^(\/v1)?\/admin\/workspaces(\/[A-Za-z0-9_-]+(\/invites)?)?$/.test(path);
+}
+
 /** Every route that authenticates with ADMIN_API_KEY instead of the desk key or a session. */
 export function isAdminKeyPath(path: string): boolean {
   return (
@@ -126,6 +131,7 @@ export function isAdminKeyPath(path: string): boolean {
     isAdminFlagsPath(path) ||
     isAdminImpersonatePath(path) ||
     isAdminRollupPath(path) ||
-    isAdminOverviewPath(path)
+    isAdminOverviewPath(path) ||
+    isAdminWorkspacesPath(path)
   );
 }

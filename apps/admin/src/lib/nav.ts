@@ -12,7 +12,7 @@ export type ConsoleNavGroup = {
 /** Screens stay disabled until the task that builds them flips `enabled`. */
 export const consoleNav: ConsoleNavGroup[] = [
   { label: "Overview", items: [{ href: "/overview", label: "Morning", enabled: true }] },
-  { label: "Workspaces", items: [{ href: "/workspaces", label: "All workspaces", enabled: false }] },
+  { label: "Workspaces", items: [{ href: "/workspace-list", label: "All workspaces", enabled: true }] },
   {
     label: "Users",
     items: [
