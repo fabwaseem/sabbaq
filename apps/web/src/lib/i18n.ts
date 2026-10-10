@@ -996,6 +996,8 @@ const en = {
   todaysViewings: "Today's viewings",
   todaysViewingsHelp: "Confirmed viewings for today, by agent.",
   noViewingsToday: "No viewings today",
+  portalEmailHelp:
+    "Forward Property Finder, Bayut, and Dubizzle notifications to this address. The first WhatsApp message is an approved template. During quiet hours (21:00–08:00 Dubai) it waits until 08:00.",
 };
 
 const ar: typeof en = {
@@ -1992,6 +1994,8 @@ const ar: typeof en = {
   todaysViewings: "معاينات اليوم",
   todaysViewingsHelp: "المعاينات المؤكدة لليوم، حسب الوكيل.",
   noViewingsToday: "لا معاينات اليوم",
+  portalEmailHelp:
+    "حوّل إشعارات بروبرتي فايندر وبيوت ودوبيزل إلى هذا العنوان. أول رسالة واتساب قالب معتمد. خلال ساعات الهدوء (21:00–08:00 بتوقيت دبي) تنتظر حتى 08:00.",
 };
 
 export type Copy = typeof en;

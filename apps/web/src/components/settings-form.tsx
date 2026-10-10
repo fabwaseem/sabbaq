@@ -254,15 +254,15 @@ interface InboundReview {
 }
 
 function PortalEmailPanel({ notice }: { notice: (message: string) => void }) {
+  const { locale } = usePrefs();
+  const t = copy(locale);
   const inbound = usePoll<{ address: string | null; portalEmailEnabled: boolean; review: InboundReview[] }>("/api/desk/inbound-email", 15000);
   const view = inbound.data;
   if (!view) return null;
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
       <p className="text-sm font-medium">Portal lead email</p>
-      <p className="text-sm text-text-muted">
-        Forward Property Finder, Bayut, and Dubizzle notifications to this address. The first WhatsApp message is an approved template, and it waits until 08:00 Dubai time.
-      </p>
+      <p className="text-sm text-text-muted">{t.portalEmailHelp}</p>
       <p className="font-mono text-sm" dir="ltr">
         {view.address ?? "Generating an address…"}
       </p>
