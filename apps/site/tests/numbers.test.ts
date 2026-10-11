@@ -78,16 +78,19 @@ describe("site numbers", () => {
     expect(trialCapNote("en")).not.toContain("No agent cap during the trial");
     expect(trialCapNote("ar")).toContain("5 وكلاء");
     expect(trialCapNote("ar")).toContain("100 محادثة");
+    expect(trialCapNote("ar")).toContain("وكلاء بلا حد");
     expect(overageNote("en")).toContain("AED 50 per 100");
     expect(overageNote("en")).toContain("paid plans only");
     expect(overageNote("ar")).toContain("50 درهماً لكل 100");
-    expect(trialUsageNote("en")).toContain("an email at 100% of those conversations");
+    expect(trialUsageNote("en")).toContain("A trial is emailed once, at 100%");
     expect(trialUsageNote("en")).toContain("Paid plans are emailed at 80% and at 100%");
     expect(trialUsageNote("en")).not.toContain("at 80% and at 100% of those conversations");
-    expect(trialUsageNote("ar")).toContain("عند بلوغ 100% من هذه المحادثات");
-    expect(trialUsageNote("ar")).toContain("والباقات المدفوعة عند 80% و100%");
-    expect(trialUsageNote("ar")).not.toContain("80% و100% من هذه المحادثات");
+    expect(trialUsageNote("ar")).toContain("رسالة واحدة عند 100%");
+    expect(trialUsageNote("ar")).toContain("80% و100%");
     const shifted = { ...siteNumbers, trialUsageEmailAtPercent: 90, usageEmailAtPercent: [70, 100] } as unknown as SiteNumbers;
+    expect(applySiteNumbers("A trial is emailed once, at 100%. Paid plans are emailed at 80% and at 100%.", shifted)).toBe(
+      "A trial is emailed once, at 90%. Paid plans are emailed at 70% and at 100%.",
+    );
     expect(applySiteNumbers("A trial emails the owner once, at 100%. Paid plans are emailed at 80% and at 100%.", shifted)).toBe(
       "A trial emails the owner once, at 90%. Paid plans are emailed at 70% and at 100%.",
     );
@@ -106,16 +109,31 @@ describe("site numbers", () => {
     }
     expect(en).toContain(trialUsageNote("en"));
     expect(ar).toContain(trialUsageNote("ar"));
-    expect(slot("en", "pricing.d1.faq.a3")).toContain("A trial emails the owner once, at 100%");
+    expect(slot("en", "pricing.d1.faq.a3")).toContain("A trial is emailed once, at 100%");
     expect(slot("en", "pricing.d1.faq.a3")).toContain("Paid plans are emailed at 80% and at 100%");
-    expect(slot("ar", "pricing.d1.faq.a3")).toContain("بريداً واحداً عند 100%");
+    expect(slot("ar", "pricing.d1.faq.a3")).toContain("رسالة واحدة عند 100%");
     expect(slot("en", "pricing.d1.x.over2")).toBe(trialUsageNote("en"));
     expect(slot("ar", "pricing.d1.x.over2")).toBe(trialUsageNote("ar"));
     expect(en).toContain(trialCapNote("en"));
     expect(ar).toContain(trialCapNote("ar"));
+    expect(en).toContain(trialUsageNote("en"));
+    expect(ar).toContain(trialUsageNote("ar"));
     expect(en).toContain(overageNote("en"));
+    expect(en).toContain(">Agreed<");
     expect(home).toContain(planTeaserLine("en", "starter"));
     expect(homeAr).toContain(planTeaserLine("ar", "scale"));
+    expect(home).toContain("Stop losing leads to slow replies.");
+    expect(home).toContain("Forward your portal lead emails to Sabbaq");
+    expect(home.indexOf("Encrypt data in transit")).toBeLessThan(home.indexOf("Encrypt backups and keep them off-site in the EU"));
+    expect(home.indexOf("Encrypt backups and keep them off-site in the EU")).toBeLessThan(home.indexOf("Put guardrails in code, not in a prompt"));
+    expect(homeAr.indexOf("نشفّر البيانات أثناء نقلها")).toBeLessThan(homeAr.indexOf("نشفّر النسخ ونحفظها خارج الخادم في الاتحاد الأوروبي"));
+    for (const html of [home, homeAr, en, ar]) {
+      expect(html).not.toContain("Growth+");
+      expect(html).not.toContain("Coming soon");
+      expect(html).not.toContain("coming soon");
+      expect(html).not.toContain("Google Sheets");
+      expect(html.toLowerCase()).not.toContain("encrypted at rest");
+    }
     expect(en).toContain(foundingBar("en"));
     expect(ar).toContain(foundingBar("ar"));
     const text = llmsText("https://example.test");

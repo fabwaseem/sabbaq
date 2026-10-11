@@ -230,7 +230,7 @@ export function Home({ locale, founding = closedFounding }: { locale: Locale; fo
               <article className="trust">
                 <h3>{slot(locale, "home.s10.col1")}</h3>
                 <ul>
-                  {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                  {[1, 2, 3, 4, 8, 5, 6, 7].map((n) => (
                     <li key={n}>{slot(locale, `home.s10.y${n}`)}</li>
                   ))}
                 </ul>

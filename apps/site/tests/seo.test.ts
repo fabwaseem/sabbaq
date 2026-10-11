@@ -524,22 +524,24 @@ describe("indexing files", () => {
     expect(pricing).toContain("free custom CRM integration");
     expect(pricing.toLowerCase()).not.toContain("limited time");
     expect(pricing).toContain("cancel any time");
+    expect(pricing).toContain("with no notice");
     expect(pricing).not.toContain("30 days' notice");
     expect(pricing).toContain("Founding: no agent cap");
     expect(pricing).toContain("No agent cap in the founding trial");
     expect(pricing).not.toContain("No agent cap during the trial");
     expect(pricing).toContain("Standard: 5 agents");
     expect(pricing).toContain("Up to 5 agents, 1 number and 100 conversations on the standard 14-day trial");
-    expect(pricing).toContain("with no notice");
+    expect(pricing).toContain("both trials include 1 number and 100 conversations");
     expect(pricing).toContain("soft cap: replies continue");
-    expect(pricing).toContain(
-      "Our charges are in AED. US dollar amounts are approximate at 3.6725. You pay all bank transfer fees, so we receive the full amount.",
-    );
+    expect(pricing).toContain("A trial is emailed once, at 100%");
+    expect(pricing).toContain("Paid plans are emailed at 80% and at 100%");
+    expect(pricing).toContain("USD figures are approximate at the 3.6725 peg.");
+    expect(pricing).not.toContain("bank transfer fees");
     const pricingAr = renderToStaticMarkup(createElement(Pricing, { locale: "ar" }));
     expect(pricingAr).toContain("الإلغاء في أي وقت");
+    expect(pricingAr).toContain("دون إشعار مسبق");
     expect(pricingAr).not.toContain("إشعار 30");
     expect(pricingAr).toContain("دون حد لعدد الوكلاء في التجربة التأسيسية");
-    expect(pricingAr).toContain("دون إشعار مسبق");
     expect(pricingAr).toContain('href="mailto:hello@getsabbaq.com"');
     const replyAr = renderToStaticMarkup(
       createElement(DocPage, {
@@ -552,7 +554,8 @@ describe("indexing files", () => {
     expect(replyAr).toContain("لا متوسط للسوق");
     expect(replyAr).toContain("ليس متوسطاً حالياً للسوق");
     expect(pricingAr).not.toContain("دون حد لعدد الوكلاء خلال التجربة");
-    expect(pricingAr).toContain("تتحمّلون جميع رسوم التحويل البنكي، لنستلم المبلغ كاملاً.");
+    expect(pricingAr).toContain("مبالغ الدولار تقريبية.");
+    expect(pricingAr).not.toContain("رسوم التحويل البنكي");
     const pricingMeta = slot("en", "pricing.seo.meta");
     const pricingMetaAr = slot("ar", "pricing.seo.meta");
     expect(pricingMeta).toBe(

@@ -57,7 +57,10 @@ export function Pricing({ locale, founding = quiet }: { locale: Locale; founding
     { label: slot(locale, "pricing.d1.cmp.r5"), cells: PLANS.map(() => crm) },
     {
       label: slot(locale, "pricing.d1.cmp.r6"),
-      cells: PLANS.map(() => (locale === "ar" ? `${siteNumbers.overage.aed} درهماً لكل ${siteNumbers.overage.per}` : `AED ${siteNumbers.overage.aed} per ${siteNumbers.overage.per}`)),
+      cells: PLANS.map((id) => {
+        if (id === "enterprise") return agreed;
+        return locale === "ar" ? `${siteNumbers.overage.aed} درهماً لكل ${siteNumbers.overage.per}` : `AED ${siteNumbers.overage.aed} per ${siteNumbers.overage.per}`;
+      }),
     },
     { label: slot(locale, "pricing.d1.cmp.r7"), cells: PLANS.map(() => free) },
   ];
