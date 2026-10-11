@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DeckArticle } from "@/components/DeckArticle";
 import { FaqList } from "@/components/FaqList";
-import { Check } from "@/components/Icons";
+import { Badge, Clock, Mail, WhatsApp } from "@/components/Icons";
+import { PortalFlow } from "@/components/Snippets";
 import { Container, Grid, Section, SectionHeader } from "@/components/ui/primitives";
 import { isLocale, site } from "@/lib/config";
 import { slot } from "@/lib/deck";
@@ -26,13 +27,16 @@ export default async function PortalLeadsPage({ params }: { params: Promise<{ lo
   if (!isLocale(locale)) notFound();
   const faqs = [1, 2, 3, 4, 5].map((n) => ({ q: slot(locale, `pfb.faq.q${n}`), a: slot(locale, `pfb.faq.a${n}`) }));
   const routes = splitPortalRoutes(slot(locale, "pfb.route.body"));
+  const ar = locale === "ar";
   return (
     <DeckArticle
       locale={locale}
       path="/property-finder-bayut-leads"
       h1={slot(locale, "pfb.h1")}
       lede={slot(locale, "pfb.sub")}
+      eyebrow={ar ? "البوابات" : "Portals"}
       cta={slot(locale, "pfb.cta")}
+      closeKicker={ar ? "التالي" : "Next"}
       graph={[
         webPageNode({
           siteUrl: site.siteUrl,
@@ -54,16 +58,17 @@ export default async function PortalLeadsPage({ params }: { params: Promise<{ lo
     >
       <Section id="routes">
         <Container>
-          <SectionHeader title={slot(locale, "pfb.route.h2")} />
+          <SectionHeader kicker={ar ? "الوصول" : "Arrival"} title={slot(locale, "pfb.route.h2")} />
+          <PortalFlow locale={locale} />
           <div className="route-grid" data-cols="2">
             <article>
-              <Check />
+              <Mail />
               <p>{routes.email}</p>
               <p className="fine">{slot(locale, "pfb.route.dubizzle")}</p>
             </article>
             {routes.chat ? (
               <article>
-                <Check />
+                <WhatsApp />
                 <p>{routes.chat}</p>
               </article>
             ) : null}
@@ -72,16 +77,12 @@ export default async function PortalLeadsPage({ params }: { params: Promise<{ lo
       </Section>
       <Section labelledBy="pfb-no-h">
         <Container>
-          <article className="card icon-card">
-            <Check />
-            <h2 className="h2" id="pfb-no-h">{slot(locale, "pfb.no.h2")}</h2>
-            <p>{slot(locale, "pfb.no.body")}</p>
-          </article>
+          <SectionHeader id="pfb-no-h" kicker={ar ? "الحد" : "The line"} title={slot(locale, "pfb.no.h2")} lede={slot(locale, "pfb.no.body")} />
         </Container>
       </Section>
       <Section id="flow">
         <Container>
-          <SectionHeader title={slot(locale, "pfb.flow.h2")} />
+          <SectionHeader kicker={ar ? "بعد ذلك" : "Next"} title={slot(locale, "pfb.flow.h2")} />
           <ol className="timeline flow">
             {[1, 2, 3, 4].map((n) => (
               <li key={n} id={n === 3 ? "sla" : undefined}>
@@ -94,16 +95,18 @@ export default async function PortalLeadsPage({ params }: { params: Promise<{ lo
       </Section>
       <Section>
         <Container>
-          <SectionHeader title={slot(locale, "pfb.badge.h2")} />
+          <SectionHeader kicker={ar ? "الشارات" : "Badges"} title={slot(locale, "pfb.badge.h2")} />
           <Grid cols={2}>
             {(["pfb.badge.pf", "pfb.badge.bayut"] as const).map((id) => {
               const text = slot(locale, id);
               const colon = text.indexOf(":");
               const title = colon > 0 ? text.slice(0, colon).trim() : text;
-              const body = colon > 0 ? text.slice(colon + 1).trim() : text;
+              const raw = colon > 0 ? text.slice(colon + 1).trim() : text;
+              const body = raw ? raw.charAt(0).toLocaleUpperCase(locale) + raw.slice(1) : raw;
+              const Icon = id === "pfb.badge.pf" ? Badge : Clock;
               return (
                 <article className="card badge-card icon-card" key={id}>
-                  <Check />
+                  <Icon />
                   <h3>{title}</h3>
                   <p>{body}</p>
                 </article>
@@ -116,7 +119,7 @@ export default async function PortalLeadsPage({ params }: { params: Promise<{ lo
       </Section>
       <Section id="faq">
         <Container>
-          <SectionHeader title={slot(locale, "pfb.faq.h2")} />
+          <SectionHeader kicker={ar ? "أسئلة" : "Questions"} title={slot(locale, "pfb.faq.h2")} />
           <FaqList items={faqs} />
         </Container>
       </Section>

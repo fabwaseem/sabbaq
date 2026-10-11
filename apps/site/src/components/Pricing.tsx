@@ -1,5 +1,6 @@
 import { AppLink } from "./AppLink";
-import { Arrow, Check } from "./Icons";
+import { Arrow, Bolt, Check, Clock, WhatsApp } from "./Icons";
+import { UsageMeter } from "./Snippets";
 import { FaqList } from "./FaqList";
 import { JsonLd } from "./JsonLd";
 import { Reveal } from "./Reveal";
@@ -69,6 +70,7 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
               <span aria-hidden="true">/</span>
               <span>{page.h1}</span>
             </nav>
+            <span className="kick">{locale === "ar" ? "الأسعار" : "Pricing"}</span>
             <h1 id="pricing-h">{page.h1}</h1>
             <p className="lede">
               <Rich html={page.sub} />
@@ -150,35 +152,68 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
           </Container>
         </Section>
 
-        <FactGrid id="included-h" title={page.includedH} lede={stripSoon(page.includedLede)} items={page.included.map(stripSoon)} cols={3} />
+        <FactGrid id="included-h" kicker={locale === "ar" ? "مشمول" : "Included"} title={page.includedH} lede={stripSoon(page.includedLede)} items={page.included.map(stripSoon)} cols={3} />
 
-        <FactGrid id="trial-h" title={page.trialH} lede={page.trialLede} items={page.trial.map(stripSoon)} note={trialCapNote(locale)} />
-
-        <Section className="pricing-block" labelledBy="meta-h">
+        <Section className="pricing-block" labelledBy="before-h">
           <Container>
-            <SectionHeader id="meta-h" title={page.metaH} />
-            <ul className="fact-grid">
-              {page.meta.map((paragraph) => (
-                <li key={paragraph}>
-                  <Check />
-                  <span>
-                    <Rich html={stripSoon(paragraph)} />
-                  </span>
-                </li>
-              ))}
+            <SectionHeader
+              id="before-h"
+              kicker={locale === "ar" ? "قبل الاشتراك" : "Before you subscribe"}
+              title={locale === "ar" ? "التجربة ورسوم Meta والإعداد" : "Trial, Meta fees and setup"}
+            />
+            <ul className="icon-row">
+              <li>
+                <Clock />
+                <h3>
+                  <Rich html={page.trialH} />
+                </h3>
+                <p>
+                  <Rich html={page.trialLede} />
+                </p>
+                {page.trial.map(stripSoon).map((item) => (
+                  <p className="fine" key={item}>
+                    <Rich html={item} />
+                  </p>
+                ))}
+                <p className="fine">{trialCapNote(locale)}</p>
+              </li>
+              <li>
+                <WhatsApp />
+                <h3>{page.metaH}</h3>
+                {page.meta.map(stripSoon).map((item) => (
+                  <p className="fine" key={item}>
+                    <Rich html={item} />
+                  </p>
+                ))}
+                <p className="fine">
+                  <a href={META_PRICING_URL} rel="noopener noreferrer">
+                    <Rich html={page.metaLink} />
+                  </a>
+                </p>
+              </li>
+              <li>
+                <Bolt />
+                <h3>{page.setupH}</h3>
+                <p>
+                  <Rich html={page.setupLede} />
+                </p>
+                {page.setup.map(stripSoon).map((item) => (
+                  <p className="fine" key={item}>
+                    <Rich html={item} />
+                  </p>
+                ))}
+              </li>
             </ul>
-            <p className="fine">
-              <a href={META_PRICING_URL} rel="noopener noreferrer">
-                <Rich html={page.metaLink} />
-              </a>
-            </p>
           </Container>
         </Section>
 
-        <FactGrid id="setup-h" title={page.setupH} lede={page.setupLede} items={page.setup.map(stripSoon)} />
-
         <Section className="pricing-block" labelledBy="annual-h">
           <Container>
+            <SectionHeader
+              id="annual-h"
+              kicker={locale === "ar" ? "الفوترة" : "Billing"}
+              title={locale === "ar" ? "الدفع السنوي والمحادثات الإضافية" : "Annual billing and extra conversations"}
+            />
             <div className="split">
               <article className="card fact-card">
                 <p className="stat-num tnum">
@@ -186,7 +221,7 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
                   <span aria-hidden="true">→</span>
                   <bdi>{siteNumbers.annual.receiveMonths}</bdi>
                 </p>
-                <h2 id="annual-h">{page.annualH}</h2>
+                <h3>{page.annualH}</h3>
                 <p>
                   <Rich html={annualParts[0] ?? ""} />
                 </p>
@@ -200,7 +235,8 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
                 <p className="stat-num tnum">
                   <bdi>{locale === "ar" ? siteNumbers.overage.aed : `AED ${siteNumbers.overage.aed}`}</bdi>
                 </p>
-                <h2 id="overage-h">{page.overageH}</h2>
+                <h3 id="overage-h">{page.overageH}</h3>
+                <UsageMeter locale={locale} />
                 <p>
                   <Rich html={overParts.length > 1 ? overParts.slice(1).join(" ") : (overParts[0] ?? "")} />
                 </p>
@@ -213,13 +249,13 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
 
         <Section className="pricing-block" labelledBy="guarantee-h">
           <Container>
-            <Reveal className="guarantee">
+            <SectionHeader id="guarantee-h" kicker={locale === "ar" ? "زمن الرد" : "Reply time"} title={page.guaranteeH} />
+            <Reveal className="guarantee is-framed">
               <div className="badge">
-                <b className="ltr">5:00</b>
+                <b className="ltr">{siteNumbers.sla}</b>
                 <small>{locale === "ar" ? "ضمان" : "guarantee"}</small>
               </div>
               <div>
-                <h2 id="guarantee-h">{page.guaranteeH}</h2>
                 <p>
                   <Rich html={page.guarantee} />
                 </p>
@@ -233,7 +269,7 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
 
         <Section className="pricing-block" id="founding" labelledBy="founding-h">
           <Container>
-            <SectionHeader id="founding-h" title={page.foundingH} />
+            <SectionHeader id="founding-h" kicker={locale === "ar" ? "التأسيس" : "Founding"} title={page.foundingH} />
             <article className="card fact-card">
               <p>
                 <Rich html={slot(locale, "pricing.d1.f.body")} />
@@ -242,11 +278,19 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
                 <Rich html={slot(locale, "pricing.d1.f.ask")} />
               </p>
             </article>
-            {compare.length ? (
+          </Container>
+        </Section>
+
+        {compare.length ? (
+          <Section className="pricing-block" labelledBy="compare-h">
+            <Container>
+              <SectionHeader id="compare-h" kicker={locale === "ar" ? "الباقات" : "Plans"} title={slot(locale, "pricing.d1.cmp.h")} />
               <table className="cmp">
                 <thead>
                   <tr>
-                    <th>{slot(locale, "pricing.d1.cmp.h")}</th>
+                    <th>
+                      <span className="sr">{slot(locale, "pricing.d1.cmp.h")}</span>
+                    </th>
                     {page.plans.map((plan) => (
                       <th key={plan.id}>{plan.name}</th>
                     ))}
@@ -295,13 +339,13 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
                   </tr>
                 </tbody>
               </table>
-            ) : null}
-          </Container>
-        </Section>
+            </Container>
+          </Section>
+        ) : null}
 
         <Section className="pricing-block" labelledBy="faq-h">
           <Container>
-            <SectionHeader id="faq-h" title={page.faqH} />
+            <SectionHeader id="faq-h" kicker={locale === "ar" ? "أسئلة" : "Questions"} title={page.faqH} />
             <FaqList items={faqs} />
           </Container>
         </Section>
@@ -309,6 +353,7 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
         <Section className="cta" labelledBy="pricing-cta">
           <Container>
           <Reveal>
+            <span className="kick on-dark">{locale === "ar" ? "ابدأوا" : "Start"}</span>
             <h2 className="h2" id="pricing-cta">
               <Rich html={page.ctaH} />
             </h2>
@@ -342,6 +387,7 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
 
 function FactGrid({
   id,
+  kicker,
   title,
   lede,
   items,
@@ -349,6 +395,7 @@ function FactGrid({
   cols = 2,
 }: {
   id: string;
+  kicker?: string;
   title: string;
   lede?: string;
   items: string[];
@@ -358,7 +405,7 @@ function FactGrid({
   return (
     <Section className="pricing-block" labelledBy={id}>
       <Container>
-        <SectionHeader id={id} title={<Rich html={title} />} lede={lede ? <Rich html={lede} /> : undefined} />
+        <SectionHeader id={id} kicker={kicker} title={<Rich html={title} />} lede={lede ? <Rich html={lede} /> : undefined} />
         <ul className={cols === 3 ? "fact-grid cols-3" : "fact-grid"}>
           {items.map((item) => (
             <li key={item}>

@@ -71,8 +71,10 @@ describe("Property Finder and Bayut leads", () => {
         }
         if (id === "pfb.badge.pf" || id === "pfb.badge.bayut") {
           const colon = text.indexOf(":");
+          const body = text.slice(colon + 1).trim();
+          const capped = body ? body.charAt(0).toLocaleUpperCase(locale) + body.slice(1) : body;
           expect(page, `${locale} ${id} title`).toContain(text.slice(0, colon).trim());
-          expect(page, `${locale} ${id} body`).toContain(text.slice(colon + 1).trim());
+          expect(page, `${locale} ${id} body`).toContain(capped);
           continue;
         }
         expect(page, `${locale} ${id}`).toContain(text);

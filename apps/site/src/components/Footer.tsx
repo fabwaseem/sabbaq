@@ -44,9 +44,9 @@ export function Footer({
             {locale === "ar" ? <LogoArabic /> : <LogoPrimary />}
           </AppLink>
           <p className="tag">
-            {text(foot.tag)}
+            {locale === "ar" ? <bdi dir="rtl">{`${text(foot.tag)}\u200F`}</bdi> : text(foot.tag)}
             <span lang={locale === "ar" ? "en" : "ar"}>
-              <bdi dir={locale === "ar" ? "ltr" : "rtl"}>{text(foot.tag2)}</bdi>
+              <bdi dir={locale === "ar" ? "ltr" : "rtl"}>{locale === "en" ? `${text(foot.tag2)}\u200F` : text(foot.tag2)}</bdi>
             </span>
           </p>
         </div>

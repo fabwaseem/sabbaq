@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { AppLink } from "./AppLink";
 import { EmailText } from "./EmailText";
-import { Check } from "./Icons";
+import { Check, Cross } from "./Icons";
 import { JsonLd } from "./JsonLd";
 import { Shell } from "./Shell";
 import { TrackedLink } from "./TrackedLink";
@@ -52,6 +52,7 @@ export function DeckArticle({
   closeH,
   closeBody,
   closeCta,
+  closeKicker,
   cta,
   pageClass,
 }: {
@@ -65,6 +66,7 @@ export function DeckArticle({
   closeH?: string;
   closeBody?: string;
   closeCta?: string;
+  closeKicker?: string;
   /** Hero actions, split on " · " the same way as the closing CTA. */
   cta?: string;
   pageClass?: string;
@@ -84,7 +86,7 @@ export function DeckArticle({
         {closeH ? (
           <Section className="closing cta" labelledBy="close-h">
             <Container>
-              <SectionHeader id="close-h" title={closeH} lede={closeBody ? <EmailText text={closeBody} /> : undefined} />
+              <SectionHeader id="close-h" kicker={closeKicker} title={closeH} lede={closeBody ? <EmailText text={closeBody} /> : undefined} />
               {closeCta ? <CtaPair locale={locale} path={path} label={closeCta} section={path} ghost="btn-ghost-dark" /> : null}
             </Container>
           </Section>
@@ -94,13 +96,14 @@ export function DeckArticle({
   );
 }
 
-export function SlotList({ items, icons = false }: { items: string[]; icons?: boolean }) {
+export function SlotList({ items, icons = false, mark = "check" }: { items: string[]; icons?: boolean; mark?: "check" | "cross" }) {
   const visible = items.filter(Boolean);
+  const Icon = mark === "cross" ? Cross : Check;
   return (
     <ul className={icons ? "points icons" : "points"} data-cols={icons ? balanceCols(visible.length) : 2}>
       {visible.map((item) => (
         <li key={item}>
-          {icons ? <Check /> : null}
+          {icons ? <Icon className={mark === "cross" ? "ic is-no" : "ic"} /> : null}
           <span>
             <EmailText text={item} />
           </span>

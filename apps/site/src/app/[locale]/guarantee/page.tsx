@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AppLink } from "@/components/AppLink";
 import { DeckArticle } from "@/components/DeckArticle";
 import { Check, Cross } from "@/components/Icons";
+import { ReportSheet, WeeklyReport } from "@/components/Snippets";
 import { Container, Grid, Section, SectionHeader } from "@/components/ui/primitives";
 import { EmailText } from "@/components/EmailText";
 import { isLocale, site } from "@/lib/config";
@@ -56,6 +57,8 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const refundHref = `/${locale}/refund`;
+  const ar = locale === "ar";
+  const termsLabel = slot(locale, "guar.c.link") || slot(locale, "guar.close.terms");
   return (
     <DeckArticle
       locale={locale}
@@ -76,10 +79,11 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
       closeH={slot(locale, "guar.close.h2")}
       closeBody={slot(locale, "guar.close.body")}
       closeCta={slot(locale, "guar.close.cta")}
+      closeKicker={ar ? "التالي" : "Next"}
     >
       <Section id="measure" labelledBy="measure-heading">
         <Container>
-          <SectionHeader id="measure-heading" title={slot(locale, "guar.m.h2")} />
+          <SectionHeader id="measure-heading" kicker={ar ? "القياس" : "Measurement"} title={slot(locale, "guar.m.h2")} />
           <figure className="guarantee" aria-labelledby="measure-heading">
             <bdi className="sla-badge tnum">{slot(locale, "guar.badge")}</bdi>
             <ol className="measure-steps">
@@ -99,34 +103,25 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
       <Section id="example">
         <Container>
           <SectionHeader title={slot(locale, "guar.ex.h2")} kicker={slot(locale, "guar.ex.chip")} />
-          <div className="worked card-dark">
-            {(() => {
-              const lines = EXAMPLE.map((n) => slot(locale, `guar.ex.${n}`));
-              const chips = workedChips(lines, locale);
-              return (
-                <>
-                  <ul className="example-stats">
-                    {chips.map((chip) => (
-                      <li key={chip.label}>
-                        <b className={chip.word ? "word" : "tnum"}>{chip.value}</b>
-                        <span>{chip.label}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="example-notes">
-                    {[lines[4], lines[5]].filter(Boolean).map((line) => (
-                      <p key={line}>{line}</p>
-                    ))}
-                  </div>
-                </>
-              );
-            })()}
-          </div>
+          {(() => {
+            const lines = EXAMPLE.map((n) => slot(locale, `guar.ex.${n}`));
+            const chips = workedChips(lines, locale);
+            return (
+              <>
+                <WeeklyReport chips={chips} />
+                <div className="example-notes">
+                  {lines.filter(Boolean).map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                </div>
+              </>
+            );
+          })()}
         </Container>
       </Section>
       <Section id="claim">
         <Container>
-          <SectionHeader title={slot(locale, "guar.c.h2")} />
+          <SectionHeader kicker={ar ? "المطالبة" : "A claim"} title={slot(locale, "guar.c.h2")} />
           <Grid className="trust-grid" cols={2}>
             <article className="trust">
               <h3>{coverHeads(slot(locale, "guar.c.h2"))[0]}</h3>
@@ -154,21 +149,14 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
             </article>
           </Grid>
           <p className="fine">{slot(locale, "guar.c.foot")}</p>
-          <p className="fine">
-            <AppLink href={refundHref}>{slot(locale, "guar.c.link")}</AppLink>
-          </p>
         </Container>
       </Section>
       <Section id="report">
         <Container>
           <SectionHeader title={slot(locale, "guar.r.h2")} kicker={slot(locale, "guar.r.chip")} />
-          <ul className="chips">
-            {slotList(locale, "guar.r.fields").map((field) => (
-              <li key={field}>{field}</li>
-            ))}
-          </ul>
+          <ReportSheet fields={slotList(locale, "guar.r.fields")} />
           <p className="fine">
-            <AppLink href={refundHref}>{slot(locale, "guar.close.terms")}</AppLink>
+            <AppLink href={refundHref}>{termsLabel}</AppLink>
           </p>
         </Container>
       </Section>

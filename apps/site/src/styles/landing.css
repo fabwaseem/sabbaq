@@ -117,7 +117,18 @@
 .float .lbl { font-size: 12.5px; font-weight: 600; color: var(--sb-c-steel); }
 .float p { font-size: 13px; line-height: 1.45; color: var(--sb-c-steel) !important; }
 .float.f1 { inset-inline-end: 0; top: 118px; }
-.float.f2 { inset-inline-start: -8px; top: 42%; bottom: auto; width: auto; min-width: 150px; }
+.float.f2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inset-inline-start: -36px;
+  top: auto;
+  bottom: 4px;
+  width: max-content;
+  min-width: 0;
+  padding: 8px 10px 8px 12px;
+  border-radius: 999px;
+}
 
 /* ---------- problem: asymmetric bento ---------- */
 .leak { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
@@ -145,7 +156,7 @@
 .stat.hot .n2 { font-size: 20px; font-weight: 500; color: var(--sb-c-fog); margin-top: 12px; letter-spacing: -0.01em; }
 .stat.hot p { font-size: 15px; line-height: 1.5; color: var(--sb-c-fog); margin-top: 24px; }
 .notes { margin-top: 36px; display: grid; gap: 6px; max-width: 900px; }
-.notes p { font-size: 13px; line-height: 1.55; color: var(--sb-c-steel); }
+.notes p { font-size: 14.5px; line-height: 1.55; color: var(--sb-c-graphite); }
 .notes a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--sb-c-line-strong); display: inline-flex; align-items: center; min-height: 24px; }
 .notes a:hover { color: var(--sb-c-graphite); }
 .notes sup { color: var(--sb-c-ember); font-weight: 600; margin-inline-end: 3px; }
@@ -339,7 +350,7 @@
   background: var(--sb-c-paper);
   box-shadow: inset 0 0 0 1px var(--sb-c-line);
 }
-.guarantee .badge { width: 88px; height: 88px; border-radius: 24px; background: var(--sb-c-graphite); color: var(--sb-c-signal-dark); display: grid; place-content: center; text-align: center; box-shadow: inset 0 1px 0 rgba(242, 242, 238, 0.1); }
+.guarantee .badge { width: 88px; height: 88px; border-radius: 24px; background: var(--sb-c-graphite); color: var(--sb-c-signal); display: grid; place-content: center; text-align: center; box-shadow: inset 0 1px 0 rgba(242, 242, 238, 0.1); }
 .guarantee .badge b { font: 600 26px/1 var(--sb-font-mono); letter-spacing: -0.03em; }
 .guarantee .badge small { display: block; font-size: 11px; color: var(--sb-c-fog); margin-top: 6px; font-weight: 500; }
 .guarantee h4, .guarantee h2 { font-size: 19px; line-height: 1.25; font-weight: 600; letter-spacing: -0.015em; }
@@ -347,7 +358,9 @@
 .terms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--sb-c-line); }
 .terms b { display: block; font-size: 15px; font-weight: 600; margin-bottom: 6px; }
 .terms div { font-size: 14.5px; line-height: 1.5; color: var(--sb-c-steel); }
-.fine { margin-top: 28px; font-size: 12.5px; line-height: 1.6; color: var(--sb-c-steel); }
+.fine { margin-top: 28px; font-size: 14.5px; line-height: 1.6; color: var(--sb-c-graphite); }
+.fine a { color: var(--sb-c-graphite); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--sb-c-line-strong); }
+.fine a:hover { color: var(--sb-c-ember); }
 
 /* ---------- book: the one dark block ---------- */
 .cta {
@@ -440,7 +453,7 @@
   .phone { border-radius: 34px; padding: 8px; }
   .scr { border-radius: 27px; min-height: 480px; }
   .float.f1 { display: none; }
-  .float.f2 { inset-inline-start: auto; inset-inline-end: 12px; bottom: 24px; }
+  .float.f2 { inset-inline-start: auto; inset-inline-end: 18px; top: auto; bottom: -14px; }
   .case, .stat.hot, .step, .price, .incl { padding: 26px 22px 28px; }
   .trio { grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 28px; }
   .trio .stat .n { font-size: 44px; }
