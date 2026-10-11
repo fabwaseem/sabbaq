@@ -391,9 +391,13 @@ describe("demo request handler", () => {
       http({ body: validBody({ startedAt: undefined }), realIp: "203.0.113.11" }),
       { now: NOW },
     );
-    expect(honey).toMatchObject({ status: 200, body: { ok: true, honeypot: true } });
-    expect(fast).toMatchObject({ status: 422, body: { ok: false, reason: "too_fast" } });
-    expect(missingClock).toMatchObject({ status: 422, body: { ok: false, reason: "too_fast" } });
+    const neutral = { ok: true, duplicate: false, saved: false };
+    expect(honey).toMatchObject({ status: 200, body: neutral, logMessage: "demo-request dropped reason=honeypot" });
+    expect(fast).toMatchObject({ status: 200, body: neutral, logMessage: "demo-request dropped reason=too_fast" });
+    expect(missingClock).toMatchObject({ status: 200, body: neutral, logMessage: "demo-request dropped reason=too_fast" });
+    for (const result of [honey, fast, missingClock]) {
+      expect(JSON.stringify(result.body)).not.toMatch(/honeypot|too_fast/);
+    }
     expect(db.demoRequest.create).not.toHaveBeenCalled();
   });
 
@@ -507,7 +511,7 @@ describe("demo request handler", () => {
     const honeyRes = mockRes();
     await expect(
       controller.demoRequest(mockExpress(http({ body: validBody({ website: "spam" }), realIp: "203.0.113.90" })), honeyRes),
-    ).rejects.toMatchObject({ status: 200, response: { ok: true, honeypot: true } });
+    ).rejects.toMatchObject({ status: 200, response: { ok: true, duplicate: false, saved: false } });
     expect(honeyRes.headers.get("access-control-allow-origin")).toBeUndefined();
 
     db.demoRequest.findFirst.mockResolvedValue({ id: "existing" });

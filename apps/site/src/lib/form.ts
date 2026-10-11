@@ -84,12 +84,17 @@ export function buildPayload(input: {
   return body;
 }
 
-/** A demo request the visitor can treat as done: a new row, or a phone we already have. */
+/**
+ * A demo request the visitor can treat as done: a new row, or a phone we already have.
+ * `{ok:true, saved:false, duplicate:false}` is the neutral honeypot and too-fast body, so the form shows an error.
+ */
 export function demoRequestAccepted(status: number, payload: unknown): boolean {
   if (status !== 200 && status !== 201) return false;
   if (!payload || typeof payload !== "object") return false;
   const body = payload as { ok?: unknown; saved?: unknown; duplicate?: unknown };
-  return body.ok === true && (body.saved === true || body.duplicate === true);
+  if (body.ok !== true) return false;
+  if (body.duplicate === true) return true;
+  return body.saved === true;
 }
 
 /** True only when this submit created a new demo request. */

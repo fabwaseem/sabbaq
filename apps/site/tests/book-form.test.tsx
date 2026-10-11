@@ -103,11 +103,10 @@ describe("book demo form", () => {
     expect(host.textContent).not.toContain("couldn’t send");
   });
 
-  it("shows an error for a honeypot flag, a bare 200, and a too-fast rejection", async () => {
+  it("shows an error when saved is false and the request is not a duplicate", async () => {
     const cases = [
-      new Response(JSON.stringify({ ok: true, honeypot: true }), { status: 200 }),
+      new Response(JSON.stringify({ ok: true, duplicate: false, saved: false }), { status: 200 }),
       new Response(JSON.stringify({ ok: true }), { status: 200 }),
-      new Response(JSON.stringify({ ok: false, reason: "too_fast" }), { status: 422 }),
     ];
     for (const response of cases) {
       document.body.innerHTML = "";

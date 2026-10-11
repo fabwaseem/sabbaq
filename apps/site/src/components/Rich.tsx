@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { mailtoLink } from "@/lib/email-off";
 import { AppLink } from "./AppLink";
 
 const ALLOWED = new Set(["b", "em", "br", "sup", "bdi", "a", "span"]);
@@ -39,14 +40,39 @@ function attrs(raw: string, tag: string): Record<string, string> | null {
   return {};
 }
 
+function textOf(nodes: ReactNode[]): string {
+  return nodes.map((node) => (typeof node === "string" ? node : "")).join("");
+}
+
 function element(tag: string, props: Record<string, string>, children: ReactNode[], key: number): ReactNode {
   if (tag === "b") return <b key={key}>{children}</b>;
   if (tag === "em") return <em key={key}>{children}</em>;
   if (tag === "sup") return <sup key={key}>{children}</sup>;
   if (tag === "bdi") return <bdi key={key} dir={props.dir === "rtl" ? "rtl" : "ltr"}>{children}</bdi>;
+  if (tag === "a" && props.href.startsWith("mailto:")) {
+    const email = props.href.slice("mailto:".length);
+    return <span key={key} dangerouslySetInnerHTML={{ __html: mailtoLink(email, textOf(children) || email) }} />;
+  }
   if (tag === "a") return <AppLink key={key} href={props.href}>{children}</AppLink>;
   if (tag === "span") return <span key={key} className={props.className}>{children}</span>;
   return <Fragment key={key}>{children}</Fragment>;
+}
+
+const EMAIL = /([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g;
+
+function pushText(out: ReactNode[], text: string, key: { n: number }) {
+  EMAIL.lastIndex = 0;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  let found = false;
+  while ((match = EMAIL.exec(text))) {
+    found = true;
+    if (match.index > last) out.push(text.slice(last, match.index));
+    out.push(<span key={key.n++} dangerouslySetInnerHTML={{ __html: mailtoLink(match[1]) }} />);
+    last = match.index + match[0].length;
+  }
+  if (!found) out.push(text);
+  else if (last < text.length) out.push(text.slice(last));
 }
 
 export function parseRich(html: string): ReactNode[] {
@@ -60,10 +86,10 @@ function parse(input: string, key: { n: number }): ReactNode[] {
   while (i < input.length) {
     const lt = input.indexOf("<", i);
     if (lt === -1) {
-      if (i < input.length) out.push(input.slice(i));
+      if (i < input.length) pushText(out, input.slice(i), key);
       break;
     }
-    if (lt > i) out.push(input.slice(i, lt));
+    if (lt > i) pushText(out, input.slice(i, lt), key);
     const rest = input.slice(lt);
     if (/^<br\s*\/?>/i.test(rest)) {
       const end = rest.indexOf(">");

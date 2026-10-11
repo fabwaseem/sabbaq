@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AppLink } from "./AppLink";
+import { EmailText } from "./EmailText";
 import { JsonLd } from "./JsonLd";
 import { Shell } from "./Shell";
 import { TrackedLink } from "./TrackedLink";
@@ -40,7 +41,7 @@ export function DeckArticle({
           <div className="wrap">
             {eyebrow ? <p className="fine">{eyebrow}</p> : null}
             <h1>{h1}</h1>
-            {lede ? <p className="lede">{lede}</p> : null}
+            {lede ? <p className="lede"><EmailText text={lede} /></p> : null}
           </div>
         </section>
         {children}
@@ -48,7 +49,7 @@ export function DeckArticle({
           <section className="sec closing">
             <div className="wrap">
               <h2 className="h2">{closeH}</h2>
-              {closeBody ? <p className="lede">{closeBody}</p> : null}
+              {closeBody ? <p className="lede"><EmailText text={closeBody} /></p> : null}
               <div className="hero-actions">
                 {parts[0] ? (
                   <TrackedLink className="btn btn-primary" href={signupHref(locale, undefined, { src: path })} event="cta_start_trial" eventParams={{ section: path, locale }}>
@@ -73,7 +74,7 @@ export function SlotList({ items }: { items: string[] }) {
   return (
     <ul className="points">
       {items.filter(Boolean).map((item) => (
-        <li key={item}>{item}</li>
+        <li key={item}><EmailText text={item} /></li>
       ))}
     </ul>
   );

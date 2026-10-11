@@ -107,6 +107,8 @@ export function permissionFor(method: string, rawPath: string): DeskPermission |
   if (verb === "POST" && path === "/inbound-email/rotate") return "settings";
   if (verb === "GET" && (path === "/leads/export" || path === "/consent/export" || path === "/viewings/today" || path === "/reports/weekly")) return "inbox";
   if (path === "/conversations" || path.startsWith("/conversations/")) return "inbox";
+  // Agents quote stock while they answer a lead. Writes, the feed, and the CSV template stay on settings.
+  if (verb === "GET" && path === "/listings") return "inbox";
   if (
     path === "/settings" ||
     path === "/agents" ||

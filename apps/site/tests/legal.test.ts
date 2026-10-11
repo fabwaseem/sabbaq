@@ -15,6 +15,8 @@ describe("legal pages v1.1", () => {
         expect(doc.version).toBe("1.1");
         expect(doc.html).toMatch(locale === "en" ? /What changed in version 1\.1/ : /ما الذي تغيّر في الإصدار 1\.1/);
         expect(doc.html).toContain("<hr />");
+        expect(doc.html).toContain("<!--email_off-->");
+        expect(doc.html).toContain('href="mailto:hello@getsabbaq.com"');
         expect(doc.html).not.toContain("<p>---</p>");
       }
       for (const kind of ["terms", "refund", "cookies"] as const) {

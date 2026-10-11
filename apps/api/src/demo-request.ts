@@ -85,8 +85,8 @@ export interface DemoRequestResult {
   body:
     | { ok: true; saved: true }
     | { ok: true; duplicate: true }
-    | { ok: true; honeypot: true }
-    | { ok: false; errors?: DemoErrors; error?: string; reason?: "too_fast" };
+    | { ok: true; duplicate: false; saved: false }
+    | { ok: false; errors?: DemoErrors; error?: string };
   headers: Record<string, string>;
   logMessage?: string;
 }
@@ -436,12 +436,19 @@ export async function handleDemoRequest(
     return fail(429, { ok: false, error: "rate_limited" }, retry("ip", DEMO_LIMITS.ipWindowMs));
   }
 
-  if (honeypotTripped(http.body)) return fail(200, { ok: true, honeypot: true });
+  const dropped = (reason: "honeypot" | "too_fast"): DemoRequestResult => ({
+    status: 200,
+    body: { ok: true, duplicate: false, saved: false },
+    headers,
+    logMessage: `demo-request dropped reason=${reason}`,
+  });
+
+  if (honeypotTripped(http.body)) return dropped("honeypot");
 
   const validated = validateDemoRequest(http.body);
   if (!validated.ok) return fail(400, { ok: false, errors: validated.errors });
 
-  if (timeTrapTripped(http.body.startedAt, now)) return fail(422, { ok: false, reason: "too_fast" });
+  if (timeTrapTripped(http.body.startedAt, now)) return dropped("too_fast");
 
   if (!(await limiter.allow("phone", validated.value.whatsapp, now))) {
     return fail(429, { ok: false, error: "rate_limited" }, retry("phone", DEMO_LIMITS.phoneWindowMs));
