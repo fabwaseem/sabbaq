@@ -248,13 +248,13 @@ body { font-size: var(--sb-text-body); line-height: var(--sb-leading-body); }
 .sb-label { font-family: var(--sb-font-mono); font-size: var(--sb-text-label); letter-spacing: var(--sb-tracking-label); text-transform: uppercase; color: var(--sb-text-muted); }
 
 /* ---------- Arabic + RTL ---------- */
-/* 1. Switch family by language, not direction (an English snippet inside an RTL page stays Plus Jakarta Sans). */
+/* 1. Switch family by language, not direction (an English snippet inside an RTL page stays Geist). */
 :lang(ar) { font-family: var(--sb-font-arabic); letter-spacing: 0 !important; text-transform: none !important; }
 :lang(ar) body, body:lang(ar) { line-height: var(--sb-leading-body-ar); }
 :lang(ar) h1 { line-height: var(--sb-leading-h1-ar); }
 :lang(ar) h2 { line-height: var(--sb-leading-h2-ar); }
 :lang(ar) h3 { line-height: var(--sb-leading-h3-ar); }
-/* Mono labels never go uppercase/tracked in Arabic; use IBM Plex Sans Arabic 500 instead. */
+/* Mono labels never go uppercase/tracked in Arabic; use Readex Pro 500 instead. */
 :lang(ar) .sb-label { font-family: var(--sb-font-arabic); font-size: 12px; }
 /* 2. Layout: use logical properties everywhere so [dir=rtl] mirrors for free:
       margin-inline-start (not margin-left), padding-inline-end, inset-inline-start, border-inline-start,

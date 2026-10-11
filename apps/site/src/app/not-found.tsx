@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { geist } from "@/fonts";
 
 export const metadata: Metadata = {
   title: "Page not found.",
@@ -7,10 +8,10 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <html lang="en">
+    <html lang="en" className={geist.variable}>
       <body
         style={{
-          fontFamily: '"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif',
+          fontFamily: "var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif",
           background: "#F5F5F2",
           color: "#111315",
           margin: 0,
