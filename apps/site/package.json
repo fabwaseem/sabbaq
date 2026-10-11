@@ -34,15 +34,5 @@
     "lighthouse": "^13.5.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.3"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "sharp",
-      "esbuild"
-    ],
-    "overrides": {
-      "postcss": "8.5.29",
-      "sharp": "0.35.5"
-    }
   }
 }
