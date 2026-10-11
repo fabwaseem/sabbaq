@@ -154,7 +154,7 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
       <Section id="report">
         <Container>
           <SectionHeader title={slot(locale, "guar.r.h2")} kicker={slot(locale, "guar.r.chip")} />
-          <ReportSheet fields={slotList(locale, "guar.r.fields")} />
+          <ReportSheet locale={locale} fields={slotList(locale, "guar.r.fields")} />
           <p className="fine">
             <AppLink href={refundHref}>{termsLabel}</AppLink>
           </p>

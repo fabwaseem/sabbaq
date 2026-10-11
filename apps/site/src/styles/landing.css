@@ -117,6 +117,12 @@
 .float .lbl { font-size: 12.5px; font-weight: 600; color: var(--sb-c-steel); }
 .float p { font-size: 13px; line-height: 1.45; color: var(--sb-c-steel) !important; }
 .float.f1 { inset-inline-end: 0; top: 118px; }
+@media (min-width: 961px) {
+  .stage { max-width: 520px; padding: 24px 0 28px; }
+  [dir=rtl] .stage { padding: 24px 0 28px; }
+  .device { width: min(308px, 66%); margin-inline-end: auto; }
+  .float.f1 { width: 204px; max-width: 44%; top: 92px; inset-inline-end: 0; }
+}
 .float.f2 {
   display: flex;
   align-items: center;
@@ -147,7 +153,9 @@
   padding-top: 32px;
   border-top: 1px solid var(--sb-c-line);
 }
-.after .n { font: 600 15px/1 var(--sb-font-mono); color: var(--sb-c-ok); background: var(--sb-c-ok-tint); padding: 10px 14px; border-radius: 999px; white-space: nowrap; direction: ltr; }
+.after .n { font: 600 15px/1.35 var(--sb-font-sans); color: var(--sb-c-ok); background: var(--sb-c-ok-tint); padding: 10px 14px; border-radius: 999px; white-space: nowrap; }
+[lang=ar] .after .n { font-family: var(--sb-font-arabic); }
+.after .n bdi { font-family: var(--sb-font-mono); font-variant-numeric: tabular-nums; }
 .after > span:last-child { font-size: 14.5px; line-height: 1.45; color: var(--sb-c-steel); }
 .stat.hot { padding: 40px 40px 44px; display: flex; flex-direction: column; }
 .stat.hot .src-h { color: var(--sb-c-fog); }

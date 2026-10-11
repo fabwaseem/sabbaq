@@ -14,7 +14,7 @@ export function LeadLeak({ locale, copy }: { locale: Locale; copy: Dict }) {
   const src = s1.src as Record<string, string>;
   const notes = s1.notes as string[];
   return (
-    <Section className="problem" id="problem">
+    <Section className="problem" id="lead-leak">
       <Container>
         <Reveal>
           <SectionHeader

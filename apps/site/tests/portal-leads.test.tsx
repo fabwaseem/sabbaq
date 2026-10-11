@@ -118,7 +118,9 @@ describe("Property Finder and Bayut leads", () => {
         expect(refund.ar).toContain("حتى أول رسالة واتساب");
       }
 
-      const withoutDenials = ["pfb.no.body", "pfb.faq.a1"].reduce((text, id) => text.split(slot(locale, id)).join(""), page);
+      const denial = slot(locale, "pfb.no.body");
+      const denialLead = denial.split(/(?<=\.)\s+/)[0] ?? "";
+      const withoutDenials = ["pfb.no.body", "pfb.faq.a1"].reduce((text, id) => text.split(slot(locale, id)).join(""), page).split(denialLead).join("");
       expect(withoutDenials).not.toMatch(/portal API/i);
       expect(withoutDenials).not.toContain("واجهة برمجية");
       const withoutSource = page.split(slot(locale, "pfb.faq.a3")).join("");

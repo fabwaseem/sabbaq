@@ -1,6 +1,7 @@
 import type { Locale } from "@/lib/config";
 import { aed, siteNumbers } from "@/lib/site-numbers";
-import { Check } from "./Icons";
+import { Arrow, Badge, Check, Lock, User, WhatsApp } from "./Icons";
+import { Rich } from "./Rich";
 
 const ui = {
   en: {
@@ -23,8 +24,20 @@ const ui = {
     from: "Bayut · new enquiry",
     listing: "2BR · Dubai Hills",
     reply: "WhatsApp reply",
+    buyer: "Hi, is the 2BR in Dubai Hills still available?",
     line: "Yes, the 2BR in Dubai Hills is still available.",
+    handoff: "Perfect. I’m passing you to Omar, our Dubai Hills specialist.",
+    lead: "Lead",
+    whatsapp: "WhatsApp",
+    sabbaq: "Sabbaq",
+    encrypted: "Encrypted",
+    agent: "Agent",
     meter: "Growth includes this many conversations. Emails go out at 80% and at 100%.",
+    demoData: "Demo data",
+    median: "Median first reply",
+    under5: "Under-5-minute share",
+    leads: "Leads",
+    replyRate: "Reply rate",
   },
   ar: {
     demo: "عرض توضيحي",
@@ -46,8 +59,20 @@ const ui = {
     from: "بيوت · استفسار جديد",
     listing: "غرفتان · دبي هيلز",
     reply: "رد واتساب",
+    buyer: "مرحباً، هل الشقة بغرفتين في دبي هيلز ما زالت متاحة؟",
     line: "نعم، الشقة بغرفتين في دبي هيلز ما زالت متاحة.",
+    handoff: "ممتاز. سأحيلك إلى عمر، المختص بدبي هيلز.",
+    lead: "عميل",
+    whatsapp: "واتساب",
+    sabbaq: "سبّاق",
+    encrypted: "مشفّر",
+    agent: "وكيل",
     meter: "النمو يشمل هذا العدد من المحادثات. يصل بريد عند 80% وعند 100%.",
+    demoData: "بيانات توضيحية",
+    median: "وسيط الرد الأول",
+    under5: "حصة الرد خلال 5 دقائق",
+    leads: "العملاء",
+    replyRate: "نسبة الرد",
   },
 } as const;
 
@@ -82,22 +107,26 @@ export function AuditLog({ locale }: { locale: Locale }) {
   );
 }
 
-/** The controls named on this page, drawn as a path rather than another sentence. */
+/** Lead to agent, with Sabbaq encrypting the hop in the middle. */
 export function AccessDiagram({ locale }: { locale: Locale }) {
   const copy = ui[locale];
   const nodes = [
-    ["TLS", copy.transit],
-    ["AES-256", copy.secrets],
-    ["EU", copy.backups],
+    { key: "lead", icon: <User />, title: copy.lead },
+    { key: "wa", icon: <WhatsApp />, title: copy.whatsapp },
+    { key: "sabbaq", icon: <Lock />, title: copy.sabbaq, note: copy.encrypted },
+    { key: "agent", icon: <Badge />, title: copy.agent },
   ] as const;
   return (
     <figure className="card snippet access" aria-hidden="true">
       <ol>
-        {nodes.map(([mark, label], index) => (
-          <li key={mark}>
-            {index > 0 ? <i /> : null}
-            <b className="tnum">{mark}</b>
-            <span>{label}</span>
+        {nodes.map((node, index) => (
+          <li key={node.key}>
+            {index > 0 ? <Arrow className="ic flip join" /> : null}
+            <span className="flow-step">
+              {node.icon}
+              <b>{node.title}</b>
+              {"note" in node ? <small>{node.note}</small> : null}
+            </span>
           </li>
         ))}
       </ol>
@@ -105,32 +134,54 @@ export function AccessDiagram({ locale }: { locale: Locale }) {
   );
 }
 
-/** Shadow draft with an approve control, then the same reply marked sent. */
+function ChatBubble({
+  kind,
+  label,
+  text,
+  time,
+  read,
+}: {
+  kind: "in" | "ai" | "draft";
+  label?: string;
+  text: string;
+  time: string;
+  read?: boolean;
+}) {
+  const classes = kind === "draft" ? "sb-bubble sb-bubble--ai sb-bubble--draft" : `sb-bubble sb-bubble--${kind}`;
+  return (
+    <div className={classes}>
+      {label ? <div className="sb-bubble__label">{label}</div> : null}
+      <Rich html={text} />
+      <div className="sb-bubble__meta">
+        <time>{time}</time>
+        {read ? <span className="tick is-read tick-on">✓✓</span> : null}
+      </div>
+    </div>
+  );
+}
+
+/** Shadow draft with an approve control, then the same thread marked sent. */
 export function ShadowLive({ locale }: { locale: Locale }) {
   const copy = ui[locale];
   return (
     <figure className="snippet pair">
-      <figcaption>
-        <DemoTag locale={locale} />
-      </figcaption>
       <div className="vig">
-        <span className="snippet-tag">{copy.shadow}</span>
-        <div className="sb-bubble sb-bubble--ai sb-bubble--draft">
-          <div className="sb-bubble__label">{copy.draft}</div>
-          {copy.line}
+        <div className="vig-top">
+          <DemoTag locale={locale} />
+          <span className="snippet-tag">{copy.shadow}</span>
         </div>
+        <ChatBubble kind="in" text={copy.buyer} time="21:14" />
+        <ChatBubble kind="draft" label={copy.draft} text={copy.line} time="21:14" />
+        <ChatBubble kind="draft" label={copy.draft} text={copy.handoff} time="21:15" />
         <span className="snippet-approve">{copy.approve}</span>
       </div>
       <div className="vig">
-        <span className="snippet-tag">{copy.live}</span>
-        <div className="sb-bubble sb-bubble--ai">
-          <div className="sb-bubble__label">{copy.assistant}</div>
-          {copy.line}
-          <div className="sb-bubble__meta">
-            <time>21:14</time>
-            <span className="tick is-read tick-on">✓✓</span>
-          </div>
+        <div className="vig-top">
+          <span className="snippet-tag">{copy.live}</span>
         </div>
+        <ChatBubble kind="in" text={copy.buyer} time="21:14" />
+        <ChatBubble kind="ai" label={copy.assistant} text={copy.line} time="21:14" read />
+        <ChatBubble kind="ai" label={copy.assistant} text={copy.handoff} time="21:15" read />
         <span className="snippet-sent">
           <Check />
           {copy.sent}
@@ -145,26 +196,22 @@ export function PortalFlow({ locale }: { locale: Locale }) {
   const copy = ui[locale];
   return (
     <figure className="snippet pair">
-      <figcaption>
-        <DemoTag locale={locale} />
-      </figcaption>
       <div className="vig mail">
-        <span className="snippet-tag">{copy.email}</span>
+        <div className="vig-top">
+          <DemoTag locale={locale} />
+          <span className="snippet-tag">{copy.email}</span>
+        </div>
         <div className="mail-card">
           <b>{copy.from}</b>
           <span>{copy.listing}</span>
         </div>
       </div>
       <div className="vig">
-        <span className="snippet-tag">{copy.reply}</span>
-        <div className="sb-bubble sb-bubble--ai">
-          <div className="sb-bubble__label">{copy.assistant}</div>
-          {copy.line}
-          <div className="sb-bubble__meta">
-            <time>21:14</time>
-            <span className="tick is-read tick-on">✓✓</span>
-          </div>
+        <div className="vig-top">
+          <span className="snippet-tag">{copy.reply}</span>
         </div>
+        <ChatBubble kind="in" text={copy.buyer} time="21:14" />
+        <ChatBubble kind="ai" label={copy.assistant} text={copy.line} time="21:14" read />
       </div>
     </figure>
   );
@@ -191,28 +238,52 @@ export function WeeklyReport({ chips }: { chips: ReportChip[] }) {
   );
 }
 
-/** The report's rows, in a sheet instead of a chip cloud. No sample figures. */
-export function ReportSheet({ fields }: { fields: string[] }) {
+/**
+ * Weekly-report preview. Figures are labelled demo data from the worked example
+ * on this page (120 leads, median 0:04, four of the five sample replies under 5:00).
+ * Reply rate is illustrative and is not a customer result.
+ */
+export function ReportSheet({ locale, fields }: { locale: Locale; fields: string[] }) {
+  const copy = ui[locale];
+  const rows = [
+    { label: fields.find((field) => /^(Leads|العملاء)$/.test(field)) ?? copy.leads, value: "120" },
+    { label: copy.median, value: "0:04" },
+    { label: copy.under5, value: "80%" },
+    { label: copy.replyRate, value: "96%" },
+  ];
   return (
-    <ol className="card sheet">
-      {fields.map((field) => (
-        <li key={field} className={/median|وسيط/i.test(field) ? "is-on" : undefined}>
-          {field}
-        </li>
-      ))}
-    </ol>
+    <figure className="card sheet">
+      <figcaption>
+        <span className="snippet-demo">{copy.demoData}</span>
+      </figcaption>
+      <ol>
+        {rows.map((row) => (
+          <li key={row.label}>
+            <span>{row.label}</span>
+            <b>
+              <bdi>{row.value}</bdi>
+            </b>
+          </li>
+        ))}
+      </ol>
+    </figure>
   );
 }
 
-/** Published Growth allowance. The bar is the included amount, not a made-up usage. */
+/** Demo fill against the published Growth allowance. 640 is sample data, not a customer. */
 export function UsageMeter({ locale }: { locale: Locale }) {
   const copy = ui[locale];
   const included = aed(siteNumbers.plans.growth.conversations);
+  const used = aed(640);
   return (
     <figure className="usage">
       <figcaption>
-        <DemoTag locale={locale} />
-        <b className="tnum">{included}</b>
+        <span className="snippet-demo">{copy.demoData}</span>
+        <b className="tnum">
+          <bdi>
+            {used} / {included}
+          </bdi>
+        </b>
       </figcaption>
       <div className="usage-track" aria-hidden="true">
         <i />
