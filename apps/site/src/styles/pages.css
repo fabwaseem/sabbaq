@@ -370,10 +370,13 @@ ol.lead-flow > li p, ol.setup-timeline > li p { margin-top: 8px; color: var(--sb
 .sla-panel .lede, .sla-panel p { color: var(--sb-c-fog); }
 figure.guarantee {
   display: grid;
-  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  align-items: start;
   gap: 20px;
   margin: 0;
   padding: 0;
+  border-radius: 0;
   background: none;
   box-shadow: none;
 }
