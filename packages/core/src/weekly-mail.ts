@@ -1,15 +1,26 @@
-import { isoWeekOf, type WeeklyClientReport } from "./metrics";
+import { isoWeekOf, isoWeekWindow, type WeeklyClientReport } from "./metrics";
 
 /** pg-boss queue for the Monday client report. */
 export const WEEKLY_REPORT_QUEUE = "weekly-report";
 /** 09:00 every Monday. The caller passes `tz: "Asia/Dubai"`. */
 export const WEEKLY_REPORT_CRON = "0 9 * * 1";
-/** ReportSend actor for the automatic send. One row per workspace and week. */
+/** ReportSend actor for the automatic send. One row per workspace, week, and recipient. */
 export const WEEKLY_REPORT_ACTOR = "scheduler";
 
 /** The ISO week that ended before `now`. Monday morning reports the week that just finished. */
 export function previousIsoWeek(now: Date, timeZone = "Asia/Dubai"): string {
   return isoWeekOf(new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000), timeZone);
+}
+
+/**
+ * True when `week` begins at or after go-live, so the report covers a full week the workspace was live.
+ * A go-live on Tuesday skips that week. The next Monday is the first one that qualifies.
+ */
+export function fullWeekAfterGoLive(liveSince: Date | null | undefined, week: string, timeZone = "Asia/Dubai"): boolean {
+  if (!(liveSince instanceof Date) || Number.isNaN(liveSince.getTime())) return false;
+  const window = isoWeekWindow(week, timeZone);
+  if (!window) return false;
+  return window.from.getTime() >= liveSince.getTime();
 }
 
 type Count = { numerator?: number } | undefined;

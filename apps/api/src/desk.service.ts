@@ -64,6 +64,7 @@ import {
   isAfterHours,
   isoWeekOf,
   isoWeekWindow,
+  fullWeekAfterGoLive,
   previousIsoWeek,
   WEEKLY_REPORT_ACTOR,
   weeklyClientReport,
@@ -903,6 +904,7 @@ export class DeskService implements OnModuleInit {
           ...(reportRecipients !== undefined ? { reportRecipients: reportRecipients as unknown as Prisma.InputJsonValue } : {}),
           ...(productMode() && typeof patch.portalEmailEnabled === "boolean" ? { portalEmailEnabled: patch.portalEmailEnabled } : {}),
           ...(productMode() && typeof patch.followUpsEnabled === "boolean" ? { followUpsEnabled: patch.followUpsEnabled } : {}),
+          ...(productMode() && typeof patch.reportOwnerFallback === "boolean" ? { reportOwnerFallback: patch.reportOwnerFallback } : {}),
         },
       });
       if (workspace.slug === "demo" && !productMode()) {
@@ -1595,7 +1597,8 @@ export class DeskService implements OnModuleInit {
 
   /**
    * Monday 09:00 Asia/Dubai, product mode only. Sends the week that just ended.
-   * A ReportSend row for actor `scheduler` claims the workspace-week before the mail goes out.
+   * Each recipient is claimed before that mail goes out. A failure releases only that address,
+   * so a retry does not send the people who already received it.
    * An unset Resend key skips the run without a claim, so a later run can still send.
    */
   async sendDueWeeklyReports(now = new Date()): Promise<{ sent: number; week: string }> {
@@ -1610,49 +1613,116 @@ export class DeskService implements OnModuleInit {
     const rows = await withSystemScope(
       async () =>
         await store.findMany({
-          select: { id: true, reportRecipients: true, mailLocale: true },
+          select: { id: true, reportRecipients: true, mailLocale: true, liveSince: true, reportOwnerFallback: true },
         }),
     );
     let sent = 0;
+    const failures: string[] = [];
     for (const row of rows) {
       if (!row?.id) continue;
-      const recipients = normalizeReportRecipients(row.reportRecipients)
-        .map((item) => item.contact)
-        .filter((contact) => contact.includes("@"));
-      if (recipients.length === 0) continue;
       try {
-        const delivered = await withWorkspace(row.id, async () => {
-          if (!(await this.claimWeeklyReport(row.id, week))) return false;
-          const report = await this.weeklyReport(row.id, week);
-          const mail = weeklyReportMail(report, mailLocale(row.mailLocale));
-          for (const to of recipients) await deliverAuthMail({ to, subject: mail.subject, text: mail.text });
-          return true;
-        });
-        if (delivered) sent += 1;
+        if (await this.sendWeeklyWorkspace(row, week)) sent += 1;
       } catch (error) {
-        await withWorkspace(row.id, async () => {
-          await this.prisma.reportSend?.deleteMany?.({ where: { workspaceId: row.id, week, actorEmail: WEEKLY_REPORT_ACTOR } });
-        });
         const message = error instanceof Error ? error.message : "error";
+        failures.push(`${row.id}: ${message}`);
         this.log.warn(`Weekly report for ${row.id} ${week} was not sent: ${message}`);
       }
     }
+    if (failures.length > 0) throw new Error(failures[0]);
     return { sent, week };
   }
 
-  /** True when this process won the workspace-week. A second scheduler send is a no-op. */
-  private async claimWeeklyReport(workspaceId: string, week: string): Promise<boolean> {
+  private async sendWeeklyWorkspace(
+    row: {
+      id: string;
+      reportRecipients: unknown;
+      mailLocale: string | null;
+      liveSince: Date | null;
+      reportOwnerFallback: boolean | null;
+    },
+    week: string,
+  ): Promise<boolean> {
+    const listed = uniqueEmails(
+      normalizeReportRecipients(row.reportRecipients).map((item) => item.contact),
+    );
+    const targets = listed.length > 0 ? listed : await this.ownerFallbackRecipients(row, week);
+    if (targets.length === 0) return false;
+    return await withWorkspace(row.id, async () => {
+      const pending: string[] = [];
+      for (const to of targets) {
+        if (!(await this.weeklyRecipientClaimed(row.id, week, to))) pending.push(to);
+      }
+      if (pending.length === 0) return false;
+      const report = await this.weeklyReport(row.id, week);
+      const mail = weeklyReportMail(report, mailLocale(row.mailLocale));
+      let delivered = false;
+      for (const to of pending) {
+        if (!(await this.claimWeeklyRecipient(row.id, week, to))) continue;
+        try {
+          const result = await deliverAuthMail({ to, subject: mail.subject, text: mail.text });
+          if (result.emailed === false) {
+            await this.releaseWeeklyRecipient(row.id, week, to);
+            throw new Error("email was not accepted");
+          }
+          delivered = true;
+        } catch (error) {
+          await this.releaseWeeklyRecipient(row.id, week, to);
+          throw error;
+        }
+      }
+      return delivered;
+    });
+  }
+
+  /** Owner mail when the brokerage has not named an email recipient. Off, or before a full live week, sends nothing. */
+  private async ownerFallbackRecipients(
+    row: { id: string; liveSince: Date | null; reportOwnerFallback: boolean | null },
+    week: string,
+  ): Promise<string[]> {
+    if (row.reportOwnerFallback === false) return [];
+    if (!fullWeekAfterGoLive(row.liveSince, week, "Asia/Dubai")) return [];
+    const memberships = this.prisma.membership;
+    if (!memberships || typeof memberships.findMany !== "function") return [];
+    const owners = (await withSystemScope(
+      async () =>
+        await memberships.findMany({
+          where: { workspaceId: row.id, role: "owner" },
+          select: { user: { select: { email: true } } },
+        }),
+    )) as Array<{ user?: { email?: string | null } | null }>;
+    return uniqueEmails(owners.map((item) => item.user?.email ?? ""));
+  }
+
+  /** A blank scheduler recipient is the legacy whole-week claim. */
+  private async weeklyRecipientClaimed(workspaceId: string, week: string, recipient: string): Promise<boolean> {
     const sends = this.prisma.reportSend;
-    if (!sends || typeof sends.findFirst !== "function" || typeof sends.create !== "function") return false;
-    const existing = await sends.findFirst({ where: { workspaceId, week, actorEmail: WEEKLY_REPORT_ACTOR } });
-    if (existing) return false;
+    if (!sends || typeof sends.findMany !== "function") return false;
+    const existing = await sends.findMany({ where: { workspaceId, week, actorEmail: WEEKLY_REPORT_ACTOR } });
+    const rows = Array.isArray(existing) ? existing : [];
+    if (rows.some((item) => !String(item.recipient ?? "").trim())) return true;
+    const key = recipient.trim().toLowerCase();
+    return rows.some((item) => String(item.recipient ?? "").trim().toLowerCase() === key);
+  }
+
+  /** True when this process won the recipient. A second scheduler send to that address is a no-op. */
+  private async claimWeeklyRecipient(workspaceId: string, week: string, recipient: string): Promise<boolean> {
+    const sends = this.prisma.reportSend;
+    if (!sends || typeof sends.create !== "function") return false;
+    if (await this.weeklyRecipientClaimed(workspaceId, week, recipient)) return false;
+    const key = recipient.trim().toLowerCase();
     try {
-      await sends.create({ data: { workspaceId, week, actorEmail: WEEKLY_REPORT_ACTOR } });
+      await sends.create({ data: { workspaceId, week, actorEmail: WEEKLY_REPORT_ACTOR, recipient: key } });
       return true;
     } catch (error) {
       if (error && typeof error === "object" && (error as { code?: string }).code === "P2002") return false;
       throw error;
     }
+  }
+
+  private async releaseWeeklyRecipient(workspaceId: string, week: string, recipient: string) {
+    await this.prisma.reportSend?.deleteMany?.({
+      where: { workspaceId, week, actorEmail: WEEKLY_REPORT_ACTOR, recipient: recipient.trim().toLowerCase() },
+    });
   }
 
   async exportLeads(
@@ -5834,6 +5904,18 @@ function followUpName(value: string | null | undefined, placeholder: string, pho
   const text = typeof value === "string" ? value.trim() : "";
   if (!text || text === placeholder || (phone && text === phone)) return null;
   return text;
+}
+
+const REPORT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function uniqueEmails(values: Array<string | null | undefined>): string[] {
+  const emails: string[] = [];
+  for (const value of values) {
+    const email = (value ?? "").trim().toLowerCase();
+    if (!REPORT_EMAIL.test(email) || emails.includes(email)) continue;
+    emails.push(email);
+  }
+  return emails;
 }
 
 function asState(value: unknown): DeskState {

@@ -93,6 +93,8 @@ export interface ResolvedWorkspace {
   portalEmailEnabled: boolean;
   /** Day 1, 3 and 7 follow-ups. Missing means on. */
   followUpsEnabled: boolean;
+  /** No email recipients: mail the owner from the first full week after go-live. Missing means on. */
+  reportOwnerFallback: boolean;
   /** Present once a token exists. Reading settings does not create one. */
   inboundEmailAddress: string | null;
 }
@@ -155,6 +157,7 @@ type WorkspaceRow = {
   doNotSay?: unknown;
   portalEmailEnabled?: boolean;
   followUpsEnabled?: boolean;
+  reportOwnerFallback?: boolean;
   inboundEmailToken?: string | null;
 };
 
@@ -243,6 +246,7 @@ export function fromSettings(row: SettingsRow): ResolvedWorkspace {
     doNotSay: [],
     portalEmailEnabled: false,
     followUpsEnabled: true,
+    reportOwnerFallback: true,
     inboundEmailAddress: null,
   };
 }
@@ -320,6 +324,7 @@ export function fromWorkspace(row: WorkspaceRow): ResolvedWorkspace {
     doNotSay: parseDoNotSay(row.doNotSay) ?? [],
     portalEmailEnabled: row.portalEmailEnabled === true,
     followUpsEnabled: row.followUpsEnabled !== false,
+    reportOwnerFallback: row.reportOwnerFallback !== false,
     inboundEmailAddress: row.inboundEmailToken ? inboundEmailAddress(row.slug, row.inboundEmailToken) : null,
   };
 }
