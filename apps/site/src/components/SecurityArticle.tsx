@@ -1,8 +1,8 @@
 import { AppLink } from "./AppLink";
-import { DeckArticle, SlotList } from "./DeckArticle";
+import { DeckArticle } from "./DeckArticle";
 import { AccessDiagram, AuditLog } from "./Snippets";
 import { Check, Cross } from "./Icons";
-import { Card, Container, Grid, Section, SectionHeader } from "./ui/primitives";
+import { balanceCols, Card, Container, Grid, Section, SectionHeader } from "./ui/primitives";
 import { EmailText } from "./EmailText";
 import { site, type Locale } from "@/lib/config";
 import { slot, slotList, TRUST_YES_ORDER, trustYes } from "@/lib/deck";
@@ -10,6 +10,23 @@ import { webPageNode } from "@/lib/seo";
 import { backupLine, hostingLine } from "@/lib/site-numbers";
 
 const HOST_SLOTS = [3, 4, 7, 5, 6] as const;
+
+function IconCards({ items, mark = "check" }: { items: string[]; mark?: "check" | "cross" }) {
+  const visible = items.filter(Boolean);
+  const Icon = mark === "cross" ? Cross : Check;
+  return (
+    <Grid cols={balanceCols(visible.length)}>
+      {visible.map((body) => (
+        <Card className="icon-card" key={body}>
+          <Icon className={mark === "cross" ? "ic is-no" : "ic"} />
+          <p>
+            <EmailText text={body} />
+          </p>
+        </Card>
+      ))}
+    </Grid>
+  );
+}
 
 function opsTitles(heading: string): [string, string, string] {
   const latin = heading.split(/,\s*|\sand\s/).map((part) => part.trim()).filter(Boolean);
@@ -52,10 +69,7 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
       <Section>
         <Container>
           <SectionHeader kicker={ar ? "الاستضافة" : "Hosting"} title={slot(locale, "sec.host.h2")} />
-          <SlotList
-            icons
-            items={[hostingLine(locale, "primary"), hostingLine(locale, "knowledge"), ...HOST_SLOTS.map((n) => slot(locale, `sec.host.${n}`))]}
-          />
+          <IconCards items={[hostingLine(locale, "primary"), hostingLine(locale, "knowledge"), ...HOST_SLOTS.map((n) => slot(locale, `sec.host.${n}`))]} />
           <p className="fine">
             <AppLink href={`/${locale}/privacy`}>{slot(locale, "sec.host.link")}</AppLink>
           </p>
@@ -84,13 +98,13 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
             <AccessDiagram locale={locale} />
             <AuditLog locale={locale} />
           </div>
-          <SlotList icons items={[1, 2, 3, 4, 5].map((n) => slot(locale, `sec.enc.${n}`))} />
+          <IconCards items={[1, 2, 3, 4, 5].map((n) => slot(locale, `sec.enc.${n}`))} />
         </Container>
       </Section>
       <Section>
         <Container>
           <SectionHeader kicker={ar ? "بياناتكم" : "Your data"} title={slot(locale, "sec.data.h2")} />
-          <SlotList icons items={[1, 2, 3, 4, 5, 6].map((n) => slot(locale, `sec.data.${n}`))} />
+          <IconCards items={[1, 2, 3, 4, 5, 6].map((n) => slot(locale, `sec.data.${n}`))} />
         </Container>
       </Section>
       <Section>
@@ -145,7 +159,7 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
       <Section>
         <Container>
           <SectionHeader kicker={ar ? "ما لا ندّعيه" : "Not claimed"} title={slot(locale, "sec.no.h2")} />
-          <SlotList icons mark="cross" items={[1, 2, 3].map((n) => slot(locale, `sec.no.${n}`))} />
+          <IconCards mark="cross" items={[1, 2, 3].map((n) => slot(locale, `sec.no.${n}`))} />
           <p className="fine">
             {links.map((label, index) => (
               <span key={label}>

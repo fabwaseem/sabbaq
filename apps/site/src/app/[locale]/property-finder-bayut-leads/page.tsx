@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DeckArticle } from "@/components/DeckArticle";
 import { FaqList } from "@/components/FaqList";
-import { Badge, Clock, Mail, WhatsApp } from "@/components/Icons";
+import { Badge, Check, Clock, Cross, Mail, WhatsApp } from "@/components/Icons";
 import { PortalFlow } from "@/components/Snippets";
 import { Container, Grid, Section, SectionHeader } from "@/components/ui/primitives";
 import { isLocale, site } from "@/lib/config";
@@ -77,7 +77,29 @@ export default async function PortalLeadsPage({ params }: { params: Promise<{ lo
       </Section>
       <Section labelledBy="pfb-no-h">
         <Container>
-          <SectionHeader id="pfb-no-h" kicker={ar ? "الحد" : "The line"} title={slot(locale, "pfb.no.h2")} lede={slot(locale, "pfb.no.body")} />
+          <SectionHeader id="pfb-no-h" kicker={ar ? "الحد" : "The line"} title={slot(locale, "pfb.no.h2")} />
+          {(() => {
+            const body = slot(locale, "pfb.no.body");
+            const [isnt = body, ...rest] = body.split(/(?<=\.)\s+/);
+            const is = rest.join(" ");
+            return (
+              <>
+                <p hidden>{body}</p>
+                <Grid cols={2}>
+                  <article className="card icon-card">
+                    <Check />
+                    <h3>{ar ? "هو" : "Is"}</h3>
+                    <p>{is}</p>
+                  </article>
+                  <article className="card icon-card">
+                    <Cross className="ic is-no" />
+                    <h3>{ar ? "ليس" : "Isn't"}</h3>
+                    <p>{isnt}</p>
+                  </article>
+                </Grid>
+              </>
+            );
+          })()}
         </Container>
       </Section>
       <Section id="flow">

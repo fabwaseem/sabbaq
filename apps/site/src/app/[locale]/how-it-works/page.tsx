@@ -79,7 +79,7 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
     >
       <Section id="flow" labelledBy="flow-h">
         <Container>
-          <SectionHeader id="flow-h" kicker={ar ? "المسار" : "The path"} title={slot(locale, "hiw.flow.h2")} lede={slot(locale, "hiw.flow.mock")} />
+          <SectionHeader id="flow-h" kicker={ar ? "المسار" : "The path"} title={slot(locale, "hiw.flow.h2")} />
           <ol className="lead-flow" data-cols={balanceCols(FLOW_STEPS.length)} aria-labelledby="flow-h">
             {FLOW_STEPS.map((n) => (
               <li key={n} id={n === 4 ? "routing" : undefined}>

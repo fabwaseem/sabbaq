@@ -51,7 +51,9 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
         eventParams={{ section: "plan", locale, plan: plan.id }}
         {...(plan.cta === "demo" && demoExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       >
-        <Rich html={plan.cta === "demo" ? page.demoCta : page.trialCta} />
+        <span className="btn-copy">
+          <Rich html={plan.cta === "demo" ? page.demoCta : page.trialCta} />
+        </span>
         <span className="ic-nest">
           <Arrow />
         </span>
@@ -216,20 +218,15 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
             />
             <div className="split">
               <article className="card fact-card">
-                <p className="stat-num tnum">
-                  <bdi>{siteNumbers.annual.payMonths}</bdi>
-                  <span aria-hidden="true">→</span>
+                <p className="stat-num tnum stat-deal">
                   <bdi>{siteNumbers.annual.receiveMonths}</bdi>
+                  <span>{locale === "ar" ? "مقابل" : "for"}</span>
+                  <bdi>{siteNumbers.annual.payMonths}</bdi>
                 </p>
                 <h3>{page.annualH}</h3>
                 <p>
-                  <Rich html={annualParts[0] ?? ""} />
+                  <Rich html={annualParts[0] ?? page.annual} />
                 </p>
-                {annualParts.length > 1 ? (
-                  <p className="fine">
-                    <Rich html={annualParts.slice(1).join(" ")} />
-                  </p>
-                ) : null}
               </article>
               <article className="card fact-card">
                 <p className="stat-num tnum">
@@ -285,6 +282,8 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
           <Section className="pricing-block" labelledBy="compare-h">
             <Container>
               <SectionHeader id="compare-h" kicker={locale === "ar" ? "الباقات" : "Plans"} title={slot(locale, "pricing.d1.cmp.h")} />
+              <div className="cmp-scroll">
+                <p className="cmp-hint">{locale === "ar" ? "مرّروا ←" : "scroll →"}</p>
               <table className="cmp">
                 <thead>
                   <tr>
@@ -339,6 +338,7 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
                   </tr>
                 </tbody>
               </table>
+              </div>
             </Container>
           </Section>
         ) : null}
@@ -362,7 +362,9 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
             </p>
             <div className="ctas">
               <TrackedLink className="btn btn-primary" href={trialHref} event="cta_pricing_trial" eventParams={{ section: "band", locale }}>
-                <Rich html={page.trialCta} />
+                <span className="btn-copy">
+                  <Rich html={page.trialCta} />
+                </span>
                 <span className="ic-nest">
                   <Arrow />
                 </span>
@@ -374,7 +376,9 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
                 eventParams={{ section: "band", locale }}
                 {...(demoExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
               >
-                <Rich html={page.demoCta} />
+                <span className="btn-copy">
+                  <Rich html={page.demoCta} />
+                </span>
               </TrackedLink>
             </div>
           </Reveal>

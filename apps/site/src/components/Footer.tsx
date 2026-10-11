@@ -12,6 +12,19 @@ import { site } from "@/lib/config";
 import { waLink } from "@/lib/wa";
 import { text, type Dict } from "@/lib/types";
 
+function vatNote(locale: Locale, vat: string) {
+  const label = locale === "ar" ? "«تسرّب العملاء»" : "“The lead leak”";
+  const index = vat.indexOf(label);
+  if (index < 0) return vat;
+  return (
+    <>
+      {vat.slice(0, index)}
+      <AppLink href={`/${locale}#lead-leak`}>{label}</AppLink>
+      {vat.slice(index + label.length)}
+    </>
+  );
+}
+
 export function Footer({
   locale,
   copy,
@@ -135,7 +148,7 @@ export function Footer({
               </>
             ) : null}
           </span>
-          <span>{text(foot.vat)}</span>
+          <span>{vatNote(locale, text(foot.vat))}</span>
         </div>
       </Container>
       <div className="band" />
