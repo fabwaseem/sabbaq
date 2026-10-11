@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppLink } from "@/components/AppLink";
 import { DeckArticle } from "@/components/DeckArticle";
+import { Container, Grid, Section, SectionHeader } from "@/components/ui/primitives";
 import { EmailText } from "@/components/EmailText";
 import { isLocale, site } from "@/lib/config";
 import { slot, slotList } from "@/lib/deck";
@@ -49,9 +50,9 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
       closeBody={slot(locale, "guar.close.body")}
       closeCta={slot(locale, "guar.close.cta")}
     >
-      <section className="sec" id="measure">
-        <div className="wrap">
-          <h2 className="h2" id="measure-heading">{slot(locale, "guar.m.h2")}</h2>
+      <Section id="measure" labelledBy="measure-heading">
+        <Container>
+          <SectionHeader id="measure-heading" title={slot(locale, "guar.m.h2")} />
           <figure className="guarantee" aria-labelledby="measure-heading">
             <bdi className="sla-badge tnum">{slot(locale, "guar.badge")}</bdi>
             <ol className="measure-steps">
@@ -63,23 +64,22 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
           </figure>
           <p className="lede">{slot(locale, "guar.m.note")}</p>
           <p className="fine">{slot(locale, "guar.m.report")}</p>
-        </div>
-      </section>
-      <section className="sec" id="example">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "guar.ex.h2")}</h2>
-          <p className="fine">{slot(locale, "guar.ex.chip")}</p>
+        </Container>
+      </Section>
+      <Section id="example">
+        <Container>
+          <SectionHeader title={slot(locale, "guar.ex.h2")} kicker={slot(locale, "guar.ex.chip")} />
           <ol className="points">
             {EXAMPLE.map((n) => (
               <li key={n}>{slot(locale, `guar.ex.${n}`)}</li>
             ))}
           </ol>
-        </div>
-      </section>
-      <section className="sec" id="claim">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "guar.c.h2")}</h2>
-          <div className="trust-grid">
+        </Container>
+      </Section>
+      <Section id="claim">
+        <Container>
+          <SectionHeader title={slot(locale, "guar.c.h2")} />
+          <Grid className="trust-grid" cols={2}>
             <article className="trust">
               <ol className="claim-steps">
                 {COVERS.map((n) => (
@@ -96,17 +96,16 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
                 ))}
               </ul>
             </article>
-          </div>
+          </Grid>
           <p className="fine">{slot(locale, "guar.c.foot")}</p>
           <p className="fine">
             <AppLink href={refundHref}>{slot(locale, "guar.c.link")}</AppLink>
           </p>
-        </div>
-      </section>
-      <section className="sec" id="report">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "guar.r.h2")}</h2>
-          <p className="fine">{slot(locale, "guar.r.chip")}</p>
+        </Container>
+      </Section>
+      <Section id="report">
+        <Container>
+          <SectionHeader title={slot(locale, "guar.r.h2")} kicker={slot(locale, "guar.r.chip")} />
           <ul className="chips">
             {slotList(locale, "guar.r.fields").map((field) => (
               <li key={field}>{field}</li>
@@ -115,8 +114,8 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
           <p className="fine">
             <AppLink href={refundHref}>{slot(locale, "guar.close.terms")}</AppLink>
           </p>
-        </div>
-      </section>
+        </Container>
+      </Section>
     </DeckArticle>
   );
 }

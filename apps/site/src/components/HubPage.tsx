@@ -1,3 +1,4 @@
+import { Container, Section } from "./ui/primitives";
 import { AppLink } from "./AppLink";
 import { Rich, plain } from "./Rich";
 import { Shell } from "./Shell";
@@ -7,7 +8,6 @@ import type { SeoKind } from "@/content/seo/types";
 import { getCopy } from "@/lib/copy";
 import type { Locale } from "@/lib/config";
 import { site } from "@/lib/config";
-import { applySiteNumbers } from "@/lib/site-numbers";
 import { breadcrumbNode, faqNode, languageSwitchHref, organizationNode, webPageNode, websiteNode } from "@/lib/seo";
 
 const LABELS = {
@@ -48,14 +48,16 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
         siteUrl: site.siteUrl,
         locale,
         path,
-        questions: items.map((doc) => ({ name: plain(doc[locale].h1), text: plain(applySiteNumbers(doc[locale].answer)) })),
+        questions: items.map((doc) => ({ name: plain(doc[locale].h1), text: plain(doc[locale].answer) })),
       }),
     );
   }
   return (
     <Shell locale={locale} copy={siteCopy} suffix={path} langHref={langHref} legal>
       <JsonLd graph={graph} />
-      <main id="content" className="wrap doc">
+      <main id="content" className="doc">
+        <Section variant="prose">
+        <Container>
         <nav className="crumbs" aria-label={locale === "ar" ? "مسار التنقل" : "Breadcrumb"}>
           <AppLink href={`/${locale}`}>{ui.home}</AppLink>
           <span aria-hidden="true"> · </span>
@@ -68,7 +70,7 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
               const groupItems = items.filter((doc) => doc.group === group.id);
               if (!groupItems.length) return null;
               return (
-                <section key={group.id}>
+                <Section variant="prose" key={group.id}>
                   <h2>
                     <Rich html={locale === "ar" ? group.ar : group.en} />
                   </h2>
@@ -79,12 +81,12 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
                           <Rich html={doc[locale].h1} />
                         </AppLink>
                         <p>
-                          <Rich html={applySiteNumbers(doc[locale].answer)} />
+                          <Rich html={doc[locale].answer} />
                         </p>
                       </li>
                     ))}
                   </ul>
-                </section>
+                </Section>
               );
             })
           : null}
@@ -96,7 +98,7 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
                   <Rich html={doc[locale].cardTitle || doc[locale].h1} />
                 </AppLink>
                 <p>
-                  <Rich html={applySiteNumbers(doc[locale].card || doc[locale].answer)} />
+                  <Rich html={doc[locale].card || doc[locale].answer} />
                 </p>
               </li>
             ))}
@@ -117,6 +119,8 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
           </p>
         ) : null}
         {items.length === 0 ? <p className="stub">{ui.empty}</p> : null}
+        </Container>
+        </Section>
       </main>
     </Shell>
   );

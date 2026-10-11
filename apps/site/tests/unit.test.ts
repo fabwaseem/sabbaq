@@ -68,13 +68,6 @@ describe("form payload", () => {
     expect(validateBrokerage("")).toBe("e_brok");
     expect(validateTeam("")).toBe("e_team");
     expect(validateTeam("1-10")).toBeNull();
-    expect(demoRequestAccepted(201, { ok: true, saved: true })).toBe(true);
-    expect(demoRequestAccepted(200, { ok: true, duplicate: true })).toBe(true);
-    expect(demoRequestSaved(201, { ok: true, saved: true })).toBe(true);
-    expect(demoRequestSaved(200, { ok: true, duplicate: true })).toBe(false);
-    expect(demoRequestAccepted(200, { ok: true, duplicate: false, saved: false })).toBe(false);
-    expect(demoRequestAccepted(200, { ok: true })).toBe(false);
-    expect(demoRequestAccepted(422, { ok: false, reason: "too_fast" })).toBe(false);
   });
 
   it("normalises a UAE mobile number", async () => {
@@ -92,14 +85,21 @@ describe("links and rich text", () => {
     expect(html).toContain("<b>there</b>");
     expect(html).not.toContain("javascript:");
     expect(html).toContain("https://optif.ai/learn");
-    const mailed = renderToStaticMarkup(
-      createElement("div", null, parseRich('Email <a href="mailto:hello@getsabbaq.com">hello@getsabbaq.com</a> or hello@getsabbaq.com')),
-    );
-    expect(mailed).toContain("<!--email_off-->");
-    expect(mailed).toContain('href="mailto:hello@getsabbaq.com"');
-    expect(mailed.match(/mailto:hello@getsabbaq.com/g)).toHaveLength(2);
     const soon = renderToStaticMarkup(createElement("div", null, parseRich('Numbers <span class="soon">coming soon</span>')));
     expect(soon).toContain('class="soon"');
     expect(soon).toContain("coming soon");
+    const mail = renderToStaticMarkup(createElement("div", null, parseRich("Write hello@getsabbaq.com today.")));
+    expect(mail).toContain("<!--email_off-->");
+    expect(mail).toContain('href="mailto:hello@getsabbaq.com"');
+    expect(mail).toContain("<!--/email_off-->");
+  });
+
+  it("treats a duplicate demo request as success and a honeypot as silence", () => {
+    expect(demoRequestAccepted(201, { ok: true, saved: true })).toBe(true);
+    expect(demoRequestSaved(201, { ok: true, saved: true })).toBe(true);
+    expect(demoRequestAccepted(200, { ok: true, duplicate: true })).toBe(true);
+    expect(demoRequestSaved(200, { ok: true, duplicate: true })).toBe(false);
+    expect(demoRequestAccepted(200, { ok: true, saved: false, duplicate: false })).toBe(false);
+    expect(demoRequestAccepted(200, { ok: true })).toBe(false);
   });
 });

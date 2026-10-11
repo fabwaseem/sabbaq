@@ -27,6 +27,10 @@
 }
 .hero-copy { max-width: 640px; }
 .hero h1 {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 26px;
   font-size: clamp(44px, 6vw, 86px);
   line-height: 0.98;
   font-weight: 600;
@@ -34,7 +38,8 @@
   margin-top: 26px;
 }
 [lang=ar] .hero h1 { font-size: clamp(38px, 5.2vw, 72px); line-height: 1.3; letter-spacing: 0; }
-.hero h1 .kick { display: inline-flex; margin-bottom: 26px; letter-spacing: 0.01em; }
+.hero h1 .kick { display: inline-flex; margin-bottom: 0; letter-spacing: 0.01em; }
+.hero h1 .hero-line { display: block; }
 .hero h1 em { font-style: normal; color: var(--sb-c-ember); }
 .hero .sub { font-size: 20px; line-height: 1.5; color: var(--sb-c-steel); margin-top: 28px; max-width: 54ch; }
 [lang=ar] .hero .sub { font-size: 19px; line-height: 1.85; }
@@ -293,7 +298,11 @@
 .timeline .tk > div { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; line-height: 1.5; color: var(--sb-c-fog); }
 .timeline .tk i { width: 8px; height: 8px; margin-top: 6px; flex: none; border-radius: 50%; background: var(--sb-c-signal-dark); }
 .timeline .tk b { color: var(--sb-c-chalk); font-weight: 600; }
-.price .btn { align-self: stretch; }
+.price .btn { align-self: stretch; margin-top: var(--sb-space-8); }
+.plan-tease { list-style: none; display: grid; gap: 8px; margin-top: 22px; }
+.plan-tease li { font-size: 13px; line-height: 1.45; color: var(--sb-c-fog); }
+.trust-row { margin-top: var(--sb-space-8); }
+.trust-row p { font-size: 15px; line-height: 1.45; font-weight: 600; }
 .price .after-pilot { margin-top: 18px; font-size: 13px; line-height: 1.55; color: var(--sb-c-fog); }
 .incl { padding: 40px 44px 36px; }
 .incl h3 { font-size: 22px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
@@ -400,7 +409,8 @@
 }
 @media (max-width: 640px) {
   .hero-grid { padding-top: 96px; gap: 40px; }
-  .hero h1 .kick { margin-bottom: 20px; }
+  .hero h1 { gap: 20px; }
+  .hero h1 .kick { margin-bottom: 0; }
   .hero .sub { font-size: 18px; margin-top: 22px; }
   .hero .ctas { margin-top: 30px; }
   .hero .facts { gap: 20px; }

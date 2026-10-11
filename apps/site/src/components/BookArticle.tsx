@@ -1,6 +1,7 @@
 import { AppLink } from "./AppLink";
 import { BookForm } from "./BookForm";
 import { DeckArticle } from "./DeckArticle";
+import { Container, Section, SectionHeader } from "./ui/primitives";
 import { TrackedLink } from "./TrackedLink";
 import { signupHref, site, type Locale } from "@/lib/config";
 import { slot } from "@/lib/deck";
@@ -29,9 +30,9 @@ export function BookArticle({ locale }: { locale: Locale }) {
         }),
       ]}
     >
-      <section className="sec">
-        <div className="wrap">
-          <ol className="timeline">
+      <Section>
+        <Container>
+          <ol className="timeline flow">
             {[1, 2, 3].map((n) => (
               <li key={n}>{slot(locale, `book.s${n}`)}</li>
             ))}
@@ -46,7 +47,7 @@ export function BookArticle({ locale }: { locale: Locale }) {
           <p className="fine">
             <AppLink href={`/${locale}/privacy`}>{slot(locale, "home.s14.consent")}</AppLink>
           </p>
-          <h2 className="h2">{slot(locale, "book.calendly.h")}</h2>
+          <SectionHeader title={slot(locale, "book.calendly.h")} />
           <p>
             <a className="btn btn-dark" href={CALENDLY} target="_blank" rel="noopener noreferrer">
               {slot(locale, "book.calendly.cta")}
@@ -57,8 +58,8 @@ export function BookArticle({ locale }: { locale: Locale }) {
               {slot(locale, "book.trial")}
             </TrackedLink>
           </p>
-        </div>
-      </section>
+        </Container>
+      </Section>
     </DeckArticle>
   );
 }

@@ -1,8 +1,12 @@
+import { AppLink } from "./AppLink";
 import { Reveal } from "./Reveal";
 import { Rich } from "./Rich";
+import { Container, Section, SectionHeader } from "./ui/primitives";
+import type { Locale } from "@/lib/config";
+import { slot } from "@/lib/deck";
 import { text, type Dict } from "@/lib/types";
 
-export function LeadLeak({ copy }: { copy: Dict }) {
+export function LeadLeak({ locale, copy }: { locale: Locale; copy: Dict }) {
   const s1 = copy.s1 as Dict;
   const stats = s1.stats as [string, string, string, number][];
   const hot = s1.hot as [string, string, string];
@@ -10,12 +14,15 @@ export function LeadLeak({ copy }: { copy: Dict }) {
   const src = s1.src as Record<string, string>;
   const notes = s1.notes as string[];
   return (
-    <section className="sec problem" id="problem">
-      <div className="wrap">
-        <Reveal className="sec-head">
-          <span className="kick">{text(s1.kick)}</span>
-          <h2 className="h2">{text(s1.h)}</h2>
-          <p className="lede">{text(s1.lede)}</p>
+    <Section className="problem" id="problem">
+      <Container>
+        <Reveal>
+          <SectionHeader
+            align="start"
+            kicker={text(s1.kick)}
+            title={slot(locale, "home.s03.h1")}
+            lede={`${text(s1.h)} ${text(s1.lede)}`}
+          />
         </Reveal>
         <div className="leak">
           <Reveal className="case card">
@@ -65,8 +72,12 @@ export function LeadLeak({ copy }: { copy: Dict }) {
               <Rich html={note} />
             </p>
           ))}
+          <p>
+            {slot(locale, "home.s09.disclaimer")}{" "}
+            <AppLink href={`/${locale}/property-finder-bayut-leads`}>{locale === "ar" ? "كيف يصل العميل" : "How a portal lead arrives"}</AppLink>
+          </p>
         </div>
-      </div>
-    </section>
+      </Container>
+    </Section>
   );
 }

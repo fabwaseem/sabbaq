@@ -125,7 +125,7 @@ async function success(locale) {
     return;
   }
   await page.route("**/v1/public/demo-request", (route) =>
-    route.fulfill({ status: 201, contentType: "application/json", body: '{"ok":true,"saved":true}' }),
+    route.fulfill({ status: 201, contentType: "application/json", body: '{"ok":true}' }),
   );
   await page.locator("#rq-name").fill(locale === "ar" ? "ليلى حسن" : "Layla Hassan");
   await page.locator("#rq-brokerage").fill(locale === "ar" ? "بالم كريست" : "Palm Crest");

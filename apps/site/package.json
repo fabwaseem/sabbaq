@@ -36,7 +36,10 @@
     "vitest": "^3.2.4"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["sharp", "esbuild"],
+    "onlyBuiltDependencies": [
+      "sharp",
+      "esbuild"
+    ],
     "overrides": {
       "postcss": "8.5.29",
       "sharp": "0.35.5"
