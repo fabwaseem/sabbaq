@@ -269,7 +269,7 @@ export function ConversationDesk({
                       .catch((error: unknown) => setToast(error instanceof Error && error.message ? error.message : t.failed));
                   }}
                 >
-                  <span className="block max-w-[5.5rem] truncate md:max-w-none">{humanHeld ? t.handBack : t.takeOver}</span>
+                  <span className="block max-w-22 truncate md:max-w-none">{humanHeld ? t.handBack : t.takeOver}</span>
                 </button>
               </div>
             </header>
@@ -307,7 +307,7 @@ export function ConversationDesk({
                       groundingBlocked={t.groundingBlocked}
                     />
                     {item.draft ? (
-                      <div className="flex w-[var(--sb-chat-max-width)] flex-col gap-2 self-end">
+                      <div className="flex w-(--sb-chat-max-width) flex-col gap-2 self-end">
                         <textarea
                           className="min-h-[72px] w-full rounded-md border border-border-strong bg-surface p-2 text-sm disabled:opacity-60"
                           value={drafts[item.message.id] ?? item.message.body}
@@ -360,7 +360,7 @@ export function ConversationDesk({
                 }}
                 placeholder={optedOut ? t.optedOutHint : windowClosed ? t.windowClosed : replyAs(agentName, locale)}
                 disabled={optedOut || windowClosed}
-                className={cn(inputClass, "box-border !h-10 min-h-0 flex-1 resize-none !py-[9px] !leading-5 disabled:opacity-60")}
+                className={cn(inputClass, "box-border h-10! min-h-0 flex-1 resize-none py-[9px]! leading-5! disabled:opacity-60")}
               />
               <button type="submit" className={cn(btnPrimary, "h-10 shrink-0 whitespace-nowrap px-3")} disabled={busy || optedOut || windowClosed || !reply.trim()}>
                 <Send className="sb-flip h-4 w-4" strokeWidth={1.75} />
@@ -407,7 +407,7 @@ export function ConversationDesk({
               className={cn(
                 "rounded-lg p-3",
                 data.state.viewing?.status === "confirmed"
-                  ? "bg-[var(--sb-c-graphite)] text-[var(--sb-c-chalk)]"
+                  ? "bg-(--sb-c-graphite) text-(--sb-c-chalk)"
                   : "border border-border bg-surface text-text",
               )}
             >
@@ -461,7 +461,7 @@ export function ConversationDesk({
         ) : null}
       </aside>
       {toast ? (
-        <div className="fixed bottom-4 end-4 z-30 w-[360px] max-w-[calc(100vw-2rem)] rounded-lg bg-inverse p-3 text-inverse-fg shadow-lg" role="status">
+        <div className="fixed bottom-4 inset-e-4 z-30 w-[360px] max-w-[calc(100vw-2rem)] rounded-lg bg-inverse p-3 text-inverse-fg shadow-lg" role="status">
           <div className="text-sm font-semibold">{toast}</div>
           <button type="button" className="mt-1 text-[12px] opacity-70" onClick={() => setToast(null)}>
             OK

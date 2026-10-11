@@ -10,7 +10,7 @@ import { btnGhost } from "./ui";
 export function PrefsToggle() {
   const { locale, theme, setLocale, toggleTheme } = usePrefs();
   return (
-    <div className="absolute end-4 top-4 flex items-center gap-2">
+    <div className="absolute inset-e-4 top-4 flex items-center gap-2">
       <div className="flex items-center rounded-md border border-border bg-surface p-0.5 text-[12px] font-medium">
         <button type="button" onClick={() => setLocale("en")} className={cn("rounded px-1.5 py-0.5", locale === "en" && "bg-surface-sunken")} lang="en">
           EN

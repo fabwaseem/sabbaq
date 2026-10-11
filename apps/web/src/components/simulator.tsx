@@ -168,7 +168,7 @@ export function Simulator() {
     <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden p-4">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <h1 className="!text-[18px] font-semibold !leading-6 tracking-tight">{t.simulatorTitle}</h1>
+          <h1 className="text-[18px]! font-semibold leading-6! tracking-tight">{t.simulatorTitle}</h1>
           <p className="text-[13px] leading-5 text-text-muted">{t.simulatorHelp}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -261,7 +261,7 @@ export function Simulator() {
                       if (text.trim()) void send({ text });
                     }
                   }}
-                  className="min-h-10 flex-1 resize-none rounded-2xl border border-border-strong bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
+                  className="min-h-10 flex-1 resize-none rounded-2xl border border-border-strong bg-surface px-3 py-2 text-sm outline-hidden focus:border-accent"
                 />
                 <button type="button" className={cn(btnPrimary, "h-10 w-10 rounded-full px-0")} onClick={() => text.trim() && void send({ text })} aria-label={t.send}>
                   <Send className="sb-flip h-4 w-4" strokeWidth={1.75} />
@@ -273,7 +273,7 @@ export function Simulator() {
                   value={transcript}
                   onChange={(event) => setTranscript(event.target.value)}
                   placeholder={t.voiceHint}
-                  className="h-11 resize-none rounded-xl border border-border bg-surface px-2.5 py-1 text-[11px] leading-4 outline-none"
+                  className="h-11 resize-none rounded-xl border border-border bg-surface px-2.5 py-1 text-[11px] leading-4 outline-hidden"
                 />
               )}
             </div>
@@ -495,7 +495,7 @@ function Phone({
     <div className={cn("phone-bezel", wide && "lead")}>
       <div className="phone-screen">
         <div className="flex shrink-0 items-center gap-2.5 border-b border-border bg-surface px-3.5 py-2.5">
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--sb-c-graphite)] text-[12px] font-semibold text-[var(--sb-c-chalk)]">{initials}</div>
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-(--sb-c-graphite) text-[12px] font-semibold text-(--sb-c-chalk)">{initials}</div>
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold">{title}</div>
             <div lang="en" dir="ltr" className="sb-phone truncate font-mono text-[11px] text-text-muted">

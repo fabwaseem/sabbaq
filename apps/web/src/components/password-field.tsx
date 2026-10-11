@@ -61,7 +61,7 @@ export function PasswordField({
           onClick={() => setShown((current) => !current)}
           aria-label={shown ? t.hidePassword : t.showPassword}
           aria-pressed={shown}
-          className="absolute inset-y-0 end-0 flex w-10 items-center justify-center text-text-muted hover:text-text"
+          className="absolute inset-y-0 inset-e-0 flex w-10 items-center justify-center text-text-muted hover:text-text"
         >
           {shown ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
         </button>
