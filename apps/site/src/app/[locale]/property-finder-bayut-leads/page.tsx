@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DeckArticle } from "@/components/DeckArticle";
+import { Container, Section, SectionHeader } from "@/components/ui/primitives";
 import { isLocale, site } from "@/lib/config";
 import { slot } from "@/lib/deck";
 import { splitPortalRoutes } from "@/lib/portal-routes";
@@ -49,10 +50,10 @@ export default async function PortalLeadsPage({ params }: { params: Promise<{ lo
       closeBody={slot(locale, "pfb.close.body")}
       closeCta={slot(locale, "pfb.close.cta")}
     >
-      <section className="sec" id="routes">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "pfb.route.h2")}</h2>
-          <div className="route-grid">
+      <Section id="routes">
+        <Container>
+          <SectionHeader title={slot(locale, "pfb.route.h2")} />
+          <div className="route-grid" data-cols="2">
             <article>
               <p>{routes.email}</p>
               <p className="fine">{slot(locale, "pfb.route.dubizzle")}</p>
@@ -63,17 +64,16 @@ export default async function PortalLeadsPage({ params }: { params: Promise<{ lo
               </article>
             ) : null}
           </div>
-        </div>
-      </section>
-      <section className="sec">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "pfb.no.h2")}</h2>
-          <p className="lede">{slot(locale, "pfb.no.body")}</p>
-        </div>
-      </section>
-      <section className="sec" id="flow">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "pfb.flow.h2")}</h2>
+        </Container>
+      </Section>
+      <Section>
+        <Container>
+          <SectionHeader title={slot(locale, "pfb.no.h2")} lede={slot(locale, "pfb.no.body")} />
+        </Container>
+      </Section>
+      <Section id="flow">
+        <Container>
+          <SectionHeader title={slot(locale, "pfb.flow.h2")} />
           <ol className="timeline flow">
             {[1, 2, 3, 4].map((n) => (
               <li key={n} id={n === 3 ? "sla" : undefined}>
@@ -82,20 +82,19 @@ export default async function PortalLeadsPage({ params }: { params: Promise<{ lo
             ))}
           </ol>
           <p className="fine">{slot(locale, "pfb.proof")}</p>
-        </div>
-      </section>
-      <section className="sec">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "pfb.badge.h2")}</h2>
-          <p className="lede">{slot(locale, "pfb.badge.pf")}</p>
+        </Container>
+      </Section>
+      <Section>
+        <Container>
+          <SectionHeader title={slot(locale, "pfb.badge.h2")} lede={slot(locale, "pfb.badge.pf")} />
           <p className="lede">{slot(locale, "pfb.badge.bayut")}</p>
           <p className="fine">{slot(locale, "pfb.badge.note")}</p>
           <p className="fine">{slot(locale, "pfb.badge.src")}</p>
-        </div>
-      </section>
-      <section className="sec" id="faq">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "pfb.faq.h2")}</h2>
+        </Container>
+      </Section>
+      <Section id="faq">
+        <Container>
+          <SectionHeader title={slot(locale, "pfb.faq.h2")} />
           <div className="faq">
             {faqs.map((item) => (
               <details key={item.q}>
@@ -104,8 +103,8 @@ export default async function PortalLeadsPage({ params }: { params: Promise<{ lo
               </details>
             ))}
           </div>
-        </div>
-      </section>
+        </Container>
+      </Section>
     </DeckArticle>
   );
 }

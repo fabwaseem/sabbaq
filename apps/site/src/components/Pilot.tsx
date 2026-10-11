@@ -1,9 +1,13 @@
 import { AppLink } from "./AppLink";
 import { Reveal } from "./Reveal";
 import { Arrow, Check } from "./Icons";
-import { Rich } from "./Rich";
+import { Rich, stripSoon } from "./Rich";
+import { Container, Section, SectionHeader } from "./ui/primitives";
 import type { Locale } from "@/lib/config";
+import { planTeaserLine, type PublicPlanId } from "@/lib/site-numbers";
 import { text, type Dict } from "@/lib/types";
+
+const TEASE: PublicPlanId[] = ["starter", "growth", "scale", "enterprise"];
 
 export function Pilot({ locale, copy }: { locale: Locale; copy: Dict }) {
   const s4 = copy.s4 as Dict;
@@ -12,15 +16,10 @@ export function Pilot({ locale, copy }: { locale: Locale; copy: Dict }) {
   const terms = s4.terms as [string, string][];
   const fine = [text(s4.fine), text(s4.fine_append)].filter(Boolean).join(" ");
   return (
-    <section className="sec pilot" id="pilot">
-      <div className="wrap">
-        <Reveal className="sec-head">
-          <h2 className="h2">
-            <Rich html={text(s4.h)} />
-          </h2>
-          <p className="lede">
-            <Rich html={text(s4.lede)} />
-          </p>
+    <Section className="pilot" id="pilot">
+      <Container>
+        <Reveal>
+          <SectionHeader align="start" title={<Rich html={text(s4.h)} />} lede={<Rich html={text(s4.lede)} />} />
         </Reveal>
         <div className="offer-grid">
           <Reveal className="price card-dark">
@@ -52,7 +51,11 @@ export function Pilot({ locale, copy }: { locale: Locale; copy: Dict }) {
                 ))}
               </div>
             </div>
-            <div style={{ height: 36 }} />
+            <ul className="plan-tease">
+              {TEASE.map((id) => (
+                <li key={id}>{planTeaserLine(locale, id)}</li>
+              ))}
+            </ul>
             <AppLink className="btn btn-primary" href="#request">
               {text(s4.btn)}
               <span className="ic-nest">
@@ -70,7 +73,7 @@ export function Pilot({ locale, copy }: { locale: Locale; copy: Dict }) {
                 <li key={item}>
                   <Check />
                   <span>
-                    <Rich html={item} />
+                    <Rich html={stripSoon(item)} />
                   </span>
                 </li>
               ))}
@@ -100,7 +103,7 @@ export function Pilot({ locale, copy }: { locale: Locale; copy: Dict }) {
             </p>
           </Reveal>
         </div>
-      </div>
-    </section>
+      </Container>
+    </Section>
   );
 }

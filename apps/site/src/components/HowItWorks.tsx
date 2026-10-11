@@ -1,8 +1,10 @@
 import { Reveal } from "./Reveal";
+import { Card, Container, Grid, Section, SectionHeader } from "./ui/primitives";
 import { QualifyChips } from "./QualifyChips";
 import { Rich } from "./Rich";
 import { Bolt, Clock } from "./Icons";
 import type { Locale } from "@/lib/config";
+import { trustYes } from "@/lib/deck";
 import { text, type Dict } from "@/lib/types";
 
 const vignette = {
@@ -19,11 +21,10 @@ export function HowItWorks({ locale, copy }: { locale: Locale; copy: Dict }) {
   const slots = v3.slots as string[];
   const labels = vignette[locale];
   return (
-    <section className="sec how" id="how">
-      <div className="wrap">
-        <Reveal className="sec-head row">
-          <h2 className="h2">{text(s2.h)}</h2>
-          <p className="lede">{text(s2.lede)}</p>
+    <Section className="how" id="how">
+      <Container>
+        <Reveal>
+          <SectionHeader align="start" layout="row" title={text(s2.h)} lede={text(s2.lede)} />
         </Reveal>
         <div className="steps">
           <Reveal className="step wide card">
@@ -85,13 +86,20 @@ export function HowItWorks({ locale, copy }: { locale: Locale; copy: Dict }) {
             </div>
           </Reveal>
         </div>
+        <Grid className="trust-row" cols={3}>
+          {[4, 8, 5].map((n) => (
+            <Card key={n}>
+              <p>{trustYes(locale, n)}</p>
+            </Card>
+          ))}
+        </Grid>
         <Reveal className="guard" delay={120}>
           <Bolt />
           <p>
             <Rich html={text(s2.guard)} />
           </p>
         </Reveal>
-      </div>
-    </section>
+      </Container>
+    </Section>
   );
 }

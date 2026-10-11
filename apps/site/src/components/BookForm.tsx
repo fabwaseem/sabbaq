@@ -38,8 +38,7 @@ export function BookForm({
   if (done) return <p className="lede" role="status">{success}</p>;
   return (
     <form
-      className="card"
-      style={{ display: "grid", gap: 12, marginTop: 20 }}
+      className="form-card book-form"
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -88,10 +87,10 @@ export function BookForm({
     >
       <input type="hidden" name="startedAt" value={startedAt} />
       {fields.map((field) => (
-        <label key={field.name}>
+        <label className="fld" key={field.name}>
           {field.label}
-          <input name={field.name} required={field.name !== "leads"} style={{ display: "block", width: "100%", marginTop: 6, height: 44, borderRadius: 12, border: "1px solid var(--sb-c-line-strong)", paddingInline: 12, background: "transparent", color: "inherit" }} />
-          {field.name === "phone" ? <span className="fine">{phoneHelp}</span> : null}
+          <input className="inp" name={field.name} required={field.name !== "leads"} />
+          {field.name === "phone" ? <span className="help">{phoneHelp}</span> : null}
         </label>
       ))}
       {fieldError ? <p className="fine" role="alert">{phoneHelp}</p> : null}

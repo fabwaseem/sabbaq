@@ -1,8 +1,8 @@
 /* Sabbaq design tokens: CSS custom properties. v2.0, 2026-10-10.
    Usage: import once. Light is the default; dark via .dark or [data-theme="dark"] on <html>.
    Fonts: no @font-face here (safe to import in Next.js). Families read the next/font variables
-   --font-geist-sans / --font-geist-mono / --font-readex-pro. Brand colors are unchanged.
-   Geist, Geist Mono and Readex Pro are SIL OFL, self-hosted, same files as the app. */
+   --font-jakarta / --font-plex-mono / --font-plex-arabic first, then the plain family names.
+   Brand colors are unchanged. Plus Jakarta Sans, IBM Plex Mono, and IBM Plex Sans Arabic are SIL OFL. */
 
 :root {
   color-scheme: light;
@@ -40,9 +40,9 @@
   --sb-c-chat-wall-dot: #E4E4DF;
   --sb-c-chat-wall-dot-dark: #17191C;
   /* families */
-  --sb-font-sans: var(--font-geist-sans, 'Geist'), ui-sans-serif, system-ui, sans-serif;
-  --sb-font-mono: var(--font-geist-mono, 'Geist Mono'), ui-monospace, SFMono-Regular, monospace;
-  --sb-font-arabic: var(--font-readex-pro, 'Readex Pro'), var(--font-geist-sans, 'Geist'), ui-sans-serif, sans-serif;
+  --sb-font-sans: var(--font-jakarta, 'Plus Jakarta Sans'), ui-sans-serif, system-ui, sans-serif;
+  --sb-font-mono: var(--font-plex-mono, 'IBM Plex Mono'), ui-monospace, SFMono-Regular, monospace;
+  --sb-font-arabic: var(--font-plex-arabic, 'IBM Plex Sans Arabic'), var(--font-jakarta, 'Plus Jakarta Sans'), ui-sans-serif, sans-serif;
   /* type scale (size / leading latin / leading arabic / weight / tracking) */
   --sb-text-display: 56px; --sb-leading-display: 60px; --sb-leading-display-ar: 72px; --sb-weight-display: 600; --sb-tracking-display: -0.02em;
   --sb-text-h1: 40px; --sb-leading-h1: 44px; --sb-leading-h1-ar: 56px; --sb-weight-h1: 600; --sb-tracking-h1: -0.015em;
@@ -67,6 +67,7 @@
   --sb-space-12: 48px;
   --sb-space-16: 64px;
   --sb-space-20: 80px;
+  --sb-section-pad: 96px;
   /* radius */
   --sb-radius-none: 0px;
   --sb-radius-sm: 4px;
@@ -248,13 +249,13 @@ body { font-size: var(--sb-text-body); line-height: var(--sb-leading-body); }
 .sb-label { font-family: var(--sb-font-mono); font-size: var(--sb-text-label); letter-spacing: var(--sb-tracking-label); text-transform: uppercase; color: var(--sb-text-muted); }
 
 /* ---------- Arabic + RTL ---------- */
-/* 1. Switch family by language, not direction (an English snippet inside an RTL page stays Geist). */
+/* 1. Switch family by language, not direction (an English snippet inside an RTL page stays Plus Jakarta Sans). */
 :lang(ar) { font-family: var(--sb-font-arabic); letter-spacing: 0 !important; text-transform: none !important; }
 :lang(ar) body, body:lang(ar) { line-height: var(--sb-leading-body-ar); }
 :lang(ar) h1 { line-height: var(--sb-leading-h1-ar); }
 :lang(ar) h2 { line-height: var(--sb-leading-h2-ar); }
 :lang(ar) h3 { line-height: var(--sb-leading-h3-ar); }
-/* Mono labels never go uppercase/tracked in Arabic; use Readex Pro 500 instead. */
+/* Mono labels never go uppercase/tracked in Arabic; use IBM Plex Sans Arabic 500 instead. */
 :lang(ar) .sb-label { font-family: var(--sb-font-arabic); font-size: 12px; }
 /* 2. Layout: use logical properties everywhere so [dir=rtl] mirrors for free:
       margin-inline-start (not margin-left), padding-inline-end, inset-inline-start, border-inline-start,

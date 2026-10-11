@@ -1,4 +1,5 @@
 import { Reveal } from "./Reveal";
+import { Container, Section, SectionHeader } from "./ui/primitives";
 import { LiteYouTube } from "./LiteYouTube";
 import { Rich, plain } from "./Rich";
 import type { Locale } from "@/lib/config";
@@ -8,13 +9,10 @@ export function Demo({ locale, copy, videoId }: { locale: Locale; copy: Dict; vi
   const s3 = copy.s3 as Dict;
   const ui = copy.ui as Dict;
   return (
-    <section className="sec demo" id="demo">
-      <div className="wrap">
-        <Reveal className="sec-head row">
-          <h2 className="h2">{text(s3.h)}</h2>
-          <p className="lede">
-            <Rich html={text(s3.lede)} />
-          </p>
+    <Section className="demo" id="demo">
+      <Container>
+        <Reveal>
+          <SectionHeader align="start" layout="row" title={text(s3.h)} lede={<Rich html={text(s3.lede)} />} />
         </Reveal>
         <div className="tray">
           <LiteYouTube
@@ -29,7 +27,7 @@ export function Demo({ locale, copy, videoId }: { locale: Locale; copy: Dict; vi
             playLabel={text(s3.play_aria || ui.skip)}
           />
         </div>
-      </div>
-    </section>
+      </Container>
+    </Section>
   );
 }

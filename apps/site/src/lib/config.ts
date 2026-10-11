@@ -52,18 +52,16 @@ export function validApp(value: string | null): string {
 }
 
 /** Self-serve trial signup in the product app, opened in the visitor's language. */
-export function signupHref(
-  locale: Locale,
-  appUrl: string = site.appUrl,
-  extra?: Record<string, string>,
-): string {
+export function signupHref(locale: Locale, appUrl: string = site.appUrl, extra?: Record<string, string>): string {
   const url = new URL("/signup", `${appUrl}/`);
   url.searchParams.set("locale", locale);
-  for (const [key, value] of Object.entries(extra ?? {})) url.searchParams.set(key, value);
+  if (extra) {
+    for (const [key, value] of Object.entries(extra)) url.searchParams.set(key, value);
+  }
   return url.toString();
 }
 
-/** Product sign-in. The deck points the header link at /login on the app. */
+/** Product sign-in, opened in the visitor's language. */
 export function loginHref(locale: Locale, appUrl: string = site.appUrl): string {
   const url = new URL("/login", `${appUrl}/`);
   url.searchParams.set("locale", locale);

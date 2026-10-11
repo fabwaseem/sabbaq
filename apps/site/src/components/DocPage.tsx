@@ -8,14 +8,15 @@ import {
   hubCopy,
   isViewable,
   lastCheckedLine,
+  linkedComparison,
   pathFor,
   relatedFaqs,
 } from "@/content/seo";
-import type { Section, SeoDocument } from "@/content/seo/types";
+import type { Section as SeoSection, SeoDocument } from "@/content/seo/types";
+import { Container, Section } from "./ui/primitives";
 import { getCopy } from "@/lib/copy";
 import type { Locale } from "@/lib/config";
 import { site } from "@/lib/config";
-import { withNumbers } from "@/lib/site-numbers";
 import { breadcrumbNode, faqNode, languageSwitchHref, organizationNode, webPageNode, websiteNode } from "@/lib/seo";
 
 const UI = {
@@ -48,7 +49,7 @@ const UI = {
 } as const;
 
 export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
-  const copy = withNumbers(doc[locale]);
+  const copy = doc[locale];
   const ui = UI[locale];
   const siteCopy = getCopy(locale);
   const other: Locale = locale === "en" ? "ar" : "en";
@@ -61,6 +62,7 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
     { name: copy.crumb || plainTitle(copy.h1), path: pathFor(doc) },
   ];
   const related = relatedFaqs(doc, locale);
+  const comparison = doc.kind === "faq" ? linkedComparison(doc, locale) : undefined;
   const graph = [
     organizationNode(site.siteUrl),
     websiteNode(site.siteUrl),
@@ -98,7 +100,9 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
   return (
     <Shell locale={locale} copy={siteCopy} suffix={pathFor(doc)} langHref={langHref} legal>
       <JsonLd graph={graph} />
-      <main id="content" className="wrap doc">
+      <main id="content" className="doc">
+        <Section variant="prose">
+        <Container>
         <nav className="crumbs" aria-label={locale === "ar" ? "مسار التنقل" : "Breadcrumb"}>
           {crumbs.map((crumb, index) => (
             <span key={crumb.path}>
@@ -162,7 +166,7 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
         ) : null}
         {blocks(copy.sections)}
         {copy.fair ? (
-          <section>
+          <Section variant="prose">
             <h2>
               <Rich html={copy.fair.h2 || ui.fair} />
             </h2>
@@ -180,10 +184,10 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
                 ))}
               </ul>
             ) : null}
-          </section>
+          </Section>
         ) : null}
         {copy.faqs?.length ? (
-          <section>
+          <Section variant="prose">
             <h2>{copy.faqHeading || (locale === "ar" ? "أسئلة" : "Questions brokerages ask")}</h2>
             {copy.faqs.map((item) => (
               <div key={item.q}>
@@ -195,10 +199,10 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
                 </p>
               </div>
             ))}
-          </section>
+          </Section>
         ) : null}
         {copy.cta ? (
-          <section className="cta">
+          <Section variant="plain" className="cta">
             <h2>
               <Rich html={copy.cta.h2} />
             </h2>
@@ -217,9 +221,9 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
                 </span>
               ))}
             </p>
-          </section>
+          </Section>
         ) : (
-          <section className="cta">
+          <Section variant="plain" className="cta">
             <h2>{ui.demo}</h2>
             <p>
               {site.videoUrl ? (
@@ -228,14 +232,14 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
                 </TrackedLink>
               ) : null}
               {site.videoUrl ? <span aria-hidden="true"> · </span> : null}
-              <TrackedLink href={`/${locale}/book`} event="cta_book_demo" eventParams={{ section: "doc", locale }}>
+              <TrackedLink href={`/${locale}#request`} event="cta_book_demo" eventParams={{ section: "doc", locale }}>
                 {ui.request}
               </TrackedLink>
             </p>
-          </section>
+          </Section>
         )}
         {copy.links?.length ? (
-          <section>
+          <Section variant="prose">
             <h2>{copy.linksHeading || ui.related}</h2>
             <ul className="sources">
               {copy.links.map((link) => (
@@ -246,10 +250,10 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
                 </li>
               ))}
             </ul>
-          </section>
+          </Section>
         ) : null}
         {copy.sources.length ? (
-          <section>
+          <Section variant="prose">
             <h2>{copy.sourcesHeading || ui.sources}</h2>
             {copy.sourcesIntro ? (
               <p>
@@ -270,10 +274,10 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
                 <Rich html={copy.disclaimer} />
               </p>
             ) : null}
-          </section>
+          </Section>
         ) : null}
         {copy.links?.length ? null : related.length ? (
-          <section>
+          <Section variant="prose">
             <h2>{ui.related}</h2>
             <ul className="sources">
               {related.map((item) => (
@@ -284,17 +288,29 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
                 </li>
               ))}
             </ul>
-          </section>
+          </Section>
         ) : null}
+        {comparison ? (
+          <Section variant="prose">
+            <h2>{ui.comparison}</h2>
+            <p>
+              <AppLink href={`/${locale}${pathFor(comparison)}`}>
+                <Rich html={comparison[locale].h1} />
+              </AppLink>
+            </p>
+          </Section>
+        ) : null}
+        </Container>
+        </Section>
       </main>
     </Shell>
   );
 }
 
-function blocks(sections: Section[] | undefined) {
+function blocks(sections: SeoSection[] | undefined) {
   if (!sections?.length) return null;
   return sections.map((section) => (
-    <section key={section.h2}>
+    <Section variant="prose" key={section.h2}>
       <h2>
         <Rich html={section.h2} />
       </h2>
@@ -312,7 +328,7 @@ function blocks(sections: Section[] | undefined) {
           ))}
         </ul>
       ) : null}
-    </section>
+    </Section>
   ));
 }
 

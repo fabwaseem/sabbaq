@@ -84,24 +84,20 @@ export function buildPayload(input: {
   return body;
 }
 
-/**
- * A demo request the visitor can treat as done: a new row, or a phone we already have.
- * `{ok:true, saved:false, duplicate:false}` is the neutral honeypot and too-fast body, so the form shows an error.
- */
+/** A saved lead (201) or a duplicate we already have (200). Honeypots and too-fast posts are not success. */
 export function demoRequestAccepted(status: number, payload: unknown): boolean {
-  if (status !== 200 && status !== 201) return false;
   if (!payload || typeof payload !== "object") return false;
-  const body = payload as { ok?: unknown; saved?: unknown; duplicate?: unknown };
+  const body = payload as { ok?: boolean; saved?: boolean; duplicate?: boolean };
   if (body.ok !== true) return false;
-  if (body.duplicate === true) return true;
-  return body.saved === true;
+  if (status === 201 && body.saved === true) return true;
+  if (status === 200 && body.duplicate === true) return true;
+  return false;
 }
 
-/** True only when this submit created a new demo request. */
+/** Analytics fire only when a new row was stored. */
 export function demoRequestSaved(status: number, payload: unknown): boolean {
   if (status !== 201 || !payload || typeof payload !== "object") return false;
-  const body = payload as { ok?: unknown; saved?: unknown };
-  return body.ok === true && body.saved === true;
+  return (payload as { saved?: boolean }).saved === true;
 }
 
 export function fill(template: string, values: Record<string, string>): string {

@@ -30,9 +30,9 @@ const nextConfig: NextConfig = {
     }));
     return [
       { source: "/", destination: "/en", permanent: false },
+      { source: "/:locale(en|ar)/integrations/google-sheets", destination: "/:locale", statusCode: 301 },
       { source: "/:locale(en|ar)/llms.txt", destination: "/llms.txt", statusCode: 301 },
       { source: "/:locale(en|ar)/llms-full.txt", destination: "/llms-full.txt", statusCode: 301 },
-      { source: "/:locale(en|ar)/integrations/google-sheets", destination: "/:locale", statusCode: 301 },
       ...legal,
     ];
   },

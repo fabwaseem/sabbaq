@@ -1,3 +1,4 @@
+import { Container, Section } from "./ui/primitives";
 import { Seal } from "./brand/Seal";
 import { Arrow, Play } from "./Icons";
 import { HeroChat } from "./HeroChat";
@@ -9,12 +10,14 @@ import { text, type Dict } from "@/lib/types";
 export function Hero({ locale, copy }: { locale: Locale; copy: Dict }) {
   const facts = copy.facts as [string, string][];
   return (
-    <section className="hero" aria-labelledby="h1">
-      <div className="wrap hero-grid">
+    <Section variant="hero" labelledBy="h1">
+      <Container className="hero-grid">
         <div className="hero-copy">
           <h1 id="h1">
             <span className="kick">{text(copy.kick)}</span>
-            <Rich html={text(copy.h1)} />
+            <span className="hero-line">
+              <Rich html={text(copy.h1)} />
+            </span>
           </h1>
           <p className="sub">
             <Rich html={text(copy.sub)} />
@@ -33,8 +36,8 @@ export function Hero({ locale, copy }: { locale: Locale; copy: Dict }) {
           </div>
         </div>
         <HeroChat locale={locale} copy={copy} />
-      </div>
-      <div className="wrap hero-foot">
+      </Container>
+      <Container className="hero-foot">
         <p className="offer">
           <Seal />
           <span>
@@ -51,7 +54,7 @@ export function Hero({ locale, copy }: { locale: Locale; copy: Dict }) {
             </div>
           ))}
         </div>
-      </div>
-    </section>
+      </Container>
+    </Section>
   );
 }

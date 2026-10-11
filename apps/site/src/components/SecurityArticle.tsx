@@ -1,5 +1,6 @@
 import { AppLink } from "./AppLink";
 import { DeckArticle, SlotList } from "./DeckArticle";
+import { Container, Grid, Section, SectionHeader } from "./ui/primitives";
 import { EmailText } from "./EmailText";
 import { site, type Locale } from "@/lib/config";
 import { slot, slotList, TRUST_YES_ORDER, trustYes } from "@/lib/deck";
@@ -30,48 +31,46 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
       closeBody={slot(locale, "sec.close.body")}
       closeCta={slot(locale, "sec.close.cta")}
     >
-      <section className="sec">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "sec.host.h2")}</h2>
+      <Section>
+        <Container>
+          <SectionHeader title={slot(locale, "sec.host.h2")} />
           <SlotList items={[hostingLine(locale, "primary"), hostingLine(locale, "knowledge"), ...HOST_SLOTS.map((n) => slot(locale, `sec.host.${n}`))]} />
           <p className="fine">
             <AppLink href={`/${locale}/privacy`}>{slot(locale, "sec.host.link")}</AppLink>
           </p>
-        </div>
-      </section>
-      <section className="sec">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "sec.ops.h2")}</h2>
-          <p className="lede">{backupLine(locale)}</p>
+        </Container>
+      </Section>
+      <Section>
+        <Container>
+          <SectionHeader title={slot(locale, "sec.ops.h2")} lede={backupLine(locale)} />
           <p className="lede">{slot(locale, "sec.ops.incident")}</p>
           <p className="lede">
             <EmailText text={slot(locale, "sec.ops.disclose")} />
           </p>
-        </div>
-      </section>
-      <section className="sec">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "sec.enc.h2")}</h2>
+        </Container>
+      </Section>
+      <Section>
+        <Container>
+          <SectionHeader title={slot(locale, "sec.enc.h2")} />
           <SlotList items={[1, 2, 3, 4, 5].map((n) => slot(locale, `sec.enc.${n}`))} />
-        </div>
-      </section>
-      <section className="sec">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "sec.data.h2")}</h2>
+        </Container>
+      </Section>
+      <Section>
+        <Container>
+          <SectionHeader title={slot(locale, "sec.data.h2")} />
           <SlotList items={[1, 2, 3, 4, 5, 6].map((n) => slot(locale, `sec.data.${n}`))} />
-        </div>
-      </section>
-      <section className="sec">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "sec.ai.h2")}</h2>
-          <p className="lede">{slot(locale, "sec.ai.body")}</p>
+        </Container>
+      </Section>
+      <Section>
+        <Container>
+          <SectionHeader title={slot(locale, "sec.ai.h2")} lede={slot(locale, "sec.ai.body")} />
           <p className="fine">{slot(locale, "sec.ai.train")}</p>
-        </div>
-      </section>
-      <section className="sec">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "sec.check.h2")}</h2>
-          <div className="trust-grid">
+        </Container>
+      </Section>
+      <Section>
+        <Container>
+          <SectionHeader title={slot(locale, "sec.check.h2")} />
+          <Grid className="trust-grid" cols={2}>
             <article className="trust">
               <h3>{slot(locale, "sec.check.col1")}</h3>
               <ul>
@@ -89,12 +88,12 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
                 ))}
               </ul>
             </article>
-          </div>
-        </div>
-      </section>
-      <section className="sec">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "sec.no.h2")}</h2>
+          </Grid>
+        </Container>
+      </Section>
+      <Section>
+        <Container>
+          <SectionHeader title={slot(locale, "sec.no.h2")} />
           <SlotList items={[1, 2, 3].map((n) => slot(locale, `sec.no.${n}`))} />
           <p className="fine">
             {links.map((label, index) => (
@@ -104,8 +103,8 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
               </span>
             ))}
           </p>
-        </div>
-      </section>
+        </Container>
+      </Section>
     </DeckArticle>
   );
 }

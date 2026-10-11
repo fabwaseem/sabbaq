@@ -1,4 +1,5 @@
 import { CookieSettings } from "./CookieSettings";
+import { Container, Section } from "./ui/primitives";
 import { Shell } from "./Shell";
 import { legalDoc, type LegalKind } from "@/content/legal";
 import { getCopy } from "@/lib/copy";
@@ -16,7 +17,9 @@ export function LegalPage({ kind, locale }: { kind: LegalKind; locale: Locale })
   const chrome = CHROME[locale];
   return (
     <Shell locale={locale} copy={copy} suffix={`/${kind}`} legal>
-      <main id="content" className="wrap">
+      <main id="content">
+        <Section variant="prose">
+        <Container>
         <p className="updated">
           {chrome.version} <bdi>{doc.version}</bdi>
           {" · "}
@@ -40,6 +43,8 @@ export function LegalPage({ kind, locale }: { kind: LegalKind; locale: Locale })
             <CookieSettings locale={locale} />
           </p>
         ) : null}
+        </Container>
+        </Section>
       </main>
     </Shell>
   );
