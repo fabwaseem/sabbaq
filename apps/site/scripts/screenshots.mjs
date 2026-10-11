@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { chromium } from "playwright";
+import { chromium } from "@playwright/test";
 
 const base = process.env.SCREENSHOT_BASE ?? "http://127.0.0.1:3456";
 const out = process.env.SCREENSHOT_DIR ?? "/opt/cursor/artifacts/screenshots";
