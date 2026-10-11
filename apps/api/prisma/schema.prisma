@@ -107,6 +107,8 @@ model Workspace {
   disclosureEn         String?
   disclosureAr         String?
   reportRecipients     Json?
+  /// No email recipients: Monday mail goes to the owner, from the first full week after go-live.
+  reportOwnerFallback  Boolean   @default(true)
   /// RERA / ORN digits only. Not verified with RERA in v1.
   licenceNumber        String?
   /// "I will add the licence before go-live". Completes the profile step; still blocks live.
@@ -1006,6 +1008,8 @@ model ReportSend {
   workspaceId String
   week        String
   actorEmail  String
+  /// Scheduler rows name the address. Empty is a legacy claim for the whole workspace-week.
+  recipient   String   @default("")
   createdAt   DateTime @default(now())
 
   @@index([workspaceId, createdAt])

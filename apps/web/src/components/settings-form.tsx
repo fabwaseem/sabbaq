@@ -411,6 +411,7 @@ export function SettingsForm() {
   const [disclosureAr, setDisclosureAr] = useState<string | null>(null);
   const [agentHint, setAgentHint] = useState<boolean | null>(null);
   const [followUps, setFollowUps] = useState<boolean | null>(null);
+  const [ownerFallback, setOwnerFallback] = useState<boolean | null>(null);
   const [recipients, setRecipients] = useState<ReportRecipient[] | null>(null);
   const [recipientDraft, setRecipientDraft] = useState({ name: "", contact: "", weekday: "1", time: "09:00" });
   const [preview, setPreview] = useState<ListingPreview | null>(null);
@@ -439,8 +440,9 @@ export function SettingsForm() {
     if (disclosureAr === null && settingsPoll.data) setDisclosureAr(settingsPoll.data.disclosureAr ?? "");
     if (agentHint === null && settingsPoll.data) setAgentHint(settingsPoll.data.agentHint === true);
     if (followUps === null && settingsPoll.data) setFollowUps(settingsPoll.data.followUpsEnabled !== false);
+    if (ownerFallback === null && settingsPoll.data) setOwnerFallback(settingsPoll.data.reportOwnerFallback !== false);
     if (recipients === null && settingsPoll.data) setRecipients(settingsPoll.data.reportRecipients ?? []);
-  }, [settingsPoll.data, form, exportUrl, complaintText, vipBudget, steps, faqs, greetingEn, greetingAr, optOutEn, optOutAr, disclosureEn, disclosureAr, agentHint, followUps, recipients]);
+  }, [settingsPoll.data, form, exportUrl, complaintText, vipBudget, steps, faqs, greetingEn, greetingAr, optOutEn, optOutAr, disclosureEn, disclosureAr, agentHint, followUps, ownerFallback, recipients]);
 
   async function save() {
     if (!form) return;
@@ -467,6 +469,7 @@ export function SettingsForm() {
     if (disclosureAr !== null) payload.disclosureAr = disclosureAr;
     if (agentHint !== null) payload.agentHint = agentHint;
     if (followUps !== null) payload.followUpsEnabled = followUps;
+    if (ownerFallback !== null) payload.reportOwnerFallback = ownerFallback;
     if (recipients) payload.reportRecipients = recipients;
     await deskSend("/api/desk/settings", "PUT", payload);
     setNotice(t.saved);
@@ -759,6 +762,20 @@ export function SettingsForm() {
         </div>
         <div className="flex flex-col gap-2 text-sm">
           <p className="font-medium">Weekly report recipients</p>
+          {product ? (
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={ownerFallback !== false}
+                onChange={(event) => setOwnerFallback(event.target.checked)}
+              />
+              <span>
+                {t.reportOwnerFallback}
+                <span className="mt-1 block text-text-muted">{t.reportOwnerFallbackHelp}</span>
+              </span>
+            </label>
+          ) : null}
           {(recipients ?? []).map((recipient) => (
             <div key={`${recipient.contact}-${recipient.weekday}-${recipient.time}`} className="flex items-center justify-between gap-2">
               <span>

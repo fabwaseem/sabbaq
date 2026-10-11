@@ -1,8 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { isoWeekOf, weeklyClientReport, type OutcomeLead } from "../src/metrics";
-import { previousIsoWeek, weeklyReportMail } from "../src/weekly-mail";
+import { fullWeekAfterGoLive, previousIsoWeek, weeklyReportMail } from "../src/weekly-mail";
 
 describe("weekly report mail", () => {
+  it("waits for a full week after go-live", () => {
+    const week = "2026-W41";
+    const monday = new Date("2026-10-04T20:00:00.000Z");
+    expect(fullWeekAfterGoLive(monday, week, "Asia/Dubai")).toBe(true);
+    expect(fullWeekAfterGoLive(new Date(monday.getTime() + 1), week, "Asia/Dubai")).toBe(false);
+    expect(fullWeekAfterGoLive(new Date("2026-10-01T00:00:00.000Z"), week, "Asia/Dubai")).toBe(true);
+    expect(fullWeekAfterGoLive(new Date("2026-10-07T08:00:00.000Z"), week, "Asia/Dubai")).toBe(false);
+    expect(fullWeekAfterGoLive(null, week, "Asia/Dubai")).toBe(false);
+    expect(fullWeekAfterGoLive(monday, "not-a-week", "Asia/Dubai")).toBe(false);
+  });
+
   it("names the week that ended, in Dubai", () => {
     const mondayMorning = new Date("2026-10-12T05:00:00Z");
     const previous = previousIsoWeek(mondayMorning, "Asia/Dubai");

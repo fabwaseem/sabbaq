@@ -108,7 +108,7 @@ describe.skipIf(!enabled)("weekly report sender against postgres", () => {
       withSystemScope(
         async () =>
           await prisma.reportSend.create({
-            data: { workspaceId: oneId, week: "2026-W41", actorEmail: WEEKLY_REPORT_ACTOR },
+            data: { workspaceId: oneId, week: "2026-W41", actorEmail: WEEKLY_REPORT_ACTOR, recipient: "ada@getsabbaq.com" },
           }),
       ),
     ).rejects.toMatchObject({ code: "P2002" });
@@ -120,6 +120,90 @@ describe.skipIf(!enabled)("weekly report sender against postgres", () => {
         }),
     );
     expect(manual.actorEmail).toBe("owner@getsabbaq.com");
+    const other = await withSystemScope(
+      async () =>
+        await prisma.reportSend.create({
+          data: { workspaceId: oneId, week: "2026-W41", actorEmail: WEEKLY_REPORT_ACTOR, recipient: "other@getsabbaq.com" },
+        }),
+    );
+    expect(other.recipient).toBe("other@getsabbaq.com");
+  });
+
+  it("mails the owner once the first full week after go-live has ended", async () => {
+    const ownerEmail = `owner-${stamp}@getsabbaq.com`;
+    const ready = await withSystemScope(
+      async () =>
+        await prisma.workspace.create({
+          data: {
+            ...workspaceData(`wk-ready-${stamp}`, "0500000091"),
+            reportRecipients: [],
+            liveSince: new Date("2026-10-01T00:00:00.000Z"),
+            reportOwnerFallback: true,
+          },
+        }),
+    );
+    const partial = await withSystemScope(
+      async () =>
+        await prisma.workspace.create({
+          data: {
+            ...workspaceData(`wk-partial-${stamp}`, "0500000092"),
+            reportRecipients: [],
+            liveSince: new Date("2026-10-07T08:00:00.000Z"),
+            reportOwnerFallback: true,
+          },
+        }),
+    );
+    const off = await withSystemScope(
+      async () =>
+        await prisma.workspace.create({
+          data: {
+            ...workspaceData(`wk-off-${stamp}`, "0500000093"),
+            reportRecipients: [],
+            liveSince: new Date("2026-10-01T00:00:00.000Z"),
+            reportOwnerFallback: false,
+          },
+        }),
+    );
+    const user = await withSystemScope(
+      async () =>
+        await prisma.user.create({
+          data: { email: ownerEmail, passwordHash: "x", role: "owner" },
+        }),
+    );
+    const ids = [ready.id, partial.id, off.id];
+    await withSystemScope(async () => {
+      for (const workspaceId of ids) {
+        await prisma.membership.create({ data: { userId: user.id, workspaceId, role: "owner" } });
+      }
+    });
+    const tos: string[] = [];
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? "{}")) as { to?: string[] };
+      tos.push(body.to?.[0] ?? "");
+      return new Response("{}", { status: 200 });
+    }) as typeof fetch;
+    try {
+      const desk = new DeskService(prisma, {} as WhatsAppService, new GeminiService(), {} as OnboardingService);
+      const result = await desk.sendDueWeeklyReports(monday);
+      expect(result.sent).toBe(1);
+      expect(tos).toEqual([ownerEmail]);
+      const claims = await withSystemScope(
+        async () =>
+          await prisma.reportSend.findMany({
+            where: { actorEmail: WEEKLY_REPORT_ACTOR, workspaceId: { in: ids } },
+          }),
+      );
+      expect(claims.map((row) => ({ workspaceId: row.workspaceId, recipient: row.recipient }))).toEqual([
+        { workspaceId: ready.id, recipient: ownerEmail },
+      ]);
+    } finally {
+      await withSystemScope(async () => {
+        await prisma.reportSend.deleteMany({ where: { workspaceId: { in: ids } } });
+        await prisma.membership.deleteMany({ where: { workspaceId: { in: ids } } });
+        await prisma.user.delete({ where: { id: user.id } });
+        await prisma.workspace.deleteMany({ where: { id: { in: ids } } });
+      });
+    }
   });
 
   it("refuses a conversation read that has no workspace scope", async () => {

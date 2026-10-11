@@ -116,6 +116,7 @@ export interface Settings {
   doNotSay?: string[];
   portalEmailEnabled?: boolean;
   followUpsEnabled?: boolean;
+  reportOwnerFallback?: boolean;
   inboundEmailAddress?: string | null;
 }
 
