@@ -9,13 +9,7 @@ import { gaBootstrapScript, publicAnalytics } from "@/lib/analytics";
 import { isLocale, site } from "@/lib/config";
 import { UMAMI_DOMAIN } from "../../../site.config";
 import "@/styles/sabbaq.css";
-import "@/styles/site.css";
-import "@/styles/landing.css";
-import "@/styles/form.css";
-import "@/styles/pages.css";
-import "@/styles/motion.css";
-import "@/styles/consent.css";
-import "@/styles/revamp.css";
+import "@/styles/ui.css";
 
 export const dynamicParams = false;
 

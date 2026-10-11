@@ -30,12 +30,13 @@ export function BookArticle({ locale }: { locale: Locale }) {
       ]}
     >
       <section className="sec">
-        <div className="wrap">
+        <div className="wrap book-split">
           <ol className="timeline">
             {[1, 2, 3].map((n) => (
               <li key={n}>{slot(locale, `book.s${n}`)}</li>
             ))}
           </ol>
+          <div>
           <BookForm
             locale={locale}
             fields={fields}
@@ -57,6 +58,7 @@ export function BookArticle({ locale }: { locale: Locale }) {
               {slot(locale, "book.trial")}
             </TrackedLink>
           </p>
+          </div>
         </div>
       </section>
     </DeckArticle>

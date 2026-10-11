@@ -1,14 +1,19 @@
+import { AppLink } from "./AppLink";
+import { ChatLive } from "./ChatLive";
 import { FoundingBar } from "./FoundingBar";
+import { Bolt, Clock, Inbox, Languages, Lock, Route, Shield, Users, WhatsApp } from "./Icons";
 import { JsonLd } from "./JsonLd";
 import { Shell } from "./Shell";
 import { TrackedLink } from "./TrackedLink";
-import { AppLink } from "./AppLink";
 import { getCopy } from "@/lib/copy";
 import { signupHref, site, type Locale } from "@/lib/config";
 import { homeFaqs, slot, TRUST_YES_ORDER, trustYes } from "@/lib/deck";
 import type { FoundingState } from "@/lib/founding";
 import { faqNode, homeGraph } from "@/lib/seo";
 import { aed, foundingBar, foundingPlaces, planTeaserLine, siteNumbers } from "@/lib/site-numbers";
+
+const STEP_ICONS = [Inbox, Bolt, Users] as const;
+const FEATURE_ICONS = [Languages, Clock, Route, Users, Shield, Inbox, Lock] as const;
 
 const FAQ_PATHS = [
   "/faq/ai-assistant-reply-buyers-arabic",
@@ -73,19 +78,27 @@ export function Home({ locale, founding = closedFounding }: { locale: Locale; fo
               <p className="reassure">{slot(locale, "home.s03.reassure")}</p>
               <p className="fine" id="founding-note">{slot(locale, "home.s03.footnote")}</p>
             </div>
-            <div className="phone">
-              <p className="mock-kicker">{slot(locale, "home.s03.mock.label")}</p>
-              <div className="screen">
-                <header>{slot(locale, "home.s03.mock.header")}</header>
-                <div className="thread" aria-label={slot(locale, "home.s03.mock.transcript")}>
-                  <p className="bubble">{slot(locale, "home.s03.mock.b1")}</p>
-                  <p className="bubble out">{slot(locale, "home.s03.mock.b2")}</p>
-                  <p className="bubble">{slot(locale, "home.s03.mock.b3")}</p>
-                  <p className="bubble out">{slot(locale, "home.s03.mock.b4")}</p>
-                  <p className="bubble sla tnum">{slot(locale, "home.s03.mock.b5")}</p>
+            <figure className="phone">
+              <figcaption className="mock-kicker">{slot(locale, "home.s03.mock.label")}</figcaption>
+              <ChatLive>
+                <div className="screen">
+                  <header>
+                    <span className="av" aria-hidden="true">
+                      <WhatsApp />
+                    </span>
+                    <b>{slot(locale, "home.s03.mock.header")}</b>
+                  </header>
+                  <div className="thread" aria-label={slot(locale, "home.s03.mock.transcript")}>
+                    <p className="bubble">{slot(locale, "home.s03.mock.b1")}</p>
+                    <span className="typing-pill" aria-hidden="true"><i /><i /><i /></span>
+                    <p className="bubble out">{slot(locale, "home.s03.mock.b2")}</p>
+                    <p className="bubble">{slot(locale, "home.s03.mock.b3")}</p>
+                    <p className="bubble out">{slot(locale, "home.s03.mock.b4")}</p>
+                    <p className="bubble sla tnum">{slot(locale, "home.s03.mock.b5")}</p>
+                  </div>
                 </div>
-              </div>
-            </div>
+              </ChatLive>
+            </figure>
           </div>
         </section>
 
@@ -130,13 +143,17 @@ export function Home({ locale, founding = closedFounding }: { locale: Locale; fo
             <h2 className="h2">{slot(locale, "home.s05.h2")}</h2>
             <p className="lede">{slot(locale, "home.s05.intro")}</p>
             <div className="step-grid">
-              {[1, 2, 3].map((n) => (
-                <article className="card" key={n}>
-                  <span className="n tnum">0{n}</span>
-                  <h3>{slot(locale, `home.s05.t${n}`)}</h3>
-                  <p>{slot(locale, `home.s05.b${n}`)}</p>
-                </article>
-              ))}
+              {[1, 2, 3].map((n) => {
+                const Icon = STEP_ICONS[n - 1];
+                return (
+                  <article className="card" key={n}>
+                    <span className="ico" aria-hidden="true"><Icon /></span>
+                    <span className="n tnum">0{n}</span>
+                    <h3>{slot(locale, `home.s05.t${n}`)}</h3>
+                    <p>{slot(locale, `home.s05.b${n}`)}</p>
+                  </article>
+                );
+              })}
             </div>
             <p className="fine">
               <AppLink href={href("/how-it-works")}>{slot(locale, "home.s05.link")}</AppLink>
@@ -168,12 +185,16 @@ export function Home({ locale, founding = closedFounding }: { locale: Locale; fo
           <div className="wrap">
             <h2 className="h2">{slot(locale, "home.s07.h2")}</h2>
             <div className="feature-grid">
-              {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                <article className="card" key={n}>
-                  <h3>{slot(locale, `home.s07.c${n}.t`)}</h3>
-                  <p>{slot(locale, `home.s07.c${n}.b`)}</p>
-                </article>
-              ))}
+              {[1, 2, 3, 4, 5, 6, 7].map((n) => {
+                const Icon = FEATURE_ICONS[n - 1];
+                return (
+                  <article className="card" key={n}>
+                    <span className="ico" aria-hidden="true"><Icon /></span>
+                    <h3>{slot(locale, `home.s07.c${n}.t`)}</h3>
+                    <p>{slot(locale, `home.s07.c${n}.b`)}</p>
+                  </article>
+                );
+              })}
             </div>
             <p className="fine">
               <AppLink href={href("/how-it-works")}>{slot(locale, "home.s07.link")}</AppLink>
@@ -339,11 +360,11 @@ export function Home({ locale, founding = closedFounding }: { locale: Locale; fo
             <p className="fine">
               <AppLink href={href("/book")}>{slot(locale, "home.s14.calendly")}</AppLink>
             </p>
-            <form className="card" action={href("/book")} style={{ marginTop: 28, display: "grid", gap: 12 }}>
+            <form className="card lead-form" action={href("/book")}>
               {(["name", "brokerage", "phone", "agents", "leads"] as const).map((field) => (
                 <label key={field}>
                   {slot(locale, `home.s14.f.${field}`)}
-                  <input name={field} style={{ display: "block", width: "100%", marginTop: 6, height: 44, borderRadius: 12, border: "1px solid var(--sb-c-line-strong)", paddingInline: 12, background: "transparent", color: "inherit" }} />
+                  <input name={field} autoComplete={field === "phone" ? "tel" : field === "name" ? "name" : "organization"} />
                   {field === "phone" ? <span className="fine">{slot(locale, "home.s14.f.phone.help")}</span> : null}
                 </label>
               ))}

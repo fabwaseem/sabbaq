@@ -68,28 +68,30 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
               const groupItems = items.filter((doc) => doc.group === group.id);
               if (!groupItems.length) return null;
               return (
-                <section key={group.id}>
+                <section className="hub-group" key={group.id}>
                   <h2>
                     <Rich html={locale === "ar" ? group.ar : group.en} />
                   </h2>
-                  <ul className="sources">
+                  <div className="faq hub-faq">
                     {groupItems.map((doc) => (
-                      <li key={doc.slug}>
-                        <AppLink href={`/${locale}${pathFor(doc)}`}>
-                          <Rich html={doc[locale].h1} />
-                        </AppLink>
+                      <details key={doc.slug}>
+                        <summary>
+                          <AppLink href={`/${locale}${pathFor(doc)}`}>
+                            <Rich html={doc[locale].h1} />
+                          </AppLink>
+                        </summary>
                         <p>
                           <Rich html={applySiteNumbers(doc[locale].answer)} />
                         </p>
-                      </li>
+                      </details>
                     ))}
-                  </ul>
+                  </div>
                 </section>
               );
             })
           : null}
         {kind === "compare" ? (
-          <ul className="sources">
+          <ul className="hub-list">
             {items.map((doc) => (
               <li key={doc.slug}>
                 <AppLink href={`/${locale}${pathFor(doc)}`}>

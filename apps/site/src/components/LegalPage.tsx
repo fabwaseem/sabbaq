@@ -16,7 +16,7 @@ export function LegalPage({ kind, locale }: { kind: LegalKind; locale: Locale })
   const chrome = CHROME[locale];
   return (
     <Shell locale={locale} copy={copy} suffix={`/${kind}`} legal>
-      <main id="content" className="wrap">
+      <main id="content" className="wrap legal-doc">
         <p className="updated">
           {chrome.version} <bdi>{doc.version}</bdi>
           {" · "}

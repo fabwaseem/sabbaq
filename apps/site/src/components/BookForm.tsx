@@ -38,8 +38,7 @@ export function BookForm({
   if (done) return <p className="lede" role="status">{success}</p>;
   return (
     <form
-      className="card"
-      style={{ display: "grid", gap: 12, marginTop: 20 }}
+      className="card lead-form"
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -90,7 +89,7 @@ export function BookForm({
       {fields.map((field) => (
         <label key={field.name}>
           {field.label}
-          <input name={field.name} required={field.name !== "leads"} style={{ display: "block", width: "100%", marginTop: 6, height: 44, borderRadius: 12, border: "1px solid var(--sb-c-line-strong)", paddingInline: 12, background: "transparent", color: "inherit" }} />
+          <input name={field.name} required={field.name !== "leads"} autoComplete={field.name === "phone" ? "tel" : field.name === "name" ? "name" : "organization"} />
           {field.name === "phone" ? <span className="fine">{phoneHelp}</span> : null}
         </label>
       ))}

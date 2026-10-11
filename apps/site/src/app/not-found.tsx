@@ -18,7 +18,7 @@ export default function NotFound() {
           WebkitFontSmoothing: "antialiased",
         }}
       >
-        <main style={{ maxWidth: 760, margin: "0 auto", padding: "20vh 24px 96px" }}>
+        <main style={{ maxWidth: 760, margin: "0 auto", padding: "18vh 24px 96px" }}>
           <p
             style={{
               display: "inline-flex",

@@ -185,16 +185,18 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
         {copy.faqs?.length ? (
           <section>
             <h2>{copy.faqHeading || (locale === "ar" ? "أسئلة" : "Questions brokerages ask")}</h2>
+            <div className="faq">
             {copy.faqs.map((item) => (
-              <div key={item.q}>
-                <h3>
+              <details key={item.q}>
+                <summary>
                   <Rich html={item.q} />
-                </h3>
+                </summary>
                 <p>
                   <Rich html={item.a} />
                 </p>
-              </div>
+              </details>
             ))}
+            </div>
           </section>
         ) : null}
         {copy.cta ? (
