@@ -39,15 +39,15 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       <form method="get" className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-sm">
           Action
-          <input name="action" defaultValue={action} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+          <input name="action" defaultValue={action} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Actor
-          <input name="actor" defaultValue={actor} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+          <input name="actor" defaultValue={actor} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Workspace
-          <input name="workspaceId" defaultValue={workspaceId} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+          <input name="workspaceId" defaultValue={workspaceId} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
         </label>
         <button type="submit" className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-accent px-3.5 text-sm font-medium text-accent-fg">
           Filter

@@ -29,7 +29,7 @@ export function ConsoleTopbar({ email, theme, nav }: { email: string; theme: Adm
       <div className="flex-1" />
       <button
         type="button"
-        className="hidden h-9 min-w-[9.5rem] max-w-[200px] flex-1 items-center gap-2 rounded-md border border-border-strong bg-surface px-2.5 text-text-subtle xl:flex"
+        className="hidden h-9 min-w-38 max-w-[200px] flex-1 items-center gap-2 rounded-md border border-border-strong bg-surface px-2.5 text-text-subtle xl:flex"
         onClick={() => window.dispatchEvent(new Event("admin-palette"))}
       >
         <Search className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
@@ -53,7 +53,7 @@ export function ConsoleTopbar({ email, theme, nav }: { email: string; theme: Adm
       {open ? (
         <div className="fixed inset-0 z-40 lg:hidden">
           <button type="button" className="absolute inset-0 bg-inverse/30" aria-label="Close navigation" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 start-0 shadow-lg">
+          <div className="absolute inset-y-0 inset-s-0 shadow-lg">
             <Sidebar nav={nav} email={email} onNavigate={() => setOpen(false)} />
           </div>
         </div>

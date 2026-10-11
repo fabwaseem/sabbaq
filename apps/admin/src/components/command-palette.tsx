@@ -55,7 +55,7 @@ export function CommandPalette({ nav }: { nav?: string[] | null }) {
       <Command className="relative z-10 w-full max-w-lg overflow-hidden rounded-xl border border-border bg-surface text-text shadow-lg" label="Command palette">
         <Command.Input
           placeholder="Jump to a page or a phone"
-          className="w-full border-0 bg-transparent px-3 py-3 text-sm text-text outline-none placeholder:text-text-subtle"
+          className="w-full border-0 bg-transparent px-3 py-3 text-sm text-text outline-hidden placeholder:text-text-subtle"
           onValueChange={(value) => {
             void searchConversations(value).then(setLeads);
           }}
@@ -63,7 +63,7 @@ export function CommandPalette({ nav }: { nav?: string[] | null }) {
         <Command.List className="max-h-72 overflow-y-auto border-t border-border p-2">
           <Command.Empty className="px-2 py-6 text-center text-sm text-text-muted">No matching page</Command.Empty>
           {leads.length > 0 ? (
-            <Command.Group heading="Leads" className="flex flex-col gap-0.5 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.08em] [&_[cmdk-group-heading]]:text-text-muted">
+            <Command.Group heading="Leads" className="flex flex-col gap-0.5 **:[[cmdk-group-heading]]:px-2.5 **:[[cmdk-group-heading]]:py-1.5 **:[[cmdk-group-heading]]:font-mono **:[[cmdk-group-heading]]:text-[11px] **:[[cmdk-group-heading]]:uppercase **:[[cmdk-group-heading]]:tracking-[0.08em] **:[[cmdk-group-heading]]:text-text-muted">
               {leads.map((lead) => (
                 <Command.Item
                   key={lead.id}
@@ -80,7 +80,7 @@ export function CommandPalette({ nav }: { nav?: string[] | null }) {
             </Command.Group>
           ) : null}
           {[...groups.entries()].map(([group, items]) => (
-            <Command.Group key={group} heading={group} className="flex flex-col gap-0.5 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.08em] [&_[cmdk-group-heading]]:text-text-muted">
+            <Command.Group key={group} heading={group} className="flex flex-col gap-0.5 **:[[cmdk-group-heading]]:px-2.5 **:[[cmdk-group-heading]]:py-1.5 **:[[cmdk-group-heading]]:font-mono **:[[cmdk-group-heading]]:text-[11px] **:[[cmdk-group-heading]]:uppercase **:[[cmdk-group-heading]]:tracking-[0.08em] **:[[cmdk-group-heading]]:text-text-muted">
               {items.map((item) => (
                 <Command.Item
                   key={item.href}

@@ -25,15 +25,15 @@ export default async function QueuesPage() {
         ))}
       </ul>
       <form action={attestBackup} className="flex gap-2 text-sm">
-        <select name="kind" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" defaultValue="backup">
+        <select name="kind" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" defaultValue="backup">
           <option value="backup">Backup</option>
           <option value="restore_test">Restore test</option>
         </select>
-        <input name="note" placeholder="Note" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+        <input name="note" placeholder="Note" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
         <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Record</button>
       </form>
       <form action={retryJob} className="flex gap-2 text-sm">
-        <input name="id" placeholder="Job id" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
+        <input name="id" placeholder="Job id" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" required />
         <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Retry</button>
       </form>
       <ul className="text-sm text-text-muted">
