@@ -49,7 +49,7 @@ export function Shell({
           <Nav locale={locale} copy={copy} suffix={suffix} langHref={langHref} />
         </div>
         {children}
-        <Footer locale={locale} copy={copy} suffix={suffix} langHref={langHref} />
+        <Footer locale={locale} copy={copy} suffix={suffix} langHref={langHref} sourcedFigures={suffix === ""} />
       </div>
     </>
   );

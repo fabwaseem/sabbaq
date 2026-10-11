@@ -220,7 +220,7 @@ export function PortalFlow({ locale }: { locale: Locale }) {
 type ReportChip = { value: string; label: string; word?: boolean };
 
 /** Illustrative weekly report. Figures come from the worked example on this page. */
-export function WeeklyReport({ chips }: { chips: ReportChip[] }) {
+export function WeeklyReport({ chips, notes = [] }: { chips: ReportChip[]; notes?: string[] }) {
   const [leads, reply, median, result] = chips;
   return (
     <article className="card report">
@@ -234,6 +234,13 @@ export function WeeklyReport({ chips }: { chips: ReportChip[] }) {
           </li>
         ))}
       </ul>
+      {notes.length ? (
+        <ul className="report-notes">
+          {notes.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
     </article>
   );
 }

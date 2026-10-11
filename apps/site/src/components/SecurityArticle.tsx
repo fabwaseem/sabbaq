@@ -14,8 +14,9 @@ const HOST_SLOTS = [3, 4, 7, 5, 6] as const;
 function IconCards({ items, mark = "check" }: { items: string[]; mark?: "check" | "cross" }) {
   const visible = items.filter(Boolean);
   const Icon = mark === "cross" ? Cross : Check;
+  const cols = visible.length === 4 || visible.length === 8 ? 2 : balanceCols(visible.length);
   return (
-    <Grid cols={balanceCols(visible.length)}>
+    <Grid cols={cols}>
       {visible.map((body) => (
         <Card className="icon-card" key={body}>
           <Icon className={mark === "cross" ? "ic is-no" : "ic"} />
@@ -127,33 +128,10 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
       <Section>
         <Container>
           <SectionHeader kicker={ar ? "الحد" : "The line"} title={slot(locale, "sec.check.h2")} />
-          <Grid className="trust-grid" cols={2}>
-            <article className="trust">
-              <h3>{slot(locale, "sec.check.col1")}</h3>
-              <ul>
-                {TRUST_YES_ORDER.map((n) => {
-                  const line = trustYes(locale, n);
-                  return line ? (
-                    <li key={n}>
-                      <Check />
-                      <span>{line}</span>
-                    </li>
-                  ) : null;
-                })}
-              </ul>
-            </article>
-            <article className="trust never">
-              <h3>{slot(locale, "sec.check.col2")}</h3>
-              <ul>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <li key={n}>
-                    <Cross />
-                    <span>{slot(locale, `sec.check.n${n}`)}</span>
-                  </li>
-                ))}
-              </ul>
-            </article>
-          </Grid>
+          <h3 className="band-label">{slot(locale, "sec.check.col1")}</h3>
+          <IconCards items={TRUST_YES_ORDER.map((n) => trustYes(locale, n))} />
+          <h3 className="band-label">{slot(locale, "sec.check.col2")}</h3>
+          <IconCards mark="cross" items={[1, 2, 3, 4, 5].map((n) => slot(locale, `sec.check.n${n}`))} />
         </Container>
       </Section>
       <Section>
