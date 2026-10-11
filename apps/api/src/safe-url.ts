@@ -28,7 +28,7 @@ export function isIpLiteral(hostname: string): boolean {
   return isIP(hostname) !== 0 || /^\d+$/.test(hostname);
 }
 
-/** Private, loopback, link-local, unique-local, multicast, reserved, CGNAT, benchmark, NAT64, 6to4, and IPv4-mapped forms of those ranges. */
+/** Private, loopback, link-local, site-local, unique-local, multicast, reserved, CGNAT, benchmark, NAT64, Teredo, 6to4, IPv4-compatible, and IPv4-mapped forms of those ranges. */
 export function isBlockedAddress(address: string): boolean {
   const mapped = ipv4Parts(address);
   if (mapped) return blockedV4(mapped);
@@ -158,11 +158,18 @@ function blockedV6(address: string): boolean {
   if (groups.every((part) => part === 0)) return true;
   if (groups.slice(0, 7).every((part) => part === 0) && groups[7] === 1) return true;
   const first = groups[0] ?? 0;
-  // fc00::/7 unique-local, fe80::/10 link-local, ff00::/8 multicast.
+  // ::/96 is the deprecated IPv4-compatible form, including the hex encoding ::c0a8:1.
+  if (groups.slice(0, 6).every((part) => part === 0)) return true;
+  // fc00::/7 unique-local, fe80::/10 link-local, fec0::/10 site-local, ff00::/8 multicast.
   if ((first & 0xfe00) === 0xfc00) return true;
   if ((first & 0xffc0) === 0xfe80) return true;
+  if ((first & 0xffc0) === 0xfec0) return true;
   if ((first & 0xff00) === 0xff00) return true;
   if (first === 0x2002) return true;
+  // 2001::/32 Teredo. The rest of 2001::/16 stays usable.
+  if (groups[0] === 0x2001 && groups[1] === 0) return true;
+  // 64:ff9b::/96 well-known NAT64, and 64:ff9b:1::/48 local-use NAT64.
+  if (groups[0] === 0x64 && groups[1] === 0xff9b && groups[2] === 1) return true;
   const nat64 =
     groups[0] === 0x64 &&
     groups[1] === 0xff9b &&

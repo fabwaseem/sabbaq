@@ -271,11 +271,21 @@ describe("blocked relay and benchmark addresses", () => {
     "198.19.255.1",
     "::ffff:198.18.0.1",
     "::ffff:c612:1",
+    "64:ff9b:1::1",
+    "64:ff9b:1:ffff::1",
+    "fec0::1",
+    "fef0::1",
+    "2001:0:1::1",
+    "2001:0000:4136:e378:8000:63bf:3fff:fdd2",
+    "::c0a8:1",
+    "::7f00:1",
+    "::cb00:710a",
+    "::192.168.0.1",
   ])("blocks %s", (address) => {
     expect(isBlockedAddress(address)).toBe(true);
   });
 
-  it.each(["203.0.113.10", "198.17.0.1", "198.20.0.1", "223.255.255.255", "2001:4860:4860::8888", "64:ff9b:1::1"])(
+  it.each(["203.0.113.10", "198.17.0.1", "198.20.0.1", "223.255.255.255", "2001:4860:4860::8888", "2001:1::1", "64:ff9b:2::1", "fe00::1"])(
     "allows %s",
     (address) => {
       expect(isBlockedAddress(address)).toBe(false);
