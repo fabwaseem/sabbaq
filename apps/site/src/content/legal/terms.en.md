@@ -11,7 +11,7 @@ effective: on publication
 
 Version 1.0. Effective from the date of publication.
 
-These Terms are a contract between Waseem Anjum, trading as Sabbaq, operated from Lahore, Pakistan, serving Dubai/UAE ("Sabbaq", "we") and the business that creates a Sabbaq account ("Customer", "you"). By creating an account, starting a trial or paying for a plan, you accept these Terms, the Data Processing Agreement (/dpa), the Guarantee & Refund Terms (/refund) and the Privacy Policy (/privacy).
+These Terms are a contract between Sabbaq, Dubai, United Arab Emirates ("Sabbaq", "we") and the business that creates a Sabbaq account ("Customer", "you"). By creating an account, starting a trial or paying for a plan, you accept these Terms, the Data Processing Agreement (/dpa), the Guarantee & Refund Terms (/refund) and the Privacy Policy (/privacy).
 
 ## 1. Who may use Sabbaq
 

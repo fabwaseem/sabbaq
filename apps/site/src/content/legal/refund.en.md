@@ -11,7 +11,7 @@ effective: on publication
 
 Version 1.0. Effective from the date of publication.
 
-These terms form part of the Terms of Service between the Customer and Waseem Anjum, trading as Sabbaq, operated from Lahore, Pakistan, serving Dubai/UAE ("Sabbaq").
+These terms form part of the Terms of Service between the Customer and Sabbaq, Dubai, United Arab Emirates ("Sabbaq").
 
 <a id="guarantee"></a>
 

@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "..");
 const standalone = path.join(root, ".next/standalone");
-const LAHORE = "operated from Lahore, Pakistan";
+const PLACE = "Dubai, United Arab Emirates";
 
 function walk(dir: string, out: string[] = []): string[] {
   if (!existsSync(dir)) return out;
@@ -80,12 +80,14 @@ describe("standalone llms routes", () => {
       const body = await response.text();
       expect(response.status, `${pathname}\n${body.slice(0, 800)}\n${logs.join("")}`).toBe(200);
       expect(response.headers.get("content-type")).toContain("text/plain");
-      expect(body, pathname).toContain(LAHORE);
+      expect(body, pathname).toContain(PLACE);
+      expect(body, pathname).not.toContain("Lahore");
+      expect(body, pathname).not.toContain("Waseem");
     }
     const summary = await fetch(`http://127.0.0.1:${port}/llms.txt`).then((response) => response.text());
-    expect(summary).toContain("Location: Waseem Anjum, trading as Sabbaq, operated from Lahore, Pakistan, serving Dubai/UAE");
-    expect(summary).not.toContain("Dubai, United Arab Emirates");
-    expect(summary).not.toContain("Location: Dubai");
+    expect(summary).toContain("Location: Dubai, United Arab Emirates");
+    expect(summary).not.toContain("Lahore");
+    expect(summary).not.toContain("Waseem");
     expect(summary).not.toContain("Dubai Marina");
   }, 180_000);
 });

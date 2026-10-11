@@ -11,7 +11,7 @@ effective: on publication
 
 Version 1.1. Effective from the date of publication. Accepted by clicking at signup; the date and version of acceptance are recorded.
 
-This Data Processing Agreement ("DPA") forms part of the Terms of Service between the Customer (the "controller") and Waseem Anjum, trading as Sabbaq, operated from Lahore, Pakistan, serving Dubai/UAE ("Sabbaq", the "processor"). It applies to personal data that Sabbaq processes on the Customer's behalf. It is designed to meet the UAE Personal Data Protection Law (Federal Decree-Law No. 45 of 2021, "PDPL") and, where it applies, Article 28 of the EU General Data Protection Regulation ("GDPR"). If the brokerage is established in the DIFC or ADGM, the DIFC Data Protection Law No. 5 of 2020 or the ADGM Data Protection Regulations 2021 also apply where relevant.
+This Data Processing Agreement ("DPA") forms part of the Terms of Service between the Customer (the "controller") and Sabbaq, Dubai, United Arab Emirates ("Sabbaq", the "processor"). It applies to personal data that Sabbaq processes on the Customer's behalf. It is designed to meet the UAE Personal Data Protection Law (Federal Decree-Law No. 45 of 2021, "PDPL") and, where it applies, Article 28 of the EU General Data Protection Regulation ("GDPR"). If the brokerage is established in the DIFC or ADGM, the DIFC Data Protection Law No. 5 of 2020 or the ADGM Data Protection Regulations 2021 also apply where relevant.
 
 ## 1. Roles
 
@@ -69,7 +69,7 @@ The Customer gives general authorisation for Sabbaq to use sub-processors. The c
 
 ## 7. International transfers
 
-Customer Personal Data may be transferred from the UAE to the EU (Contabo), the United States (OpenAI, Zoho, Google), Japan (Resend), through the global networks of Cloudflare and Meta, and to Pakistan (where Sabbaq operates and supports the service). Sabbaq makes these transfers only with the safeguards the law requires:
+Customer Personal Data may be transferred from the UAE to the EU (Contabo), the United States (OpenAI, Zoho, Google) and Japan (Resend), and through the global networks of Cloudflare and Meta. Sabbaq makes these transfers only with the safeguards the law requires:
 
 - **UAE PDPL:** on the cross-border transfer grounds of the PDPL and its Executive Regulations, using contractual safeguards in each sub-processor's data processing agreement that require an adequate level of protection.
 - **GDPR, where it applies:** an EU adequacy decision where one exists (such as for Japan); otherwise the European Commission's Standard Contractual Clauses (Module 2 or 3, as applicable) included in each provider's data processing terms, or another valid mechanism under GDPR Chapter V.

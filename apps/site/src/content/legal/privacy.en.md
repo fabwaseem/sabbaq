@@ -21,7 +21,7 @@ Version 1.1. Effective from the date of publication.
 
 ## 1. Who we are
 
-This policy is issued by Waseem Anjum, trading as Sabbaq, operated from Lahore, Pakistan, serving Dubai/UAE ("Sabbaq", "we", "us"). Contact for privacy matters: hello@getsabbaq.com.
+This policy is issued by Sabbaq, Dubai, United Arab Emirates ("Sabbaq", "we", "us"). Contact for privacy matters: hello@getsabbaq.com.
 
 ## 2. Scope and our two roles
 
@@ -87,9 +87,9 @@ We do not sell personal data or share it for third-party advertising.
 | Payments and billing, as merchant of record | Paddle | As set out in Paddle's own privacy notice |
 | Receiving invoice payments | Payoneer | As set out in Payoneer's own privacy notice |
 
-We do not host data in the UAE. We operate and support the service remotely from Pakistan, which means authorised staff can access data from there.
+Sabbaq is based in Dubai, United Arab Emirates. Customer data is stored with the subprocessors listed above.
 
-**Transfers.** Personal data may be transferred from the UAE (and from other countries where leads are located) to the EU, the United States, Japan and Pakistan, and through the global networks of Cloudflare and Meta. We protect these transfers as follows:
+**Transfers.** Personal data may be transferred from the UAE (and from other countries where leads are located) to the EU, the United States and Japan, and through the global networks of Cloudflare and Meta. We protect these transfers as follows:
 
 - **Where the GDPR applies:** transfers to countries with an EU adequacy decision (such as Japan) rely on that decision. Other transfers, including to the United States, rely on the European Commission's Standard Contractual Clauses as included in each provider's data processing terms, or another valid transfer mechanism under GDPR Chapter V.
 - **Under the UAE PDPL:** we transfer personal data outside the UAE only on the grounds allowed by the PDPL and its Executive Regulations, using contractual safeguards in each provider's data processing agreement that require an adequate level of protection.
@@ -144,7 +144,7 @@ We will post any update here with a new version and date. For material changes, 
 
 ## 15. Contact
 
-Waseem Anjum, trading as Sabbaq, operated from Lahore, Pakistan, serving Dubai/UAE. Email: hello@getsabbaq.com. Legal notices to Sabbaq are given by email only, to hello@getsabbaq.com.
+Sabbaq, Dubai, United Arab Emirates. Email: hello@getsabbaq.com. Legal notices to Sabbaq are given by email only, to hello@getsabbaq.com.
 
 ---
 

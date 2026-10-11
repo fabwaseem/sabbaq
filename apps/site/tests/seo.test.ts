@@ -248,7 +248,8 @@ describe("indexing files", () => {
       for (const kind of ["refund", "terms", "privacy", "dpa", "cookies"]) {
         expect(foot).toContain(`href="/${locale}/${kind}"`);
       }
-      expect(foot).toContain(locale === "ar" ? "يعمل من لاهور" : "operated from Lahore, Pakistan");
+      expect(foot).toContain(locale === "ar" ? "دبي، الإمارات العربية المتحدة" : "Dubai, United Arab Emirates");
+      expect(foot).not.toContain(locale === "ar" ? "لاهور" : "Lahore");
       expect(foot).toContain('href="/llms.txt"');
     }
   });
@@ -399,11 +400,13 @@ describe("indexing files", () => {
     expect(text).toContain(brand.nameAr);
     expect(text).toContain(brand.description);
     expect(text).toContain(brand.audience);
-    expect(text).toContain("operated from Lahore, Pakistan");
+    expect(text).toContain("Dubai, United Arab Emirates");
+    expect(text).not.toContain("Lahore");
+    expect(text).not.toContain("Waseem");
     expect(text).toContain("/en/refund");
     expect(text).toContain("/ar/cookies");
     expect(text).not.toContain("Google Sheets");
-    expect(text).not.toContain("Dubai, United Arab Emirates");
+    expect(text).toContain("Location: Dubai, United Arab Emirates");
     expect(text).toContain("/en/faq/does-meta-charge-for-ai-replies-whatsapp");
     expect(text).not.toContain("is-ai-whatsapp-assistant-legal");
     expect(text).not.toContain("[VERIFY]");
@@ -426,8 +429,9 @@ describe("indexing files", () => {
     expect(org?.areaServed).toBe("Dubai, United Arab Emirates");
     expect(org).not.toHaveProperty("address");
     expect(JSON.stringify(org)).not.toContain("Dubai Marina");
-    expect(text).toContain("operated from Lahore, Pakistan");
-    expect(text).not.toContain("Location: Dubai");
+    expect(text).toContain("Dubai, United Arab Emirates");
+    expect(text).not.toContain("Lahore");
+    expect(text).not.toContain("Waseem");
   });
 
   it("indexes the production origin and stays closed on every other host", () => {
