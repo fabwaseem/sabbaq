@@ -3,3 +3,14 @@ packages:
   - "apps/*"
   - "!apps/site"
   - "!apps/admin"
+
+allowBuilds:
+  esbuild: true
+  prisma: true
+  "@prisma/client": true
+  "@prisma/engines": true
+  sharp: true
+
+overrides:
+  postcss: 8.5.29
+  deepmerge-ts: 8.0.2
