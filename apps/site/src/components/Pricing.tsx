@@ -6,7 +6,7 @@ import { Reveal } from "./Reveal";
 import { Rich, stripSoon } from "./Rich";
 import { Shell } from "./Shell";
 import { TrackedLink } from "./TrackedLink";
-import { Container, Section } from "./ui/primitives";
+import { Container, Section, SectionHeader } from "./ui/primitives";
 import { getCopy } from "@/lib/copy";
 import { legalHref, signupHref, site, type Locale } from "@/lib/config";
 import { pricingFaqs, slot } from "@/lib/deck";
@@ -147,69 +147,51 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
           </Container>
         </Section>
 
-        <Section className="pricing-block" labelledBy="included-h">
-          <Container>
-            <Reveal className="incl card">
-              <div className="incl-head">
-                <h2 id="included-h">{page.includedH}</h2>
-                <p className="lede">
-                  <Rich html={stripSoon(page.includedLede)} />
-                </p>
-              </div>
-              <ul>
-                {page.included.map((item) => (
-                  <li key={item}>
-                    <Check />
-                    <span>
-                      <Rich html={stripSoon(item)} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </Reveal>
-          </Container>
-        </Section>
+        <FactGrid id="included-h" title={page.includedH} lede={stripSoon(page.includedLede)} items={page.included.map(stripSoon)} cols={3} />
 
-        <PointBlock id="trial-h" title={page.trialH} lede={page.trialLede} items={page.trial.map(stripSoon)} note={trialCapNote(locale)} />
+        <FactGrid id="trial-h" title={page.trialH} lede={page.trialLede} items={page.trial.map(stripSoon)} note={trialCapNote(locale)} />
 
         <Section className="pricing-block" labelledBy="meta-h">
-          <Container className="pb-grid">
-            <Reveal className="pb-head">
-              <h2 id="meta-h">{page.metaH}</h2>
-            </Reveal>
-            <Reveal className="pb-body" delay={100}>
+          <Container>
+            <SectionHeader id="meta-h" align="start" title={page.metaH} />
+            <ul className="fact-grid">
               {page.meta.map((paragraph) => (
-                <p key={paragraph}>
-                  <Rich html={stripSoon(paragraph)} />
-                </p>
+                <li key={paragraph}>
+                  <Check />
+                  <span>
+                    <Rich html={stripSoon(paragraph)} />
+                  </span>
+                </li>
               ))}
-              <p>
-                <a href={META_PRICING_URL} rel="noopener noreferrer">
-                  <Rich html={page.metaLink} />
-                </a>
-              </p>
-            </Reveal>
+            </ul>
+            <p className="fine">
+              <a href={META_PRICING_URL} rel="noopener noreferrer">
+                <Rich html={page.metaLink} />
+              </a>
+            </p>
           </Container>
         </Section>
 
-        <PointBlock id="setup-h" title={page.setupH} lede={page.setupLede} items={page.setup.map(stripSoon)} />
+        <FactGrid id="setup-h" title={page.setupH} lede={page.setupLede} items={page.setup.map(stripSoon)} />
 
         <Section className="pricing-block" labelledBy="annual-h">
-          <Container className="split">
-            <Reveal>
-              <h2 id="annual-h">{page.annualH}</h2>
-              <p>
-                <Rich html={page.annual} />
-              </p>
-            </Reveal>
-            <Reveal delay={100}>
-              <h2 id="overage-h">{page.overageH}</h2>
-              <p>
-                <Rich html={page.overage} />
-              </p>
-              <p className="fine">{overageNote(locale)}</p>
-              <p className="fine">{trialUsageNote(locale)}</p>
-            </Reveal>
+          <Container>
+            <div className="split">
+              <article className="card fact-card">
+                <h2 id="annual-h">{page.annualH}</h2>
+                <p>
+                  <Rich html={page.annual} />
+                </p>
+              </article>
+              <article className="card fact-card">
+                <h2 id="overage-h">{page.overageH}</h2>
+                <p>
+                  <Rich html={page.overage} />
+                </p>
+                <p className="fine">{overageNote(locale)}</p>
+                <p className="fine">{trialUsageNote(locale)}</p>
+              </article>
+            </div>
           </Container>
         </Section>
 
@@ -234,11 +216,9 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
         </Section>
 
         <Section className="pricing-block" id="founding" labelledBy="founding-h">
-          <Container className="pb-grid">
-            <Reveal className="pb-head">
-              <h2 id="founding-h">{page.foundingH}</h2>
-            </Reveal>
-            <Reveal className="pb-body" delay={100}>
+          <Container>
+            <SectionHeader id="founding-h" align="start" title={page.foundingH} />
+            <article className="card fact-card">
               <p>
                 <Rich html={slot(locale, "pricing.d1.f.body")} />
               </p>
@@ -252,18 +232,14 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
                   ))}
                 </ul>
               ) : null}
-            </Reveal>
+            </article>
           </Container>
         </Section>
 
         <Section className="pricing-block" labelledBy="faq-h">
-          <Container className="pb-grid">
-            <Reveal className="pb-head">
-              <h2 id="faq-h">{page.faqH}</h2>
-            </Reveal>
-            <Reveal className="pb-body" delay={100}>
-              <FaqList items={faqs} />
-            </Reveal>
+          <Container>
+            <SectionHeader id="faq-h" align="start" title={page.faqH} />
+            <FaqList items={faqs} />
           </Container>
         </Section>
 
@@ -301,28 +277,36 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
   );
 }
 
-function PointBlock({ id, title, lede, items, note }: { id: string; title: string; lede: string; items: string[]; note?: string }) {
+function FactGrid({
+  id,
+  title,
+  lede,
+  items,
+  note,
+  cols = 2,
+}: {
+  id: string;
+  title: string;
+  lede?: string;
+  items: string[];
+  note?: string;
+  cols?: 2 | 3;
+}) {
   return (
     <Section className="pricing-block" labelledBy={id}>
-      <Container className="pb-grid">
-        <Reveal className="pb-head">
-          <h2 id={id}>
-            <Rich html={title} />
-          </h2>
-          <p className="lede">
-            <Rich html={lede} />
-          </p>
-        </Reveal>
-        <Reveal className="pb-body" delay={100}>
-          <ul className="pricing-points">
-            {items.map((item) => (
-              <li key={item}>
+      <Container>
+        <SectionHeader id={id} align="start" title={<Rich html={title} />} lede={lede ? <Rich html={lede} /> : undefined} />
+        <ul className={cols === 3 ? "fact-grid cols-3" : "fact-grid"}>
+          {items.map((item) => (
+            <li key={item}>
+              <Check />
+              <span>
                 <Rich html={item} />
-              </li>
-            ))}
-          </ul>
-          {note ? <p className="fine">{note}</p> : null}
-        </Reveal>
+              </span>
+            </li>
+          ))}
+        </ul>
+        {note ? <p className="fine">{note}</p> : null}
       </Container>
     </Section>
   );

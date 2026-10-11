@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AppLink } from "./AppLink";
 import { EmailText } from "./EmailText";
+import { Check } from "./Icons";
 import { JsonLd } from "./JsonLd";
 import { Shell } from "./Shell";
 import { TrackedLink } from "./TrackedLink";
@@ -93,12 +94,15 @@ export function DeckArticle({
   );
 }
 
-export function SlotList({ items }: { items: string[] }) {
+export function SlotList({ items, icons = false }: { items: string[]; icons?: boolean }) {
   return (
-    <ul className="points">
+    <ul className={icons ? "points icons" : "points"}>
       {items.filter(Boolean).map((item) => (
         <li key={item}>
-          <EmailText text={item} />
+          {icons ? <Check /> : null}
+          <span>
+            <EmailText text={item} />
+          </span>
         </li>
       ))}
     </ul>

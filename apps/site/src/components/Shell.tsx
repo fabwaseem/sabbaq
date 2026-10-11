@@ -36,16 +36,18 @@ export function Shell({
         {text(ui.skip)}
       </a>
       <div className={pageClass}>
-        {open ? (
-          <FoundingBar
-            bar={foundingBar(locale)}
-            chip={chip}
-            linkLabel={slot(locale, "home.s01.link")}
-            href={`/${locale}/pricing#founding`}
-            closeLabel={slot(locale, "home.s01.close")}
-          />
-        ) : null}
-        <Nav locale={locale} copy={copy} suffix={suffix} langHref={langHref} />
+        <div className="chrome">
+          {open ? (
+            <FoundingBar
+              bar={foundingBar(locale)}
+              chip={chip}
+              linkLabel={slot(locale, "home.s01.link")}
+              href={`/${locale}/pricing#founding`}
+              closeLabel={slot(locale, "home.s01.close")}
+            />
+          ) : null}
+          <Nav locale={locale} copy={copy} suffix={suffix} langHref={langHref} />
+        </div>
         {children}
         <Footer locale={locale} copy={copy} suffix={suffix} langHref={langHref} />
       </div>

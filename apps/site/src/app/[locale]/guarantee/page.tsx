@@ -57,7 +57,10 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
             <bdi className="sla-badge tnum">{slot(locale, "guar.badge")}</bdi>
             <ol className="measure-steps">
               {STEPS.map((n) => (
-                <li key={n}>{slot(locale, `guar.m.${n}`)}</li>
+                <li key={n}>
+                  <span className="n tnum">{String(n).padStart(2, "0")}</span>
+                  <p>{slot(locale, `guar.m.${n}`)}</p>
+                </li>
               ))}
             </ol>
             <figcaption className="measure-email">{slot(locale, "guar.m.email")}</figcaption>
@@ -69,11 +72,14 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
       <Section id="example">
         <Container>
           <SectionHeader title={slot(locale, "guar.ex.h2")} kicker={slot(locale, "guar.ex.chip")} />
-          <ol className="points">
-            {EXAMPLE.map((n) => (
-              <li key={n}>{slot(locale, `guar.ex.${n}`)}</li>
-            ))}
-          </ol>
+          <div className="worked card-dark">
+            <p className="worked-stat tnum">{slot(locale, "guar.badge")}</p>
+            <ol className="worked-lines">
+              {EXAMPLE.map((n) => (
+                <li key={n}>{slot(locale, `guar.ex.${n}`)}</li>
+              ))}
+            </ol>
+          </div>
         </Container>
       </Section>
       <Section id="claim">
