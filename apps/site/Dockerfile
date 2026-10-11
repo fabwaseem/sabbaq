@@ -1,4 +1,4 @@
-FROM node:22-alpine AS build
+FROM node:24-alpine AS build
 RUN corepack enable
 WORKDIR /app
 ARG NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_BOOKING_URL NEXT_PUBLIC_WHATSAPP_NUMBER NEXT_PUBLIC_VIDEO_URL \
@@ -26,7 +26,7 @@ COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build
-FROM node:22-alpine
+FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 COPY --from=build /app/.next/standalone ./
