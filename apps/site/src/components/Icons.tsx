@@ -74,6 +74,24 @@ export function Chevron({ className = "ic" }: IconProps) {
   );
 }
 
+export function Mail({ className = "ic" }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3 7 9 7 9-7" />
+    </svg>
+  );
+}
+
+export function Badge({ className = "ic" }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="9" r="5" />
+      <path d="M8.2 13.2 7 21l5-2.4L17 21l-1.2-7.8" />
+    </svg>
+  );
+}
+
 export function Alert({ className = "ic" }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true">

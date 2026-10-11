@@ -343,7 +343,7 @@ const ar: PricingCopy = {
   ctaH: "ابدأوا على عملائكم.",
   ctaSub: `تجربة وضع الظل لمدة ${n(String(siteNumbers.trialDays))} يوماً. يبدأها المالك بالضغط على «ابدأ الفترة التجريبية». والإعداد مجاني.`,
   trialCta: `ابدأوا تجربة ${n(String(siteNumbers.trialDays))} يوماً`,
-  demoCta: `احجزوا عرضاً توضيحياً (${n("15")} دقيقة)`,
+  demoCta: `احجزوا عرضاً توضيحياً ${n("(15)")} دقيقة`,
 };
 
 export function pricingCopy(locale: Locale): PricingCopy {

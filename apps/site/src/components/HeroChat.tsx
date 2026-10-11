@@ -167,12 +167,10 @@ export function HeroChat({ locale, copy }: { locale: Locale; copy: Dict }) {
       </div>
       <div className={`float f2 ${held(view.float2)}`}>
         <div className="lbl">{text(copy.f2_lbl)}</div>
-        <div style={{ marginTop: 9 }}>
-          <span className="sla sla-live">
-            <i />
-            4:12
-          </span>
-        </div>
+        <span className="sla sla-live">
+          <i />
+          4:12
+        </span>
       </div>
     </div>
   );
