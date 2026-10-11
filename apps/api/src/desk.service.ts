@@ -64,7 +64,10 @@ import {
   isAfterHours,
   isoWeekOf,
   isoWeekWindow,
+  previousIsoWeek,
+  WEEKLY_REPORT_ACTOR,
   weeklyClientReport,
+  weeklyReportMail,
   leadExportEvent,
   DEFAULT_COMPLAINT_KEYWORDS,
   escalationUpdate,
@@ -1588,6 +1591,68 @@ export class DeskService implements OnModuleInit {
       },
       { shadowMode: settings.shadowMode, conversationsThisMonth },
     );
+  }
+
+  /**
+   * Monday 09:00 Asia/Dubai, product mode only. Sends the week that just ended.
+   * A ReportSend row for actor `scheduler` claims the workspace-week before the mail goes out.
+   * An unset Resend key skips the run without a claim, so a later run can still send.
+   */
+  async sendDueWeeklyReports(now = new Date()): Promise<{ sent: number; week: string }> {
+    const week = previousIsoWeek(now, "Asia/Dubai");
+    if (!productMode()) return { sent: 0, week };
+    if (!mailConfigured()) {
+      this.log.warn("Weekly report was not sent (RESEND_API_KEY or EMAIL_FROM unset)");
+      return { sent: 0, week };
+    }
+    const store = this.prisma.workspace;
+    if (!store || typeof store.findMany !== "function") return { sent: 0, week };
+    const rows = await withSystemScope(
+      async () =>
+        await store.findMany({
+          select: { id: true, reportRecipients: true, mailLocale: true },
+        }),
+    );
+    let sent = 0;
+    for (const row of rows) {
+      if (!row?.id) continue;
+      const recipients = normalizeReportRecipients(row.reportRecipients)
+        .map((item) => item.contact)
+        .filter((contact) => contact.includes("@"));
+      if (recipients.length === 0) continue;
+      try {
+        const delivered = await withWorkspace(row.id, async () => {
+          if (!(await this.claimWeeklyReport(row.id, week))) return false;
+          const report = await this.weeklyReport(row.id, week);
+          const mail = weeklyReportMail(report, mailLocale(row.mailLocale));
+          for (const to of recipients) await deliverAuthMail({ to, subject: mail.subject, text: mail.text });
+          return true;
+        });
+        if (delivered) sent += 1;
+      } catch (error) {
+        await withWorkspace(row.id, async () => {
+          await this.prisma.reportSend?.deleteMany?.({ where: { workspaceId: row.id, week, actorEmail: WEEKLY_REPORT_ACTOR } });
+        });
+        const message = error instanceof Error ? error.message : "error";
+        this.log.warn(`Weekly report for ${row.id} ${week} was not sent: ${message}`);
+      }
+    }
+    return { sent, week };
+  }
+
+  /** True when this process won the workspace-week. A second scheduler send is a no-op. */
+  private async claimWeeklyReport(workspaceId: string, week: string): Promise<boolean> {
+    const sends = this.prisma.reportSend;
+    if (!sends || typeof sends.findFirst !== "function" || typeof sends.create !== "function") return false;
+    const existing = await sends.findFirst({ where: { workspaceId, week, actorEmail: WEEKLY_REPORT_ACTOR } });
+    if (existing) return false;
+    try {
+      await sends.create({ data: { workspaceId, week, actorEmail: WEEKLY_REPORT_ACTOR } });
+      return true;
+    } catch (error) {
+      if (error && typeof error === "object" && (error as { code?: string }).code === "P2002") return false;
+      throw error;
+    }
   }
 
   async exportLeads(

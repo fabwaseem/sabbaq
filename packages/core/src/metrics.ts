@@ -449,6 +449,8 @@ export interface WeeklyClientReport {
   handoffs: ReportCount;
   optedOut: ReportCount;
   leaked: ReportCount;
+  /** Leads answered inside the 72-hour leak window. */
+  recovered: ReportCount;
   leakagePct: number;
   portalEmailLeads: ReportCount;
   /** Distinct leads with an inbound message in the current Dubai calendar month. Display only. */
@@ -503,6 +505,7 @@ export function weeklyClientReport(
   let withInbound = 0;
   let underFive = 0;
   let portalEmailLeads = 0;
+  let recovered = 0;
   for (const lead of selected) {
     if (lead.afterHours) afterHours += 1;
     if (lead.qualified) qualified += 1;
@@ -515,6 +518,7 @@ export function weeklyClientReport(
     if (!lead.firstReplyAt) continue;
     const delta = Math.max(0, lead.firstReplyAt.getTime() - started.getTime());
     if (delta <= FIVE_MIN_MS) underFive += 1;
+    if (delta <= LEAK_WINDOW_MS) recovered += 1;
   }
   const count = (numerator: number, denominator = population): ReportCount => ({ numerator, denominator });
   return {
@@ -540,6 +544,7 @@ export function weeklyClientReport(
     handoffs: count(handoffs),
     optedOut: count(optedOut),
     leaked: count(outcome.leaked),
+    recovered: count(recovered),
     leakagePct: outcome.leakagePct,
     portalEmailLeads: count(portalEmailLeads),
     conversationsThisMonth: extras.conversationsThisMonth,
@@ -566,6 +571,7 @@ export function weeklyReportCsv(report: WeeklyClientReport): string {
     row("handoffs", report.handoffs.numerator, report.handoffs.denominator),
     row("opted_out", report.optedOut.numerator, report.optedOut.denominator),
     row("leaked", report.leaked.numerator, report.leaked.denominator),
+    row("recovered", report.recovered.numerator, report.recovered.denominator),
     row("portal_email_leads", report.portalEmailLeads.numerator, report.portalEmailLeads.denominator),
     row("conversations_this_month", report.conversationsThisMonth, ""),
     ["speed_label", report.speedLabel, ""],
