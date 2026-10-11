@@ -35,6 +35,14 @@ export function slotList(locale: Locale, id: string): string[] {
     .filter(Boolean);
 }
 
+/** "We do" rows. y8 is the backup row and is shown after y4. */
+export const TRUST_YES_ORDER = [1, 2, 3, 4, 8, 5, 6, 7] as const;
+
+/** home.s10.y* is the source. sec.check.y* is the same string. */
+export function trustYes(locale: Locale, n: number): string {
+  return slot(locale, `home.s10.y${n}`);
+}
+
 export function homeFaqs(locale: Locale): { q: string; a: string }[] {
   return Array.from({ length: 8 }, (_, index) => {
     const n = index + 1;

@@ -5,7 +5,7 @@ import { TrackedLink } from "./TrackedLink";
 import { AppLink } from "./AppLink";
 import { getCopy } from "@/lib/copy";
 import { signupHref, site, type Locale } from "@/lib/config";
-import { homeFaqs, slot } from "@/lib/deck";
+import { homeFaqs, slot, TRUST_YES_ORDER, trustYes } from "@/lib/deck";
 import type { FoundingState } from "@/lib/founding";
 import { faqNode, homeGraph } from "@/lib/seo";
 import { aed, foundingBar, foundingPlaces, planTeaserLine, siteNumbers } from "@/lib/site-numbers";
@@ -230,9 +230,10 @@ export function Home({ locale, founding = closedFounding }: { locale: Locale; fo
               <article className="trust">
                 <h3>{slot(locale, "home.s10.col1")}</h3>
                 <ul>
-                  {[1, 2, 3, 4, 8, 5, 6, 7].map((n) => (
-                    <li key={n}>{slot(locale, `home.s10.y${n}`)}</li>
-                  ))}
+                  {TRUST_YES_ORDER.map((n) => {
+                    const line = trustYes(locale, n);
+                    return line ? <li key={n}>{line}</li> : null;
+                  })}
                 </ul>
               </article>
               <article className="trust never">
