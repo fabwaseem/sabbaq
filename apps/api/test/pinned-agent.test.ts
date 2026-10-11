@@ -6,11 +6,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import type { Agent } from "undici";
+import type { Dispatcher } from "undici";
 import { pinnedAgent, pinnedConnectLookup } from "../src/safe-url";
 
 describe("pinned lookup", () => {
-  const agents: Agent[] = [];
+  const agents: Dispatcher[] = [];
   const servers: Server[] = [];
   const dirs: string[] = [];
 
@@ -82,7 +82,7 @@ describe("pinned lookup", () => {
     agents.push(agent);
     const response = await fetch(`https://pinned.test:${port}/`, {
       dispatcher: agent,
-    } as RequestInit & { dispatcher: Agent });
+    } as RequestInit & { dispatcher: Dispatcher });
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("ok");
   });

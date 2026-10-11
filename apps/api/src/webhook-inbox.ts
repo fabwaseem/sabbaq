@@ -1,6 +1,6 @@
 import { createHash } from "crypto";
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "./generated/prisma/client";
 import { parseCloudWebhook, type EchoEvent, type HistoryEvent, type StateSyncEvent, type StatusEvent, type WebhookEvent } from "@sabbaq/core";
 import { paddleFacts, type PaddleEvent } from "./paddle-webhook";
 import { PrismaService } from "./prisma.service";

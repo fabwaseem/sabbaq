@@ -3,14 +3,14 @@
   "compilerOptions": {
     "module": "CommonJS",
     "moduleResolution": "bundler",
-    "types": ["node"],
     "outDir": "dist",
     "rootDir": "src",
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
     "strictPropertyInitialization": false,
     "noUnusedLocals": false,
-    "noUnusedParameters": false
+    "noUnusedParameters": false,
+    "types": ["node"]
   },
   "include": ["src/**/*.ts"]
 }

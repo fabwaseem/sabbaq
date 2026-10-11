@@ -1,6 +1,6 @@
 import * as dns from "node:dns/promises";
 import { isIP } from "node:net";
-import { Agent } from "undici";
+import { Agent, Dispatcher1Wrapper, type Dispatcher } from "undici";
 
 export type HostLookup = (hostname: string) => Promise<string[]>;
 
@@ -96,18 +96,24 @@ export function pinnedConnectLookup(address: string, family: 4 | 6) {
     options?.all ? cb(null, [{ address, family }]) : cb(null, address, family);
 }
 
-/** Connect to the address we already checked, so a later DNS answer cannot swap in a private IP. */
+/**
+ * Connect to the address we already checked, so a later DNS answer cannot swap in a private IP.
+ * Undici 8 speaks the v2 handler API and turns HTTP/2 on by default. Node's fetch still uses the
+ * v1 handler, so the agent is wrapped and kept on HTTP/1.1.
+ */
 export function pinnedAgent(
   address: string,
   tls?: { ca?: string | Buffer | Array<string | Buffer> },
-): Agent {
+): Dispatcher {
   const family: 4 | 6 = isIP(address) === 6 ? 6 : 4;
-  return new Agent({
+  const agent = new Agent({
+    allowH2: false,
     connect: {
       ...tls,
       lookup: pinnedConnectLookup(address, family),
     },
   });
+  return new Dispatcher1Wrapper(agent);
 }
 
 export async function cancelBody(response: Response): Promise<void> {

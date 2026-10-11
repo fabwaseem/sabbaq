@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "crypto";
 import { BadRequestException, ConflictException, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "./generated/prisma/client";
 import {
   EMBEDDING_DIMS,
   EMBEDDING_MODEL,

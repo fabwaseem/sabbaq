@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { killOn, type FlagStore } from "./admin/flags";
 import { readSettingMap, trialLengthDays } from "./admin/platform-defaults";
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "./generated/prisma/client";
 import {
   FOUNDING_LOCK_MONTHS,
   OVERAGE_BLOCK_PRICE,

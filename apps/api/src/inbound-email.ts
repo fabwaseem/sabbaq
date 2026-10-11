@@ -11,7 +11,7 @@ import {
   readInboundBody,
   type PortalLeadFields,
 } from "@sabbaq/core";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "./generated/prisma/client";
 import { DeskService } from "./desk.service";
 import { PrismaService } from "./prisma.service";
 import { withSystemScope, withWorkspace } from "./workspace-scope";

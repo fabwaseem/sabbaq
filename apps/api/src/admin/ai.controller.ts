@@ -1,5 +1,5 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, Header, Inject, NotFoundException, Optional, Param, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import type { Request } from "express";
 import { activeProvider } from "../llm";
 import { geminiUsable } from "../llm-gate";
