@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "async_hooks";
 import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "./generated/prisma/client";
 import { assertTenantRawWorkspace } from "./raw-sql-scope";
 import { runScopedOperation, type QueryArgs } from "./workspace-scope";
 
@@ -185,17 +186,34 @@ export function withPrismaPoolLimit(databaseUrl: string, limit = 10): string {
   return `${url}${url.includes("?") ? "&" : "?"}connection_limit=${size}`;
 }
 
+/**
+ * Prisma ORM 7 connects through a driver adapter. `connection_limit` is a Prisma
+ * parameter, so it is applied as the `pg` pool max and removed from the URL.
+ * A `schema` parameter is passed to the adapter instead of `pg`.
+ */
+export function prismaAdapter(databaseUrl: string): PrismaPg {
+  const limited = databaseUrl ? withPrismaPoolLimit(databaseUrl) : "postgres://127.0.0.1:5432/postgres";
+  const url = new URL(limited);
+  const limit = Number(url.searchParams.get("connection_limit") ?? "10");
+  const schema = url.searchParams.get("schema") ?? undefined;
+  for (const key of ["connection_limit", "pool_timeout", "socket_timeout", "pgbouncer", "statement_cache_size", "schema"]) {
+    url.searchParams.delete(key);
+  }
+  const max = Number.isInteger(limit) && limit > 0 ? limit : 10;
+  return new PrismaPg({ connectionString: url.toString(), max }, schema ? { schema } : undefined);
+}
+
 /** Used by the listings CLI, which does not boot Nest. */
 export function createScopedPrisma(): PrismaClient {
   const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
-  return scopedClient(databaseUrl ? new PrismaClient({ datasourceUrl: withPrismaPoolLimit(databaseUrl) }) : new PrismaClient());
+  return scopedClient(new PrismaClient({ adapter: prismaAdapter(databaseUrl) }));
 }
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor() {
     const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
-    super(databaseUrl ? { datasourceUrl: withPrismaPoolLimit(databaseUrl) } : {});
+    super({ adapter: prismaAdapter(databaseUrl) });
     const extended = scopedClient(this);
     const models = extended as unknown as Record<string, unknown>;
     for (const name of DELEGATES) {

@@ -15,7 +15,7 @@ import {
 import { killOn, type FlagStore } from "./admin/flags";
 import { disclosureForWorkspace, keywordList, readSettingMap, workspaceInsertDefaults } from "./admin/platform-defaults";
 import { loginEventRow } from "./admin/admin-users-query";
-import { Prisma, type User } from "@prisma/client";
+import { Prisma, type User } from "./generated/prisma/client";
 import { AuditLog } from "./audit";
 import {
   SEED_AGENTS,

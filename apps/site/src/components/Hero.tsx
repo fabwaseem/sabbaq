@@ -1,20 +1,31 @@
+import { Container, Section } from "./ui/primitives";
 import { Seal } from "./brand/Seal";
 import { Arrow, Play } from "./Icons";
 import { HeroChat } from "./HeroChat";
 import { Rich } from "./Rich";
 import { TrackedLink } from "./TrackedLink";
 import type { Locale } from "@/lib/config";
+import { getCopy } from "@/lib/copy";
 import { text, type Dict } from "@/lib/types";
+
+function assistantReply(locale: Locale): string {
+  const phone = getCopy(locale).phone as Dict;
+  const msgs = phone.msgs as unknown[];
+  const ai = msgs[1] as [string, string, string, string];
+  return ai[2];
+}
 
 export function Hero({ locale, copy }: { locale: Locale; copy: Dict }) {
   const facts = copy.facts as [string, string][];
   return (
-    <section className="hero" aria-labelledby="h1">
-      <div className="wrap hero-grid">
+    <Section variant="hero" labelledBy="h1">
+      <Container className="hero-grid">
         <div className="hero-copy">
           <h1 id="h1">
             <span className="kick">{text(copy.kick)}</span>
-            <Rich html={text(copy.h1)} />
+            <span className="hero-line">
+              <Rich html={text(copy.h1)} />
+            </span>
           </h1>
           <p className="sub">
             <Rich html={text(copy.sub)} />
@@ -32,9 +43,9 @@ export function Hero({ locale, copy }: { locale: Locale; copy: Dict }) {
             </TrackedLink>
           </div>
         </div>
-        <HeroChat locale={locale} copy={copy} />
-      </div>
-      <div className="wrap hero-foot">
+        <HeroChat locale={locale} copy={copy} replyAr={assistantReply("ar")} replyEn={assistantReply("en")} />
+      </Container>
+      <Container className="hero-foot">
         <p className="offer">
           <Seal />
           <span>
@@ -51,7 +62,7 @@ export function Hero({ locale, copy }: { locale: Locale; copy: Dict }) {
             </div>
           ))}
         </div>
-      </div>
-    </section>
+      </Container>
+    </Section>
   );
 }

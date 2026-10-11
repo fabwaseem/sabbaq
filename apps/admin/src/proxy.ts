@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { AccessDenied, accessEnv, accessExemptPath, authenticateAccess } from "@/lib/access";
 import { adminSecurityHeaders } from "@/lib/security-headers";
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   if (accessExemptPath(request.nextUrl.pathname)) return NextResponse.next();
   try {
     const { email } = await authenticateAccess({

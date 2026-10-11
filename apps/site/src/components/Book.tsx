@@ -1,3 +1,4 @@
+import { Container, Section } from "./ui/primitives";
 import { Seal } from "./brand/Seal";
 import { Calendar, WhatsApp } from "./Icons";
 import { DemoRequestForm } from "./DemoRequestForm";
@@ -15,8 +16,8 @@ export function Book({ locale, copy, form }: { locale: Locale; copy: Dict; form:
   const onlyBooking = Boolean(booking) && !wa;
   const altLabel = onlyBooking ? text((copy.s5 as Dict).alt_h_booking_only) : text(form.alt_h);
   return (
-    <section className="sec cta cta--form" id="book" aria-labelledby="book-h">
-      <div className="wrap">
+    <Section className="cta cta--form" id="book" labelledBy="book-h">
+      <Container>
         <div className="copy">
           <Seal />
           <span className="kick on-dark">{text(form.kick)}</span>
@@ -82,7 +83,7 @@ export function Book({ locale, copy, form }: { locale: Locale; copy: Dict; form:
           whatsappNumber={site.whatsappNumber}
           privacyHref={legalHref(locale, site.privacyUrl)}
         />
-      </div>
-    </section>
+      </Container>
+    </Section>
   );
 }

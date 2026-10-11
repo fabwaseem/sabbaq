@@ -28,21 +28,21 @@ export default async function SecurityPage() {
       <ul className="text-sm text-text-muted">{sessionRows.map((row) => <li key={row.sid}>{row.sid} · {row.ip ?? "—"}</li>)}</ul>
       <ul className="text-sm text-text-muted">{requestRows.map((row) => <li key={row.id}>{row.kind} · {row.status}</li>)}</ul>
       <form action={openRequest} className="flex gap-2 text-sm">
-        <input name="workspaceId" placeholder="Workspace id" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
-        <select name="kind" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" defaultValue="export"><option value="export">Export</option><option value="delete">Delete</option></select>
+        <input name="workspaceId" placeholder="Workspace id" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" required />
+        <select name="kind" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" defaultValue="export"><option value="export">Export</option><option value="delete">Delete</option></select>
         <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Open request</button>
       </form>
       <form action={closeRequest} className="flex gap-2 text-sm">
-        <input name="id" placeholder="Request id" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
+        <input name="id" placeholder="Request id" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" required />
         <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Close</button>
       </form>
       <ul className="text-sm text-text-muted">{missing.map((row) => <li key={row.id}>{row.slug} has not accepted the current DPA</li>)}</ul>
       <ul className="text-sm text-text-muted">{piiRows.map((row) => <li key={row.id}>{row.actorEmail} · {row.reason}</li>)}</ul>
       <form action={saveAllowlist} className="flex gap-2 text-sm">
-        <input name="list" placeholder="IP allowlist" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+        <input name="list" placeholder="IP allowlist" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
         <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Save allowlist</button>
       </form>
-      <form action={runRetention}><button type="submit" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none text-sm">Run retention</button></form>
+      <form action={runRetention}><button type="submit" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden text-sm">Run retention</button></form>
     </section>
   );
 }

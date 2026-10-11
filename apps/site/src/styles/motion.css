@@ -36,10 +36,10 @@ html[data-motion=on] .hero .device { animation: sb-rise 1100ms var(--sb-ease-ent
 html[data-motion=on] .hero-foot { animation: sb-rise 900ms var(--sb-ease-enter) 420ms both; }
 /* inner-page headers: same rise, staggered */
 html[data-motion=on] .pricing-top .wrap > *,
-html[data-motion=on] .legal main.wrap > :nth-child(-n+4) { animation: sb-rise 900ms var(--sb-ease-enter) both; }
-html[data-motion=on] .pricing-top .wrap > :nth-child(2), html[data-motion=on] .legal main.wrap > :nth-child(2) { animation-delay: 90ms; }
-html[data-motion=on] .pricing-top .wrap > :nth-child(3), html[data-motion=on] .legal main.wrap > :nth-child(3) { animation-delay: 180ms; }
-html[data-motion=on] .pricing-top .wrap > :nth-child(4), html[data-motion=on] .legal main.wrap > :nth-child(4) { animation-delay: 270ms; }
+html[data-motion=on] .legal .wrap > :nth-child(-n+4) { animation: sb-rise 900ms var(--sb-ease-enter) both; }
+html[data-motion=on] .pricing-top .wrap > :nth-child(2), html[data-motion=on] .legal .wrap > :nth-child(2) { animation-delay: 90ms; }
+html[data-motion=on] .pricing-top .wrap > :nth-child(3), html[data-motion=on] .legal .wrap > :nth-child(3) { animation-delay: 180ms; }
+html[data-motion=on] .pricing-top .wrap > :nth-child(4), html[data-motion=on] .legal .wrap > :nth-child(4) { animation-delay: 270ms; }
 @keyframes sb-rise {
   from { opacity: 0; transform: translateY(26px); filter: blur(8px); }
   to { opacity: 1; transform: none; filter: none; }
@@ -109,6 +109,8 @@ html[data-motion=on] .float.f2.hero-show { animation: sb-bubble-in 700ms var(--s
 .tick.is-read { color: var(--sb-chat-tick-read); }
 html[data-motion=on] .tick.is-read:not(.tick-on) { color: var(--sb-chat-meta); }
 html[data-motion=on] .tick.tick-on { color: var(--sb-chat-tick-read); transition: color 200ms var(--sb-ease-standard); }
+html[data-motion=on] .wa-ticks.is-read:not(.tick-on) { fill: #8696a0; }
+html[data-motion=on] .wa-ticks.tick-on { fill: #53bdeb; }
 
 @keyframes sb-live {
   0%, 100% { opacity: 1; }

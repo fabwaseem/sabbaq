@@ -24,8 +24,8 @@ export default async function WebhooksPage({ searchParams }: { searchParams: Pro
         <p className="text-sm text-text-muted">Replaying a Paddle row applies that event again.</p>
       </div>
       <form method="get" className="flex flex-wrap gap-2">
-        <input name="q" defaultValue={q} placeholder="Dedupe or error" aria-label="Search" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
-        <input name="provider" defaultValue={provider} placeholder="whatsapp or paddle" aria-label="Provider" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+        <input name="q" defaultValue={q} placeholder="Dedupe or error" aria-label="Search" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
+        <input name="provider" defaultValue={provider} placeholder="whatsapp or paddle" aria-label="Provider" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="includeDone" value="1" defaultChecked={includeDone} /> Include done</label>
         <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-accent px-3.5 text-sm font-medium text-accent-fg">Filter</button>
       </form>

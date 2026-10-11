@@ -5,13 +5,6 @@ import { apiOriginFrom, siteSecurityHeaders } from "./src/lib/security-headers";
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.join(__dirname),
-  webpack: (config) => {
-    config.module.rules.push({
-      test: /\.md$/,
-      use: [path.join(__dirname, "md-loader.cjs")],
-    });
-    return config;
-  },
   turbopack: {
     rules: {
       "*.md": {
@@ -30,9 +23,9 @@ const nextConfig: NextConfig = {
     }));
     return [
       { source: "/", destination: "/en", permanent: false },
+      { source: "/:locale(en|ar)/integrations/google-sheets", destination: "/:locale", statusCode: 301 },
       { source: "/:locale(en|ar)/llms.txt", destination: "/llms.txt", statusCode: 301 },
       { source: "/:locale(en|ar)/llms-full.txt", destination: "/llms-full.txt", statusCode: 301 },
-      { source: "/:locale(en|ar)/integrations/google-sheets", destination: "/:locale", statusCode: 301 },
       ...legal,
     ];
   },

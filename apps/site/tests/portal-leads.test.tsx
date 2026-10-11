@@ -69,6 +69,14 @@ describe("Property Finder and Bayut leads", () => {
         if (id === "pfb.cta" || id === "pfb.close.cta" || id === "pfb.route.body") {
           continue;
         }
+        if (id === "pfb.badge.pf" || id === "pfb.badge.bayut") {
+          const colon = text.indexOf(":");
+          const body = text.slice(colon + 1).trim();
+          const capped = body ? body.charAt(0).toLocaleUpperCase(locale) + body.slice(1) : body;
+          expect(page, `${locale} ${id} title`).toContain(text.slice(0, colon).trim());
+          expect(page, `${locale} ${id} body`).toContain(capped);
+          continue;
+        }
         expect(page, `${locale} ${id}`).toContain(text);
       }
       for (const id of ["pfb.cta", "pfb.close.cta"] as const) {
@@ -110,7 +118,9 @@ describe("Property Finder and Bayut leads", () => {
         expect(refund.ar).toContain("حتى أول رسالة واتساب");
       }
 
-      const withoutDenials = ["pfb.no.body", "pfb.faq.a1"].reduce((text, id) => text.split(slot(locale, id)).join(""), page);
+      const denial = slot(locale, "pfb.no.body");
+      const denialLead = denial.split(/(?<=\.)\s+/)[0] ?? "";
+      const withoutDenials = ["pfb.no.body", "pfb.faq.a1"].reduce((text, id) => text.split(slot(locale, id)).join(""), page).split(denialLead).join("");
       expect(withoutDenials).not.toMatch(/portal API/i);
       expect(withoutDenials).not.toContain("واجهة برمجية");
       const withoutSource = page.split(slot(locale, "pfb.faq.a3")).join("");

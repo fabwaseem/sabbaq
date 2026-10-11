@@ -28,20 +28,20 @@ export default async function CommsPage() {
       <pre className="whitespace-pre-wrap text-sm text-text-muted">{arabic?.text}</pre>
       <h2 className="text-sm font-medium">Banner</h2>
       <form action={postAnnouncement} className="flex flex-col gap-2 text-sm">
-        <input name="body" placeholder="Banner" maxLength={280} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
-        <select name="locale" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" defaultValue="all">
+        <input name="body" placeholder="Banner" maxLength={280} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" required />
+        <select name="locale" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" defaultValue="all">
           <option value="all">All</option>
           <option value="en">English</option>
           <option value="ar">Arabic</option>
         </select>
-        <input name="startsAt" type="datetime-local" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
-        <input name="endsAt" type="datetime-local" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
+        <input name="startsAt" type="datetime-local" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" required />
+        <input name="endsAt" type="datetime-local" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" required />
         <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Post banner</button>
       </form>
       <h2 className="text-sm font-medium">Maintenance</h2>
       <form action={setMaintenance} className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="enabled" value="on" />
-        <input name="message" placeholder="Message" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+        <input name="message" placeholder="Message" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
         <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Save</button>
       </form>
     </section>

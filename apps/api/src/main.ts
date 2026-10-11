@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { existsSync, readFileSync } from "fs";
+import type { IncomingMessage } from "node:http";
 import { resolve } from "path";
 import { json, raw, type NextFunction, type Request, type Response } from "express";
 import { NestFactory } from "@nestjs/core";
@@ -61,7 +62,8 @@ async function bootstrap() {
   // Listing files may be 5 MB. Routes check their own smaller caps after parsing.
   app.useBodyParser("json", {
     limit: "6mb",
-    type: (req: Request) => !inboundEmailPath(req) && /^application\/json/i.test(String(req.headers["content-type"] ?? "")),
+    type: (req: IncomingMessage) =>
+      !inboundEmailPath(req as Request) && /^application\/json/i.test(String(req.headers["content-type"] ?? "")),
   });
   // Knowledge uploads arrive as raw bytes. The service checks the 20 MB cap and the file's magic bytes.
   app.useBodyParser("raw", {

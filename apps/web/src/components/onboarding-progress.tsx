@@ -24,7 +24,7 @@ export function OnboardingProgress({ view, active, t }: { view: OnboardingView |
                 href={stepHref(step)}
                 aria-current={current ? "step" : undefined}
                 aria-label={`${index + 1}. ${label} · ${suffix}`}
-                className="group flex flex-col items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="group flex flex-col items-center gap-1 rounded focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <span
                   className={cn(

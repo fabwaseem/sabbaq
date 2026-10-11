@@ -75,6 +75,11 @@ function pushText(out: ReactNode[], text: string, key: { n: number }) {
   else if (last < text.length) out.push(text.slice(last));
 }
 
+/** Drop the unreleased-feature badge at render time. The source string stays for the copy hash. */
+export function stripSoon(html: string): string {
+  return html.replace(/<span class="soon">[\s\S]*?<\/span>/gi, "").replace(/[ \t]{2,}/g, " ").trim();
+}
+
 export function parseRich(html: string): ReactNode[] {
   const key = { n: 0 };
   return parse(html, key);

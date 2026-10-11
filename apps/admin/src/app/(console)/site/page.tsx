@@ -31,7 +31,7 @@ export default async function SitePage() {
       </ul>
       <p className="text-sm text-text-muted">Sitemap {loaded.ok ? (body?.status ?? "—") : loaded.error} · {body?.urls ?? 0} urls · pricing {body?.pricing ? "present" : "missing"}</p>
       <form action={pingIndexNow}>
-        <button type="submit" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none text-sm">Submit IndexNow</button>
+        <button type="submit" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden text-sm">Submit IndexNow</button>
       </form>
     </section>
   );

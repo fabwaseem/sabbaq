@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "crypto";
 import type { NextFunction, Request, Response } from "express";
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "./generated/prisma/client";
 import { isAdminKeyPath, requestPath } from "./desk.guard";
 
 export const DEMO_STATUSES = ["new", "contacted", "booked", "won", "lost"] as const;

@@ -16,7 +16,7 @@ export default async function ConversationPage({ params, searchParams }: { param
         <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">{body?.conversation?.leadName || id}</p>
       </div>
       <form method="get" className="flex gap-2">
-        <input name="reason" defaultValue={reason} placeholder="Reason for opening" aria-label="Reason" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+        <input name="reason" defaultValue={reason} placeholder="Reason for opening" aria-label="Reason" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
         <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Open</button>
       </form>
       {loaded.ok ? null : <p className="text-sm text-danger">{loaded.error}</p>}

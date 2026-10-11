@@ -106,8 +106,9 @@ describe("how it works", () => {
       expect(sla).toContain('class="sla-clock tnum"');
 
       expect(html).toContain('class="lead-flow"');
-      expect(html).toContain("<details");
-      expect(html).toContain('name="hiw-faq"');
+      expect(html).toContain('class="faq-list"');
+      expect(html).toContain('class="faq-item"');
+      expect(html).not.toContain("<details");
       expect(html.toLowerCase()).not.toContain("encrypted at rest");
       for (const name of ["wati", "respond.io", "kendal", "tend", "conversure"]) {
         expect(html.toLowerCase()).not.toContain(name);

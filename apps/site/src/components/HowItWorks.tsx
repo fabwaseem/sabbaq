@@ -1,9 +1,16 @@
 import { Reveal } from "./Reveal";
+import { Container, Section, SectionHeader } from "./ui/primitives";
 import { QualifyChips } from "./QualifyChips";
 import { Rich } from "./Rich";
 import { Bolt, Clock } from "./Icons";
 import type { Locale } from "@/lib/config";
+import { trustYes } from "@/lib/deck";
 import { text, type Dict } from "@/lib/types";
+
+/** The dark card already states the guardrail. Keep the approved sentence once, and the detail under it. */
+function guardDetail(html: string): string {
+  return html.replace(/<b>[\s\S]*?<\/b>\s*/, "");
+}
 
 const vignette = {
   en: { assistant: "Assistant", initials: "OK" },
@@ -19,11 +26,10 @@ export function HowItWorks({ locale, copy }: { locale: Locale; copy: Dict }) {
   const slots = v3.slots as string[];
   const labels = vignette[locale];
   return (
-    <section className="sec how" id="how">
-      <div className="wrap">
-        <Reveal className="sec-head row">
-          <h2 className="h2">{text(s2.h)}</h2>
-          <p className="lede">{text(s2.lede)}</p>
+    <Section className="how" id="how">
+      <Container>
+        <Reveal>
+          <SectionHeader align="start" layout="row" title={text(s2.h)} lede={text(s2.lede)} />
         </Reveal>
         <div className="steps">
           <Reveal className="step wide card">
@@ -87,11 +93,18 @@ export function HowItWorks({ locale, copy }: { locale: Locale; copy: Dict }) {
         </div>
         <Reveal className="guard" delay={120}>
           <Bolt />
-          <p>
-            <Rich html={text(s2.guard)} />
-          </p>
+          <div>
+            <ul className="guard-facts">
+              <li>{trustYes(locale, 4)}</li>
+              <li>{trustYes(locale, 8)}</li>
+            </ul>
+            <p>
+              <b>{trustYes(locale, 5)}</b>
+              <Rich html={guardDetail(text(s2.guard))} />
+            </p>
+          </div>
         </Reveal>
-      </div>
-    </section>
+      </Container>
+    </Section>
   );
 }

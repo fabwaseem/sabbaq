@@ -10,7 +10,7 @@ export default async function LoginPage() {
   const theme = parseAdminTheme((await cookies()).get(ADMIN_THEME_COOKIE)?.value);
   return (
     <main className="relative grid min-h-screen place-items-center bg-bg px-4 py-10 text-text">
-      <div className="absolute end-4 top-4">
+      <div className="absolute inset-e-4 top-4">
         <ThemeToggle theme={theme} />
       </div>
       <div className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-surface shadow-lg">

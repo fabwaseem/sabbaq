@@ -16,7 +16,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
         <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">Search</p>
       </div>
       <form method="get" className="flex gap-2">
-        <input name="q" defaultValue={q} placeholder="Phone or name" aria-label="Search conversations" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+        <input name="q" defaultValue={q} placeholder="Phone or name" aria-label="Search conversations" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
         <button type="submit" className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-accent px-3.5 text-sm font-medium text-accent-fg">Search</button>
       </form>
       {loaded.ok ? null : <p className="text-sm text-danger">{loaded.error}</p>}

@@ -1,9 +1,242 @@
-@import "../styles/sabbaq.css";
-@import "../styles/shadcn-globals.css";
+@import '../styles/sabbaq.css' layer(base);
+@import '../styles/shadcn-globals.css' layer(base);
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@custom-variant dark {
+  &:is(.dark *) {
+    @slot;
+  }
+  &:is([data-theme='dark'] *) {
+    @slot;
+  }
+}
+
+@theme {
+  --color-bg: var(--sb-bg);
+  --color-surface: var(--sb-surface);
+  --color-surface-raised: var(--sb-surface-raised);
+  --color-surface-sunken: var(--sb-surface-sunken);
+  --color-border: var(--sb-border);
+  --color-border-strong: var(--sb-border-strong);
+  --color-text: var(--sb-text);
+  --color-text-muted: var(--sb-text-muted);
+  --color-text-subtle: var(--sb-text-subtle);
+  --color-accent: var(--sb-accent);
+  --color-accent-fg: var(--sb-accent-fg);
+  --color-accent-text: var(--sb-accent-text);
+  --color-accent-tint: var(--sb-accent-tint);
+  --color-inverse: var(--sb-inverse);
+  --color-inverse-fg: var(--sb-inverse-fg);
+  --color-success: var(--sb-success);
+  --color-success-tint: var(--sb-success-tint);
+  --color-danger: var(--sb-danger);
+  --color-danger-tint: var(--sb-danger-tint);
+  --color-focus: var(--sb-focus);
+
+  --color-sla-on-track: var(--sb-sla-on-track);
+  --color-sla-on-track-bg: var(--sb-sla-on-track-bg);
+
+  --color-sla-at-risk: var(--sb-sla-at-risk);
+  --color-sla-at-risk-bg: var(--sb-sla-at-risk-bg);
+
+  --color-sla-breached: var(--sb-sla-breached);
+  --color-sla-breached-bg: var(--sb-sla-breached-bg);
+
+  --color-sla-met: var(--sb-sla-met);
+  --color-sla-met-bg: var(--sb-sla-met-bg);
+
+  --color-sla-paused: var(--sb-sla-paused);
+  --color-sla-paused-bg: var(--sb-sla-paused-bg);
+
+  --color-chat-wallpaper: var(--sb-chat-wallpaper);
+  --color-chat-wallpaper-dot: var(--sb-chat-wallpaper-dot);
+  --color-chat-in-bg: var(--sb-chat-in-bg);
+  --color-chat-in-fg: var(--sb-chat-in-fg);
+  --color-chat-ai-bg: var(--sb-chat-ai-bg);
+  --color-chat-ai-fg: var(--sb-chat-ai-fg);
+  --color-chat-ai-label: var(--sb-chat-ai-label);
+  --color-chat-agent-bg: var(--sb-chat-agent-bg);
+  --color-chat-agent-border: var(--sb-chat-agent-border);
+  --color-chat-agent-fg: var(--sb-chat-agent-fg);
+  --color-chat-agent-label: var(--sb-chat-agent-label);
+  --color-chat-draft-border: var(--sb-chat-draft-border);
+  --color-chat-system-fg: var(--sb-chat-system-fg);
+  --color-chat-system-border: var(--sb-chat-system-border);
+  --color-chat-meta: var(--sb-chat-meta);
+  --color-chat-tick-read: var(--sb-chat-tick-read);
+  --color-chat-quick-bg: var(--sb-chat-quick-bg);
+  --color-chat-quick-fg: var(--sb-chat-quick-fg);
+  --color-chat-quick-border: var(--sb-chat-quick-border);
+
+  --color-chart-1: var(--sb-chart-1);
+  --color-chart-2: var(--sb-chart-2);
+  --color-chart-3: var(--sb-chart-3);
+  --color-chart-4: var(--sb-chart-4);
+  --color-chart-5: var(--sb-chart-5);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+
+  --color-destructive: var(--destructive);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+
+  --color-sb-paper: #f5f5f2;
+  --color-sb-white: #ffffff;
+  --color-sb-graphite: #111315;
+  --color-sb-steel: #5e6266;
+  --color-sb-ember: #c2410c;
+  --color-sb-signal: #ff5b1f;
+  --color-sb-void: #0b0c0e;
+  --color-sb-carbon: #15171a;
+  --color-sb-chalk: #f2f2ee;
+  --color-sb-fog: #9ba0a6;
+  --color-sb-signal-dark: #ff6a33;
+  --color-sb-paper-2: #ecece7;
+  --color-sb-line: #e4e4df;
+  --color-sb-line-strong: #cfcfc8;
+  --color-sb-ash: #8a8e92;
+  --color-sb-carbon-2: #1d2024;
+  --color-sb-line-dark: #2a2d31;
+  --color-sb-line-dark-strong: #3a3e43;
+  --color-sb-slate: #6b7076;
+  --color-sb-ok: #0f7a55;
+  --color-sb-ok-dark: #3dd68c;
+  --color-sb-danger: #c8261b;
+  --color-sb-danger-dark: #ff6b5e;
+  --color-sb-signal-tint: #fff0e9;
+  --color-sb-signal-tint-dark: #3a1e12;
+  --color-sb-ok-tint: #e8f5ef;
+  --color-sb-ok-tint-dark: #0f2a20;
+  --color-sb-danger-tint: #fce9e7;
+  --color-sb-danger-tint-dark: #3a1614;
+  --color-sb-paper-3: #e9e9e3;
+  --color-sb-chat-wall-dot: #e4e4df;
+  --color-sb-chat-wall-dot-dark: #17191c;
+
+  --font-sans:
+    var(--font-geist-sans, 'Geist'), var(--font-readex-pro, 'Readex Pro'),
+    ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono, 'Geist Mono'), ui-monospace, monospace;
+  --font-arabic:
+    var(--font-readex-pro, 'Readex Pro'), ui-sans-serif, sans-serif;
+
+  --text-display: 56px;
+  --text-display--line-height: 60px;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 600;
+  --text-h1: 40px;
+  --text-h1--line-height: 44px;
+  --text-h1--letter-spacing: -0.015em;
+  --text-h1--font-weight: 600;
+  --text-h2: 32px;
+  --text-h2--line-height: 38px;
+  --text-h2--letter-spacing: -0.01em;
+  --text-h2--font-weight: 600;
+  --text-h3: 24px;
+  --text-h3--line-height: 30px;
+  --text-h3--letter-spacing: -0.005em;
+  --text-h3--font-weight: 600;
+  --text-h4: 20px;
+  --text-h4--line-height: 26px;
+  --text-h4--letter-spacing: 0em;
+  --text-h4--font-weight: 600;
+  --text-body-lg: 17px;
+  --text-body-lg--line-height: 26px;
+  --text-body-lg--letter-spacing: 0em;
+  --text-body-lg--font-weight: 400;
+  --text-body: 15px;
+  --text-body--line-height: 22px;
+  --text-body--letter-spacing: 0em;
+  --text-body--font-weight: 400;
+  --text-small: 13px;
+  --text-small--line-height: 18px;
+  --text-small--letter-spacing: 0em;
+  --text-small--font-weight: 400;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-caption--letter-spacing: 0em;
+  --text-caption--font-weight: 500;
+  --text-label: 11px;
+  --text-label--line-height: 14px;
+  --text-label--letter-spacing: 0.08em;
+  --text-label--font-weight: 500;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --shadow-sm: var(--sb-shadow-sm);
+  --shadow-md: var(--sb-shadow-md);
+  --shadow-lg: var(--sb-shadow-lg);
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --transition-duration-fast: 120ms;
+  --transition-duration-base: 200ms;
+  --transition-duration-slow: 320ms;
+
+  --animate-sla-pulse: sla-pulse 1.6s cubic-bezier(0.2, 0, 0, 1) infinite;
+
+  @keyframes sla-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.45;
+    }
+  }
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
 
 html,
 body {

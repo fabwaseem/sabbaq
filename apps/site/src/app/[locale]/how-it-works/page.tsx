@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DeckArticle, SlotList } from "@/components/DeckArticle";
+import { FaqList } from "@/components/FaqList";
+import { ShadowLive } from "@/components/Snippets";
+import { Container, Section, SectionHeader, balanceCols } from "@/components/ui/primitives";
 import { LiteYouTube } from "@/components/LiteYouTube";
 import { isLocale, site, type Locale } from "@/lib/config";
 import { slot } from "@/lib/deck";
@@ -36,6 +39,7 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const steps = setupSteps(locale);
+  const ar = locale === "ar";
   const faqs = [1, 2, 3, 4].map((n) => ({ q: slot(locale, `hiw.faq.q${n}`), a: slot(locale, `hiw.faq.a${n}`) }));
   const graph = [
     webPageNode({
@@ -65,17 +69,18 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
       pageClass="hiw"
       h1={slot(locale, "hiw.h1")}
       lede={slot(locale, "hiw.sub")}
+      eyebrow={ar ? "كيف يعمل" : "How it works"}
       cta={slot(locale, "hiw.cta")}
+      closeKicker={ar ? "التالي" : "Next"}
       graph={graph}
       closeH={slot(locale, "hiw.close.h2")}
       closeBody={slot(locale, "hiw.close.body")}
       closeCta={slot(locale, "hiw.close.cta")}
     >
-      <section className="sec" id="flow">
-        <div className="wrap">
-          <h2 className="h2" id="flow-h">{slot(locale, "hiw.flow.h2")}</h2>
-          <p className="fine">{slot(locale, "hiw.flow.mock")}</p>
-          <ol className="lead-flow" aria-labelledby="flow-h">
+      <Section id="flow" labelledBy="flow-h">
+        <Container>
+          <SectionHeader id="flow-h" kicker={ar ? "المسار" : "The path"} title={slot(locale, "hiw.flow.h2")} />
+          <ol className="lead-flow" data-cols={balanceCols(FLOW_STEPS.length)} aria-labelledby="flow-h">
             {FLOW_STEPS.map((n) => (
               <li key={n} id={n === 4 ? "routing" : undefined}>
                 <span className="n tnum">{String(n).padStart(2, "0")}</span>
@@ -84,16 +89,15 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
               </li>
             ))}
           </ol>
-        </div>
-      </section>
-      <section className="sec" id="setup">
-        <div className="wrap">
-          <h2 className="h2" id="setup-h">{slot(locale, "hiw.setup.h2")}</h2>
-          <p className="lede">{slot(locale, "hiw.setup.intro")}</p>
-          <ol className="setup-timeline" aria-labelledby="setup-h">
+        </Container>
+      </Section>
+      <Section id="setup" labelledBy="setup-h">
+        <Container>
+          <SectionHeader id="setup-h" kicker={ar ? "الإعداد" : "Setup"} title={slot(locale, "hiw.setup.h2")} lede={slot(locale, "hiw.setup.intro")} />
+          <ol className="setup-timeline" data-cols={balanceCols(steps.length)} aria-labelledby="setup-h">
             {steps.map((step) => (
               <li key={step.n} className={step.optional ? "is-optional" : undefined}>
-                <span className="mark tnum">{step.n}</span>
+                <span className="mark tnum">{String(step.n).padStart(2, "0")}</span>
                 <div>
                   <h3>{step.name}</h3>
                   <p>{step.text}</p>
@@ -101,35 +105,31 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
               </li>
             ))}
           </ol>
-        </div>
-      </section>
-      <section className="sec" id="sla">
-        <div className="wrap">
-          <div className="sla-panel">
+        </Container>
+      </Section>
+      <Section id="sla" labelledBy="sla-h">
+        <Container>
+          <SectionHeader id="sla-h" kicker={ar ? "المهلة" : "The clock"} title={slot(locale, "hiw.sla.h2")} lede={slot(locale, "hiw.sla.body")} />
+          <div className="sla-panel is-clock card-dark">
             <p className="sla-clock tnum">{siteNumbers.sla}</p>
-            <div>
-              <h2 className="h2">{slot(locale, "hiw.sla.h2")}</h2>
-              <p className="lede">{slot(locale, "hiw.sla.body")}</p>
-            </div>
           </div>
-        </div>
-      </section>
-      <section className="sec" id="number">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "hiw.need.h2")}</h2>
-          <SlotList items={[1, 2, 3, 4, 5, 6].map((n) => slot(locale, `hiw.need.${n}`))} />
-        </div>
-      </section>
-      <section className="sec">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "hiw.live.h2")}</h2>
-          <p className="lede">{slot(locale, "hiw.live.body")}</p>
-        </div>
-      </section>
-      <section className="sec" id="demo">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "hiw.video.h2")}</h2>
-          <p className="fine">{slot(locale, "hiw.video.chip")}</p>
+        </Container>
+      </Section>
+      <Section id="number">
+        <Container>
+          <SectionHeader kicker={ar ? "ما يلزمكم" : "You need"} title={slot(locale, "hiw.need.h2")} />
+          <SlotList icons items={[1, 2, 3, 4, 5, 6].map((n) => slot(locale, `hiw.need.${n}`))} />
+        </Container>
+      </Section>
+      <Section labelledBy="live-h">
+        <Container>
+          <SectionHeader id="live-h" kicker={ar ? "وضع الظل" : "Shadow mode"} title={slot(locale, "hiw.live.h2")} lede={slot(locale, "hiw.live.body")} />
+          <ShadowLive locale={locale} />
+        </Container>
+      </Section>
+      <Section id="demo">
+        <Container>
+          <SectionHeader kicker={ar ? "عرض توضيحي" : "Demo"} title={slot(locale, "hiw.video.h2")} />
           {site.videoId ? (
             <LiteYouTube
               videoId={site.videoId}
@@ -144,21 +144,14 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
             />
           ) : null}
           <p className="sr">{slot(locale, "hiw.video.transcript")}</p>
-        </div>
-      </section>
-      <section className="sec" id="faq">
-        <div className="wrap">
-          <h2 className="h2">{slot(locale, "hiw.faq.h2")}</h2>
-          <div className="faq">
-            {faqs.map((item) => (
-              <details key={item.q} name="hiw-faq">
-                <summary>{item.q}</summary>
-                <p>{item.a}</p>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
+        </Container>
+      </Section>
+      <Section id="faq">
+        <Container>
+          <SectionHeader kicker={ar ? "أسئلة" : "Questions"} title={slot(locale, "hiw.faq.h2")} />
+          <FaqList items={faqs} />
+        </Container>
+      </Section>
     </DeckArticle>
   );
 }
