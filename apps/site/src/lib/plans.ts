@@ -1,4 +1,5 @@
 import type { Locale } from "./config";
+import { slot } from "./deck";
 import { aed, foundingScope, foundingTrialCaps, siteNumbers, standardTrialCaps, usdFromAed, withNumbers } from "./site-numbers";
 
 /** Public prices. AED figures exclude VAT. USD is the peg in siteNumbers, rounded. */
@@ -70,7 +71,7 @@ export type PricingCopy = {
 
 const en: PricingCopy = {
   title: "Pricing for Dubai brokerages | Sabbaq",
-  description: `Starter AED ${aed(siteNumbers.plans.starter.price)}, Growth AED ${aed(siteNumbers.plans.growth.price)}, Scale AED ${aed(siteNumbers.plans.scale.price)}. ${siteNumbers.trialDays}-day trial, or a founding ${siteNumbers.foundingTrialDays}-day trial (no card*). Prices exclude VAT.`,
+  description: slot("en", "pricing.seo.meta"),
   h1: "Pricing",
   sub: "A lead desk for your brokerage, priced per office. Growth is the plan most brokerages start on.",
   currency:
@@ -209,7 +210,7 @@ const en: PricingCopy = {
 
 const ar: PricingCopy = {
   title: "الأسعار لوكالات العقارات في دبي | سبّاق",
-  description: `الأساسية ${n(aed(siteNumbers.plans.starter.price))} درهماً، والنمو ${n(aed(siteNumbers.plans.growth.price))}، والتوسّع ${n(aed(siteNumbers.plans.scale.price))}. تجربة ${n(String(siteNumbers.trialDays))} يوماً، أو تجربة تأسيس ${n(String(siteNumbers.foundingTrialDays))} يوماً دون بطاقة*. الأسعار من دون الضريبة.`,
+  description: slot("ar", "pricing.seo.meta"),
   h1: "الأسعار",
   sub: "مكتب استقبال لوكالتكم، والسعر للوكالة لا للوكيل. باقة النمو هي التي تبدأ بها أغلب الوكالات.",
   currency: `الأسعار بالدرهم الإماراتي ولا تشمل ضريبة القيمة المضافة ${n("5%")}. مبالغ الدولار تقريبية عند سعر الصرف الثابت ${n("3.6725")}. تتحمّلون جميع رسوم التحويل البنكي، لنستلم المبلغ كاملاً.`,

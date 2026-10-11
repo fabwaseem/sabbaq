@@ -8,6 +8,9 @@ function safeHref(href: string): string | null {
   try {
     const url = new URL(href);
     if (url.protocol === "https:") return url.toString();
+    if (url.protocol === "mailto:" && /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(url.pathname)) {
+      return `mailto:${url.pathname}`;
+    }
   } catch {
     return null;
   }

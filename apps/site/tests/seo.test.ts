@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { allDocuments, hubCopy, pathFor, publishedIn, publishedLocales, relatedFaqs, renderedBlob } from "@/content/seo";
+import { allDocuments, bySlug, hubCopy, pathFor, publishedIn, publishedLocales, relatedFaqs, renderedBlob } from "@/content/seo";
 import sitemap from "@/app/sitemap";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
@@ -297,11 +297,12 @@ describe("indexing files", () => {
       const faq = graph.find((node) => node["@type"] === "FAQPage");
       const entities = faq?.mainEntity as { name: string; acceptedAnswer: { text: string } }[];
       expect(entities.map((item) => item.name)).toEqual(faqs.map((item) => item.q));
-      expect(entities.map((item) => item.acceptedAnswer.text)).toEqual(faqs.map((item) => item.a));
+      expect(entities.map((item) => item.acceptedAnswer.text)).toEqual(faqs.map((item) => plain(item.a)));
       const page = renderToStaticMarkup(createElement(Pricing, { locale }));
+      const pageText = page.replace(/<[^>]+>/g, "");
       for (const item of faqs) {
         expect(page).toContain(item.q);
-        expect(page).toContain(item.a);
+        expect(pageText).toContain(plain(item.a));
       }
       const crumbs = graph.find((node) => node["@type"] === "BreadcrumbList");
       const items = crumbs?.itemListElement as { name: string }[];
@@ -406,6 +407,11 @@ describe("indexing files", () => {
     expect(text).toContain("/en/faq/does-meta-charge-for-ai-replies-whatsapp");
     expect(text).not.toContain("is-ai-whatsapp-assistant-legal");
     expect(text).not.toContain("[VERIFY]");
+    const linked = [...text.matchAll(/\]\(([^)]+)\)/g)].map((match) => match[1]);
+    expect(linked.length).toBeGreaterThan(10);
+    for (const url of linked) {
+      expect(url.startsWith("https://example.test/"), url).toBe(true);
+    }
     const org = homeGraph("https://example.test").find((node) => node["@type"] === "Organization");
     expect(org?.name).toBe(brand.name);
     expect(org?.alternateName).toBe(brand.nameAr);
@@ -458,13 +464,34 @@ describe("indexing files", () => {
     expect(blob).not.toContain("native-speaker review");
     expect(blob).not.toContain("in the first paid month, or that month is refunded");
     expect(blob).not.toContain("in the first paid month is not under five minutes, that month is refunded");
-    expect(shadow.en.description).toContain("founding 30-day trial (no card*)");
+    const shadowMeta =
+      "Shadow mode: the assistant drafts every reply and nothing reaches the buyer until an agent approves it. Sabbaq's trial (no card for Sabbaq) runs this way.";
+    expect(shadow.en.description).toBe(shadowMeta);
     expect(shadow.en.description.length).toBeLessThanOrEqual(155);
+    const shadowHtml = renderToStaticMarkup(createElement(DocPage, { locale: "en", doc: shadow }));
+    expect(shadowHtml).toContain(shadowMeta);
+    expect(shadowHtml).toContain("The standard trial is 14 days.");
+    expect(shadowHtml).not.toContain("Sabbaq's 14-day trial runs this way");
+    expect(shadowHtml).not.toContain("an agent approves every draft. 14-day trial");
+    const shadowMetaTags = pageMetadata({
+      locale: "en",
+      path: "/faq/what-is-shadow-mode-ai-whatsapp",
+      title: shadow.en.title,
+      description: shadow.en.description,
+      index: true,
+    });
+    expect(shadowMetaTags.description).toBe(shadowMeta);
+    expect(shadowMetaTags.openGraph?.description).toBe(shadowMeta);
+    expect(shadowMetaTags.twitter?.description).toBe(shadowMeta);
     expect(shadow.en.answer).toContain("30 days for founding brokerages");
     expect(shadow.en.sections[0].paragraphs[1]).toContain('href="/en/refund#guarantee"');
-    expect(shadow.lastChecked).toBe("2026-10-10");
+    expect(shadow.lastChecked).toBe("2026-10-11");
     const hub = renderToStaticMarkup(createElement(HubPage, { locale: "en", kind: "faq" }));
     expect(hub).toContain("30 days for founding brokerages, with no card for Sabbaq");
+    const shadowAr = renderToStaticMarkup(createElement(DocPage, { locale: "ar", doc: bySlug(shadow.slug)! }));
+    expect(shadowAr).toContain("هكذا تعمل تجربة سبّاق، 14 يوماً أو 30 للوكالات المؤسِّسة");
+    expect(shadowAr).toContain("وسيط الرد الأول");
+    expect(shadowAr).not.toContain("تجربة القياسية: 5 وكلاء");
     expect(hub).toContain("2026-10-10");
   });
 
@@ -482,7 +509,7 @@ describe("indexing files", () => {
     expect(blob).toContain("وسيط");
     expect(blob).not.toContain("30 days' notice");
     expect(blob).not.toContain("إشعار 30");
-    expect(blob).not.toContain("No agent cap during the trial");
+    expect(blob.replaceAll("No agent cap during the founding trial", "")).not.toContain("No agent cap during the trial");
     for (const part of blob.split("متوسط").slice(1)) {
       expect(["اً", " دبي", " للسوق", " سوق"].some((suffix) => part.startsWith(suffix)), part.slice(0, 24)).toBe(true);
     }
@@ -498,9 +525,12 @@ describe("indexing files", () => {
     expect(pricing.toLowerCase()).not.toContain("limited time");
     expect(pricing).toContain("cancel any time");
     expect(pricing).not.toContain("30 days' notice");
-    expect(pricing).toContain("Founding trial: no agent cap");
+    expect(pricing).toContain("Founding: no agent cap");
+    expect(pricing).toContain("No agent cap in the founding trial");
     expect(pricing).not.toContain("No agent cap during the trial");
-    expect(pricing).toContain("5 agents, 1 WhatsApp number and 100 conversations");
+    expect(pricing).toContain("Standard: 5 agents");
+    expect(pricing).toContain("Up to 5 agents, 1 number and 100 conversations on the standard 14-day trial");
+    expect(pricing).toContain("with no notice");
     expect(pricing).toContain("soft cap: replies continue");
     expect(pricing).toContain(
       "Our charges are in AED. US dollar amounts are approximate at 3.6725. You pay all bank transfer fees, so we receive the full amount.",
@@ -508,16 +538,31 @@ describe("indexing files", () => {
     const pricingAr = renderToStaticMarkup(createElement(Pricing, { locale: "ar" }));
     expect(pricingAr).toContain("الإلغاء في أي وقت");
     expect(pricingAr).not.toContain("إشعار 30");
-    expect(pricingAr).toContain("تجربة التأسيس: دون حد لعدد الوكلاء");
+    expect(pricingAr).toContain("دون حد لعدد الوكلاء في التجربة التأسيسية");
+    expect(pricingAr).toContain("دون إشعار مسبق");
+    expect(pricingAr).toContain('href="mailto:hello@getsabbaq.com"');
+    const replyAr = renderToStaticMarkup(
+      createElement(DocPage, {
+        locale: "ar",
+        doc: bySlug("reply-time-property-finder-bayut-leads")!,
+      }),
+    );
+    expect(replyAr).toContain("«الوسيط المتجاوب»");
+    expect(replyAr).not.toContain("Responsive Broker");
+    expect(replyAr).toContain("لا متوسط للسوق");
+    expect(replyAr).toContain("ليس متوسطاً حالياً للسوق");
     expect(pricingAr).not.toContain("دون حد لعدد الوكلاء خلال التجربة");
     expect(pricingAr).toContain("تتحمّلون جميع رسوم التحويل البنكي، لنستلم المبلغ كاملاً.");
     const pricingMeta = slot("en", "pricing.seo.meta");
     const pricingMetaAr = slot("ar", "pricing.seo.meta");
-    expect(pricingMeta).toContain("founding 30-day trial (no card*)");
+    expect(pricingMeta).toBe(
+      "From AED 790/month per office. Free setup, 14-day trial (30 for founding brokerages), Meta fees at cost. Median reply under 5 min or your month back.",
+    );
     expect([...pricingMeta].length).toBeLessThanOrEqual(155);
-    expect(pricingMetaAr).toContain("تجربة تأسيس 30 يوماً دون بطاقة*");
+    expect(pricingMetaAr).toContain("30 للتأسيس");
+    expect(pricingMetaAr).toContain("وسيط");
     expect([...pricingMetaAr].length).toBeLessThanOrEqual(155);
-    expect(pricingCopy("en").description).toContain("founding 30-day trial (no card*)");
+    expect(pricingCopy("en").description).toBe(pricingMeta);
     expect([...pricingCopy("en").description].length).toBeLessThanOrEqual(155);
     expect(readFileSync("src/lib/plans.ts", "utf8")).not.toContain("Google Sheets");
     expect(readFileSync("src/lib/plans.ts", "utf8")).not.toContain("Automatic email");

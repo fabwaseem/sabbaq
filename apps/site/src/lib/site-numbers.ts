@@ -132,10 +132,24 @@ function pairs(numbers: SiteNumbers): Array<[string, string]> {
     ["at least 20 leads", `at least ${g} leads`],
     ["20 عميلاً فأكثر", `${g} عميلاً فأكثر`],
     ["5 agents, 1 WhatsApp number and 100 conversations", `${numbers.trial.agents} agents, ${numbers.trial.numbers} WhatsApp number and ${numbers.trial.conversations} conversations`],
+    ["Up to 5 agents, 1 number and 100 conversations on the standard 14-day trial", `Up to ${numbers.trial.agents} agents, ${numbers.trial.numbers} number and ${numbers.trial.conversations} conversations on the standard ${trial}-day trial`],
+    ["1 number and 100 conversations in their 30-day trial", `${numbers.foundingTrial.numbers} number and ${numbers.foundingTrial.conversations} conversations in their ${foundingDays}-day trial`],
+    ["include 1 number and 100 conversations", `include ${numbers.trial.numbers} number and ${numbers.trial.conversations} conversations`],
+    ["allow 5 agents", `allow ${numbers.trial.agents} agents`],
+    ["Standard: 5 agents", `Standard: ${numbers.trial.agents} agents`],
+    ["The standard trial is 14 days", `The standard trial is ${trial} days`],
+    ["get 30 days", `get ${foundingDays} days`],
     ["no agent cap, with 1 WhatsApp number and 100 conversations", `no agent cap, with ${numbers.foundingTrial.numbers} WhatsApp number and ${numbers.foundingTrial.conversations} conversations`],
     ["no agent cap, 1 WhatsApp number and 100 conversations", `no agent cap, ${numbers.foundingTrial.numbers} WhatsApp number and ${numbers.foundingTrial.conversations} conversations`],
     ["1 WhatsApp number and 100 conversations, a soft cap", `${numbers.foundingTrial.numbers} WhatsApp number and ${numbers.foundingTrial.conversations} conversations, a soft cap`],
     ["5 وكلاء، ورقم واتساب واحد، و100 محادثة", `${numbers.trial.agents} وكلاء، ورقم واتساب واحد، و${numbers.trial.conversations} محادثة`],
+    ["حتى 5 وكلاء ورقم واحد و100 محادثة", `حتى ${numbers.trial.agents} وكلاء ورقم واحد و${numbers.trial.conversations} محادثة`],
+    ["رقماً واحداً و100 محادثة", `رقماً واحداً و${numbers.trial.conversations} محادثة`],
+    ["ورقم واحد و100 محادثة خلال تجربتها لمدة 30 يوماً", `ورقم واحد و${numbers.foundingTrial.conversations} محادثة خلال تجربتها لمدة ${foundingDays} يوماً`],
+    ["القياسية: 5 وكلاء", `القياسية: ${numbers.trial.agents} وكلاء`],
+    ["القياسية 5 وكلاء", `القياسية ${numbers.trial.agents} وكلاء`],
+    ["مدتها 14 يوماً", `مدتها ${trial} يوماً`],
+    ["أو 30 يوماً للوكالات المؤسِّسة", `أو ${foundingDays} يوماً للوكالات المؤسِّسة`],
     ["دون حد لعدد الوكلاء، ورقم واتساب واحد، و100 محادثة", `دون حد لعدد الوكلاء، ورقم واتساب واحد، و${numbers.foundingTrial.conversations} محادثة`],
     ["مع رقم واتساب واحد و100 محادثة", `مع رقم واتساب واحد و${numbers.foundingTrial.conversations} محادثة`],
     ["ورقم واتساب واحد و100 محادثة", `ورقم واتساب واحد و${numbers.foundingTrial.conversations} محادثة`],
@@ -291,10 +305,13 @@ export function foundingTrialCaps(locale: SiteLocale, numbers: SiteNumbers = sit
 }
 
 export function trialCapNote(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {
+  const standard = numbers.trial;
+  const conversations = standard.conversations;
   if (locale === "ar") {
-    return `ملاحظة: التجربة القياسية لـ${numbers.trialDays} يوماً هي ${standardTrialCaps("ar", numbers)}. تجربة التأسيس: ${foundingTrialCaps("ar", numbers)}. والحد في الحالين مرن: يستمر الرد، ولا رسوم إضافية.`;
+    return `ملاحظة: تشمل التجربتان رقماً واحداً و${conversations} محادثة (حد مرن: تستمر الردود). القياسية: ${standard.agents} وكلاء. التأسيسية: وكلاء بلا حد.`;
   }
-  return `Small print: the standard ${numbers.trialDays}-day trial is ${standardTrialCaps("en", numbers)}. Founding trial: ${foundingTrialCaps("en", numbers)}. Both are a soft cap: replies continue, and there is no overage.`;
+  const numberWord = standard.numbers === 1 ? "number" : "numbers";
+  return `Small print: both trials include ${standard.numbers} ${numberWord} and ${conversations} conversations (a soft cap: replies continue). Standard: ${standard.agents} agents. Founding: no agent cap.`;
 }
 
 export function overageNote(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {
