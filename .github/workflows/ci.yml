@@ -63,11 +63,11 @@ jobs:
 
       - uses: pnpm/action-setup@v6
         with:
-          version: 10.33.3
+          version: 12.11.2
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - name: Install workspace
@@ -75,17 +75,17 @@ jobs:
 
       - name: Install site
         working-directory: apps/site
-        run: pnpm install --ignore-workspace --frozen-lockfile
+        run: pnpm install --frozen-lockfile --pm-on-fail=ignore
 
       - name: Install admin
         working-directory: apps/admin
-        run: pnpm install --ignore-workspace --frozen-lockfile
+        run: pnpm install --frozen-lockfile --pm-on-fail=ignore
 
       - name: Audit production dependencies
         run: |
           pnpm audit --prod --audit-level high
-          pnpm --dir apps/site audit --prod --audit-level high --ignore-workspace
-          pnpm --dir apps/admin audit --prod --audit-level high --ignore-workspace
+          pnpm --dir apps/site --pm-on-fail=ignore audit --prod --audit-level high
+          pnpm --dir apps/admin --pm-on-fail=ignore audit --prod --audit-level high
 
       - name: Typecheck
         run: |
@@ -97,11 +97,11 @@ jobs:
 
       - name: Typecheck site
         working-directory: apps/site
-        run: pnpm --ignore-workspace exec tsc --noEmit --pretty false
+        run: pnpm --pm-on-fail=ignore exec tsc --noEmit --pretty false
 
       - name: Typecheck admin
         working-directory: apps/admin
-        run: pnpm --ignore-workspace typecheck
+        run: pnpm --pm-on-fail=ignore typecheck
 
       - name: Migrate API database
         run: pnpm --filter @sabbaq/api exec prisma migrate deploy
@@ -125,11 +125,11 @@ jobs:
 
       - name: Test site
         working-directory: apps/site
-        run: pnpm --ignore-workspace build && pnpm --ignore-workspace test
+        run: pnpm --pm-on-fail=ignore build && pnpm --pm-on-fail=ignore test
 
       - name: Test admin
         working-directory: apps/admin
-        run: pnpm --ignore-workspace test
+        run: pnpm --pm-on-fail=ignore test
 
       # The browser suite boots the desk, admin, and API against a Graph mock.
       # A warm local run is about a minute, so it stays on this job.
