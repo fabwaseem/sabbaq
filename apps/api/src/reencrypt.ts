@@ -23,6 +23,7 @@ export interface ConnectionEncRow {
 export interface WorkspaceEncRow {
   id: string;
   leadExportSecretEnc: string | null;
+  crmWebhookSecretEnc?: string | null;
 }
 
 export interface ReencryptWrites {
@@ -30,7 +31,7 @@ export interface ReencryptWrites {
     id: string,
     data: Partial<Pick<ConnectionEncRow, "accessTokenEnc" | "pinEnc" | "systemUserTokenEnc">>,
   ): Promise<void>;
-  updateWorkspace(id: string, data: { leadExportSecretEnc: string }): Promise<void>;
+  updateWorkspace(id: string, data: { leadExportSecretEnc?: string; crmWebhookSecretEnc?: string }): Promise<void>;
 }
 
 export interface ReencryptStore {
@@ -47,7 +48,7 @@ interface PlannedConnection {
 
 interface PlannedWorkspace {
   id: string;
-  data: { leadExportSecretEnc: string };
+  data: { leadExportSecretEnc?: string; crmWebhookSecretEnc?: string };
   fields: number;
 }
 
@@ -141,8 +142,19 @@ async function rewriteWorkspaces(
     if (rows.length === 0) return;
     const planned: PlannedWorkspace[] = [];
     for (const row of rows) {
-      const next = takeField(row.leadExportSecretEnc, crypto, counts);
-      if (typeof next === "string") planned.push({ id: row.id, data: { leadExportSecretEnc: next }, fields: 1 });
+      const data: PlannedWorkspace["data"] = {};
+      let fields = 0;
+      const lead = takeField(row.leadExportSecretEnc, crypto, counts);
+      if (typeof lead === "string") {
+        data.leadExportSecretEnc = lead;
+        fields += 1;
+      }
+      const crm = takeField(row.crmWebhookSecretEnc ?? null, crypto, counts);
+      if (typeof crm === "string") {
+        data.crmWebhookSecretEnc = crm;
+        fields += 1;
+      }
+      if (fields > 0) planned.push({ id: row.id, data, fields });
     }
     await commitWorkspaces(store, planned, dryRun, counts);
     afterId = rows[rows.length - 1]?.id ?? afterId;

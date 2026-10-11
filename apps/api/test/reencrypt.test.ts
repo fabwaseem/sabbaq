@@ -165,7 +165,8 @@ class MemoryEncStore implements ReencryptStore {
         pending.push(() => {
           const row = this.workspaces.find((item) => item.id === id);
           if (!row) return;
-          row.leadExportSecretEnc = data.leadExportSecretEnc;
+          if (typeof data.leadExportSecretEnc === "string") row.leadExportSecretEnc = data.leadExportSecretEnc;
+          if (typeof data.crmWebhookSecretEnc === "string") row.crmWebhookSecretEnc = data.crmWebhookSecretEnc;
         });
       },
     };

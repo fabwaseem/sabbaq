@@ -38,7 +38,7 @@ function prismaStore(prisma: ReturnType<typeof createScopedPrisma>): ReencryptSt
         where: afterId ? { id: { gt: afterId } } : {},
         orderBy: { id: "asc" },
         take,
-        select: { id: true, leadExportSecretEnc: true },
+        select: { id: true, leadExportSecretEnc: true, crmWebhookSecretEnc: true },
       });
       return rows;
     },

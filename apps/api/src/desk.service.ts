@@ -153,6 +153,11 @@ import {
   type MetricsPhase,
   type OutcomeLead,
   type WeeklyLead,
+  crmEvents,
+  crmPayload,
+  type CrmEvent,
+  type CrmLeadData,
+  type CrmLeadSnap,
   type StateSyncEvent,
 } from "@sabbaq/core";
 import { compare, hash } from "bcryptjs";
@@ -177,6 +182,7 @@ import {
   type ResolvedWorkspace,
 } from "./tenancy";
 import { CryptoService } from "./crypto.service";
+import { postCrmWebhook } from "./crm-webhook";
 import { leadExportBody, postLeadExport } from "./lead-export";
 import { checkedAddress, SafeUrlError } from "./safe-url";
 import { fetchListingCsv, ListingFetchError } from "./listing-csv-url";
@@ -264,6 +270,7 @@ export class DeskService implements OnModuleInit {
   private lastUsagePassAt = 0;
   private feedsRunning = false;
   private viewingReminderScheduler: ((conversationId: string, startsAt: string, at: Date) => Promise<void>) | null = null;
+  private crmEnqueue: ((id: string) => Promise<void>) | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -448,6 +455,11 @@ export class DeskService implements OnModuleInit {
   /** pg-boss registers this once the queue is up. A down queue leaves the scheduler tick to send the reminder. */
   setViewingReminderScheduler(schedule: (conversationId: string, startsAt: string, at: Date) => Promise<void>): void {
     this.viewingReminderScheduler = schedule;
+  }
+
+  /** pg-boss registers this once the queue is up. A failed enqueue leaves the row pending for the sweep. */
+  setCrmEnqueue(enqueue: (id: string) => Promise<void>): void {
+    this.crmEnqueue = enqueue;
   }
 
   async onModuleInit() {
@@ -846,6 +858,13 @@ export class DeskService implements OnModuleInit {
             : null
           : undefined;
     const exportUrl = await leadExportUrlPatch(patch.leadExportUrl);
+    const crmUrl = productMode() ? await crmWebhookUrlPatch(patch.crmWebhookUrl) : undefined;
+    const crmSecret =
+      productMode() && typeof patch.crmWebhookSecret === "string"
+        ? patch.crmWebhookSecret.trim()
+          ? new CryptoService().encrypt(patch.crmWebhookSecret.trim().slice(0, 200))
+          : null
+        : undefined;
     const exportSecret =
       typeof patch.leadExportSecret === "string"
         ? patch.leadExportSecret.trim()
@@ -888,6 +907,8 @@ export class DeskService implements OnModuleInit {
           beforeLeadsPerMonth: beforePatch.beforeLeadsPerMonth,
           ...(exportUrl !== undefined ? { leadExportUrl: exportUrl } : {}),
           ...(exportSecret !== undefined ? { leadExportSecretEnc: exportSecret } : {}),
+          ...(crmUrl !== undefined ? { crmWebhookUrl: crmUrl } : {}),
+          ...(crmSecret !== undefined ? { crmWebhookSecretEnc: crmSecret } : {}),
           ...(complaintKeywords !== undefined ? { complaintKeywords: complaintKeywords as unknown as Prisma.InputJsonValue } : {}),
           ...(vipBudgetAed !== undefined ? { vipBudgetAed } : {}),
           ...(questionSteps !== undefined
@@ -2122,7 +2143,10 @@ export class DeskService implements OnModuleInit {
     );
     const match = await this.matchListingRef(settings, input.listingRef);
     const label = match ? `${match.bedrooms} bed in ${match.building || match.community}` : portalListingLabel(input);
+    let createdPortal = false;
+    let portalChanged = false;
     if (!conversation) {
+      createdPortal = true;
       conversation = await this.prisma.conversation.create({
         data: {
           workspaceId: settings.id,
@@ -2144,10 +2168,28 @@ export class DeskService implements OnModuleInit {
       if (!conversation.listingRef && (match?.ref || input.listingRef)) data.listingRef = match?.ref ?? input.listingRef;
       if (!conversation.listingLabel && label) data.listingLabel = label;
       if (!conversation.leadName && input.name) data.leadName = input.name;
-      if (Object.keys(data).length > 0) {
+      portalChanged = Object.keys(data).length > 0;
+      if (portalChanged) {
         conversation = await this.prisma.conversation.update({ where: { id: conversation.id }, data });
       }
     }
+    await this.recordCrmEvents({
+      settings,
+      events: createdPortal ? ["lead.created"] : portalChanged ? ["lead.updated"] : [],
+      data: {
+        conversationId: conversation.id,
+        phone,
+        name: conversation.leadName ?? input.name,
+        channel: "whatsapp",
+        source: input.portal,
+        status: conversation.status,
+        language: null,
+        agent: null,
+        handedOff: Boolean(conversation.handedOffAt),
+        viewingBooked: conversation.status === "viewing_booked",
+        viewingTime: null,
+      },
+    });
     if (match) await this.rememberOfferedRef(conversation.id, conversation.state, match.ref);
     const noted = await this.portalEmailNoted(conversation.id, input.inboundEmailId);
     if (!noted) {
@@ -2391,6 +2433,14 @@ export class DeskService implements OnModuleInit {
         status: conversation.status,
         viewingConfirmed: state.viewing?.status === "confirmed",
       };
+      const crmBefore: CrmLeadSnap = {
+        status: conversation.status,
+        handedOff: Boolean(conversation.handedOffAt) || state.humanHeld === true,
+        viewingBooked: exportBefore.viewingConfirmed || conversation.status === "viewing_booked",
+        name: conversation.leadName,
+        agent: state.agentName ?? conversation.assignedAgent?.name ?? null,
+        language: state.language ?? null,
+      };
       const result = handleAgentAction({
         state,
         action,
@@ -2435,6 +2485,34 @@ export class DeskService implements OnModuleInit {
           workspaceId: settings.id,
         });
       }
+      await this.recordCrmEvents({
+        settings,
+        events: crmEvents({
+          created: false,
+          before: crmBefore,
+          after: {
+            status: result.state.status,
+            handedOff: crmBefore.handedOff || result.state.humanHeld === true || result.state.handoffSent === true,
+            viewingBooked: result.state.viewing?.status === "confirmed" || result.state.status === "viewing_booked",
+            name: conversation.leadName,
+            agent: result.state.agentName ?? crmBefore.agent,
+            language: result.state.language ?? crmBefore.language,
+          },
+        }),
+        data: {
+          conversationId: conversation.id,
+          phone: conversation.leadPhone,
+          name: conversation.leadName,
+          channel: conversation.channel,
+          source: conversation.source ?? null,
+          status: result.state.status,
+          language: result.state.language ?? null,
+          agent: result.state.agentName ?? crmBefore.agent,
+          handedOff: crmBefore.handedOff || result.state.humanHeld === true || result.state.handoffSent === true,
+          viewingBooked: result.state.viewing?.status === "confirmed" || result.state.status === "viewing_booked",
+          viewingTime: result.state.viewing?.labelEn ?? result.state.viewing?.labelAr ?? null,
+        },
+      });
       pending.job = {
         settings,
         conversationId: conversation.id,
@@ -2524,6 +2602,23 @@ export class DeskService implements OnModuleInit {
     if (!state.agentName && conversation.assignedAgent?.name) state.agentName = conversation.assignedAgent.name;
     await this.persistState(conversation.id, state, {
       handedOffAt: conversation.handedOffAt ?? new Date(),
+    });
+    await this.recordCrmEvents({
+      settings: workspace,
+      events: ["lead.handoff"],
+      data: {
+        conversationId: conversation.id,
+        phone: conversation.leadPhone,
+        name: conversation.leadName,
+        channel: conversation.channel,
+        source: conversation.source ?? null,
+        status: state.status,
+        language,
+        agent: state.agentName ?? agentName,
+        handedOff: true,
+        viewingBooked: state.viewing?.status === "confirmed" || state.status === "viewing_booked",
+        viewingTime: state.viewing?.labelEn ?? state.viewing?.labelAr ?? null,
+      },
     });
     await this.prisma.message.create({
       data: {
@@ -3001,6 +3096,7 @@ export class DeskService implements OnModuleInit {
       await this.purgeRevokedSessions();
       await this.sendDueViewingReminders(now);
       await this.sendDueFollowUps(now);
+      await this.sweepCrmDeliveries();
       this.kickListingFeeds();
       return;
     }
@@ -3019,6 +3115,7 @@ export class DeskService implements OnModuleInit {
     if (ran) {
       await this.sendDueViewingReminders(now);
       await this.sendDueFollowUps(now);
+      await this.sweepCrmDeliveries();
     }
     this.kickListingFeeds();
   }
@@ -3296,6 +3393,7 @@ export class DeskService implements OnModuleInit {
     const turnStarted = Date.now();
     const clip = (capMs: number) => clipGeminiTimeout(turnStarted, capMs);
 
+    let createdThisTurn = false;
     let conversation = await this.findByPhone(settings, input.phone);
     if (input.waMessageId) {
       const existing = await this.prisma.message.findUnique({ where: { waMessageId: input.waMessageId } });
@@ -3303,6 +3401,7 @@ export class DeskService implements OnModuleInit {
     }
     const line = input.channel === "whatsapp" ? input.phoneNumberId?.trim() || null : null;
     if (!conversation) {
+      createdThisTurn = true;
       conversation = await this.prisma.conversation.create({
         data: {
           workspaceId: settings.id,
@@ -3432,6 +3531,14 @@ export class DeskService implements OnModuleInit {
     const exportBefore = {
       status: conversation.status,
       viewingConfirmed: state.viewing?.status === "confirmed",
+    };
+    const crmBefore: CrmLeadSnap = {
+      status: conversation.status,
+      handedOff: Boolean(conversation.handedOffAt) || state.humanHeld === true || state.handoffSent === true,
+      viewingBooked: exportBefore.viewingConfirmed || conversation.status === "viewing_booked",
+      name: conversation.leadName ?? null,
+      agent: state.agentName ?? null,
+      language: state.language ?? null,
     };
     const openLeads = await this.openLeadCounts(settings);
     const routeAgents = agents.map((agent) => routeAgent(agent, openLeads.get(agent.id) ?? 0));
@@ -3712,6 +3819,35 @@ export class DeskService implements OnModuleInit {
       before: exportBefore,
       after: turned.result.state,
     };
+    const afterState = turned.result.state;
+    await this.recordCrmEvents({
+      settings,
+      events: crmEvents({
+        created: createdThisTurn,
+        before: crmBefore,
+        after: {
+          status: afterState.status,
+          handedOff: crmBefore.handedOff || afterState.handoffSent === true || afterState.humanHeld === true,
+          viewingBooked: afterState.viewing?.status === "confirmed" || afterState.status === "viewing_booked",
+          name: input.profileName ?? conversation.leadName ?? null,
+          agent: afterState.agentName ?? null,
+          language: afterState.language ?? null,
+        },
+      }),
+      data: {
+        conversationId: conversation.id,
+        phone: input.phone,
+        name: input.profileName ?? conversation.leadName ?? null,
+        channel: input.channel,
+        source: conversation.source ?? null,
+        status: afterState.status,
+        language: afterState.language ?? null,
+        agent: afterState.agentName ?? null,
+        handedOff: crmBefore.handedOff || afterState.handoffSent === true || afterState.humanHeld === true,
+        viewingBooked: afterState.viewing?.status === "confirmed" || afterState.status === "viewing_booked",
+        viewingTime: afterState.viewing?.labelEn ?? afterState.viewing?.labelAr ?? null,
+      },
+    });
     return this.conversationOrNull(conversation.id, settings.id);
   }
 
@@ -4399,8 +4535,10 @@ export class DeskService implements OnModuleInit {
     const phone = normalizePhone(event.to);
     if (await this.seen(event.waMessageId)) return;
     const at = echoTimestamp(event.timestamp);
+    let createdEcho = false;
     let conversation = await this.findByPhone(settings, phone);
     if (!conversation) {
+      createdEcho = true;
       conversation = await this.prisma.conversation.create({
         data: {
           workspaceId: settings.id,
@@ -4408,6 +4546,25 @@ export class DeskService implements OnModuleInit {
           channel: "whatsapp",
           state: emptyState() as unknown as Prisma.InputJsonValue,
           status: "new",
+        },
+      });
+    }
+    if (createdEcho) {
+      await this.recordCrmEvents({
+        settings,
+        events: ["lead.created"],
+        data: {
+          conversationId: conversation.id,
+          phone,
+          name: conversation.leadName ?? null,
+          channel: "whatsapp",
+          source: null,
+          status: conversation.status,
+          language: null,
+          agent: null,
+          handedOff: false,
+          viewingBooked: false,
+          viewingTime: null,
         },
       });
     }
@@ -4448,8 +4605,10 @@ export class DeskService implements OnModuleInit {
     for (const message of event.messages) {
       if (await this.seen(message.waMessageId)) continue;
       const phone = normalizePhone(message.customerPhone);
+      let createdHistory = false;
       let conversation = await this.findByPhone(settings, phone);
       if (!conversation) {
+        createdHistory = true;
         conversation = await this.prisma.conversation.create({
           data: {
             workspaceId: settings.id,
@@ -4457,6 +4616,25 @@ export class DeskService implements OnModuleInit {
             channel: "whatsapp",
             state: emptyState() as unknown as Prisma.InputJsonValue,
             status: "new",
+          },
+        });
+      }
+      if (createdHistory) {
+        await this.recordCrmEvents({
+          settings,
+          events: ["lead.created"],
+          data: {
+            conversationId: conversation.id,
+            phone,
+            name: null,
+            channel: "whatsapp",
+            source: null,
+            status: "new",
+            language: null,
+            agent: null,
+            handedOff: false,
+            viewingBooked: false,
+            viewingTime: null,
           },
         });
       }
@@ -5109,6 +5287,164 @@ export class DeskService implements OnModuleInit {
     }
   }
 
+  async listCrmDeliveries(workspaceId?: string | null) {
+    if (!productMode()) throw new NotFoundException();
+    const settings = await this.getSettings(workspaceId);
+    if (typeof this.prisma.crmDelivery?.findMany !== "function") return [];
+    const rows = await this.prisma.crmDelivery.findMany({
+      where: { workspaceId: settings.id },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      event: row.event,
+      status: row.status,
+      attempts: row.attempts,
+      lastStatus: row.lastStatus,
+      lastError: row.lastError,
+      createdAt: row.createdAt,
+      deliveredAt: row.deliveredAt,
+    }));
+  }
+
+  async sendCrmTest(workspaceId?: string | null) {
+    if (!productMode()) throw new NotFoundException();
+    const settings = await this.getSettings(workspaceId);
+    if (!settings.crmWebhookUrl || !settings.crmWebhookSecretSet) {
+      throw new BadRequestException("Save a CRM webhook URL and secret first");
+    }
+    return this.insertCrmDelivery(settings.id, "webhook.test", { ok: true });
+  }
+
+  async resendCrmDelivery(workspaceId: string | null | undefined, id: string) {
+    if (!productMode()) throw new NotFoundException();
+    const settings = await this.getSettings(workspaceId);
+    if (typeof this.prisma.crmDelivery?.update !== "function") throw new NotFoundException("Delivery not found");
+    const row = await this.prisma.crmDelivery.findUnique({ where: { id } });
+    if (!row || row.workspaceId !== settings.id) throw new NotFoundException("Delivery not found");
+    await this.prisma.crmDelivery.update({
+      where: { id },
+      data: { status: "pending", lastError: null, deliveredAt: null },
+    });
+    await this.enqueueCrm(id);
+    return { ok: true as const, id };
+  }
+
+  /** One pg-boss attempt. Throws on a retryable failure so the queue backs off. */
+  async deliverCrmWebhook(id: string, meta: { attempt: number; final: boolean }): Promise<void> {
+    if (typeof this.prisma.crmDelivery?.findUnique !== "function") return;
+    const row = await withSystemScope(async () => await this.prisma.crmDelivery.findUnique({ where: { id } }));
+    if (!row || row.status === "delivered") return;
+    const workspace = await withSystemScope(
+      async () =>
+        await this.prisma.workspace.findUnique({
+          where: { id: row.workspaceId },
+          select: { crmWebhookUrl: true, crmWebhookSecretEnc: true },
+        }),
+    );
+    const url = workspace?.crmWebhookUrl ?? "";
+    let secret = "";
+    if (workspace?.crmWebhookSecretEnc) {
+      try {
+        secret = new CryptoService().decrypt(workspace.crmWebhookSecretEnc);
+      } catch {
+        secret = "";
+      }
+    }
+    if (!url || !secret) {
+      await this.finishCrm(id, { status: "failed", attempts: meta.attempt, lastStatus: null, lastError: "unconfigured", deliveredAt: null });
+      return;
+    }
+    const result = await postCrmWebhook({ url, secret, body: row.body });
+    if (result.ok) {
+      await this.finishCrm(id, {
+        status: "delivered",
+        attempts: meta.attempt,
+        lastStatus: result.status,
+        lastError: null,
+        deliveredAt: new Date(),
+      });
+      return;
+    }
+    const stop = result.error === "blocked" || meta.final;
+    await this.finishCrm(id, {
+      status: stop ? "failed" : "pending",
+      attempts: meta.attempt,
+      lastStatus: result.status,
+      lastError: result.error,
+      deliveredAt: null,
+    });
+    if (!stop) throw new Error("crm delivery failed");
+  }
+
+  async recordCrmEvents(input: { settings: ResolvedWorkspace; events: CrmEvent[]; data: CrmLeadData }): Promise<void> {
+    if (!productMode() || input.settings.legacy || !input.settings.crmWebhookUrl || !input.settings.crmWebhookSecretSet) return;
+    if (!input.events.length || typeof this.prisma.crmDelivery?.create !== "function") return;
+    for (const event of input.events) {
+      try {
+        await this.insertCrmDelivery(input.settings.id, event, input.data);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "error";
+        this.log.warn(`CRM webhook was not stored: ${message.slice(0, 160)}`);
+      }
+    }
+  }
+
+  private async insertCrmDelivery(workspaceId: string, event: CrmEvent, data: CrmLeadData | { ok: true }) {
+    const id = randomUUID();
+    const body = crmPayload({
+      id,
+      event,
+      createdAt: new Date().toISOString(),
+      workspaceId,
+      data,
+    });
+    await this.prisma.crmDelivery.create({
+      data: { id, workspaceId, event, body, status: "pending" },
+    });
+    await this.enqueueCrm(id);
+    return { id, event, status: "pending" as const };
+  }
+
+  private async enqueueCrm(id: string): Promise<void> {
+    if (!this.crmEnqueue) return;
+    try {
+      await this.crmEnqueue(id);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`CRM delivery ${id} stays pending: ${message.slice(0, 160)}`);
+    }
+  }
+
+  private async finishCrm(
+    id: string,
+    data: { status: string; attempts: number; lastStatus: number | null; lastError: string | null; deliveredAt: Date | null },
+  ): Promise<void> {
+    await withSystemScope(async () => await this.prisma.crmDelivery.update({ where: { id }, data }));
+  }
+
+  private async sweepCrmDeliveries(): Promise<void> {
+    if (!productMode()) return;
+    const store = this.prisma.crmDelivery;
+    if (!store || typeof store.findMany !== "function" || !this.crmEnqueue) return;
+    try {
+      const rows = await withSystemScope(
+        async () =>
+          await store.findMany({
+            where: { status: "pending" },
+            select: { id: true },
+            orderBy: { createdAt: "asc" },
+            take: 50,
+          }),
+      );
+      for (const row of rows) await this.enqueueCrm(row.id);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "error";
+      this.log.warn(`CRM sweep skipped: ${message.slice(0, 160)}`);
+    }
+  }
+
   private async maybeExportLead(input: {
     settings: ResolvedWorkspace;
     conversationId: string;
@@ -5612,6 +5948,21 @@ function optionalText(value: unknown): string | null | undefined {
   if (typeof value !== "string") return undefined;
   const trimmed = value.trim();
   return trimmed || null;
+}
+
+async function crmWebhookUrlPatch(value: unknown): Promise<string | null | undefined> {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  try {
+    await checkedAddress(trimmed);
+  } catch (error) {
+    if (error instanceof SafeUrlError && error.code === "https") {
+      throw new BadRequestException("CRM webhook URL must be https");
+    }
+    throw new BadRequestException("CRM webhook URL is not allowed");
+  }
+  return trimmed;
 }
 
 async function leadExportUrlPatch(value: unknown): Promise<string | null | undefined> {

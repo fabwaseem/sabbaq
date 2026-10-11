@@ -1,7 +1,7 @@
 import { createHmac } from "crypto";
 import type { LeadExportPayload } from "@sabbaq/core";
 import { Agent } from "undici";
-import { cancelBody, checkedAddress, defaultLookup, pinnedAgent, SafeUrlError, type HostLookup } from "./safe-url";
+import { cancelBody, defaultLookup, pinnedAgent, recheckedAddress, SafeUrlError, type HostLookup } from "./safe-url";
 
 export const LEAD_EXPORT_HEADER = "x-awwal-signature";
 
@@ -64,7 +64,7 @@ async function deliverOnce(
   for (let hop = 0; hop <= 2; hop += 1) {
     let checked: { url: URL; address: string };
     try {
-      checked = await checkedAddress(current, resolve);
+      checked = await recheckedAddress(current, resolve);
     } catch (error) {
       if (error instanceof SafeUrlError && error.code === "network") return { ok: false, error: "network" };
       return { ok: false, error: "blocked" };

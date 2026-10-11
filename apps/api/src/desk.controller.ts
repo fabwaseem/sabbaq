@@ -399,6 +399,24 @@ export class DeskController {
     return this.desk.rotateInboundEmail(workspaceId);
   }
 
+  @Get("crm/deliveries")
+  crmDeliveries(@Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.listCrmDeliveries(workspaceId);
+  }
+
+  @Post("crm/test")
+  crmTest(@Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.sendCrmTest(workspaceId);
+  }
+
+  @Post("crm/deliveries/:id/resend")
+  crmResend(@Param("id") id: string, @Headers("x-workspace-id") workspaceId?: string) {
+    this.assertProduct();
+    return this.desk.resendCrmDelivery(workspaceId, id);
+  }
+
   @Get("settings")
   settings(@Headers("x-workspace-id") workspaceId?: string) {
     return this.desk.getSettings(workspaceId);
