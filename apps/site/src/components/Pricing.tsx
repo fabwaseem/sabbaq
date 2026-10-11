@@ -1,4 +1,5 @@
 import { AppLink } from "./AppLink";
+import { Rich } from "./Rich";
 import { BillingToggle } from "./BillingToggle";
 import { FoundingBar } from "./FoundingBar";
 import { JsonLd } from "./JsonLd";
@@ -249,7 +250,9 @@ export function Pricing({ locale, founding = quiet }: { locale: Locale; founding
               {faqs.map((item) => (
                 <details key={item.q}>
                   <summary>{item.q}</summary>
-                  <p>{item.a}</p>
+                  <p>
+                    <Rich html={item.a} />
+                  </p>
                 </details>
               ))}
             </div>

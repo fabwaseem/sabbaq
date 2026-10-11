@@ -72,8 +72,9 @@ describe("site numbers", () => {
     expect(planTeaserLine("en", "scale")).toBe("Unlimited agents · 3 numbers · 3,000 a month");
     expect(planTeaserLine("ar", "enterprise")).toBe("وكلاء بلا حد · حتى 10 أرقام · حسب الاتفاق");
     expect(planLimitLines("en", "enterprise")).toEqual(["Up to 10 WhatsApp numbers", "Unlimited agents", "Conversation volume agreed with you"]);
-    expect(trialCapNote("en")).toContain("5 agents, 1 WhatsApp number and 100 conversations");
-    expect(trialCapNote("en")).toContain("Founding trial: no agent cap");
+    expect(trialCapNote("en")).toBe(
+      "Small print: both trials include 1 number and 100 conversations (a soft cap: replies continue). Standard: 5 agents. Founding: no agent cap.",
+    );
     expect(trialCapNote("en")).not.toContain("No agent cap during the trial");
     expect(trialCapNote("ar")).toContain("5 وكلاء");
     expect(trialCapNote("ar")).toContain("100 محادثة");

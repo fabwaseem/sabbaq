@@ -1,4 +1,5 @@
 import type { Metadata, MetadataRoute } from "next";
+import { plain } from "@/components/Rich";
 import { brand } from "./brand-facts";
 import { pricingFaqs, slot } from "./deck";
 import { PLAN_PRICE, pricingCopy } from "./plans";
@@ -252,7 +253,7 @@ export function pricingGraph(siteUrl: string, locale: Locale): GraphNode[] {
       siteUrl,
       locale,
       path,
-      questions: faqs.map((item) => ({ name: item.q, text: item.a })),
+      questions: faqs.map((item) => ({ name: item.q, text: plain(item.a) })),
     }),
   ];
 }
