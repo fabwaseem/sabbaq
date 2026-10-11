@@ -101,13 +101,13 @@
 
 .float {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   width: 232px;
   padding: 16px 18px 18px;
   border-radius: 20px;
-  background: var(--sb-c-white);
+  background: #fff;
   color: var(--sb-c-graphite);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(17, 19, 21, 0.06), 0 24px 50px -20px rgba(17, 19, 21, 0.3);
+  box-shadow: 0 0 0 10px var(--sb-c-paper), 0 0 0 11px rgba(17, 19, 21, 0.06), 0 24px 50px -20px rgba(17, 19, 21, 0.3);
 }
 .float { transition: transform 600ms var(--sb-ease-standard), box-shadow 600ms var(--sb-ease-standard); }
 .stage:hover .float.f1 { transform: translate(6px, -8px) rotate(1.2deg); }
@@ -116,8 +116,8 @@
 [dir=rtl] .stage:hover .float.f2 { transform: translate(6px, 6px) rotate(1.2deg); }
 .float .lbl { font-size: 12.5px; font-weight: 600; color: var(--sb-c-steel); }
 .float p { font-size: 13px; line-height: 1.45; color: var(--sb-c-steel) !important; }
-.float.f1 { inset-inline-end: 0; top: 150px; }
-.float.f2 { inset-inline-start: -16px; bottom: 60px; width: auto; min-width: 150px; }
+.float.f1 { inset-inline-end: 0; top: 118px; }
+.float.f2 { inset-inline-start: -8px; top: 42%; bottom: auto; width: auto; min-width: 150px; }
 
 /* ---------- problem: asymmetric bento ---------- */
 .leak { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
@@ -251,7 +251,8 @@
   font: inherit;
   border-radius: 24px;
 }
-.player img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.player .shot { position: absolute; inset: -8% -6% -8% -62%; overflow: hidden; }
+.player img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; z-index: 3; }
 .player::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 12, 14, 0) 45%, rgba(11, 12, 14, 0.78) 100%); pointer-events: none; }
 .player .play {

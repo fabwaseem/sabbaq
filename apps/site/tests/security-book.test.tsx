@@ -5,7 +5,9 @@ import { BookArticle } from "@/components/BookArticle";
 import { SecurityArticle } from "@/components/SecurityArticle";
 import { Home } from "@/components/Home";
 import deck from "@/content/deck.json";
+import { getFormCopy } from "@/lib/copy";
 import { slot } from "@/lib/deck";
+import { text } from "@/lib/types";
 import { backupLine, hostingLine, siteNumbers, type SiteNumbers } from "@/lib/site-numbers";
 
 const APPROVED = "Daily backups are encrypted and copied off-site to EU storage, retained for 30 days; restores are tested.";
@@ -104,7 +106,9 @@ describe("book page", () => {
       expect(html).toContain(slot(locale, "book.calendly.h"));
       expect(html).toContain(slot(locale, "book.calendly.cta"));
       expect(html).toContain(slot(locale, "book.trial"));
-      expect(html).toContain(slot(locale, "home.s14.f.name"));
+      expect(html).toContain(text(getFormCopy(locale).l_name));
+      expect(html).toContain(text(getFormCopy(locale).ph_phone));
+      expect(html).toContain("<select");
       expect(html).toContain(`href="${CALENDLY}"`);
       expect(html).toContain('target="_blank"');
       expect(html).toContain('rel="noopener noreferrer"');

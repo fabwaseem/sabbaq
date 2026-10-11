@@ -5,7 +5,7 @@ import { Check } from "./Icons";
 import { JsonLd } from "./JsonLd";
 import { Shell } from "./Shell";
 import { TrackedLink } from "./TrackedLink";
-import { Container, Section, SectionHeader } from "./ui/primitives";
+import { balanceCols, Container, Section, SectionHeader } from "./ui/primitives";
 import { getCopy } from "@/lib/copy";
 import { signupHref, type Locale } from "@/lib/config";
 import { slot } from "@/lib/deck";
@@ -95,9 +95,10 @@ export function DeckArticle({
 }
 
 export function SlotList({ items, icons = false }: { items: string[]; icons?: boolean }) {
+  const visible = items.filter(Boolean);
   return (
-    <ul className={icons ? "points icons" : "points"}>
-      {items.filter(Boolean).map((item) => (
+    <ul className={icons ? "points icons" : "points"} data-cols={icons ? balanceCols(visible.length) : 2}>
+      {visible.map((item) => (
         <li key={item}>
           {icons ? <Check /> : null}
           <span>

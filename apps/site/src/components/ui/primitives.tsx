@@ -70,13 +70,26 @@ export function DarkCard({ className, children }: { className?: string; children
   return <div className={["card-dark", className].filter(Boolean).join(" ")}>{children}</div>;
 }
 
+/**
+ * Column count that does not leave a single card on the last row.
+ * 5 becomes 3+2, 7 becomes 4+3. `.sb-grid` then centres that shorter row.
+ */
+export function balanceCols(count: number): 2 | 3 | 4 | 5 {
+  if (count === 4 || count === 2) return 2;
+  if (count === 5) return 3;
+  if (count === 7 || count === 8) return 4;
+  if (count > 0 && count % 3 === 0) return 3;
+  if (count > 0 && count % 2 === 0) return 2;
+  return 3;
+}
+
 /** Shared grid. The hook class comes first so tests can match `class="route-grid"`. */
 export function Grid({
   cols = 2,
   className,
   children,
 }: {
-  cols?: 2 | 3;
+  cols?: 2 | 3 | 4 | 5;
   className?: string;
   children: ReactNode;
 }) {

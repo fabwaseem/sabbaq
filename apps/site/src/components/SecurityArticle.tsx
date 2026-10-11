@@ -1,5 +1,6 @@
 import { AppLink } from "./AppLink";
 import { DeckArticle, SlotList } from "./DeckArticle";
+import { Check, Cross } from "./Icons";
 import { Card, Container, Grid, Section, SectionHeader } from "./ui/primitives";
 import { EmailText } from "./EmailText";
 import { site, type Locale } from "@/lib/config";
@@ -8,6 +9,19 @@ import { webPageNode } from "@/lib/seo";
 import { backupLine, hostingLine } from "@/lib/site-numbers";
 
 const HOST_SLOTS = [3, 4, 7, 5, 6] as const;
+
+function opsTitles(heading: string): [string, string, string] {
+  const latin = heading.split(/,\s*|\sand\s/).map((part) => part.trim()).filter(Boolean);
+  if (latin.length >= 3) {
+    return latin.slice(0, 3).map((part) => part.charAt(0).toUpperCase() + part.slice(1)) as [string, string, string];
+  }
+  const arabic = heading
+    .split(/(?=وال)/)
+    .map((part) => part.replace(/^و/, "").trim())
+    .filter(Boolean);
+  if (arabic.length >= 3) return arabic.slice(0, 3) as [string, string, string];
+  return [heading, heading, heading];
+}
 
 export function SecurityArticle({ locale }: { locale: Locale }) {
   const links = slotList(locale, "sec.links");
@@ -47,17 +61,15 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
         <Container>
           <SectionHeader title={slot(locale, "sec.ops.h2")} />
           <Grid cols={3}>
-            <Card>
-              <p>{backupLine(locale)}</p>
-            </Card>
-            <Card>
-              <p>{slot(locale, "sec.ops.incident")}</p>
-            </Card>
-            <Card>
-              <p>
-                <EmailText text={slot(locale, "sec.ops.disclose")} />
-              </p>
-            </Card>
+            {([backupLine(locale), slot(locale, "sec.ops.incident"), slot(locale, "sec.ops.disclose")] as const).map((body, index) => (
+              <Card className="icon-card" key={body}>
+                <Check />
+                <h3>{opsTitles(slot(locale, "sec.ops.h2"))[index]}</h3>
+                <p>
+                  <EmailText text={body} />
+                </p>
+              </Card>
+            ))}
           </Grid>
         </Container>
       </Section>
@@ -77,10 +89,14 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
         <Container>
           <SectionHeader title={slot(locale, "sec.ai.h2")} />
           <Grid cols={2}>
-            <Card>
+            <Card className="icon-card">
+              <Check />
+              <h3>{slot(locale, "sec.ai.h2").split(/,|،/)[0]}</h3>
               <p>{slot(locale, "sec.ai.body")}</p>
             </Card>
-            <Card>
+            <Card className="icon-card">
+              <Check />
+              <h3>OpenAI</h3>
               <p>{slot(locale, "sec.ai.train")}</p>
             </Card>
           </Grid>
@@ -95,7 +111,12 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
               <ul>
                 {TRUST_YES_ORDER.map((n) => {
                   const line = trustYes(locale, n);
-                  return line ? <li key={n}>{line}</li> : null;
+                  return line ? (
+                    <li key={n}>
+                      <Check />
+                      <span>{line}</span>
+                    </li>
+                  ) : null;
                 })}
               </ul>
             </article>
@@ -103,7 +124,10 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
               <h3>{slot(locale, "sec.check.col2")}</h3>
               <ul>
                 {[1, 2, 3, 4, 5].map((n) => (
-                  <li key={n}>{slot(locale, `sec.check.n${n}`)}</li>
+                  <li key={n}>
+                    <Cross />
+                    <span>{slot(locale, `sec.check.n${n}`)}</span>
+                  </li>
                 ))}
               </ul>
             </article>

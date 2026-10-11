@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DeckArticle, SlotList } from "@/components/DeckArticle";
-import { Container, Section, SectionHeader } from "@/components/ui/primitives";
+import { FaqList } from "@/components/FaqList";
+import { Check } from "@/components/Icons";
+import { Container, Section, SectionHeader, balanceCols } from "@/components/ui/primitives";
 import { LiteYouTube } from "@/components/LiteYouTube";
 import { isLocale, site, type Locale } from "@/lib/config";
 import { slot } from "@/lib/deck";
@@ -75,7 +77,7 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
       <Section id="flow" labelledBy="flow-h">
         <Container>
           <SectionHeader id="flow-h" title={slot(locale, "hiw.flow.h2")} lede={slot(locale, "hiw.flow.mock")} />
-          <ol className="lead-flow" aria-labelledby="flow-h">
+          <ol className="lead-flow" data-cols={balanceCols(FLOW_STEPS.length)} aria-labelledby="flow-h">
             {FLOW_STEPS.map((n) => (
               <li key={n} id={n === 4 ? "routing" : undefined}>
                 <span className="n tnum">{String(n).padStart(2, "0")}</span>
@@ -89,10 +91,10 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
       <Section id="setup" labelledBy="setup-h">
         <Container>
           <SectionHeader id="setup-h" title={slot(locale, "hiw.setup.h2")} lede={slot(locale, "hiw.setup.intro")} />
-          <ol className="setup-timeline" aria-labelledby="setup-h">
+          <ol className="setup-timeline" data-cols={balanceCols(steps.length)} aria-labelledby="setup-h">
             {steps.map((step) => (
               <li key={step.n} className={step.optional ? "is-optional" : undefined}>
-                <span className="mark tnum">{step.n}</span>
+                <span className="mark tnum">{String(step.n).padStart(2, "0")}</span>
                 <div>
                   <h3>{step.name}</h3>
                   <p>{step.text}</p>
@@ -119,12 +121,13 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
           <SlotList icons items={[1, 2, 3, 4, 5, 6].map((n) => slot(locale, `hiw.need.${n}`))} />
         </Container>
       </Section>
-      <Section>
+      <Section labelledBy="live-h">
         <Container>
-          <SectionHeader title={slot(locale, "hiw.live.h2")} />
-          <div className="note-card card">
+          <article className="card icon-card">
+            <Check />
+            <h2 className="h2" id="live-h">{slot(locale, "hiw.live.h2")}</h2>
             <p>{slot(locale, "hiw.live.body")}</p>
-          </div>
+          </article>
         </Container>
       </Section>
       <Section id="demo">
@@ -150,14 +153,7 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
       <Section id="faq">
         <Container>
           <SectionHeader title={slot(locale, "hiw.faq.h2")} />
-          <div className="faq">
-            {faqs.map((item) => (
-              <details key={item.q} name="hiw-faq">
-                <summary>{item.q}</summary>
-                <p>{item.a}</p>
-              </details>
-            ))}
-          </div>
+          <FaqList items={faqs} />
         </Container>
       </Section>
     </DeckArticle>

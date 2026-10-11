@@ -16,6 +16,14 @@ export function Play({ className = "ic" }: IconProps) {
   );
 }
 
+export function Cross({ className = "ic" }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  );
+}
+
 export function Check({ className = "ic" }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true">

@@ -225,9 +225,22 @@ body::before {
 .page:has(.founding-bar) .nav { top: 36px; }
 .page:has(.founding-bar) .hero-grid { padding-top: 164px; }
 
-.sb-grid { display: grid; gap: var(--sb-space-6); }
-.sb-grid[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.sb-grid[data-cols="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Flex, not a strict grid, so a short last row stays card-width and centres. */
+.sb-grid {
+  --sb-gap: var(--sb-space-6);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sb-gap);
+}
+.sb-grid > * {
+  width: calc((100% - (var(--sb-cols, 2) - 1) * var(--sb-gap)) / var(--sb-cols, 2));
+  min-width: 0;
+}
+[data-cols="2"] { --sb-cols: 2; }
+[data-cols="3"] { --sb-cols: 3; }
+[data-cols="4"] { --sb-cols: 4; }
+[data-cols="5"] { --sb-cols: 5; }
 
 /* ---------- floating island nav ---------- */
 .nav { position: fixed; inset-inline: 0; top: 0; z-index: 8; padding: 16px 16px 0; pointer-events: none; }
@@ -407,7 +420,7 @@ html.nav-open .nav { z-index: 24; }
 @media (max-width: 960px) {
   .wrap { padding-inline: 28px; }
   .nav .links, .nav .btn, .nav .nav-signin { display: none; }
-  .sb-grid[data-cols="2"], .sb-grid[data-cols="3"] { grid-template-columns: minmax(0, 1fr); }
+  .sb-grid > * { width: 100%; }
   .chrome { display: block; position: sticky; top: 0; z-index: 30; }
   .founding-bar { position: relative; height: auto; min-height: 36px; padding-block: 8px; line-height: 1.35; overflow: visible; }
   .founding-bar p { overflow: visible; text-overflow: unset; white-space: normal; }
