@@ -13,4 +13,5 @@ apps/api/tsconfig.tsbuildinfo
 packages/core/tsconfig.tsbuildinfo
 .pnpm-store
 uploads
+tmp/
 *.tsbuildinfo
