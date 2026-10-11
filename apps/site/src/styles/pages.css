@@ -687,8 +687,23 @@ ol.measure-steps { width: 100%; }
 .stat-deal { display: flex; align-items: baseline; justify-content: center; gap: 0.18em; flex-wrap: wrap; }
 .stat-deal > span { font-size: 0.34em; font-weight: 600; letter-spacing: 0; color: var(--sb-c-steel); }
 .deal-card { justify-content: center; align-items: center; text-align: center; gap: 18px; min-height: 100%; }
-.pricing-block .deal-figure {
+.pricing-block .split .deal-figure {
+  width: 100%;
   margin: 0;
+  font-size: clamp(60px, 6vw, 84px);
+  line-height: 0.95;
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  color: var(--sb-c-graphite);
+  flex-wrap: nowrap;
+}
+.pricing-block .split .deal-card > p:last-child {
+  margin-top: 8px;
+  font-size: 17px;
+  line-height: 1.5;
+}
+@media (max-width: 640px) {
+  .pricing-block .split .deal-figure { font-size: clamp(40px, 12vw, 64px); }
 }
 .deal-figure {
   display: flex;
