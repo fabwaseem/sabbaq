@@ -147,6 +147,8 @@ describe("knowledge file extraction", () => {
   it("only lines with a plan term and a figure count as payment-plan lines", () => {
     expect(paymentPlanLines(BROCHURE.join("\n"))).toEqual(["Payment plan: 20% down payment, 40% during construction, 40% on handover."]);
     expect(paymentPlanLines("60/40 payment plan\nWe offer a flexible payment plan\nالدفعة الأولى 10%")).toEqual(["60/40 payment plan", "الدفعة الأولى 10%"]);
+    expect(paymentPlanLines("10/11/26, 5:31 AM\nbrochure.kb.html 1/1\n60/40 payment plan")).toEqual(["60/40 payment plan"]);
+    expect(paymentPlanLines("10/11/2026, 5:31 PM\npage.html 12/40")).toEqual([]);
   });
 });
 

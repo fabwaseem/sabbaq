@@ -16,6 +16,7 @@ import { killOn, type FlagStore } from "./admin/flags";
 import { disclosureForWorkspace, keywordList, readSettingMap, workspaceInsertDefaults } from "./admin/platform-defaults";
 import { loginEventRow } from "./admin/admin-users-query";
 import { Prisma, type User } from "@prisma/client";
+import { AuditLog } from "./audit";
 import {
   SEED_AGENTS,
   SEED_LISTINGS,
@@ -267,6 +268,7 @@ export class DeskService implements OnModuleInit {
     private readonly onboarding: OnboardingService,
     @Optional() private readonly knowledge?: KnowledgeIngest,
     @Optional() private readonly knowledgeSearch?: KnowledgeSearch,
+    @Optional() private readonly audit?: AuditLog,
   ) {
     this.progress = new OnboardingStates(prisma);
     this.billing = new BillingService(prisma);
@@ -778,7 +780,7 @@ export class DeskService implements OnModuleInit {
     return fromWorkspace(row);
   }
 
-  async updateSettings(patch: Record<string, unknown>, workspaceId?: string | null) {
+  async updateSettings(patch: Record<string, unknown>, workspaceId?: string | null, actorEmail?: string | null) {
     const workspace = await this.getSettings(workspaceId);
     const data: Prisma.SettingsUpdateInput = {};
     if (typeof patch.brokerageName === "string" && patch.brokerageName.trim()) {
@@ -850,6 +852,7 @@ export class DeskService implements OnModuleInit {
     const nextAreas = areaCheck ? areaCheck.areas : workspace.areas;
     const nextShadow = typeof patch.shadowMode === "boolean" ? patch.shadowMode : workspace.shadowMode;
     const leavingShadow = workspace.shadowMode && nextShadow === false;
+    const enteringShadow = !workspace.shadowMode && nextShadow === true && data.shadowMode === true;
     const clearingWhileLive = !nextShadow && Array.isArray(patch.areas) && nextAreas.length === 0;
     const markingLive = patch.liveSince != null && String(patch.liveSince).trim() !== "";
     if (nextAreas.length === 0 && (leavingShadow || clearingWhileLive || markingLive)) {
@@ -865,6 +868,7 @@ export class DeskService implements OnModuleInit {
           name: typeof patch.name === "string" && patch.name.trim() ? patch.name.trim() : undefined,
           slaMinutes: typeof data.slaMinutes === "number" ? data.slaMinutes : undefined,
           shadowMode: typeof data.shadowMode === "boolean" ? data.shadowMode : undefined,
+          ...(enteringShadow ? { liveSince: null } : {}),
           managerName: typeof data.managerName === "string" ? data.managerName : undefined,
           managerPhone: typeof data.managerPhone === "string" ? data.managerPhone : undefined,
           approverName: typeof patch.approverName === "string" ? patch.approverName.trim() : undefined,
@@ -902,6 +906,14 @@ export class DeskService implements OnModuleInit {
         await this.prisma.settings.update({ where: { id: 1 }, data });
       }
       if (productMode() && leavingShadow) await this.progress.trackLive(workspace.id);
+      if (productMode() && enteringShadow && this.audit) {
+        await this.audit.record({
+          actorEmail: actorEmail?.trim() || "owner",
+          action: "workspace.shadow",
+          workspaceId: workspace.id,
+          targetId: workspace.id,
+        });
+      }
       if (faqs !== undefined) await this.knowledge?.touchFaqs(workspace.id);
       return this.getSettings(workspace.id);
     }

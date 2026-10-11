@@ -13,7 +13,7 @@ import {
   seedUrl,
   sitemapLocations,
 } from "../src/knowledge-crawl";
-import { RECRAWL_AFTER_MS } from "../src/knowledge-ingest";
+import { RECRAWL_AFTER_MS, passageCapMessage } from "../src/knowledge-ingest";
 import { memory, rejection } from "./knowledge-memory";
 
 const previousMode = process.env.PRODUCT_MODE;
@@ -298,6 +298,30 @@ describe("website source", () => {
     await ingest.saveWebsite("ws-1", { url: "https://site.test/" });
     expect(await ingest.process(source.id, "ws-1")).toEqual({ status: "error", code: "robots_disallowed", retryInSeconds: null });
     expect(db.chunks.length).toBeGreaterThan(0);
+  });
+
+  it("a crawl over the passage cap keeps the first passages and marks the source partial", async () => {
+    process.env.PRODUCT_MODE = "1";
+    tenPageSite();
+    const { db, ingest, advance } = memory({ crawler: crawler(), lookup });
+    const source = await ingest.saveWebsite("ws-1", { url: "https://site.test/" });
+    db.documents.push({ id: "doc-other", sourceId: "src-other", workspaceId: "ws-1", active: true });
+    for (let index = 0; index < 499; index += 1) {
+      db.chunks.push({ id: `chunk-${index}`, documentId: "doc-other", workspaceId: "ws-1", contentHash: `hash-${index}` });
+    }
+    const outcome = await ingest.process(source.id, "ws-1");
+    const kept = db.chunks.filter((chunk) => chunk.documentId !== "doc-other").length;
+    expect(outcome.status).toBe("partial");
+    if (outcome.status !== "partial") return;
+    expect(kept).toBeGreaterThan(0);
+    expect(outcome.chunks).toBe(kept);
+    const total = Number(outcome.message.match(/of (\d+) passages/)?.[1]);
+    expect(total).toBeGreaterThan(kept);
+    expect(outcome.message).toBe(passageCapMessage(kept, total, 500));
+    expect(db.sources[0]).toMatchObject({ status: "partial", error: outcome.message });
+    expect(db.chunks).toHaveLength(499 + kept);
+    advance(RECRAWL_AFTER_MS + 1000);
+    expect(await ingest.sweep()).toEqual([{ sourceId: source.id, workspaceId: "ws-1" }]);
   });
 
   it("the crawl text has one heading per page in URL order", () => {

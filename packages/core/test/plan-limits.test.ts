@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  KNOWLEDGE_CAPS,
   PLAN_LIMITS,
+  knowledgeCapsFor,
   addMonths,
   billingActive,
   foundingSignupOpen,
@@ -121,6 +123,18 @@ describe("plan limits", () => {
     expect(conversationAllowance(301, { plan: "starter", billingStatus: "active" })).toEqual({ cap: 300, overageBlocks: 1, soft: false });
     expect(conversationAllowance(1000, { plan: "growth", founding: true, billingStatus: "active" }).overageBlocks).toBe(0);
     expect(conversationAllowance(1001, { plan: "growth", billingStatus: "active" }).overageBlocks).toBe(1);
+  });
+
+  it("gives a trial the small knowledge caps and a paid plan its own, with every feature still on", () => {
+    expect(KNOWLEDGE_CAPS.trial).toEqual({ sources: 10, chunks: 500, filePages: 20, crawlPages: 20 });
+    expect(KNOWLEDGE_CAPS.starter.chunks).toBeGreaterThan(KNOWLEDGE_CAPS.trial.chunks);
+    expect(KNOWLEDGE_CAPS.growth.chunks).toBeGreaterThan(KNOWLEDGE_CAPS.starter.chunks);
+    expect(KNOWLEDGE_CAPS.scale.chunks).toBeGreaterThan(KNOWLEDGE_CAPS.growth.chunks);
+    expect(KNOWLEDGE_CAPS.enterprise.chunks).toBeGreaterThan(KNOWLEDGE_CAPS.scale.chunks);
+    expect(knowledgeCapsFor({ plan: "growth", billingStatus: "trialing", founding: true })).toEqual(KNOWLEDGE_CAPS.trial);
+    expect(knowledgeCapsFor({ plan: "growth", billingStatus: "active", founding: true })).toEqual(KNOWLEDGE_CAPS.growth);
+    expect(knowledgeCapsFor({ plan: "scale", billingStatus: "active" })).toEqual(KNOWLEDGE_CAPS.scale);
+    expect(knowledgeCapsFor({})).toEqual(KNOWLEDGE_CAPS.trial);
   });
 
   it("treats an unknown or missing plan as the trial", () => {

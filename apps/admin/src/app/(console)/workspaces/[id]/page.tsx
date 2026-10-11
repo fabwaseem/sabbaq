@@ -131,17 +131,40 @@ export default async function WorkspaceDetailPage({ params, searchParams }: { pa
         <form action={workspaceAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="action" value="founding" />
-          <button name="founding" value="true" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Mark founding</button>
-          <button name="founding" value="false" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Clear founding</button>
+          <input type="hidden" name="founding" value="true" />
+          <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Mark founding</button>
         </form>
         <form action={workspaceAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={id} />
-          <button name="action" value="suspend" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Suspend</button>
-          <button name="action" value="resume" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Resume</button>
-          <button name="action" value="onboarding/reset" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Reset WhatsApp step</button>
+          <input type="hidden" name="action" value="founding" />
+          <input type="hidden" name="founding" value="false" />
+          <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Clear founding</button>
+        </form>
+        <form action={workspaceAction} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="action" value="suspend" />
+          <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Suspend</button>
+        </form>
+        <form action={workspaceAction} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="action" value="resume" />
+          <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Resume</button>
+        </form>
+        <form action={workspaceAction} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="action" value="onboarding/reset" />
           <input type="hidden" name="step" value="whatsapp" />
-          <button name="action" value="templates/sync" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Sync templates</button>
-          <button name="action" value="token-reminder/reset" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Reset token reminder</button>
+          <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Reset WhatsApp step</button>
+        </form>
+        <form action={workspaceAction} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="action" value="templates/sync" />
+          <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Sync templates</button>
+        </form>
+        <form action={workspaceAction} className="flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="action" value="token-reminder/reset" />
+          <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Reset token reminder</button>
         </form>
         <form action={workspaceAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={id} />
@@ -163,8 +186,9 @@ export default async function WorkspaceDetailPage({ params, searchParams }: { pa
         </form>
         <form action={workspaceAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={id} />
-          <button name="action" value="mode" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Shadow</button>
+          <input type="hidden" name="action" value="mode" />
           <input type="hidden" name="mode" value="shadow" />
+          <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Shadow</button>
         </form>
         <form action={workspaceAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={id} />

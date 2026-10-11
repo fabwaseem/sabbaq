@@ -61,8 +61,30 @@ export const TRIAL_DRAFT_GRACE_DAYS = 7;
 /** `past_due` keeps its current shadow flag this long before shadow is forced. */
 export const PAST_DUE_GRACE_DAYS = 3;
 
-/** Trial knowledge caps from doc 06. Cost caps, not on the pricing page. */
-export const TRIAL_KNOWLEDGE_CAPS = { sources: 10, chunks: 500, filePages: 20, crawlPages: 20 } as const;
+/**
+ * Knowledge cost caps. Not on the pricing page. Every plan can upload files, crawl a website, and add notes.
+ * A cardless trial (including founding) stays on the trial row. A paid plan uses its own row.
+ * A website crawl that would pass the passage cap keeps the first passages and is marked partial.
+ */
+export const KNOWLEDGE_CAPS: Record<Plan, { sources: number; chunks: number; filePages: number; crawlPages: number }> = {
+  trial: { sources: 10, chunks: 500, filePages: 20, crawlPages: 20 },
+  starter: { sources: 25, chunks: 2000, filePages: 80, crawlPages: 40 },
+  growth: { sources: 50, chunks: 8000, filePages: 200, crawlPages: 80 },
+  scale: { sources: 100, chunks: 20000, filePages: 400, crawlPages: 150 },
+  enterprise: { sources: 200, chunks: 50000, filePages: 800, crawlPages: 300 },
+};
+
+/** Trial knowledge caps from doc 06. */
+export const TRIAL_KNOWLEDGE_CAPS = KNOWLEDGE_CAPS.trial;
+
+/** Caps in force. A cardless trial uses the trial row even when founding removes the agent cap. */
+export function knowledgeCapsFor(input: WorkspacePlan = {}): (typeof KNOWLEDGE_CAPS)[Plan] {
+  const plan = planOf(input.plan);
+  const status = input.billingStatus ?? null;
+  const onCardlessTrial = status === "trialing" || (status === null && plan === "trial");
+  if (onCardlessTrial) return KNOWLEDGE_CAPS.trial;
+  return KNOWLEDGE_CAPS[plan];
+}
 
 export function isPlan(value: unknown): value is Plan {
   return typeof value === "string" && (PLANS as readonly string[]).includes(value);

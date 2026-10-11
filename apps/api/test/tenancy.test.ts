@@ -421,6 +421,35 @@ describe("workspace isolation", () => {
     }
   });
 
+  it("clears liveSince and writes workspace.shadow when the owner returns to shadow", async () => {
+    process.env.PRODUCT_MODE = "1";
+    try {
+      const db = tenantDb();
+      const audits: Array<{ action: string; actorEmail: string; workspaceId?: string | null }> = [];
+      const desk = new DeskService(
+        db as unknown as PrismaService,
+        {} as WhatsAppService,
+        new GeminiService(),
+        { context: async () => null } as unknown as OnboardingService,
+        undefined,
+        undefined,
+        { record: async (input: { action: string; actorEmail: string; workspaceId?: string | null }) => { audits.push(input); } } as never,
+      );
+      await desk.ensureSeed();
+      const other = await desk.createWorkspace({ name: "North Legal", slug: "north", brandName: "North Brand" });
+      await desk.updateSettings({ areas: DEMO_AREAS }, other.id);
+      const row = db.workspaceRows().find((item) => item.id === other.id)!;
+      row.shadowMode = false;
+      row.liveSince = new Date("2026-10-01T00:00:00Z");
+      const saved = await desk.updateSettings({ shadowMode: true }, other.id, "Owner@North.test");
+      expect(saved.shadowMode).toBe(true);
+      expect(row.liveSince).toBeNull();
+      expect(audits).toEqual([{ action: "workspace.shadow", actorEmail: "Owner@North.test", workspaceId: other.id, targetId: other.id }]);
+    } finally {
+      delete process.env.PRODUCT_MODE;
+    }
+  });
+
   it("saves the brokerage profile: licence digits, holidays, hours, languages", async () => {
     const db = tenantDb();
     const desk = deskOf(db);

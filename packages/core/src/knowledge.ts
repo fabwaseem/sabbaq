@@ -4,7 +4,7 @@ import { normalize } from "./language";
 export const KNOWLEDGE_KINDS = ["faq", "note", "url", "file"] as const;
 export type KnowledgeKind = (typeof KNOWLEDGE_KINDS)[number];
 
-export const KNOWLEDGE_STATUSES = ["queued", "syncing", "ready", "error", "stale"] as const;
+export const KNOWLEDGE_STATUSES = ["queued", "syncing", "ready", "partial", "error", "stale"] as const;
 export type KnowledgeStatus = (typeof KNOWLEDGE_STATUSES)[number];
 
 export const EMBEDDING_MODEL = "text-embedding-3-large";

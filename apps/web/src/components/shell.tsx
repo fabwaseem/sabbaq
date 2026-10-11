@@ -178,7 +178,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     (link) =>
       !(product && link.id === "simulator") &&
       !(link.id === "costs" && !showBilling) &&
-      !((link.id === "agents" || link.id === "leak") && !showSettings),
+      !((link.id === "agents" || link.id === "leak" || link.id === "weekly") && !showSettings),
   );
 
   function active(id: string) {

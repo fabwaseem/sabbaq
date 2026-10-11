@@ -34,7 +34,7 @@ export default function UsersPage() {
   const users = usePoll<DeskUser[]>(product ? "/api/desk/users" : null, 8000);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [role, setRole] = useState<InviteRole>("manager");
+  const [role, setRole] = useState<InviteRole>("agent");
   const [notice, setNotice] = useState("");
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);

@@ -79,9 +79,9 @@ export function BillingStep({
     <div className="flex flex-col gap-4">
       {state.status === null ? (
         <section className="rounded-lg border border-border bg-surface p-5">
-          <h2 className="text-[15px] font-semibold">{b.trialTitle}</h2>
+          <h2 className="text-[15px] font-semibold">{(state.foundingSpotsLeft ?? 0) > 0 ? b.trialTitleFounding : b.trialTitle}</h2>
           <ul className="mt-3 flex flex-col gap-2 text-sm">
-            {b.trialPoints.map((point) => (
+            {((state.foundingSpotsLeft ?? 0) > 0 ? b.trialPointsFounding : b.trialPoints).map((point) => (
               <li key={point} className="flex items-start gap-2">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" strokeWidth={2} />
                 <span>{point}</span>

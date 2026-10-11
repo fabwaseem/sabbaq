@@ -405,8 +405,12 @@ export class DeskController {
   }
 
   @Put("settings")
-  updateSettings(@Body() body: Record<string, unknown>, @Headers("x-workspace-id") workspaceId?: string) {
-    return this.desk.updateSettings(body, workspaceId);
+  updateSettings(
+    @Body() body: Record<string, unknown>,
+    @Headers("x-workspace-id") workspaceId?: string,
+    @Headers("x-desk-email") email?: string,
+  ) {
+    return this.desk.updateSettings(body, workspaceId, email);
   }
 
   @Get("onboarding")

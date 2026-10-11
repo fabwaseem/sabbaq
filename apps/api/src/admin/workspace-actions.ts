@@ -37,13 +37,27 @@ export function invoicePlan(
   return { ok: true, data: { plan: key, llmMonthlyCapUsd: planLimits(key).llmMonthlyCapUsd, billingStatus: "active", paidUntil: end } };
 }
 
-/** Live clears a billing suspension too, so an invoice-paid workspace can actually send. */
-export function modePatch(input: { mode: string; billingStatus: string | null; liveSince: Date | null; now: Date }):
-  | { ok: true; data: { shadowMode: boolean; shadowForced?: boolean; liveSince?: Date } }
-  | { ok: false; error: "mode" | "billing_inactive" } {
-  if (input.mode === "shadow") return { ok: true, data: { shadowMode: true } };
+/**
+ * Live uses the same checklist as the owner go-live. Billing is last.
+ * Shadow clears `liveSince` so a later go-live records a new start. History stays in the audit log.
+ */
+export function modePatch(input: {
+  mode: string;
+  billingStatus: string | null;
+  liveSince: Date | null;
+  now: Date;
+  missing?: readonly string[];
+}):
+  | { ok: true; data: { shadowMode: boolean; shadowForced?: boolean; liveSince?: Date | null } }
+  | { ok: false; error: "mode" | "billing_inactive" | "golive_blocked"; missing?: string[] } {
+  if (input.mode === "shadow") return { ok: true, data: { shadowMode: true, liveSince: null } };
   if (input.mode !== "live") return { ok: false, error: "mode" };
-  if (input.billingStatus !== "active") return { ok: false, error: "billing_inactive" };
+  const missing = [...(input.missing ?? [])];
+  const others = missing.filter((check) => check !== "billing");
+  if (others.length) return { ok: false, error: "golive_blocked", missing: others };
+  if (input.billingStatus !== "active" || missing.includes("billing")) {
+    return { ok: false, error: "billing_inactive", missing: missing.includes("billing") ? missing : ["billing"] };
+  }
   return {
     ok: true,
     data: { shadowMode: false, shadowForced: false, ...(input.liveSince ? {} : { liveSince: input.now }) },

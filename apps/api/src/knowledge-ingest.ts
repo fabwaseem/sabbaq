@@ -101,9 +101,15 @@ export interface VectorStore {
 
 export type IngestOutcome =
   | { status: "ready"; chunks: number; embedded: number }
+  | { status: "partial"; chunks: number; embedded: number; message: string }
   | { status: "skipped"; reason: "unchanged" | "busy" }
   | { status: "error"; code: string; retryInSeconds: number | null }
   | { status: "missing" };
+
+/** A crawl that passed the passage cap kept the first passages instead of failing the source. */
+export function passageCapMessage(kept: number, total: number, cap: number): string {
+  return `Kept ${kept} of ${total} passages (plan cap ${cap}).`;
+}
 
 export type IngestSender = (sourceId: string, workspaceId: string, delaySeconds?: number) => Promise<void>;
 
@@ -290,7 +296,7 @@ export class KnowledgeIngest {
           },
         });
       }
-      const caps = knowledgeCaps();
+      const caps = await this.capsFor(workspaceId);
       if (caps) {
         const count = await this.prisma.knowledgeSource.count({ where: { workspaceId } });
         if (count >= caps.sources) throw knowledgeLimit("sources", caps.sources);
@@ -340,7 +346,7 @@ export class KnowledgeIngest {
       if (files.some((row) => fileConfig(row.config)?.sha256 === digest)) {
         throw new ConflictException({ code: "duplicate_file", field: "file", message: "This file is already uploaded" });
       }
-      const caps = knowledgeCaps();
+      const caps = await this.capsFor(workspaceId);
       if (caps) {
         const count = await this.prisma.knowledgeSource.count({ where: { workspaceId } });
         if (count >= caps.sources) throw knowledgeLimit("sources", caps.sources);
@@ -444,7 +450,7 @@ export class KnowledgeIngest {
   async createNote(workspaceId: string, input: { title?: unknown; text?: unknown }): Promise<KnowledgeSourceView> {
     const note = noteInput(input);
     const source = await withWorkspace(workspaceId, async () => {
-      const caps = knowledgeCaps();
+      const caps = await this.capsFor(workspaceId);
       if (caps) {
         const count = await this.prisma.knowledgeSource.count({ where: { workspaceId } });
         if (count >= caps.sources) throw knowledgeLimit("sources", caps.sources);
@@ -546,6 +552,7 @@ export class KnowledgeIngest {
               { status: "error", attempts: { lt: MAX_INGEST_ATTEMPTS }, nextAttemptAt: { lte: now } },
               { status: "syncing", updatedAt: { lt: new Date(now.getTime() - STALE_CLAIM_MS) } },
               { kind: "url", status: "ready", syncedAt: { lt: recrawlBefore } },
+              { kind: "url", status: "partial", syncedAt: { lt: recrawlBefore } },
               { kind: "url", status: "error", nextAttemptAt: null, updatedAt: { lt: recrawlBefore } },
             ],
           },
@@ -565,7 +572,7 @@ export class KnowledgeIngest {
       try {
         await withWorkspace(workspaceId, async () => {
           const source = (await this.prisma.knowledgeSource.findFirst({ where: { id: sourceId, workspaceId } })) as { id: string; status?: string } | null;
-          if (source && source.status !== "ready" && source.status !== "error") {
+          if (source && source.status !== "ready" && source.status !== "error" && source.status !== "partial") {
             await this.prisma.knowledgeSource.update({ where: { id: source.id }, data: { status: "error", error: "ingest_failed" } });
           }
         });
@@ -601,7 +608,7 @@ export class KnowledgeIngest {
         where: { id: source.id },
         data: { status: "ready", error: null, contentHash: hash, syncedAt: this.now(), attempts: 0, nextAttemptAt: null },
       });
-      return { status: "ready", ...result };
+      return { status: "ready", chunks: result.chunks, embedded: result.embedded };
     } catch (error) {
       return this.fail(source, error);
     }
@@ -629,7 +636,8 @@ export class KnowledgeIngest {
     try {
       let result: CrawlResult;
       try {
-        result = await this.crawler.crawl(config.url, knowledgeCaps()?.crawlPages ?? DEFAULT_CRAWL_PAGES);
+        const caps = await this.capsFor(source.workspaceId);
+        result = await this.crawler.crawl(config.url, caps?.crawlPages ?? DEFAULT_CRAWL_PAGES);
       } catch (error) {
         if (error instanceof CrawlError) throw new IngestError(error.code, error.retryable);
         throw error;
@@ -643,8 +651,16 @@ export class KnowledgeIngest {
         return { status: "skipped", reason: "unchanged" };
       }
       const indexed = await this.index(source, { title: source.title, text, unconfirmed: [] }, hash);
+      if (indexed.partial) {
+        const message = passageCapMessage(indexed.partial.kept, indexed.partial.total, indexed.partial.cap);
+        await this.prisma.knowledgeSource.update({
+          where: { id: source.id },
+          data: { ...done, status: "partial", error: message, contentHash: hash },
+        });
+        return { status: "partial", chunks: indexed.chunks, embedded: indexed.embedded, message };
+      }
       await this.prisma.knowledgeSource.update({ where: { id: source.id }, data: { ...done, contentHash: hash } });
-      return { status: "ready", ...indexed };
+      return { status: "ready", chunks: indexed.chunks, embedded: indexed.embedded };
     } catch (error) {
       return this.fail(source, error);
     }
@@ -733,19 +749,38 @@ export class KnowledgeIngest {
     }
   }
 
+  /** Trial caps when the workspace row is missing, so a failed lookup never opens a paid cap. */
+  private async capsFor(workspaceId: string) {
+    if (!productMode()) return null;
+    const find = this.prisma.workspace?.findUnique;
+    if (typeof find !== "function") return knowledgeCaps();
+    const row = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { plan: true, founding: true, billingStatus: true },
+    });
+    return knowledgeCaps(row);
+  }
+
   private async index(
     source: SourceRow,
     input: { title: string; text: string; unconfirmed: string[] },
     hash: string,
-  ): Promise<{ chunks: number; embedded: number }> {
-    const drafts = chunkKnowledge(input.text);
-    const unconfirmed = unconfirmedMarkers(input.unconfirmed, drafts);
+  ): Promise<{ chunks: number; embedded: number; partial?: { kept: number; total: number; cap: number } }> {
+    let drafts = chunkKnowledge(input.text);
     if (drafts.length === 0 && source.kind !== "faq") throw new IngestError("No text found", false);
-    const caps = knowledgeCaps();
+    const caps = await this.capsFor(source.workspaceId);
+    let partial: { kept: number; total: number; cap: number } | undefined;
     if (caps) {
       const others = await this.prisma.knowledgeChunk.count({ where: { workspaceId: source.workspaceId, document: { sourceId: { not: source.id }, active: true } } });
-      if (others + drafts.length > caps.chunks) throw new IngestError("plan_limit", false);
+      if (others + drafts.length > caps.chunks) {
+        const room = Math.max(0, caps.chunks - others);
+        if (source.kind !== "url" || room === 0) throw new IngestError("plan_limit", false);
+        const total = drafts.length;
+        drafts = drafts.slice(0, room);
+        partial = { kept: drafts.length, total, cap: caps.chunks };
+      }
     }
+    const unconfirmed = unconfirmedMarkers(input.unconfirmed, drafts);
     const hashes = drafts.map((draft) => sha256(draft.text));
     const uniqueHashes = [...new Set(hashes)];
     const cached = await this.vectors.existing(source.workspaceId, uniqueHashes);
@@ -836,7 +871,7 @@ export class KnowledgeIngest {
         freshRows.map((row) => ({ id: row.id, vector: fresh.get(row.contentHash)! })),
       );
     }
-    return { chunks: drafts.length, embedded: missing.length };
+    return { chunks: drafts.length, embedded: missing.length, ...(partial ? { partial } : {}) };
   }
 
   private async recordCost(source: SourceRow, tokens: number) {

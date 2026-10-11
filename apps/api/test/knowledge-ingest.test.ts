@@ -140,6 +140,15 @@ describe("knowledge ingest", () => {
     await ingest.updateNote("ws-1", String(db.sources[1]!.id), { title: "Huge", text: huge });
     expect(await ingest.process(String(db.sources[1]!.id), "ws-1")).toMatchObject({ status: "error", code: "plan_limit", retryInSeconds: null });
     expect(db.chunks).toHaveLength(before);
+
+    db.workspaces.push({ id: "ws-paid", plan: "growth", billingStatus: "active", founding: false });
+    for (let index = 0; index < 11; index += 1) {
+      expect(await ingest.createNote("ws-paid", { title: `Paid ${index}`, text: "Short." })).toMatchObject({ status: "queued" });
+    }
+    db.workspaces.push({ id: "ws-founding", plan: "trial", billingStatus: "trialing", founding: true });
+    for (let index = 0; index < 10; index += 1) await ingest.createNote("ws-founding", { title: `Founding ${index}`, text: "Short." });
+    const founding = await rejection(() => ingest.createNote("ws-founding", { title: "Eleventh", text: "Short." }));
+    expect((founding as HttpException).getResponse()).toMatchObject({ code: "plan_limit", field: "sources", limit: 10 });
   });
 
   it("validates note input and only touches the caller's own notes", async () => {
