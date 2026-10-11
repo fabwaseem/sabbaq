@@ -23,7 +23,7 @@ import {
 } from "@nestjs/common";
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { parseCloudWebhook, productMode, resolveSessionSecret, weeklyReportCsv } from "@sabbaq/core";
+import { agentReplyCsv, parseCloudWebhook, productMode, resolveSessionSecret, weeklyReportCsv } from "@sabbaq/core";
 import { checkInboundSignature, InboundEmailService } from "./inbound-email";
 import {
   ACCOUNT_LIMITS,
@@ -798,6 +798,27 @@ export class DeskController {
       res.setHeader("content-type", "text/csv; charset=utf-8");
       res.setHeader("content-disposition", `attachment; filename="weekly-${report.week}.csv"`);
       res.send(weeklyReportCsv(report));
+      return;
+    }
+    res.json(report);
+  }
+
+  @Get("reports/agents")
+  async agentReplyReport(
+    @Headers("x-workspace-id") workspaceId: string | undefined,
+    @Query("from") from: string | undefined,
+    @Query("to") to: string | undefined,
+    @Query("source") source: string | undefined,
+    @Query("format") format: string | undefined,
+    @Headers("accept") accept: string | undefined,
+    @Res() res: Response,
+  ) {
+    const report = await this.desk.agentReplyReport(workspaceId, { from, to, source });
+    const csv = format === "csv" || (accept ?? "").includes("text/csv");
+    if (csv) {
+      res.setHeader("content-type", "text/csv; charset=utf-8");
+      res.setHeader("content-disposition", 'attachment; filename="agent-reply.csv"');
+      res.send(agentReplyCsv(report));
       return;
     }
     res.json(report);
