@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { EMBEDDING_DIMS } from "@sabbaq/core";
 import { PgVectorStore } from "../src/knowledge-ingest";
 import { searchKnowledge, type QueryEmbedder, type RawQueryClient } from "../src/knowledge-search";
+import { lookupTenantOwner } from "../src/prisma.service";
 import { withSystemScope, withWorkspace } from "../src/workspace-scope";
 
 const previousMode = process.env.PRODUCT_MODE;
@@ -148,5 +149,44 @@ describe("raw SQL workspace scope", () => {
     expect(queries).toEqual([]);
     await withWorkspace("ws-a", async () => await store.existing("ws-a", ["hash"]));
     expect(queries.some((sql) => sql.includes('"workspaceId"'))).toBe(true);
+  });
+
+  it("does not return another workspace's row from the owner lookup", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const owners = new Map([
+      ["conv-a", "ws-a"],
+      ["conv-b", "ws-b"],
+    ]);
+    const queries: Array<{ sql: string; id: unknown; workspaceId: unknown }> = [];
+    const tx = {
+      $queryRawUnsafe: async (sql: string, id: unknown, workspaceId: unknown) => {
+        queries.push({ sql, id, workspaceId });
+        if (!sql.includes('AND "workspaceId" = $2')) {
+          return owners.has(String(id)) ? [{ id: String(id) }] : [];
+        }
+        return owners.get(String(id)) === workspaceId ? [{ id: String(id) }] : [];
+      },
+    };
+    const foreign = { where: { id: "conv-b", workspaceId: "ws-b" }, select: { id: true } };
+    await expect(withWorkspace("ws-a", async () => await lookupTenantOwner(tx, "Conversation", "findFirst", foreign))).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(queries).toEqual([]);
+    const missed = await withWorkspace("ws-a", async () =>
+      await lookupTenantOwner(tx, "Conversation", "findFirst", {
+        where: { id: "conv-b", workspaceId: "ws-a" },
+        select: { id: true },
+      }),
+    );
+    expect(missed).toBeNull();
+    const own = await withWorkspace("ws-a", async () =>
+      await lookupTenantOwner(tx, "Conversation", "findFirst", {
+        where: { id: "conv-a", workspaceId: "ws-a" },
+        select: { id: true },
+      }),
+    );
+    expect(own).toEqual({ id: "conv-a" });
+    expect(queries.every((query) => query.sql.includes('AND "workspaceId" = $2') && query.workspaceId === "ws-a")).toBe(true);
+    await expect(lookupTenantOwner(tx, "Conversation", "findFirst", foreign)).rejects.toBeInstanceOf(UnauthorizedException);
   });
 });

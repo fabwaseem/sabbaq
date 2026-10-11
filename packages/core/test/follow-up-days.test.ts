@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { followUpFreeform, planFollowUp, type FollowUpLead } from "../src/follow-up-days";
+import { FOLLOW_UP_DEPLOYED_AT, followUpCreatedCutoff, followUpFreeform, planFollowUp, type FollowUpLead } from "../src/follow-up-days";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -104,6 +104,14 @@ describe("planFollowUp", () => {
 
   it("waits until day 1 is due", () => {
     expect(planFollowUp(lead(), new Date("2026-10-09T14:00:00Z"))).toEqual({ action: "wait", day: 1 });
+  });
+
+  it("keeps the later of the deploy time and the last 8 days", () => {
+    const deployed = FOLLOW_UP_DEPLOYED_AT;
+    expect(followUpCreatedCutoff(new Date("2026-10-12T00:00:00.000Z"), deployed).toISOString()).toBe(deployed.toISOString());
+    const later = new Date("2026-10-20T05:00:00.000Z");
+    expect(followUpCreatedCutoff(later, deployed).toISOString()).toBe(new Date(later.getTime() - 8 * 24 * HOUR).toISOString());
+    expect(followUpCreatedCutoff(later, deployed).getTime()).toBeGreaterThan(deployed.getTime());
   });
 
   it("writes the day-1 note in English and Arabic", () => {

@@ -1,7 +1,10 @@
 import { mkdirSync } from "node:fs";
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
-const shots = "/opt/cursor/artifacts/onboarding-e2e";
+const cwd = process.cwd();
+const repoRoot = path.basename(cwd) === "e2e" ? path.resolve(cwd, "../..") : cwd;
+const shots = process.env.E2E_SCREENSHOT_DIR?.trim() || path.join(repoRoot, "tmp", "onboarding-e2e");
 const stamp = Date.now().toString(36);
 const ownerEmail = `owner-${stamp}@e2e.sabbaq.test`;
 const agentEmail = `agent-${stamp}@e2e.sabbaq.test`;
