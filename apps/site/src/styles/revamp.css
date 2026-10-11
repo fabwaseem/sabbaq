@@ -304,3 +304,125 @@
   .wrap { padding-inline: 20px; }
   .nav-demo { display: none; }
 }
+
+/* How it works. The headline is a sentence, so it needs more than the pricing measure. */
+.revamp.hiw .pricing-top h1 { max-width: 20ch; font-size: clamp(40px, 5.2vw, 72px); }
+
+.lead-flow {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lead-flow li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 18px 16px 16px;
+  border-radius: 20px;
+  background: var(--sb-c-white);
+  box-shadow: inset 0 0 0 1px var(--sb-c-line);
+}
+.lead-flow h3 { font-size: 16px; line-height: 1.3; }
+.lead-flow p { color: var(--sb-c-steel); font-size: 14px; line-height: 1.5; }
+.lead-flow li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 28px;
+  right: -11px;
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid var(--sb-c-ember);
+  border-right: 2px solid var(--sb-c-ember);
+  transform: rotate(45deg);
+}
+[dir="rtl"] .lead-flow li:not(:last-child)::after {
+  right: auto;
+  left: -11px;
+  transform: rotate(-135deg);
+}
+
+.setup-timeline {
+  display: grid;
+  gap: 0;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.setup-timeline li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 14px;
+  position: relative;
+  padding-bottom: 22px;
+}
+.setup-timeline li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 17px;
+  top: 36px;
+  bottom: 0;
+  width: 2px;
+  background: var(--sb-c-line);
+}
+.setup-timeline .mark {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--sb-c-graphite);
+  color: var(--sb-c-chalk);
+  font-size: 13px;
+  font-weight: 600;
+}
+.setup-timeline .is-optional .mark {
+  background: var(--sb-c-paper);
+  color: var(--sb-c-graphite);
+  box-shadow: inset 0 0 0 1.5px var(--sb-c-line-strong);
+}
+.setup-timeline h3 { font-size: 18px; line-height: 1.35; }
+.setup-timeline p { margin-top: 6px; color: var(--sb-c-steel); font-size: 15px; line-height: 1.55; max-width: 68ch; }
+
+.sla-panel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+  padding: 28px;
+  border-radius: 28px;
+  background: var(--sb-c-graphite);
+  color: var(--sb-c-chalk);
+}
+.sla-panel .h2 { color: inherit; }
+.sla-panel .lede { margin-top: 10px; color: var(--sb-c-fog); }
+.sla-clock {
+  margin: 0;
+  font-size: clamp(56px, 8vw, 96px);
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  color: var(--sb-c-signal);
+}
+
+@media (max-width: 980px) {
+  .lead-flow { grid-template-columns: 1fr; gap: 18px; }
+  .lead-flow li:not(:last-child)::after,
+  [dir="rtl"] .lead-flow li:not(:last-child)::after {
+    top: auto;
+    right: auto;
+    left: 22px;
+    bottom: -13px;
+    transform: rotate(135deg);
+  }
+  [dir="rtl"] .lead-flow li:not(:last-child)::after { left: auto; right: 22px; }
+}
+@media (max-width: 700px) {
+  .sla-panel { grid-template-columns: 1fr; gap: 12px; padding: 22px; }
+}

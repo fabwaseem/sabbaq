@@ -8,6 +8,37 @@ import { getCopy } from "@/lib/copy";
 import { signupHref, type Locale } from "@/lib/config";
 import { slot } from "@/lib/deck";
 
+function CtaPair({
+  locale,
+  path,
+  label,
+  section,
+  ghost,
+}: {
+  locale: Locale;
+  path: string;
+  label: string;
+  section: string;
+  ghost: "btn-ghost" | "btn-ghost-dark";
+}) {
+  const parts = label.split(" · ").filter(Boolean);
+  if (!parts.length) return null;
+  return (
+    <div className="hero-actions">
+      {parts[0] ? (
+        <TrackedLink className="btn btn-primary" href={signupHref(locale, undefined, { src: path })} event="cta_start_trial" eventParams={{ section, locale }}>
+          {parts[0]}
+        </TrackedLink>
+      ) : null}
+      {parts[1] ? (
+        <TrackedLink className={`btn ${ghost}`} href={`/${locale}/book`} event="cta_book_demo" eventParams={{ section, locale }}>
+          {parts[1]}
+        </TrackedLink>
+      ) : null}
+    </div>
+  );
+}
+
 export function DeckArticle({
   locale,
   path,
@@ -19,6 +50,8 @@ export function DeckArticle({
   closeH,
   closeBody,
   closeCta,
+  cta,
+  pageClass,
 }: {
   locale: Locale;
   path: string;
@@ -30,18 +63,21 @@ export function DeckArticle({
   closeH?: string;
   closeBody?: string;
   closeCta?: string;
+  /** Hero actions, split on " · " the same way as the closing CTA. */
+  cta?: string;
+  pageClass?: string;
 }) {
   const copy = getCopy(locale);
-  const parts = (closeCta ?? "").split(" · ").filter(Boolean);
   return (
     <Shell locale={locale} copy={copy} suffix={path} sticky>
       <JsonLd graph={graph} />
-      <main id="content" className="revamp">
+      <main id="content" className={pageClass ? `revamp ${pageClass}` : "revamp"}>
         <section className="sec pricing-top">
           <div className="wrap">
             {eyebrow ? <p className="fine">{eyebrow}</p> : null}
             <h1>{h1}</h1>
             {lede ? <p className="lede"><EmailText text={lede} /></p> : null}
+            {cta ? <CtaPair locale={locale} path={path} label={cta} section={`${path}#hero`} ghost="btn-ghost" /> : null}
           </div>
         </section>
         {children}
@@ -50,18 +86,7 @@ export function DeckArticle({
             <div className="wrap">
               <h2 className="h2">{closeH}</h2>
               {closeBody ? <p className="lede"><EmailText text={closeBody} /></p> : null}
-              <div className="hero-actions">
-                {parts[0] ? (
-                  <TrackedLink className="btn btn-primary" href={signupHref(locale, undefined, { src: path })} event="cta_start_trial" eventParams={{ section: path, locale }}>
-                    {parts[0]}
-                  </TrackedLink>
-                ) : null}
-                {parts[1] ? (
-                  <TrackedLink className="btn btn-ghost-dark" href={`/${locale}/book`} event="cta_book_demo" eventParams={{ section: path, locale }}>
-                    {parts[1]}
-                  </TrackedLink>
-                ) : null}
-              </div>
+              {closeCta ? <CtaPair locale={locale} path={path} label={closeCta} section={path} ghost="btn-ghost-dark" /> : null}
             </div>
           </section>
         ) : null}
