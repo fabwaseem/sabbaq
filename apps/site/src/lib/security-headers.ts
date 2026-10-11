@@ -9,11 +9,7 @@ const HSTS = "max-age=15552000; includeSubDomains";
 const REFERRER = "strict-origin-when-cross-origin";
 const PERMISSIONS = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
 
-/**
- * Enforced CSP. The inline motion flag and Next.js need 'unsafe-inline'.
- * Fonts are self-hosted. connect-src includes the API origin the form posts to,
- * plus the Cloudflare insights beacon, Umami and Google Analytics.
- */
+/** Enforced CSP. Inline scripts cover the motion flag, consent default, and Next. */
 export function siteSecurityHeaders(apiOrigin = ""): Header[] {
   const connect = [
     "'self'",
@@ -27,12 +23,13 @@ export function siteSecurityHeaders(apiOrigin = ""): Header[] {
   ].filter(Boolean);
   const csp = [
     "default-src 'self'",
-    "img-src 'self' data: https://i.ytimg.com https://*.google-analytics.com https://www.googletagmanager.com",
+    "img-src 'self' data: blob: https://i.ytimg.com https://*.google-analytics.com https://www.googletagmanager.com",
     "frame-src https://www.youtube-nocookie.com",
     `connect-src ${connect.join(" ")}`,
     "style-src 'self' 'unsafe-inline'",
-    `script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com ${UMAMI_ORIGIN} https://www.googletagmanager.com`,
+    `script-src 'self' 'unsafe-inline' blob: https://static.cloudflareinsights.com ${UMAMI_ORIGIN} https://www.googletagmanager.com`,
     "font-src 'self'",
+    "worker-src 'self' blob:",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",

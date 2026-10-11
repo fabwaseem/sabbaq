@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Home } from "@/components/Home";
+import { HomePage } from "@/components/home/HomePage";
 import { isLocale, site } from "@/lib/config";
 import { slot } from "@/lib/deck";
 import { loadFounding } from "@/lib/founding";
@@ -22,5 +22,5 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const founding = await loadFounding();
-  return <Home locale={locale} founding={founding} />;
+  return <HomePage locale={locale} founding={founding} />;
 }

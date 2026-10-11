@@ -1,14 +1,14 @@
 import type { Locale } from "@/lib/config";
-import cookiesAr from "./legal/cookies.ar.md";
-import cookiesEn from "./legal/cookies.en.md";
-import dpaAr from "./legal/dpa.ar.md";
-import dpaEn from "./legal/dpa.en.md";
-import privacyAr from "./legal/privacy.ar.md";
-import privacyEn from "./legal/privacy.en.md";
-import refundAr from "./legal/refund.ar.md";
-import refundEn from "./legal/refund.en.md";
-import termsAr from "./legal/terms.ar.md";
-import termsEn from "./legal/terms.en.md";
+import cookiesAr from "../../../../content/site/legal/cookies.ar.md";
+import cookiesEn from "../../../../content/site/legal/cookies.en.md";
+import dpaAr from "../../../../content/site/legal/dpa.ar.md";
+import dpaEn from "../../../../content/site/legal/dpa.en.md";
+import privacyAr from "../../../../content/site/legal/privacy.ar.md";
+import privacyEn from "../../../../content/site/legal/privacy.en.md";
+import refundAr from "../../../../content/site/legal/refund.ar.md";
+import refundEn from "../../../../content/site/legal/refund.en.md";
+import termsAr from "../../../../content/site/legal/terms.ar.md";
+import termsEn from "../../../../content/site/legal/terms.en.md";
 
 /** Approved legal pages, inlined by the bundler. Request time must not read these from disk. */
 export const LEGAL_MARKDOWN: Record<"privacy" | "terms" | "refund" | "dpa" | "cookies", Record<Locale, string>> = {

@@ -3,5 +3,5 @@ import { site } from "@/lib/config";
 import { robotsPolicy } from "@/lib/seo";
 
 export default function robots(): MetadataRoute.Robots {
-  return robotsPolicy(site.allowIndexing, site.siteUrl);
+  return robotsPolicy(site.allowIndexing, site.canonicalOrigin);
 }

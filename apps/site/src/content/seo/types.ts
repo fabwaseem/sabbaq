@@ -18,14 +18,10 @@ export type LocalePage = {
   sources: Source[];
   table?: Table;
   fair?: Section;
-  /** Short breadcrumb label when the h1 is longer than the trail. */
   crumb?: string;
-  /** Hub card title and blurb. Falls back to h1 and answer. */
   cardTitle?: string;
   card?: string;
-  /** Replaces the generated last-checked line when the page has a longer note. */
   checkedNote?: string;
-  /** Sections rendered before the comparison table. */
   beforeTable?: Section[];
   faqs?: FaqItem[];
   faqHeading?: string;

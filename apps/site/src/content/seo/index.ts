@@ -1,10 +1,10 @@
-import { plain } from "@/components/Rich";
 import type { Locale } from "@/lib/config";
 import { site } from "@/lib/config";
-import { applySiteNumbers } from "@/lib/site-numbers";
+import { applySiteNumbers } from "../../../../../content/site/site-numbers";
 import { arabicFaqPage } from "@/lib/arabic-faq";
+import { plain } from "@/lib/plain";
 import { documents } from "./catalog";
-import hubsJson from "./hubs.json";
+import hubsJson from "../../../../../content/site/seo/hubs.json";
 import type { HubCopy, HubFile, PageStatus, SeoDocument, SeoKind } from "./types";
 
 const hubs = hubsJson as HubFile;
@@ -23,7 +23,7 @@ export function faqs(): SeoDocument[] {
 }
 
 export function comparisons(): SeoDocument[] {
-  return documents.filter((doc) => doc.kind === "compare");
+  return documents.filter((doc) => doc.kind === "compare").map(presentDocument);
 }
 
 export function bySlug(slug: string): SeoDocument | undefined {
@@ -65,13 +65,6 @@ export function relatedFaqs(doc: SeoDocument, locale: Locale): SeoDocument[] {
   return [...picked, ...extra].slice(0, 3);
 }
 
-export function linkedComparison(doc: SeoDocument, locale: Locale): SeoDocument | undefined {
-  if (!doc.compare) return undefined;
-  const match = bySlug(doc.compare);
-  if (!match || match.kind !== "compare" || !isViewable(match[locale].status)) return undefined;
-  return match;
-}
-
 export function answerText(doc: SeoDocument, locale: Locale): string {
   return plain(applySiteNumbers(doc[locale].answer));
 }
@@ -82,9 +75,7 @@ const MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "ما
 export function lastCheckedLine(locale: Locale, iso: string): string {
   const [year, month, day] = iso.split("-");
   const index = Number(month) - 1;
-  if (locale === "ar") {
-    return `آخر تحقق: <bdi dir="ltr">${Number(day)}</bdi> ${MONTHS_AR[index]} <bdi dir="ltr">${year}</bdi>`;
-  }
+  if (locale === "ar") return `آخر تحقق: <bdi dir="ltr">${Number(day)}</bdi> ${MONTHS_AR[index]} <bdi dir="ltr">${year}</bdi>`;
   return `Last checked: ${Number(day)} ${MONTHS_EN[index]} ${year}`;
 }
 

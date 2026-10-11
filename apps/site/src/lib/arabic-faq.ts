@@ -29,10 +29,7 @@ export function arabicFaqPage(slug: string, storedSources: Source[] = []): Local
     .split(" · ")
     .map((label) => label.trim())
     .filter(Boolean);
-  const sources =
-    labels.length === storedSources.length
-      ? labels.map((label, index) => ({ label, href: storedSources[index].href }))
-      : storedSources;
+  const sources = labels.length === storedSources.length ? labels.map((label, index) => ({ label, href: storedSources[index].href })) : storedSources;
   const demo = text("demo").split(" · ").filter(Boolean);
   const watch = site.videoUrl ?? "/ar/how-it-works#demo";
   return {
@@ -50,10 +47,7 @@ export function arabicFaqPage(slug: string, storedSources: Source[] = []): Local
       ? {
           h2: demo[0],
           paragraphs: [],
-          links: [
-            { label: demo[0], href: watch },
-            ...(demo[1] ? [{ label: demo[1], href: "/ar/book" }] : []),
-          ],
+          links: [{ label: demo[0], href: watch }, ...(demo[1] ? [{ label: demo[1], href: "/ar/book" }] : [])],
         }
       : undefined,
   };

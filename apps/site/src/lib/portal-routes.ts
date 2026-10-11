@@ -1,7 +1,4 @@
-/**
- * The route paragraph is two paths in one string: email forwarding (every
- * sentence but the last) and click-to-chat (the last sentence).
- */
+/** Email forwarding is every sentence but the last. Click-to-chat is the last sentence. */
 export function splitPortalRoutes(body: string): { email: string; chat: string } {
   const sentences = body
     .split(/(?<=\.)\s+/)

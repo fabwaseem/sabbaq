@@ -1,10 +1,10 @@
 import type { Metadata, MetadataRoute } from "next";
-import { plain } from "@/components/Rich";
 import { brand } from "./brand-facts";
-import { pricingFaqs, slot } from "./deck";
-import { PLAN_PRICE, pricingCopy } from "./plans";
 import type { Locale } from "./config";
 import { site } from "./config";
+import { pricingFaqs, slot } from "./deck";
+import { plain } from "./plain";
+import { aed, siteNumbers } from "../../../../content/site/site-numbers";
 
 export const AI_CRAWLERS = [
   "GPTBot",
@@ -33,7 +33,6 @@ export function normalizePath(path: string): string {
   return path.startsWith("/") ? path : `/${path}`;
 }
 
-/** hreflang entries for locales that are actually published. x-default is English when it exists. */
 export function alternateLanguages(path: string, locales: readonly Locale[]): Record<string, string> {
   const languages: Record<string, string> = {};
   for (const locale of locales) languages[locale] = `/${locale}${path}`;
@@ -42,7 +41,6 @@ export function alternateLanguages(path: string, locales: readonly Locale[]): Re
   return languages;
 }
 
-/** Language switch. A missing counterpart goes to that locale's home page, which is published. */
 export function languageSwitchHref(locale: Locale, path: string, counterpartPublished: boolean): string {
   const other: Locale = locale === "en" ? "ar" : "en";
   return counterpartPublished ? `/${other}${path}` : `/${other}`;
@@ -54,7 +52,6 @@ export function pageMetadata(input: {
   title: string;
   description: string;
   index: boolean;
-  /** Locales that have a published page at this path. Defaults to both, for home and legal pages. */
   locales?: readonly Locale[];
 }): Metadata {
   const path = normalizePath(input.path);
@@ -99,6 +96,8 @@ export function absolute(siteUrl: string, path: string): string {
 
 type GraphNode = Record<string, unknown>;
 
+const PLAN_IDS = ["starter", "growth", "scale", "enterprise"] as const;
+
 export function organizationNode(siteUrl: string): GraphNode {
   return {
     "@type": "Organization",
@@ -128,40 +127,6 @@ export function websiteNode(siteUrl: string): GraphNode {
   };
 }
 
-const PLAN_NAME = {
-  starter: "pricing.d1.starter.name",
-  growth: "pricing.d1.growth.name",
-  scale: "pricing.d1.scale.name",
-  enterprise: "pricing.d1.ent.name",
-} as const;
-
-export function planOffer(locale: Locale, id: keyof typeof PLAN_PRICE): GraphNode {
-  const plan = pricingCopy(locale).plans.find((item) => item.id === id)!;
-  const price = PLAN_PRICE[id];
-  const name = slot(locale, PLAN_NAME[id]) || plan.name;
-  return {
-    "@type": "Offer",
-    name,
-    price: price.price,
-    priceCurrency: "AED",
-    description:
-      locale === "ar"
-        ? plan.from
-          ? `ابتداءً من ${price.display} درهماً شهرياً`
-          : `${price.display} درهماً شهرياً`
-        : plan.from
-          ? `From AED ${price.display} a month`
-          : `AED ${price.display} a month`,
-    priceSpecification: {
-      "@type": "UnitPriceSpecification",
-      price: price.price,
-      priceCurrency: "AED",
-      valueAddedTaxIncluded: false,
-      billingDuration: "P1M",
-    },
-  };
-}
-
 export function softwareNode(siteUrl: string, locale: Locale = "en"): GraphNode {
   return {
     "@type": "SoftwareApplication",
@@ -171,37 +136,55 @@ export function softwareNode(siteUrl: string, locale: Locale = "en"): GraphNode 
     operatingSystem: "Web, WhatsApp",
     description: locale === "ar" ? brand.descriptionAr : brand.description,
     publisher: { "@id": orgId(siteUrl) },
-    offers: (["starter", "growth", "scale", "enterprise"] as const).map((id) => planOffer(locale, id)),
+    offers: PLAN_IDS.map((id) => {
+      const amount = siteNumbers.plans[id].price;
+      const from = id === "enterprise";
+      return {
+        "@type": "Offer",
+        name: slot(locale, id === "enterprise" ? "pricing.d1.ent.name" : `pricing.d1.${id}.name`) || id,
+        price: String(amount),
+        priceCurrency: "AED",
+        description:
+          locale === "ar"
+            ? from
+              ? `ابتداءً من ${aed(amount)} درهماً شهرياً`
+              : `${aed(amount)} درهماً شهرياً`
+            : from
+              ? `From AED ${aed(amount)} a month`
+              : `AED ${aed(amount)} a month`,
+        priceSpecification: {
+          "@type": "UnitPriceSpecification",
+          price: String(amount),
+          priceCurrency: "AED",
+          valueAddedTaxIncluded: false,
+          billingDuration: "P1M",
+        },
+      };
+    }),
   };
 }
 
 export function breadcrumbNode(siteUrl: string, locale: Locale, crumbs: { name: string; path: string }[]): GraphNode {
   return {
     "@type": "BreadcrumbList",
-    "@id": `${absolute(siteUrl, `/${locale}${crumbs[crumbs.length - 1]?.path ?? ""}`)}#breadcrumb`,
     itemListElement: crumbs.map((crumb, index) => ({
       "@type": "ListItem",
       position: index + 1,
-      name: crumb.name,
+      name: plain(crumb.name),
       item: absolute(siteUrl, `/${locale}${crumb.path}`),
     })),
   };
 }
 
-export function faqNode(input: {
-  siteUrl: string;
-  locale: Locale;
-  path: string;
-  questions: { name: string; text: string }[];
-}): GraphNode {
+export function faqNode(input: { siteUrl: string; locale: Locale; path: string; questions: { name: string; text: string }[] }): GraphNode {
   return {
     "@type": "FAQPage",
     "@id": `${absolute(input.siteUrl, `/${input.locale}${input.path}`)}#faq`,
     inLanguage: input.locale,
     mainEntity: input.questions.map((question) => ({
       "@type": "Question",
-      name: question.name,
-      acceptedAnswer: { "@type": "Answer", text: question.text },
+      name: plain(question.name),
+      acceptedAnswer: { "@type": "Answer", text: plain(question.text) },
     })),
   };
 }
@@ -215,10 +198,10 @@ export function webPageNode(input: {
   dateModified?: string;
   aboutApp?: boolean;
 }): GraphNode {
-  const url = absolute(input.siteUrl, `/${input.locale}${input.path}`);
+  const url = absolute(input.siteUrl, `/${input.locale}${normalizePath(input.path)}`);
   return {
     "@type": "WebPage",
-    "@id": input.aboutApp ? url : `${url}#webpage`,
+    "@id": `${url}#webpage`,
     url,
     name: input.name,
     description: input.description,
@@ -230,8 +213,6 @@ export function webPageNode(input: {
 }
 
 export function jsonLd(graph: GraphNode[]): string {
-  // Escape "<" so the inline script cannot close early. The site CSP allows
-  // 'unsafe-inline' and is not changed for this script.
   return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
 }
 
@@ -240,21 +221,15 @@ export function homeGraph(siteUrl: string, locale: Locale = "en"): GraphNode[] {
 }
 
 export function pricingGraph(siteUrl: string, locale: Locale): GraphNode[] {
-  const copy = pricingCopy(locale);
   const path = "/pricing";
   const faqs = pricingFaqs(locale);
   return [
     softwareNode(siteUrl, locale),
     breadcrumbNode(siteUrl, locale, [
-      { name: copy.home, path: "" },
-      { name: slot(locale, "home.s02.nav.pricing") || copy.h1, path },
+      { name: locale === "ar" ? "الرئيسية" : "Home", path: "" },
+      { name: slot(locale, "home.s02.nav.pricing"), path },
     ]),
-    faqNode({
-      siteUrl,
-      locale,
-      path,
-      questions: faqs.map((item) => ({ name: item.q, text: plain(item.a) })),
-    }),
+    faqNode({ siteUrl, locale, path, questions: faqs.map((item) => ({ name: item.q, text: item.a })) }),
   ];
 }
 

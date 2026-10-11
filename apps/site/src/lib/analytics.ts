@@ -51,6 +51,7 @@ export function publicAnalytics(): {
   };
 }
 
+/** Consent Mode v2 defaults to denied until the visitor accepts. */
 export function gaBootstrapScript(measurementId: string): string {
   if (!GA_ID.test(measurementId)) throw new Error("Invalid GA measurement id");
   return [
@@ -79,7 +80,7 @@ export function updateConsent(choice: ConsentChoice) {
   try {
     localStorage.setItem(CONSENT_KEY, choice);
   } catch {
-    /* private mode or blocked storage */
+    /* private mode */
   }
   window.gtag?.("consent", "update", { analytics_storage: choice });
 }
@@ -96,12 +97,12 @@ export function track(event: string, params?: AnalyticsParams) {
   try {
     window.umami?.track(event, data);
   } catch {
-    /* tracker blocked */
+    /* blocked */
   }
   try {
     window.gtag?.("event", event, data);
   } catch {
-    /* tracker blocked */
+    /* blocked */
   }
 }
 

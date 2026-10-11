@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AppLink } from "./AppLink";
 import { configureGa, CONSENT_KEY, readConsent, updateConsent, type ConsentChoice } from "@/lib/analytics";
 import type { Locale } from "@/lib/config";
@@ -24,9 +24,7 @@ const COPY = {
 
 export function ConsentBar({ locale, measurementId }: { locale: Locale; measurementId: string }) {
   const copy = COPY[locale];
-  const region = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [moveFocus, setMoveFocus] = useState(false);
 
   useEffect(() => {
     let stored: string | null = null;
@@ -35,18 +33,16 @@ export function ConsentBar({ locale, measurementId }: { locale: Locale; measurem
     } catch {
       stored = null;
     }
-    if (!readConsent(stored)) setOpen(true);
-    const reopen = () => {
-      setMoveFocus(true);
-      setOpen(true);
-    };
+    const frame = requestAnimationFrame(() => {
+      if (!readConsent(stored)) setOpen(true);
+    });
+    const reopen = () => setOpen(true);
     window.addEventListener("sabbaq:cookie-settings", reopen);
-    return () => window.removeEventListener("sabbaq:cookie-settings", reopen);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("sabbaq:cookie-settings", reopen);
+    };
   }, []);
-
-  useEffect(() => {
-    if (open && moveFocus) region.current?.focus();
-  }, [open, moveFocus]);
 
   function choose(choice: ConsentChoice) {
     updateConsent(choice);
@@ -57,23 +53,15 @@ export function ConsentBar({ locale, measurementId }: { locale: Locale; measurem
   if (!open) return null;
 
   return (
-    <div
-      ref={region}
-      id="cookie-consent"
-      className="sabbaq-consent"
-      role="region"
-      aria-label={copy.region}
-      tabIndex={-1}
-    >
+    <div className="consent" role="region" aria-label={copy.region}>
       <p>
-        {copy.text}{" "}
-        <AppLink href={`/${locale}/privacy`}>{copy.privacy}</AppLink>
+        {copy.text} <AppLink href={`/${locale}/privacy`}>{copy.privacy}</AppLink>
       </p>
-      <div className="acts">
-        <button type="button" className="btn btn-ghost-dark btn-sm" onClick={() => choose("denied")}>
+      <div className="consent-actions">
+        <button type="button" className="btn btn-ghost" onClick={() => choose("denied")}>
           {copy.decline}
         </button>
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => choose("granted")}>
+        <button type="button" className="btn btn-forest" onClick={() => choose("granted")}>
           {copy.accept}
         </button>
       </div>

@@ -2,29 +2,26 @@
 
 import { useParams } from "next/navigation";
 import { AppLink } from "@/components/AppLink";
-import { Arrow } from "@/components/Icons";
 import { Shell } from "@/components/Shell";
-import { getCopy } from "@/lib/copy";
 import type { Locale } from "@/lib/config";
-import { text, type Dict } from "@/lib/types";
 
 export default function NotFound() {
   const params = useParams<{ locale?: string }>();
   const locale: Locale = params?.locale === "ar" ? "ar" : "en";
-  const copy = getCopy(locale);
-  const ui = copy.ui as Dict;
+  const other: Locale = locale === "ar" ? "en" : "ar";
   return (
-    <Shell locale={locale} copy={copy} legal>
-      <main id="content" className="wrap">
-        <span className="kick">404</span>
-        <h1 style={{ marginTop: 24 }}>{text(ui["404_h"])}</h1>
-        <p className="stub">{text(ui["404_p"])}</p>
-        <AppLink className="back" href={`/${locale}`}>
-          {text(ui["404_btn"])}
-          <span className="ic-nest">
-            <Arrow />
-          </span>
-        </AppLink>
+    <Shell locale={locale} langHref={`/${other}`}>
+      <main id="content" className="page">
+        <div className="wrap prose">
+          <p className="eyebrow">404</p>
+          <h1>{locale === "ar" ? "الصفحة غير موجودة." : "Page not found."}</h1>
+          <p className="lede">
+            {locale === "ar" ? "قد يكون الرابط قديماً، أو نُقلت الصفحة." : "The link may be old, or the page has moved."}
+          </p>
+          <AppLink className="btn btn-forest" href={`/${locale}`}>
+            {locale === "ar" ? "العودة إلى الرئيسية" : "Back to home"}
+          </AppLink>
+        </div>
       </main>
     </Shell>
   );

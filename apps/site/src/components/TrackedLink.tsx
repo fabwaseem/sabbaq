@@ -1,28 +1,27 @@
 "use client";
 
-import type { AnchorHTMLAttributes, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { track, type AnalyticsParams } from "@/lib/analytics";
 import { AppLink } from "./AppLink";
 
 export function TrackedLink({
+  href,
+  children,
+  className,
   event,
   eventParams,
-  children,
-  href = "",
-  ...props
-}: AnchorHTMLAttributes<HTMLAnchorElement> & {
+}: {
+  href: string;
+  children: ReactNode;
+  className?: string;
   event: string;
   eventParams?: AnalyticsParams;
-  children: ReactNode;
 }) {
   return (
     <AppLink
+      className={className}
       href={href}
-      {...props}
-      onClick={(click) => {
-        track(event, eventParams);
-        props.onClick?.(click);
-      }}
+      onClick={() => track(event, eventParams)}
     >
       {children}
     </AppLink>

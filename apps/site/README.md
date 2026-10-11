@@ -1,44 +1,20 @@
-# Sabbaq site
+# Sabbaq marketing site
 
-Self-contained Next.js app. It is excluded from the pnpm workspace.
+Next.js app for getsabbaq.com. Copy, legal text, prices and brand files live in `content/site` and are imported from there.
 
 ```bash
-cd apps/site
 pnpm install --ignore-workspace
 pnpm dev
-```
-
-Production:
-
-```bash
+pnpm lint
+pnpm exec tsc --noEmit
+pnpm test
 pnpm build
-pnpm start:next
 ```
 
-`NEXT_PUBLIC_SITE_URL`, booking URL, WhatsApp number, API URL and indexing stay unset on the preview. The demo-request endpoint is added in PR-A. Arabic copy still needs a native-speaker review.
-
-## Analytics
-
-These are build-time variables (`NEXT_PUBLIC_*` is baked in, so a change needs a rebuild). Leave them unset on previews and in CI. If either Umami variable is missing, the tracker is not rendered. If the GA id is missing, the Google tag and the consent bar are not rendered.
-
-| Variable | Production |
-| --- | --- |
-| `NEXT_PUBLIC_UMAMI_SRC` | `https://stats.getsabbaq.com/script.js` |
-| `NEXT_PUBLIC_UMAMI_WEBSITE_ID` | `eb15dfba-1af3-4ecb-97b1-0cfcd02dee78` |
-| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | `G-XFVC7XBS9S` |
-
-Umami is limited to `getsabbaq.com`. To exclude your own visits, run this in the browser console on the site:
-
-```js
-localStorage.setItem('umami.disabled','1')
-```
-
-After a production deploy, submit the live sitemap to IndexNow yourself. The site package sits outside the workspace, so the command is:
+The production image is built from the repository root:
 
 ```bash
-pnpm --dir apps/site indexnow
+docker build -f apps/site/Dockerfile .
 ```
 
-That is `pnpm indexnow` inside `apps/site` (`@sabbaq/site`). It reads `https://getsabbaq.com/sitemap.xml` and posts it. Do not run it from CI, and do not add it to the image start command.
-
-Coolify: root directory `apps/site`, Dockerfile `Dockerfile`. The image build is `pnpm build`. The image start is `node server.js` from the Next standalone output.
+The container runs `node server.js` on port 3000.

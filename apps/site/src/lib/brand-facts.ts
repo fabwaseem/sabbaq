@@ -1,7 +1,3 @@
-/**
- * Single source for the public brand facts used by metadata, schema and llms.txt.
- * Prices and product claims elsewhere on the site stay in the page copy.
- */
 export const brand = {
   name: "Sabbaq",
   nameAr: "سبّاق",
@@ -13,7 +9,6 @@ export const brand = {
     "مكتب استقبال استفسارات واتساب لوكالات العقارات في دبي. يرد على استفسارات البوابات بالعربية أو الإنجليزية، ويؤهّل العميل، ويحيله إلى وكيل.",
   audience: "Dubai real-estate brokerages",
   audienceAr: "وكالات العقارات في دبي",
-  /** Operator, not a street address. The product serves Dubai; it is not based in a Dubai office. */
   operator: "Waseem Anjum, trading as Sabbaq, operated from Lahore, Pakistan, serving Dubai/UAE",
   operatorAr: "وسيم أنجم، يمارس النشاط باسم سبّاق، ويُدار من لاهور، باكستان، ويخدم دبي/الإمارات",
   location: "Waseem Anjum, trading as Sabbaq, operated from Lahore, Pakistan, serving Dubai/UAE",
@@ -21,7 +16,6 @@ export const brand = {
   areaServed: "Dubai, United Arab Emirates",
   contact: "Demo request form on this website",
   contactAr: "نموذج طلب العرض في هذا الموقع",
-  /** Confirmed public profiles. Add new ones here. X is not listed. */
   sameAs: [
     "https://www.linkedin.com/company/getsabbaq/",
     "https://www.instagram.com/getsabbaq/",

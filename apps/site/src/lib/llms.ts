@@ -1,9 +1,9 @@
-import { brand } from "./brand-facts";
-import { slot } from "./deck";
-import { aed, backupLine, hostingLine, siteNumbers } from "./site-numbers";
 import { LEGAL_KINDS, legalDoc } from "@/content/legal";
-import { allDocuments, hubCopy, pathFor, presentDocument, publishedIn } from "@/content/seo";
+import { allDocuments, hubCopy, pathFor, presentDocument } from "@/content/seo";
+import { brand } from "./brand-facts";
 import type { Locale } from "./config";
+import { slot } from "./deck";
+import { aed, backupLine, hostingLine, siteNumbers } from "../../../../content/site/site-numbers";
 
 function pageLines(siteUrl: string, full: boolean): string[] {
   const lines: string[] = [];
@@ -20,8 +20,8 @@ function pageLines(siteUrl: string, full: boolean): string[] {
   lines.push(`- [الأمان](${siteUrl}/ar/security): ${hostingLine("ar", "primary")} ${backupLine("ar")}`);
   lines.push(`- [Property Finder and Bayut](${siteUrl}/en/property-finder-bayut-leads): Email forwarding is the supported route. No portal API.`);
   lines.push(`- [بروبرتي فايندر وبيوت](${siteUrl}/ar/property-finder-bayut-leads): تحويل بريد العملاء هو المسار المدعوم. لا واجهة برمجة للبوابات.`);
-  lines.push(`- [Book a demo](${siteUrl}/en/book): Plain Calendly link. No embed.`);
-  lines.push(`- [احجزوا عرضاً](${siteUrl}/ar/book): رابط Calendly مباشر بلا تضمين.`);
+  lines.push(`- [Book a demo](${siteUrl}/en/book): Plain booking link. No embed.`);
+  lines.push(`- [احجزوا عرضاً](${siteUrl}/ar/book): رابط حجز مباشر بلا تضمين.`);
   lines.push(`- [Full text for models](${siteUrl}/llms-full.txt)`);
   for (const kind of LEGAL_KINDS) {
     for (const locale of locales) {
@@ -72,7 +72,7 @@ export function llmsText(siteUrl: string): string {
 }
 
 export function llmsFullText(siteUrl: string): string {
-  const published = publishedIn("faq", "en").length + publishedIn("compare", "en").length;
+  const published = allDocuments().filter((doc) => doc.en.status === "published").length;
   return [
     `# ${brand.name} (${brand.nameAr})`,
     `> ${brand.description}`,
@@ -90,23 +90,10 @@ export function llmsFullText(siteUrl: string): string {
     ...pageLines(siteUrl, true),
     "",
     "## Live page text",
-    ...[
-      "home.s03.h1",
-      "home.s03.sub",
-      "pricing.d1.h1",
-      "pricing.d1.sub",
-      "pricing.d1.x.over",
-      "pricing.d1.f.invoice",
-      "hiw.h1",
-      "hiw.setup.h2",
-      "guar.h1",
-      "guar.m.email",
-      "sec.h1",
-      "sec.ops.backup",
-      "pfb.h1",
-      "pfb.no.body",
-      "pfb.faq.a5",
-    ].map((id) => (id === "sec.ops.backup" ? backupLine("en") : slot("en", id))),
+    ...["home.s03.h1", "home.s03.sub", "pricing.d1.h1", "pricing.d1.sub", "hiw.h1", "guar.h1", "sec.h1", "pfb.h1"].map((id) =>
+      id === "sec.ops.backup" ? backupLine("en") : slot("en", id),
+    ),
+    backupLine("en"),
     "",
   ].join("\n");
 }

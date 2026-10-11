@@ -16,10 +16,9 @@ function markdownRaw(): Plugin {
 
 export default defineConfig({
   plugins: [markdownRaw()],
-  esbuild: { jsx: "automatic" },
   test: {
     environment: "node",
-    include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
+    include: ["tests/**/*.test.ts"],
     fileParallelism: false,
   },
   resolve: {

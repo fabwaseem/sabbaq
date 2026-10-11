@@ -9,10 +9,10 @@ const UPDATED = "2026-10-09";
 
 function entry(path: string, locales: Locale[], lastModified?: string): MetadataRoute.Sitemap {
   const languages = Object.fromEntries(
-    Object.entries(alternateLanguages(path, locales)).map(([code, href]) => [code, `${site.siteUrl}${href}`]),
+    Object.entries(alternateLanguages(path, locales)).map(([code, href]) => [code, `${site.canonicalOrigin}${href}`]),
   );
   return locales.map((locale) => ({
-    url: `${site.siteUrl}/${locale}${path}`,
+    url: `${site.canonicalOrigin}/${locale}${path}`,
     lastModified: lastModified ? new Date(lastModified) : undefined,
     alternates: { languages },
   }));

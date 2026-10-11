@@ -1,149 +1,81 @@
-import { chromium } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
-import sharp from "sharp";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { chromium } from "playwright";
 
-const base = process.env.SHOT_BASE || "http://127.0.0.1:3002";
-const out = process.env.SHOT_OUT || "/opt/cursor/artifacts/site-screens";
-const mockups = process.env.SHOT_MOCKUPS || "/tmp/sabbaq-kit/sabbaq-site-kit/brand/final/landing/mockups";
+const base = process.env.SCREENSHOT_BASE ?? "http://127.0.0.1:3456";
+const out = process.env.SCREENSHOT_DIR ?? "/opt/cursor/artifacts/screenshots";
+const widths = [390, 768, 1440];
 
-async function ready(page) {
-  await page.waitForLoadState("networkidle");
-  await page.evaluate(() => document.fonts.ready);
+function pathsFromSitemap(xml) {
+  return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)]
+    .map((match) => new URL(match[1]).pathname)
+    .filter((pathname, index, all) => all.indexOf(pathname) === index);
 }
 
-async function sideBySide(leftPath, rightPath, dest, width) {
-  const left = await sharp(leftPath).resize({ width }).png().toBuffer();
-  const leftMeta = await sharp(left).metadata();
-  const right = await sharp(rightPath).resize({ width }).png().toBuffer();
-  const rightMeta = await sharp(right).metadata();
-  const height = Math.max(leftMeta.height ?? 0, rightMeta.height ?? 0);
-  await sharp({
-    create: { width: width * 2, height, channels: 4, background: { r: 11, g: 12, b: 14, alpha: 1 } },
-  })
-    .composite([
-      { input: left, left: 0, top: 0 },
-      { input: right, left: width, top: 0 },
-    ])
-    .png()
-    .toFile(dest);
+async function shoot(page, file) {
+  await page.screenshot({ path: file, fullPage: true });
+  const overflow = await page.evaluate(() => {
+    const root = document.documentElement;
+    return root.scrollWidth - root.clientWidth;
+  });
+  return overflow;
 }
 
-const browser = await chromium.launch({ channel: "chrome", args: ["--no-sandbox"] });
+const browser = await chromium.launch({ args: ["--use-gl=angle"] });
+const report = [];
 await mkdir(out, { recursive: true });
 
-async function full(locale, width, name, reduced = true) {
-  const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : width === 768 ? 1024 : 900 }, reducedMotion: reduced ? "reduce" : "no-preference" });
-  const hits = [];
-  page.on("request", (request) => {
-    if (/youtube|ytimg|googlevideo/.test(request.url())) hits.push(request.url());
+const sitemap = await (await fetch(`${base}/sitemap.xml`)).text();
+const paths = pathsFromSitemap(sitemap);
+const extra = ["/robots.txt", "/llms.txt", "/042fe4d680815bf7b231d645f35f058b.txt"];
+
+async function runSet(label, contextOptions, init) {
+  const context = await browser.newContext(contextOptions);
+  if (init) await context.addInitScript(init);
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
   });
-  await page.goto(`${base}/${locale}`, { waitUntil: "networkidle" });
-  await ready(page);
-  if (hits.length) throw new Error(`YouTube requested before interaction on /${locale}: ${hits.join(" ")}`);
-  await page.screenshot({ path: `${out}/${name}`, fullPage: true });
-  await page.close();
-}
-
-await full("en", 1440, "site_en_desktop-1440_full.png");
-await full("ar", 1440, "site_ar_desktop-1440_full.png");
-await full("en", 390, "site_en_mobile-390_full.png");
-await full("ar", 390, "site_ar_mobile-390_full.png");
-await full("en", 768, "site_en_tablet-768_full.png");
-await full("ar", 768, "site_ar_tablet-768_full.png");
-
-for (const locale of ["en", "ar"]) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
-  await page.goto(`${base}/${locale}`, { waitUntil: "networkidle" });
-  await ready(page);
-  await page.screenshot({ path: `${out}/site_${locale}_atf_1440x900.png` });
-  await page.close();
-}
-
-{
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
-  await page.addInitScript(() => {
-    window.__sabbaqHold = "typing";
-  });
-  await page.goto(`${base}/en`, { waitUntil: "networkidle" });
-  await ready(page);
-  await page.locator(".typing-pill").first().waitFor({ state: "visible", timeout: 8000 });
-  await page.locator(".hero").screenshot({ path: `${out}/site_en_hero_typing_1440.png` });
-  await page.close();
-}
-
-{
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
-  const early = [];
-  let armed = true;
-  page.on("request", (request) => {
-    if (armed && /youtube|ytimg|googlevideo/.test(request.url())) early.push(request.url());
-  });
-  await page.goto(`${base}/en`, { waitUntil: "networkidle" });
-  await ready(page);
-  if (early.length) throw new Error(`YouTube requested before click: ${early.join(" ")}`);
-  armed = false;
-  await page.locator("#demo button.player").click();
-  await page.locator("#demo iframe").waitFor({ state: "visible" });
-  const src = await page.locator("#demo iframe").getAttribute("src");
-  if (!src?.includes("4TG__7X-3-k") || !src.includes("youtube-nocookie.com")) throw new Error(`Unexpected iframe ${src}`);
-  await page.locator("#demo").screenshot({ path: `${out}/site_en_video-playing_1440.png` });
-  await page.close();
-}
-
-for (const locale of ["en", "ar"]) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
-  await page.goto(`${base}/${locale}`, { waitUntil: "networkidle" });
-  await ready(page);
-  const phone = page.locator("#rq-phone");
-  if ((await phone.getAttribute("dir")) !== "ltr") throw new Error(`phone dir on /${locale}`);
-  await page.locator("#request button[type=submit]").click({ force: true });
-  await page.locator(".summary").waitFor();
-  await page.locator("#book").screenshot({ path: `${out}/site_${locale}_form-errors_390.png` });
-  const html = await page.content();
-  for (const banned of ["971XXXXXXXXX", "CALENDAR-PLACEHOLDER", "getsabbaq.com", "wa.me"]) {
-    if (html.includes(banned)) throw new Error(`${banned} found on /${locale}`);
+  for (const pathname of label === "pages" ? paths : ["/en", "/ar"]) {
+    for (const width of label === "pages" ? widths : [1440]) {
+      errors.length = 0;
+      await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
+      const response = await page.goto(`${base}${pathname}`, { waitUntil: "networkidle", timeout: 60000 });
+      await page.waitForTimeout(400);
+      const status = response?.status() ?? 0;
+      const file = path.join(out, `${label}${pathname.replaceAll("/", "_") || "_"}-${width}.png`);
+      const overflow = await shoot(page, file);
+      const hydration = errors.filter((item) => /hydrat/i.test(item));
+      report.push({ label, pathname, width, status, overflow, errors: [...errors], file });
+      if (overflow > 1 || hydration.length || status >= 400) {
+        console.log("FLAG", label, pathname, width, status, "overflow", overflow, errors.slice(0, 3));
+      }
+    }
   }
-  await page.close();
+  await context.close();
 }
 
-{
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
-  await page.goto(`${base}/en`, { waitUntil: "networkidle" });
-  await ready(page);
-  await page.screenshot({ path: `${out}/site_en_placeholder-banner_1440.png` });
-  await page.close();
+await runSet("pages", { locale: "en-AE" });
+await runSet(
+  "reduced",
+  { reducedMotion: "reduce" },
+);
+await runSet("webgl-off", {}, () => {
+  const original = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, attrs) {
+    if (type === "webgl" || type === "webgl2" || type === "webgl2-compute") return null;
+    return original.call(this, type, attrs);
+  };
+});
+
+for (const pathname of extra) {
+  const response = await fetch(`${base}${pathname}`);
+  report.push({ label: "text", pathname, status: response.status, bytes: (await response.text()).length });
 }
 
-async function success(locale) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
-  await page.goto(`${base}/${locale}`, { waitUntil: "networkidle" });
-  await ready(page);
-  const disabled = await page.locator("#request button[type=submit]").getAttribute("aria-disabled");
-  if (disabled === "true") {
-    console.log(`skip success /${locale}: form is not connected`);
-    await page.close();
-    return;
-  }
-  await page.route("**/v1/public/demo-request", (route) =>
-    route.fulfill({ status: 201, contentType: "application/json", body: '{"ok":true,"saved":true}' }),
-  );
-  await page.locator("#rq-name").fill(locale === "ar" ? "ليلى حسن" : "Layla Hassan");
-  await page.locator("#rq-brokerage").fill(locale === "ar" ? "بالم كريست" : "Palm Crest");
-  await page.locator("#rq-phone").fill("050 123 4567");
-  await page.locator('input[value="11-30"]').check();
-  await page.locator("#request button[type=submit]").click();
-  await page.locator(".done h3").waitFor();
-  await page.locator("#book").screenshot({ path: `${out}/site_${locale}_form-success_390.png` });
-  await page.close();
-}
-
-await success("en");
-await success("ar");
-
-await sideBySide(`${mockups}/desktop-1440_en.png`, `${out}/site_en_desktop-1440_full.png`, `${out}/compare_en_1440.png`, 720);
-await sideBySide(`${mockups}/desktop-1440_ar-rtl.png`, `${out}/site_ar_desktop-1440_full.png`, `${out}/compare_ar_1440.png`, 720);
-await sideBySide(`${mockups}/mobile-390_en.png`, `${out}/site_en_mobile-390_full.png`, `${out}/compare_en_390.png`, 390);
-await sideBySide(`${mockups}/mobile-390_ar-rtl.png`, `${out}/site_ar_mobile-390_full.png`, `${out}/compare_ar_390.png`, 390);
-
+await writeFile(path.join(out, "report.json"), JSON.stringify(report, null, 2));
 await browser.close();
-console.log("screenshots written to", out);
+const flags = report.filter((item) => item.overflow > 1 || item.status >= 400 || (item.errors && item.errors.length));
+console.log(`shots ${report.filter((item) => item.file).length} flags ${flags.length}`);

@@ -4,8 +4,8 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Sabbaq",
     short_name: "Sabbaq",
-    theme_color: "#111315",
-    background_color: "#F5F5F2",
+    theme_color: "#F7F5EF",
+    background_color: "#F7F5EF",
     display: "standalone",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },

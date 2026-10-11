@@ -109,7 +109,8 @@ Production runs on Coolify on a VPS, with Cloudflare in front of the public host
 ### Marketing site
 
 - Dockerfile: `apps/site/Dockerfile`
-- Coolify root directory: `apps/site`
+- Docker build context: repository root (`docker build -f apps/site/Dockerfile .`)
+- Coolify base directory: repository root, so the image can copy `content/site`
 - Image build: `pnpm build`
 - Image start: `node server.js`
 - The runtime image copies `.next/standalone`, `.next/static`, and `public`

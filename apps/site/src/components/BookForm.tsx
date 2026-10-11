@@ -1,103 +1,125 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import formCopy from "@/content/form.copy.json";
-import { site } from "@/lib/config";
+import { useEffect, useRef, useState } from "react";
+import formCopy from "../../../../content/site/form.copy.json";
+import { track, demoRequestSubmittedParams } from "@/lib/analytics";
 import type { Locale } from "@/lib/config";
-import { demoRequestAccepted } from "@/lib/form";
-
-/** Matches the API demo-request time trap. A real lead is created only after this. */
-export const BOOK_MIN_FILL_MS = 3_000;
+import { site } from "@/lib/config";
+import { slot } from "@/lib/deck";
+import { buildPayload, demoRequestAccepted, readUtm, teamSizeFromAgents } from "@/lib/form";
 
 export function BookForm({
   locale,
-  fields,
-  submit,
-  success,
-  phoneHelp,
-  apiUrl = site.apiUrl,
+  pagePath,
 }: {
   locale: Locale;
-  fields: { name: string; label: string; help?: string }[];
-  submit: string;
-  success: string;
-  phoneHelp: string;
-  apiUrl?: string | null;
+  pagePath: string;
 }) {
-  const [done, setDone] = useState(false);
-  const [fieldError, setFieldError] = useState(false);
-  const [sendError, setSendError] = useState(false);
-  const [startedAt, setStartedAt] = useState("");
   const copy = formCopy[locale];
-  const failure = `${copy.err_h} ${copy.err_p_nowa}`;
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const startedAt = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setStartedAt(String(Date.now()));
+    if (startedAt.current) startedAt.current.value = String(Date.now());
   }, []);
 
-  if (done) return <p className="lede" role="status">{success}</p>;
+  if (done) {
+    return (
+      <p className="form-success" role="status">
+        {slot(locale, "home.s14.success")}
+      </p>
+    );
+  }
+
   return (
     <form
-      className="card"
-      style={{ display: "grid", gap: 12, marginTop: 20 }}
+      className="demo-form"
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         const name = String(data.get("name") ?? "").trim();
         const brokerage = String(data.get("brokerage") ?? "").trim();
         const phone = String(data.get("phone") ?? "").trim();
+        const honeypot = String(data.get("website") ?? "");
+        const leads = String(data.get("leads") ?? "").trim();
         if (name.length < 2 || brokerage.length < 2 || phone.length < 8) {
-          setFieldError(true);
-          setSendError(false);
+          setError(`${copy.e_name} ${copy.help_phone}`);
           return;
         }
-        setFieldError(false);
         const start = Number(data.get("startedAt"));
-        if (!apiUrl || !Number.isFinite(start) || start <= 0) {
-          setSendError(true);
+        if (!site.apiUrl || !Number.isFinite(start) || start <= 0) {
+          setError(`${copy.err_h} ${copy.err_p_nowa}`);
           return;
         }
-        const agents = Number(String(data.get("agents") ?? ""));
-        const teamSize = agents > 75 ? "76+" : agents > 30 ? "31-75" : agents > 10 ? "11-30" : "1-10";
-        setSendError(false);
-        void fetch(`${apiUrl}/v1/public/demo-request`, {
+        const teamSize = teamSizeFromAgents(String(data.get("agents") ?? ""));
+        const utm = readUtm(window.location.search);
+        const body = buildPayload({
+          name,
+          brokerage,
+          phoneE164: phone,
+          teamSize,
+          leadVolume: leads || undefined,
+          locale,
+          honeypot,
+          startedAt: start,
+          pagePath,
+          utm,
+        });
+        setPending(true);
+        setError("");
+        void fetch(`${site.apiUrl}/v1/public/demo-request`, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            name,
-            brokerage,
-            whatsapp: phone,
-            phone,
-            agents: teamSize,
-            teamSize,
-            locale,
-            honeypot: "",
-            website: "",
-            startedAt: start,
-            elapsedMs: Math.max(0, Date.now() - start),
-            pagePath: `/${locale}/book`,
-          }),
+          body: JSON.stringify(body),
         })
           .then(async (response) => {
-            const payload = await response.json().catch(() => null);
-            if (demoRequestAccepted(response.status, payload)) setDone(true);
-            else setSendError(true);
+            if (demoRequestAccepted(response.status)) {
+              const params = demoRequestSubmittedParams({ status: response.status, locale, agents: teamSize, utm });
+              if (params) track("demo_request_submitted", params);
+              setDone(true);
+            } else {
+              setError(`${copy.err_h} ${copy.err_p_nowa}`);
+            }
           })
-          .catch(() => setSendError(true));
+          .catch(() => setError(`${copy.err_h} ${copy.err_p_nowa}`))
+          .finally(() => setPending(false));
       }}
     >
-      <input type="hidden" name="startedAt" value={startedAt} />
-      {fields.map((field) => (
-        <label key={field.name}>
-          {field.label}
-          <input name={field.name} required={field.name !== "leads"} style={{ display: "block", width: "100%", marginTop: 6, height: 44, borderRadius: 12, border: "1px solid var(--sb-c-line-strong)", paddingInline: 12, background: "transparent", color: "inherit" }} />
-          {field.name === "phone" ? <span className="fine">{phoneHelp}</span> : null}
-        </label>
-      ))}
-      {fieldError ? <p className="fine" role="alert">{phoneHelp}</p> : null}
-      {sendError ? <p className="fine" role="alert">{failure}</p> : null}
-      <button className="btn btn-primary" type="submit">
-        {submit}
+      <input ref={startedAt} type="hidden" name="startedAt" defaultValue="" />
+      <label className="hp">
+        Website
+        <input name="website" tabIndex={-1} autoComplete="off" defaultValue="" />
+      </label>
+      <label>
+        {copy.l_name}
+        <input name="name" autoComplete="name" required maxLength={80} />
+      </label>
+      <label>
+        {copy.l_brok}
+        <input name="brokerage" autoComplete="organization" required maxLength={120} />
+      </label>
+      <label>
+        {copy.l_phone}
+        <input name="phone" autoComplete="tel" inputMode="tel" required placeholder={copy.ph_phone} />
+        <span className="field-help">{copy.help_phone}</span>
+      </label>
+      <label>
+        {copy.l_team}
+        <input name="agents" inputMode="numeric" required />
+      </label>
+      <label>
+        {copy.l_leads} <span className="field-help">{copy.opt}</span>
+        <input name="leads" />
+      </label>
+      {error ? (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <button className="btn btn-forest" type="submit" disabled={pending}>
+        {pending ? copy.sending : copy.submit}
       </button>
     </form>
   );

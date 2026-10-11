@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { LegalPage } from "@/components/LegalPage";
+import { LegalView } from "@/components/LegalView";
 import { isLocale } from "@/lib/config";
 import { legalMetadata } from "@/lib/legal-meta";
 
-export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+export function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   return legalMetadata("terms", params);
 }
 
 export default async function Terms({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  return <LegalPage kind="terms" locale={locale} />;
+  return <LegalView locale={locale} kind="terms" />;
 }

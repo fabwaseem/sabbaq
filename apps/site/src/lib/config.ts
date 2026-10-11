@@ -5,10 +5,7 @@ export type Locale = "en" | "ar";
 
 function validWhatsapp(value: string | null): string | null {
   if (!value) return null;
-  if (!/^\d{8,15}$/.test(value)) {
-    console.warn("[site] WhatsApp number is unset (expected 8–15 digits).");
-    return null;
-  }
+  if (!/^\d{8,15}$/.test(value)) return null;
   return value;
 }
 
@@ -19,7 +16,6 @@ function validBooking(value: string | null): string | null {
     if (url.protocol !== "https:") throw new Error("protocol");
     return url.toString();
   } catch {
-    console.warn("[site] Booking URL is unset (expected an https URL).");
     return null;
   }
 }
@@ -31,12 +27,11 @@ function validApi(value: string | null): string | null {
     if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("protocol");
     return url.toString().replace(/\/$/, "");
   } catch {
-    console.warn("[site] API URL is unset (expected an http(s) URL).");
     return null;
   }
 }
 
-/** The product app origin. Only https (or http on localhost) so a bad env cannot point CTAs elsewhere. */
+/** The product app origin. Only https (or http on localhost). */
 export function validApp(value: string | null): string {
   if (!value) return DEFAULT_APP_URL;
   try {
@@ -46,24 +41,17 @@ export function validApp(value: string | null): string {
     if (url.username || url.password) throw new Error("credentials");
     return url.origin;
   } catch {
-    console.warn("[site] App URL is invalid; using the default.");
     return DEFAULT_APP_URL;
   }
 }
 
-/** Self-serve trial signup in the product app, opened in the visitor's language. */
-export function signupHref(
-  locale: Locale,
-  appUrl: string = site.appUrl,
-  extra?: Record<string, string>,
-): string {
+export function signupHref(locale: Locale, appUrl: string = site.appUrl, extra?: Record<string, string>): string {
   const url = new URL("/signup", `${appUrl}/`);
   url.searchParams.set("locale", locale);
   for (const [key, value] of Object.entries(extra ?? {})) url.searchParams.set(key, value);
   return url.toString();
 }
 
-/** Product sign-in. The deck points the header link at /login on the app. */
 export function loginHref(locale: Locale, appUrl: string = site.appUrl): string {
   const url = new URL("/login", `${appUrl}/`);
   url.searchParams.set("locale", locale);
@@ -74,6 +62,7 @@ const videoId = parseYouTubeId(siteConfig.videoUrl);
 
 export const site = {
   siteUrl: siteConfig.siteUrl,
+  canonicalOrigin: siteConfig.canonicalOrigin,
   siteUrlIsFinal: siteConfig.siteUrlIsFinal,
   allowIndexing: siteConfig.allowIndexing,
   contentPreview: siteConfig.contentPreview,
@@ -89,7 +78,7 @@ export const site = {
   refundUrl: siteConfig.refundUrl,
   billingEmail: /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(siteConfig.billingEmail) ? siteConfig.billingEmail : DEFAULT_BILLING_EMAIL,
   replyKeywordAr: siteConfig.replyKeywordAr,
-  hostname: siteConfig.siteUrlIsFinal ? new URL(siteConfig.siteUrl).host : null,
+  hostname: siteConfig.siteUrlIsFinal ? new URL(siteConfig.canonicalOrigin).host : null,
 };
 
 export function isLocale(value: string): value is Locale {
@@ -101,8 +90,4 @@ export function legalHref(locale: Locale, configured: string): string {
   const path = configured.startsWith("/") ? configured : `/${configured}`;
   if (path.startsWith(`/${locale}/`)) return path;
   return `/${locale}${path}`;
-}
-
-export function keywordIsArabic(keyword: string): boolean {
-  return /\p{Script=Arabic}/u.test(keyword);
 }

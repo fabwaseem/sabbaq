@@ -1,6 +1,9 @@
 import { Fragment, type ReactNode } from "react";
 import { mailtoLink } from "@/lib/email-off";
+import { plain } from "@/lib/plain";
 import { AppLink } from "./AppLink";
+
+export { plain };
 
 const ALLOWED = new Set(["b", "em", "br", "sup", "bdi", "a", "span"]);
 
@@ -127,9 +130,6 @@ function parse(input: string, key: { n: number }): ReactNode[] {
 }
 
 export function Rich({ html }: { html: string }) {
+  if (!html) return null;
   return <>{parseRich(html)}</>;
-}
-
-export function plain(html: string): string {
-  return html.replace(/<[^>]+>/g, "");
 }

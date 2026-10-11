@@ -1,6 +1,0 @@
-node_modules
-.next
-lighthouse
-test-results
-playwright-report
-*.log

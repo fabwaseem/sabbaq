@@ -1,11 +1,18 @@
+# Build from the repository root so content/site is in the context:
+#   docker build -f apps/site/Dockerfile .
+# Coolify: set the base directory to the repository root and the Dockerfile
+# to apps/site/Dockerfile. A base directory of apps/site cannot see content/site.
+
 FROM node:22-alpine AS build
 RUN corepack enable
-WORKDIR /app
+WORKDIR /src/apps/site
+
 ARG NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_BOOKING_URL NEXT_PUBLIC_WHATSAPP_NUMBER NEXT_PUBLIC_VIDEO_URL \
     NEXT_PUBLIC_REPLY_KEYWORD_AR NEXT_PUBLIC_API_URL NEXT_PUBLIC_ALLOW_INDEXING \
     NEXT_PUBLIC_PRIVACY_URL NEXT_PUBLIC_TERMS_URL NEXT_PUBLIC_WHATSAPP NEXT_PUBLIC_CALENDAR_URL RAILWAY_PUBLIC_DOMAIN \
     NEXT_PUBLIC_UMAMI_SRC NEXT_PUBLIC_UMAMI_WEBSITE_ID NEXT_PUBLIC_GA_MEASUREMENT_ID \
-    SITE_INDEXING
+    NEXT_PUBLIC_APP_URL NEXT_PUBLIC_REFUND_URL NEXT_PUBLIC_BILLING_EMAIL \
+    SITE_INDEXING CONTENT_PREVIEW
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
     NEXT_PUBLIC_BOOKING_URL=$NEXT_PUBLIC_BOOKING_URL \
     NEXT_PUBLIC_WHATSAPP_NUMBER=$NEXT_PUBLIC_WHATSAPP_NUMBER \
@@ -21,16 +28,23 @@ ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
     NEXT_PUBLIC_UMAMI_SRC=$NEXT_PUBLIC_UMAMI_SRC \
     NEXT_PUBLIC_UMAMI_WEBSITE_ID=$NEXT_PUBLIC_UMAMI_WEBSITE_ID \
     NEXT_PUBLIC_GA_MEASUREMENT_ID=$NEXT_PUBLIC_GA_MEASUREMENT_ID \
-    SITE_INDEXING=$SITE_INDEXING
-COPY package.json pnpm-lock.yaml ./
+    NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL \
+    NEXT_PUBLIC_REFUND_URL=$NEXT_PUBLIC_REFUND_URL \
+    NEXT_PUBLIC_BILLING_EMAIL=$NEXT_PUBLIC_BILLING_EMAIL \
+    SITE_INDEXING=$SITE_INDEXING \
+    CONTENT_PREVIEW=$CONTENT_PREVIEW
+
+COPY apps/site/package.json apps/site/pnpm-lock.yaml apps/site/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
-COPY . .
+COPY content/site /src/content/site
+COPY apps/site ./
 RUN pnpm build
+
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
-COPY --from=build /app/.next/standalone ./
-COPY --from=build /app/.next/static ./.next/static
-COPY --from=build /app/public ./public
+COPY --from=build /src/apps/site/.next/standalone/apps/site ./
+COPY --from=build /src/apps/site/.next/static ./.next/static
+COPY --from=build /src/apps/site/public ./public
 EXPOSE 3000
 CMD ["node", "server.js"]

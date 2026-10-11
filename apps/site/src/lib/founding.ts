@@ -1,19 +1,13 @@
 import { site } from "./config";
-import { siteNumbers } from "./site-numbers";
+import { siteNumbers } from "../../../../content/site/site-numbers";
 
 export type FoundingState = {
-  /** False when no spots remain or the offer date has passed. Hide the bar, chip and block. */
   open: boolean;
-  /** Null when the live count is unknown. Hide the chip; do not invent a number. */
   spotsLeft: number | null;
   total: number;
 };
 
-/**
- * Places left. Prefers GET {api}/v1/public/founding `{ spotsLeft }`, cached for an hour.
- * `FOUNDING_SPOTS_TAKEN` (spots taken, not left) is the fallback when that route is absent.
- * Unknown stays null.
- */
+/** Places left. Unknown stays null so the page does not invent a count. */
 export async function loadFounding(now = Date.now()): Promise<FoundingState> {
   const total = siteNumbers.founding.total;
   if (now >= Date.parse(siteNumbers.founding.endsAt)) return { open: false, spotsLeft: 0, total };
@@ -30,7 +24,7 @@ export async function loadFounding(now = Date.now()): Promise<FoundingState> {
         }
       }
     } catch {
-      /* fall through to the env count */
+      /* env fallback */
     }
   }
 

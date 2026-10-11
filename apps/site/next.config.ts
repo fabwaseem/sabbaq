@@ -2,9 +2,26 @@ import type { NextConfig } from "next";
 import path from "node:path";
 import { apiOriginFrom, siteSecurityHeaders } from "./src/lib/security-headers";
 
+const repoRoot = path.join(__dirname, "../..");
+
 const nextConfig: NextConfig = {
   output: "standalone",
-  outputFileTracingRoot: path.join(__dirname),
+  outputFileTracingRoot: repoRoot,
+  poweredByHeader: false,
+  images: { formats: ["image/avif", "image/webp"] },
+  turbopack: {
+    root: repoRoot,
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+      "*.md": {
+        loaders: [path.join(__dirname, "md-loader.cjs")],
+        as: "*.js",
+      },
+    },
+  },
   webpack: (config) => {
     config.module.rules.push({
       test: /\.md$/,
@@ -12,16 +29,6 @@ const nextConfig: NextConfig = {
     });
     return config;
   },
-  turbopack: {
-    rules: {
-      "*.md": {
-        loaders: [path.join(__dirname, "md-loader.cjs")],
-        as: "*.js",
-      },
-    },
-  },
-  poweredByHeader: false,
-  images: { formats: ["image/avif", "image/webp"] },
   async redirects() {
     const legal = ["privacy", "terms", "refund", "dpa", "cookies"].map((kind) => ({
       source: `/${kind}`,
