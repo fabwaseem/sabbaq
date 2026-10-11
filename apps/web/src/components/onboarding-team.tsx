@@ -555,7 +555,7 @@ export const TeamStep = forwardRef<StepFormHandle, { t: Copy; external: FieldErr
             <label className={labelClass}>
               {m.sla}
               <input
-                className={cn(inputClass, "mt-1.5 max-w-[8rem]")}
+                className={cn(inputClass, "mt-1.5 max-w-32")}
                 dir="ltr"
                 inputMode="decimal"
                 value={people.sla}

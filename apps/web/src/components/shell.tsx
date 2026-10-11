@@ -389,7 +389,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               )}
             </h1>
             <div className="hidden min-w-0 flex-1 md:block" />
-            <label className="hidden h-9 min-w-[9.5rem] max-w-[200px] flex-1 items-center gap-2 rounded-md border border-border-strong bg-surface px-2.5 text-text-subtle xl:flex">
+            <label className="hidden h-9 min-w-38 max-w-[200px] flex-1 items-center gap-2 rounded-md border border-border-strong bg-surface px-2.5 text-text-subtle xl:flex">
               <Search className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
               <input
                 id="desk-search"
@@ -399,7 +399,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   if (path !== "/") router.push(tab ? `/?tab=${tab}` : "/");
                 }}
                 placeholder={t.search}
-                className="w-full min-w-0 bg-transparent text-[13px] text-text outline-none placeholder:text-text-subtle"
+                className="w-full min-w-0 bg-transparent text-[13px] text-text outline-hidden placeholder:text-text-subtle"
               />
               <kbd className="ms-auto hidden shrink-0 rounded border border-border px-1 font-mono text-[10.5px] text-text-muted 2xl:inline">⌘K</kbd>
             </label>
@@ -423,7 +423,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               className="hidden shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-text-muted disabled:cursor-default disabled:opacity-70 md:flex"
             >
               <span className={cn("relative h-[18px] w-8 shrink-0 rounded-full transition duration-fast", settings?.shadowMode ? "bg-accent" : "bg-border-strong")}>
-                <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-surface transition duration-fast", settings?.shadowMode ? "start-4" : "start-0.5")} />
+                <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-surface transition duration-fast", settings?.shadowMode ? "inset-s-4" : "inset-s-0.5")} />
               </span>
               <span>{t.shadow}</span>
             </button>
@@ -445,7 +445,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <Ellipsis className="h-4 w-4" strokeWidth={1.75} />
               </button>
               {menuOpen ? (
-                <div role="menu" className="absolute end-0 z-30 mt-1 w-56 rounded-lg border border-border bg-surface-raised p-1.5 shadow-md">
+                <div role="menu" className="absolute inset-e-0 z-30 mt-1 w-56 rounded-lg border border-border bg-surface-raised p-1.5 shadow-md">
                   <button
                     type="button"
                     role="menuitemcheckbox"
@@ -455,7 +455,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-start text-[13px] text-text disabled:opacity-70"
                   >
                     <span className={cn("relative h-[18px] w-8 shrink-0 rounded-full transition duration-fast", settings?.shadowMode ? "bg-accent" : "bg-border-strong")}>
-                      <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-surface transition duration-fast", settings?.shadowMode ? "start-4" : "start-0.5")} />
+                      <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-surface transition duration-fast", settings?.shadowMode ? "inset-s-4" : "inset-s-0.5")} />
                     </span>
                     {t.shadow}
                   </button>
@@ -535,7 +535,7 @@ function NavLink({
         on && "bg-surface-sunken font-medium text-text",
       )}
     >
-      {on ? <span className="absolute inset-y-2 -start-3.5 w-[3px] rounded-e-[3px] bg-accent" /> : null}
+      {on ? <span className="absolute inset-y-2 -inset-s-3.5 w-[3px] rounded-e-[3px] bg-accent" /> : null}
       <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
       <span className="truncate">{label}</span>
       {count > 0 ? (

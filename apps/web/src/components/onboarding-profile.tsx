@@ -298,7 +298,7 @@ export const ProfileStep = forwardRef<StepFormHandle, { t: Copy; external: Field
                       type="time"
                       aria-label={`${t.onboarding.weekdays[day]} ${p.opens}`}
                       aria-invalid={wrong}
-                      className={cn(inputClass, "h-9 w-[7.5rem]", wrong && "border-danger")}
+                      className={cn(inputClass, "h-9 w-30", wrong && "border-danger")}
                       value={value.open}
                       onChange={(event) => set({ hours: { ...form.hours, [day]: { ...value, open: event.target.value } } })}
                     />
@@ -307,7 +307,7 @@ export const ProfileStep = forwardRef<StepFormHandle, { t: Copy; external: Field
                       type="time"
                       aria-label={`${t.onboarding.weekdays[day]} ${p.closes}`}
                       aria-invalid={wrong}
-                      className={cn(inputClass, "h-9 w-[7.5rem]", wrong && "border-danger")}
+                      className={cn(inputClass, "h-9 w-30", wrong && "border-danger")}
                       value={value.close}
                       onChange={(event) => set({ hours: { ...form.hours, [day]: { ...value, close: event.target.value } } })}
                     />

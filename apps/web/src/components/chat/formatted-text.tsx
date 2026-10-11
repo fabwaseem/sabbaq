@@ -44,7 +44,7 @@ function renderPlain(value: string, keyPrefix: string): ReactNode[] {
     nodes.push(
       <bdi
         key={`${keyPrefix}-b${index}`}
-        className={piece.nowrap ? "whitespace-nowrap" : "whitespace-pre-wrap [overflow-wrap:anywhere]"}
+        className={piece.nowrap ? "whitespace-nowrap" : "whitespace-pre-wrap wrap-anywhere"}
       >
         {piece.text}
       </bdi>,

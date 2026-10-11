@@ -118,16 +118,16 @@ export function Inbox() {
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col gap-4 overflow-x-hidden overflow-y-auto p-5 sm:p-6">
       {office ? (
-        <div className="order-2 shrink-0 lg:order-none">
+        <div className="order-2 shrink-0 lg:order-0">
           <KpiRow metrics={metrics.data} channelMix={channelMix} locale={locale} t={t} />
         </div>
       ) : null}
       {office ? (
-        <div className="order-3 shrink-0 lg:order-none">
+        <div className="order-3 shrink-0 lg:order-0">
           <LeadExportBar />
         </div>
       ) : null}
-      <section className="order-1 flex min-h-[320px] shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-surface lg:order-none lg:min-h-0 lg:flex-1 lg:shrink">
+      <section className="order-1 flex min-h-[320px] shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-surface lg:order-0 lg:min-h-0 lg:flex-1 lg:shrink">
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
           <h2 className="text-[15px] font-semibold">{t.leads}</h2>
           <div className="ms-2 flex flex-wrap gap-0.5">
@@ -163,7 +163,7 @@ export function Inbox() {
               {t.filter}
             </button>
             {filterOpen ? (
-              <div className="absolute end-0 z-10 mt-2 w-44 rounded-lg border border-border bg-surface-raised p-3 shadow-md">
+              <div className="absolute inset-e-0 z-10 mt-2 w-44 rounded-lg border border-border bg-surface-raised p-3 shadow-md">
                 <div className="sb-label mb-2">{t.filterLanguage}</div>
                 {(["any", "en", "ar"] as const).map((value) => (
                   <label key={value} className="flex items-center gap-2 py-1 text-sm">
@@ -341,18 +341,18 @@ function KpiRow({
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
       <article className="relative overflow-hidden rounded-lg border border-inverse bg-inverse p-4 text-inverse-fg">
-        <div className="sb-label pe-20 leading-4 text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">{t.median}</div>
+        <div className="sb-label pe-20 leading-4 text-[color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">{t.median}</div>
         <div className="mt-1 font-mono text-[30px] font-semibold leading-[34px] tracking-tight tabular-nums">
           <bdi dir="ltr">
             {after ? after.value : "—"}
             {after?.unit ? (
-              <small className="ms-1 font-sans text-[15px] font-medium tracking-normal text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">
+              <small className="ms-1 font-sans text-[15px] font-medium tracking-normal text-[color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">
                 {after.unit}
               </small>
             ) : null}
           </bdi>
         </div>
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[color-mix(in_oklab,var(--sb-inverse-fg)_65%,transparent)]">
           {deltaMin != null ? (
             <Delta value={`${deltaMin > 0 ? "−" : "+"}${Math.abs(deltaMin)} ${locale === "ar" ? "دقيقة" : "min"}`} up={deltaMin >= 0} arabic={locale === "ar"} />
           ) : null}
@@ -469,7 +469,7 @@ function Spark({ from, to, className, down = false }: { from: number; to: number
   const d = coords.map((point, index) => `${index === 0 ? "M" : "L"}${point[0].toFixed(1)} ${point[1].toFixed(1)}`).join(" ");
   const last = coords[coords.length - 1];
   return (
-    <svg viewBox="0 0 96 32" className={cn("pointer-events-none absolute end-3 top-10 h-5 w-16 rtl:-scale-x-100", className)} aria-hidden>
+    <svg viewBox="0 0 96 32" className={cn("pointer-events-none absolute inset-e-3 top-10 h-5 w-16 rtl:-scale-x-100", className)} aria-hidden>
       <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
       <circle cx={last[0]} cy={last[1]} r="3" fill="currentColor" />
     </svg>

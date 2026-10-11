@@ -21,11 +21,11 @@ export function PilotView() {
           <Point title={t.pilot3} body={t.pilot3b} />
         </div>
         <div className="mt-10 flex items-end justify-between gap-6">
-          <p className="max-w-xl text-sm text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_80%,transparent)]">{t.pilotFoot}</p>
+          <p className="max-w-xl text-sm text-[color-mix(in_oklab,var(--sb-inverse-fg)_80%,transparent)]">{t.pilotFoot}</p>
           <div className="text-end">
             <div className="sb-label text-sb-signal">{t.replyWord}</div>
             <div className="font-mono text-5xl font-semibold tracking-tight">GROWTH</div>
-            <div className="mt-3 flex items-center justify-end gap-2 text-[11px] text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_70%,transparent)]">
+            <div className="mt-3 flex items-center justify-end gap-2 text-[11px] text-[color-mix(in_oklab,var(--sb-inverse-fg)_70%,transparent)]">
               <Seal className="h-4 w-4" />
               <span>{t.powered}</span>
             </div>
@@ -38,9 +38,9 @@ export function PilotView() {
 
 function Point({ title, body }: { title: string; body: string }) {
   return (
-    <div className="rounded-lg bg-[color:color-mix(in_oklab,var(--sb-inverse-fg)_10%,transparent)] p-4">
+    <div className="rounded-lg bg-[color-mix(in_oklab,var(--sb-inverse-fg)_10%,transparent)] p-4">
       <h2 className="text-2xl font-semibold">{title}</h2>
-      <p className="mt-2 text-sm text-[color:color-mix(in_oklab,var(--sb-inverse-fg)_85%,transparent)]">{body}</p>
+      <p className="mt-2 text-sm text-[color-mix(in_oklab,var(--sb-inverse-fg)_85%,transparent)]">{body}</p>
     </div>
   );
 }
