@@ -67,7 +67,7 @@ describe("book demo form", () => {
       "fetch",
       vi.fn(async (_url: string, init: RequestInit) => {
         calls.push(JSON.parse(String(init.body)));
-        return new Response(JSON.stringify({ ok: true }), { status: 201 });
+        return new Response(JSON.stringify({ ok: true, saved: true }), { status: 201 });
       }),
     );
 
@@ -87,20 +87,41 @@ describe("book demo form", () => {
     expect(host.textContent).not.toContain("couldn’t send");
   });
 
-  it("does not treat the API's silent 200 as success", async () => {
+  it("shows success when the phone was already received", async () => {
     const { host } = mount();
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })),
+      vi.fn(async () => new Response(JSON.stringify({ ok: true, duplicate: true }), { status: 200 })),
     );
     const form = host.querySelector("form");
     if (!form) throw new Error("form missing");
-    fill(form, Date.now());
+    fill(form, Date.now() - BOOK_MIN_FILL_MS - 50);
     await act(async () => {
       form.requestSubmit();
     });
-    expect(host.textContent).toContain("We couldn’t send your request.");
-    expect(host.textContent).not.toContain(success);
+    expect(host.textContent).toContain(success);
+    expect(host.textContent).not.toContain("couldn’t send");
+  });
+
+  it("shows an error for a honeypot flag, a bare 200, and a too-fast rejection", async () => {
+    const cases = [
+      new Response(JSON.stringify({ ok: true, honeypot: true }), { status: 200 }),
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+      new Response(JSON.stringify({ ok: false, reason: "too_fast" }), { status: 422 }),
+    ];
+    for (const response of cases) {
+      document.body.innerHTML = "";
+      const { host } = mount();
+      vi.stubGlobal("fetch", vi.fn(async () => response));
+      const form = host.querySelector("form");
+      if (!form) throw new Error("form missing");
+      fill(form, Date.now());
+      await act(async () => {
+        form.requestSubmit();
+      });
+      expect(host.textContent).toContain("We couldn’t send your request.");
+      expect(host.textContent).not.toContain(success);
+    }
   });
 
   it("shows an error when the API rejects the submission", async () => {

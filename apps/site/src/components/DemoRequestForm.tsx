@@ -7,6 +7,8 @@ import {
   TEAM_SIZES,
   buildPayload,
   clean,
+  demoRequestAccepted,
+  demoRequestSaved,
   escapeText,
   fill,
   firstName,
@@ -216,8 +218,8 @@ export function DemoRequestForm({
         setSummary(true);
         return;
       }
-      if ((response.status === 200 || response.status === 201) && payload?.ok === true) {
-        if (response.status === 201) {
+      if (demoRequestAccepted(response.status, payload)) {
+        if (demoRequestSaved(response.status, payload)) {
           const params = demoRequestSubmittedParams({
             status: response.status,
             locale,

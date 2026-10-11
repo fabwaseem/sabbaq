@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseYouTubeId } from "@/lib/youtube";
 import { heroView } from "@/lib/hero";
-import { buildPayload, validateBrokerage, validateName, validateTeam } from "@/lib/form";
+import { buildPayload, demoRequestAccepted, demoRequestSaved, validateBrokerage, validateName, validateTeam } from "@/lib/form";
 import { parseAePhone } from "@/lib/phone";
 import { waLink } from "@/lib/wa";
 import { parseRich } from "@/components/Rich";
@@ -68,6 +68,13 @@ describe("form payload", () => {
     expect(validateBrokerage("")).toBe("e_brok");
     expect(validateTeam("")).toBe("e_team");
     expect(validateTeam("1-10")).toBeNull();
+    expect(demoRequestAccepted(201, { ok: true, saved: true })).toBe(true);
+    expect(demoRequestAccepted(200, { ok: true, duplicate: true })).toBe(true);
+    expect(demoRequestSaved(201, { ok: true, saved: true })).toBe(true);
+    expect(demoRequestSaved(200, { ok: true, duplicate: true })).toBe(false);
+    expect(demoRequestAccepted(200, { ok: true, honeypot: true })).toBe(false);
+    expect(demoRequestAccepted(200, { ok: true })).toBe(false);
+    expect(demoRequestAccepted(422, { ok: false, reason: "too_fast" })).toBe(false);
   });
 
   it("normalises a UAE mobile number", async () => {

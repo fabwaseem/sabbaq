@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import { ForbiddenException, HttpException } from "@nestjs/common";
+import { ForbiddenException } from "@nestjs/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AGENT_BANDS,
@@ -317,7 +317,7 @@ describe("demo request handler", () => {
     const db = store();
     const result = await handleDemoRequest(db, http({ userAgent: `Agent/${"u".repeat(250)}` }), { now: NOW });
     expect(result.status).toBe(201);
-    expect(result.body).toEqual({ ok: true });
+    expect(result.body).toEqual({ ok: true, saved: true });
     expect(db.demoRequest.create).toHaveBeenCalledOnce();
     const data = db.demoRequest.create.mock.calls[0][0].data;
     expect(data).toMatchObject({
@@ -378,7 +378,7 @@ describe("demo request handler", () => {
     });
   });
 
-  it("returns 200 and does not save a honeypot or a fast submission", async () => {
+  it("flags a honeypot and rejects a fast submission without saving", async () => {
     const db = store();
     const honey = await handleDemoRequest(db, http({ body: validBody({ website: "https://spam.test" }) }), { now: NOW });
     const fast = await handleDemoRequest(
@@ -391,9 +391,9 @@ describe("demo request handler", () => {
       http({ body: validBody({ startedAt: undefined }), realIp: "203.0.113.11" }),
       { now: NOW },
     );
-    expect(honey).toMatchObject({ status: 200, body: { ok: true } });
-    expect(fast).toMatchObject({ status: 200, body: { ok: true } });
-    expect(missingClock).toMatchObject({ status: 200, body: { ok: true } });
+    expect(honey).toMatchObject({ status: 200, body: { ok: true, honeypot: true } });
+    expect(fast).toMatchObject({ status: 422, body: { ok: false, reason: "too_fast" } });
+    expect(missingClock).toMatchObject({ status: 422, body: { ok: false, reason: "too_fast" } });
     expect(db.demoRequest.create).not.toHaveBeenCalled();
   });
 
@@ -463,7 +463,7 @@ describe("demo request handler", () => {
   it("returns 200 without a duplicate row for the same phone within 24 hours", async () => {
     const db = store({ findFirst: vi.fn().mockResolvedValue({ id: "existing" }) });
     const result = await handleDemoRequest(db, http({ realIp: "203.0.113.60" }), { now: NOW });
-    expect(result).toMatchObject({ status: 200, body: { ok: true } });
+    expect(result).toMatchObject({ status: 200, body: { ok: true, duplicate: true } });
     expect(db.demoRequest.create).not.toHaveBeenCalled();
     expect(db.demoRequest.findFirst).toHaveBeenCalledWith({
       where: { whatsapp: "+971501234567", createdAt: { gte: new Date(NOW - DEMO_LIMITS.dedupeMs) } },
@@ -502,18 +502,18 @@ describe("demo request handler", () => {
     const db = store();
     const controller = new PublicDemoController(db as unknown as PrismaService);
     const created = await controller.demoRequest(mockExpress(http()), mockRes());
-    expect(created).toEqual({ ok: true });
+    expect(created).toEqual({ ok: true, saved: true });
 
     const honeyRes = mockRes();
     await expect(
       controller.demoRequest(mockExpress(http({ body: validBody({ website: "spam" }), realIp: "203.0.113.90" })), honeyRes),
-    ).rejects.toMatchObject({ status: 200, response: { ok: true } });
+    ).rejects.toMatchObject({ status: 200, response: { ok: true, honeypot: true } });
     expect(honeyRes.headers.get("access-control-allow-origin")).toBeUndefined();
 
     db.demoRequest.findFirst.mockResolvedValue({ id: "existing" });
     await expect(
       controller.demoRequest(mockExpress(http({ realIp: "203.0.113.91" })), mockRes()),
-    ).rejects.toBeInstanceOf(HttpException);
+    ).rejects.toMatchObject({ status: 200, response: { ok: true, duplicate: true } });
     expect(db.demoRequest.create).toHaveBeenCalledOnce();
   });
 });
