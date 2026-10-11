@@ -53,7 +53,7 @@ export default async function PortalLeadsPage({ params }: { params: Promise<{ lo
       <Section id="routes">
         <Container>
           <SectionHeader title={slot(locale, "pfb.route.h2")} />
-          <div className="route-grid sb-grid" data-cols="2">
+          <div className="route-grid" data-cols="2">
             <article>
               <p>{routes.email}</p>
               <p className="fine">{slot(locale, "pfb.route.dubizzle")}</p>

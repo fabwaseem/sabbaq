@@ -276,6 +276,7 @@
 ol.lead-flow > li,
 ol.setup-timeline > li,
 ol.timeline.flow > li,
+.route-grid { display: grid; gap: var(--sb-space-6); grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .route-grid > article,
 .trust {
   background: var(--sb-c-white);
@@ -361,5 +362,5 @@ figure.guarantee .measure-email { grid-column: 1 / -1; color: var(--sb-c-steel);
 .page:has(.founding-bar) .pricing .sec.pricing-top,
 .page:has(.founding-bar) .story .sec.pricing-top { padding-top: 176px; }
 @media (max-width: 960px) {
-  ol.lead-flow, ol.setup-timeline { grid-template-columns: minmax(0, 1fr); }
+  ol.lead-flow, ol.setup-timeline, .route-grid { grid-template-columns: minmax(0, 1fr); }
 }

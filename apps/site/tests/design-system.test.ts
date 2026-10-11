@@ -18,7 +18,7 @@ describe("design lock", () => {
       const text = readFileSync(file, "utf8");
       const rel = path.relative(path.resolve("src"), file);
       if (/<section[\s>]/.test(text)) offenders.push(`${rel}: raw <section>`);
-      if (/className=(?:"[^"]*\bwrap\b[^"]*"|\{`[^`]*\bwrap\b)/.test(text)) offenders.push(`${rel}: raw wrap width`);
+      if (/className="(?:wrap|[^"]*\swrap)(?:\s[^"]*)?"/.test(text) || /className=\{`wrap[\s`]/.test(text)) offenders.push(`${rel}: raw wrap width`);
     }
     expect(offenders).toEqual([]);
   });

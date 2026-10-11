@@ -5,7 +5,6 @@ import { CookieSettings } from "./CookieSettings";
 import { Rich } from "./Rich";
 import { TrackedLink } from "./TrackedLink";
 import { hubCopy, isViewable } from "@/content/seo";
-import { brand } from "@/lib/brand-facts";
 import { publicAnalytics } from "@/lib/analytics";
 import { legalHref, type Locale } from "@/lib/config";
 import { slot } from "@/lib/deck";
@@ -37,7 +36,6 @@ export function Footer({
   const refund = legalHref(locale, site.refundUrl);
   const dpa = legalHref(locale, "/dpa");
   const cookies = legalHref(locale, "/cookies");
-  const operator = locale === "ar" ? brand.operatorAr : brand.operator;
   return (
     <footer className="foot">
       <Container className="top">
@@ -129,7 +127,7 @@ export function Footer({
           <span>
             <Rich html={text(foot.copy)} />
             {" · "}
-            <span>{operator}</span>
+            <span>{slot(locale, "home.s15.operator")}</span>
             {site.hostname ? (
               <>
                 {" · "}
