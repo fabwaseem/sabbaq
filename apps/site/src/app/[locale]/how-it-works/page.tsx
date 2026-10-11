@@ -116,12 +116,15 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
       <Section id="number">
         <Container>
           <SectionHeader title={slot(locale, "hiw.need.h2")} />
-          <SlotList items={[1, 2, 3, 4, 5, 6].map((n) => slot(locale, `hiw.need.${n}`))} />
+          <SlotList icons items={[1, 2, 3, 4, 5, 6].map((n) => slot(locale, `hiw.need.${n}`))} />
         </Container>
       </Section>
       <Section>
         <Container>
-          <SectionHeader title={slot(locale, "hiw.live.h2")} lede={slot(locale, "hiw.live.body")} />
+          <SectionHeader title={slot(locale, "hiw.live.h2")} />
+          <div className="note-card card">
+            <p>{slot(locale, "hiw.live.body")}</p>
+          </div>
         </Container>
       </Section>
       <Section id="demo">

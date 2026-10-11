@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DeckArticle } from "@/components/DeckArticle";
-import { Container, Section, SectionHeader } from "@/components/ui/primitives";
+import { Check } from "@/components/Icons";
+import { Container, Grid, Section, SectionHeader } from "@/components/ui/primitives";
 import { isLocale, site } from "@/lib/config";
 import { slot } from "@/lib/deck";
 import { splitPortalRoutes } from "@/lib/portal-routes";
@@ -55,11 +56,13 @@ export default async function PortalLeadsPage({ params }: { params: Promise<{ lo
           <SectionHeader title={slot(locale, "pfb.route.h2")} />
           <div className="route-grid" data-cols="2">
             <article>
+              <Check />
               <p>{routes.email}</p>
               <p className="fine">{slot(locale, "pfb.route.dubizzle")}</p>
             </article>
             {routes.chat ? (
               <article>
+                <Check />
                 <p>{routes.chat}</p>
               </article>
             ) : null}
@@ -68,7 +71,10 @@ export default async function PortalLeadsPage({ params }: { params: Promise<{ lo
       </Section>
       <Section>
         <Container>
-          <SectionHeader title={slot(locale, "pfb.no.h2")} lede={slot(locale, "pfb.no.body")} />
+          <SectionHeader title={slot(locale, "pfb.no.h2")} />
+          <div className="note-card card">
+            <p>{slot(locale, "pfb.no.body")}</p>
+          </div>
         </Container>
       </Section>
       <Section id="flow">
@@ -86,8 +92,15 @@ export default async function PortalLeadsPage({ params }: { params: Promise<{ lo
       </Section>
       <Section>
         <Container>
-          <SectionHeader title={slot(locale, "pfb.badge.h2")} lede={slot(locale, "pfb.badge.pf")} />
-          <p className="lede">{slot(locale, "pfb.badge.bayut")}</p>
+          <SectionHeader title={slot(locale, "pfb.badge.h2")} />
+          <Grid cols={2}>
+            <article className="card badge-card">
+              <p>{slot(locale, "pfb.badge.pf")}</p>
+            </article>
+            <article className="card badge-card">
+              <p>{slot(locale, "pfb.badge.bayut")}</p>
+            </article>
+          </Grid>
           <p className="fine">{slot(locale, "pfb.badge.note")}</p>
           <p className="fine">{slot(locale, "pfb.badge.src")}</p>
         </Container>

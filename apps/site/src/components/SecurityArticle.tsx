@@ -1,6 +1,6 @@
 import { AppLink } from "./AppLink";
 import { DeckArticle, SlotList } from "./DeckArticle";
-import { Container, Grid, Section, SectionHeader } from "./ui/primitives";
+import { Card, Container, Grid, Section, SectionHeader } from "./ui/primitives";
 import { EmailText } from "./EmailText";
 import { site, type Locale } from "@/lib/config";
 import { slot, slotList, TRUST_YES_ORDER, trustYes } from "@/lib/deck";
@@ -34,7 +34,10 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
       <Section>
         <Container>
           <SectionHeader title={slot(locale, "sec.host.h2")} />
-          <SlotList items={[hostingLine(locale, "primary"), hostingLine(locale, "knowledge"), ...HOST_SLOTS.map((n) => slot(locale, `sec.host.${n}`))]} />
+          <SlotList
+            icons
+            items={[hostingLine(locale, "primary"), hostingLine(locale, "knowledge"), ...HOST_SLOTS.map((n) => slot(locale, `sec.host.${n}`))]}
+          />
           <p className="fine">
             <AppLink href={`/${locale}/privacy`}>{slot(locale, "sec.host.link")}</AppLink>
           </p>
@@ -42,29 +45,45 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
       </Section>
       <Section>
         <Container>
-          <SectionHeader title={slot(locale, "sec.ops.h2")} lede={backupLine(locale)} />
-          <p className="lede">{slot(locale, "sec.ops.incident")}</p>
-          <p className="lede">
-            <EmailText text={slot(locale, "sec.ops.disclose")} />
-          </p>
+          <SectionHeader title={slot(locale, "sec.ops.h2")} />
+          <Grid cols={3}>
+            <Card>
+              <p>{backupLine(locale)}</p>
+            </Card>
+            <Card>
+              <p>{slot(locale, "sec.ops.incident")}</p>
+            </Card>
+            <Card>
+              <p>
+                <EmailText text={slot(locale, "sec.ops.disclose")} />
+              </p>
+            </Card>
+          </Grid>
         </Container>
       </Section>
       <Section>
         <Container>
           <SectionHeader title={slot(locale, "sec.enc.h2")} />
-          <SlotList items={[1, 2, 3, 4, 5].map((n) => slot(locale, `sec.enc.${n}`))} />
+          <SlotList icons items={[1, 2, 3, 4, 5].map((n) => slot(locale, `sec.enc.${n}`))} />
         </Container>
       </Section>
       <Section>
         <Container>
           <SectionHeader title={slot(locale, "sec.data.h2")} />
-          <SlotList items={[1, 2, 3, 4, 5, 6].map((n) => slot(locale, `sec.data.${n}`))} />
+          <SlotList icons items={[1, 2, 3, 4, 5, 6].map((n) => slot(locale, `sec.data.${n}`))} />
         </Container>
       </Section>
       <Section>
         <Container>
-          <SectionHeader title={slot(locale, "sec.ai.h2")} lede={slot(locale, "sec.ai.body")} />
-          <p className="fine">{slot(locale, "sec.ai.train")}</p>
+          <SectionHeader title={slot(locale, "sec.ai.h2")} />
+          <Grid cols={2}>
+            <Card>
+              <p>{slot(locale, "sec.ai.body")}</p>
+            </Card>
+            <Card>
+              <p>{slot(locale, "sec.ai.train")}</p>
+            </Card>
+          </Grid>
         </Container>
       </Section>
       <Section>
@@ -94,7 +113,7 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
       <Section>
         <Container>
           <SectionHeader title={slot(locale, "sec.no.h2")} />
-          <SlotList items={[1, 2, 3].map((n) => slot(locale, `sec.no.${n}`))} />
+          <SlotList icons items={[1, 2, 3].map((n) => slot(locale, `sec.no.${n}`))} />
           <p className="fine">
             {links.map((label, index) => (
               <span key={label}>

@@ -1,11 +1,16 @@
 import { Reveal } from "./Reveal";
-import { Card, Container, Grid, Section, SectionHeader } from "./ui/primitives";
+import { Container, Section, SectionHeader } from "./ui/primitives";
 import { QualifyChips } from "./QualifyChips";
 import { Rich } from "./Rich";
 import { Bolt, Clock } from "./Icons";
 import type { Locale } from "@/lib/config";
 import { trustYes } from "@/lib/deck";
 import { text, type Dict } from "@/lib/types";
+
+/** The dark card already states the guardrail. Keep the approved sentence once, and the detail under it. */
+function guardDetail(html: string): string {
+  return html.replace(/<b>[\s\S]*?<\/b>\s*/, "");
+}
 
 const vignette = {
   en: { assistant: "Assistant", initials: "OK" },
@@ -86,18 +91,18 @@ export function HowItWorks({ locale, copy }: { locale: Locale; copy: Dict }) {
             </div>
           </Reveal>
         </div>
-        <Grid className="trust-row" cols={3}>
-          {[4, 8, 5].map((n) => (
-            <Card key={n}>
-              <p>{trustYes(locale, n)}</p>
-            </Card>
-          ))}
-        </Grid>
         <Reveal className="guard" delay={120}>
           <Bolt />
-          <p>
-            <Rich html={text(s2.guard)} />
-          </p>
+          <div>
+            <ul className="guard-facts">
+              <li>{trustYes(locale, 4)}</li>
+              <li>{trustYes(locale, 8)}</li>
+            </ul>
+            <p>
+              <b>{trustYes(locale, 5)}</b>
+              <Rich html={guardDetail(text(s2.guard))} />
+            </p>
+          </div>
         </Reveal>
       </Container>
     </Section>
