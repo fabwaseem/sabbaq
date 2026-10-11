@@ -1,6 +1,5 @@
 import { AppLink } from "./AppLink";
 import { Arrow, Bolt, Check, Clock, WhatsApp } from "./Icons";
-import { UsageMeter } from "./Snippets";
 import { FaqList } from "./FaqList";
 import { JsonLd } from "./JsonLd";
 import { Reveal } from "./Reveal";
@@ -172,25 +171,12 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
                 <p>
                   <Rich html={page.trialLede} />
                 </p>
-                {page.trial.map(stripSoon).map((item) => (
-                  <p className="fine" key={item}>
-                    <Rich html={item} />
-                  </p>
-                ))}
-                <p className="fine">{trialCapNote(locale)}</p>
               </li>
               <li>
                 <WhatsApp />
                 <h3>{page.metaH}</h3>
-                {page.meta.map(stripSoon).map((item) => (
-                  <p className="fine" key={item}>
-                    <Rich html={item} />
-                  </p>
-                ))}
-                <p className="fine">
-                  <a href={META_PRICING_URL} rel="noopener noreferrer">
-                    <Rich html={page.metaLink} />
-                  </a>
+                <p>
+                  <Rich html={stripSoon(page.meta[0] ?? "")} />
                 </p>
               </li>
               <li>
@@ -199,13 +185,34 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
                 <p>
                   <Rich html={page.setupLede} />
                 </p>
-                {page.setup.map(stripSoon).map((item) => (
-                  <p className="fine" key={item}>
+              </li>
+            </ul>
+            <details className="price-details">
+              <summary>{locale === "ar" ? "التفاصيل" : "Details"}</summary>
+              <div className="price-details-body">
+                {page.trial.map(stripSoon).map((item) => (
+                  <p key={item}>
                     <Rich html={item} />
                   </p>
                 ))}
-              </li>
-            </ul>
+                <p>{trialCapNote(locale)}</p>
+                {page.meta.slice(1).map(stripSoon).map((item) => (
+                  <p key={item}>
+                    <Rich html={item} />
+                  </p>
+                ))}
+                <p>
+                  <a href={META_PRICING_URL} rel="noopener noreferrer">
+                    <Rich html={page.metaLink} />
+                  </a>
+                </p>
+                {page.setup.map(stripSoon).map((item) => (
+                  <p key={item}>
+                    <Rich html={item} />
+                  </p>
+                ))}
+              </div>
+            </details>
           </Container>
         </Section>
 
@@ -216,31 +223,25 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
               kicker={locale === "ar" ? "الفوترة" : "Billing"}
               title={locale === "ar" ? "الدفع السنوي والمحادثات الإضافية" : "Annual billing and extra conversations"}
             />
-            <div className="split">
-              <article className="card fact-card">
-                <p className="stat-num tnum stat-deal">
+            <div className="split deal-split">
+              <article className="card fact-card deal-card">
+                <p className="deal-figure tnum">
                   <bdi>{siteNumbers.annual.receiveMonths}</bdi>
                   <span>{locale === "ar" ? "مقابل" : "for"}</span>
                   <bdi>{siteNumbers.annual.payMonths}</bdi>
                 </p>
-                <h3>{page.annualH}</h3>
-                <p>
-                  <Rich html={annualParts[0] ?? page.annual} />
-                </p>
+                <p>{annualParts[1] ?? annualParts[0] ?? page.annual}</p>
               </article>
-              <article className="card fact-card">
-                <p className="stat-num tnum">
-                  <bdi>{locale === "ar" ? siteNumbers.overage.aed : `AED ${siteNumbers.overage.aed}`}</bdi>
+              <article className="card fact-card deal-card">
+                <p className="deal-figure tnum">
+                  <bdi dir="ltr">{`AED ${siteNumbers.overage.aed} / ${siteNumbers.overage.per}`}</bdi>
                 </p>
-                <h3 id="overage-h">{page.overageH}</h3>
-                <UsageMeter locale={locale} />
-                <p>
-                  <Rich html={overParts.length > 1 ? overParts.slice(1).join(" ") : (overParts[0] ?? "")} />
-                </p>
-                <p className="fine">{overageNote(locale)}</p>
-                <p className="fine">{trialUsageNote(locale)}</p>
+                <p>{overParts[0] ?? page.overage}</p>
               </article>
             </div>
+            <p className="fine deal-note">
+              {overageNote(locale)} {trialUsageNote(locale)}
+            </p>
           </Container>
         </Section>
 
@@ -267,13 +268,34 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
         <Section className="pricing-block" id="founding" labelledBy="founding-h">
           <Container>
             <SectionHeader id="founding-h" kicker={locale === "ar" ? "التأسيس" : "Founding"} title={page.foundingH} />
-            <article className="card fact-card">
-              <p>
-                <Rich html={slot(locale, "pricing.d1.f.body")} />
-              </p>
-              <p>
-                <Rich html={slot(locale, "pricing.d1.f.ask")} />
-              </p>
+            <article className="card founding-card">
+              <ul className="founding-stats">
+                <li>
+                  <b className="tnum">
+                    <bdi>{siteNumbers.foundingTrialDays}</bdi>
+                  </b>
+                  <span>{locale === "ar" ? "يوماً" : "days"}</span>
+                </li>
+                <li>
+                  <b className="word">{locale === "ar" ? "دون بطاقة" : "No card"}</b>
+                  <span>{locale === "ar" ? "لسبّاق" : "for Sabbaq"}</span>
+                </li>
+                <li>
+                  <b className="word">
+                    {locale === "ar" ? "أول" : "First"} <bdi className="tnum">{siteNumbers.founding.total}</bdi>
+                  </b>
+                  <span>{locale === "ar" ? "وكالات" : "brokerages"}</span>
+                </li>
+              </ul>
+              <p>{slot(locale, "pricing.d1.f.ask")}</p>
+              <details className="price-details">
+                <summary>{locale === "ar" ? "التفاصيل" : "Details"}</summary>
+                <div className="price-details-body">
+                  <p>
+                    <Rich html={slot(locale, "pricing.d1.f.body")} />
+                  </p>
+                </div>
+              </details>
             </article>
           </Container>
         </Section>

@@ -128,6 +128,8 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
         ) : null}
         {blocks(copy.beforeTable)}
         {copy.table ? (
+          <div className={doc.kind === "compare" ? "cmp-scroll" : undefined}>
+            {doc.kind === "compare" ? <p className="cmp-hint">{locale === "ar" ? "مرّروا ←" : "scroll →"}</p> : null}
           <div className="table-wrap">
             <table>
               <caption>
@@ -162,6 +164,7 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
                 <Rich html={copy.table.note} />
               </p>
             ) : null}
+          </div>
           </div>
         ) : null}
         {blocks(copy.sections)}

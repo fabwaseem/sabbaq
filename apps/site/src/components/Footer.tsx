@@ -25,18 +25,29 @@ function vatNote(locale: Locale, vat: string) {
   );
 }
 
+function splitVat(locale: Locale, vat: string): { price: string; sourced: string } {
+  const marker = locale === "ar" ? "الأرقام في هذه الصفحة" : "Figures on this page";
+  const index = vat.indexOf(marker);
+  if (index < 0) return { price: vat, sourced: "" };
+  return { price: vat.slice(0, index).trim(), sourced: vat.slice(index).trim() };
+}
+
 export function Footer({
   locale,
   copy,
   suffix = "",
   langHref,
+  sourcedFigures = false,
 }: {
   locale: Locale;
   copy: Dict;
   suffix?: string;
   langHref?: string;
+  /** The lead-leak sourcing line. Only pages that actually cite those figures. */
+  sourcedFigures?: boolean;
 }) {
   const foot = copy.foot as Dict;
+  const vat = splitVat(locale, text(foot.vat));
   const l1 = foot.l1 as string[];
   const l2 = foot.l2 as string[];
   const product = ["#how", "#demo", `/${locale}/pricing`, "#request"];
@@ -148,7 +159,15 @@ export function Footer({
               </>
             ) : null}
           </span>
-          <span>{vatNote(locale, text(foot.vat))}</span>
+          <span>
+            {vat.price}
+            {sourcedFigures && vat.sourced ? (
+              <>
+                {" "}
+                {vatNote(locale, vat.sourced)}
+              </>
+            ) : null}
+          </span>
         </div>
       </Container>
       <div className="band" />

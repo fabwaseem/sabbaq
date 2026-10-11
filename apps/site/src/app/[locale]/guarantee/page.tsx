@@ -108,12 +108,7 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
             const chips = workedChips(lines, locale);
             return (
               <>
-                <WeeklyReport chips={chips} />
-                <div className="example-notes">
-                  {lines.filter(Boolean).map((line) => (
-                    <p key={line}>{line}</p>
-                  ))}
-                </div>
+                <WeeklyReport chips={chips} notes={lines.filter(Boolean)} />
               </>
             );
           })()}
