@@ -7,7 +7,7 @@ import { DeskService } from "../desk.service";
 import { isUniqueViolation } from "../prisma-errors";
 import { PrismaService } from "../prisma.service";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
-import { isoWeekOf } from "@sabbaq/core";
+import { failingChecks, isoWeekOf } from "@sabbaq/core";
 import { presentWorkspaceContent, presentWorkspaceHistory, presentWorkspaceIdentity, presentWorkspacePeople } from "./workspace-detail";
 import { adminCreditRow, extendTrial, invoicePlan, modePatch, resetOnboarding, resumePatch, suspendPatch, tokenReminderClear } from "./workspace-actions";
 import { confirmSlug, noteBody, tagValue, workspaceExportZip } from "./workspace-delete";
@@ -274,8 +274,10 @@ export class AdminWorkspacesController {
   @AdminPerm("workspace.write")
   async mode(@Req() req: Request & { adminActor?: AdminActor }, @Param("id") id: string, @Body() body: { mode?: string }) {
     const row = await this.workspaceRow(id);
-    const next = modePatch({ mode: body?.mode ?? "", billingStatus: row.billingStatus, liveSince: row.liveSince, now: new Date() });
-    if (!next.ok) throw new BadRequestException({ ok: false, error: next.error });
+    const report = await this.desk.goLiveState(id);
+    const missing = failingChecks(report, "live");
+    const next = modePatch({ mode: body?.mode ?? "", billingStatus: row.billingStatus, liveSince: row.liveSince, now: new Date(), missing });
+    if (!next.ok) throw new BadRequestException({ ok: false, error: next.error, ...(next.missing?.length ? { missing: next.missing } : {}) });
     await this.prisma.workspace.update({ where: { id }, data: next.data });
     await this.audit.record({
       actorEmail: req.adminActor?.email ?? "",

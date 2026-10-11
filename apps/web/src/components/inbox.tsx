@@ -44,7 +44,9 @@ export function Inbox() {
   const search = useSearchParams();
   const router = useRouter();
   const { data, error, fetchedAt } = usePoll<ConversationSummary[]>("/api/desk/conversations", 1500);
-  const metrics = usePoll<Metrics>("/api/desk/metrics", 4000);
+  const session = usePoll<{ superadmin: boolean; role?: string; workspaceId?: string }>(product ? "/api/desk/session" : null, 30000);
+  const office = !product || (session.data != null && canPerform(session.data, "settings"));
+  const metrics = usePoll<Metrics>(office ? "/api/desk/metrics" : null, 4000);
   const settings = usePoll<{ slaMinutes: number; shadowMode: boolean; brokerageName: string }>("/api/desk/settings", 4000);
   const [tab, setTab] = useState<Tab>(search.get("tab") === "booked" ? "booked" : "all");
   const [lang, setLang] = useState<"any" | "en" | "ar">("any");
@@ -94,7 +96,6 @@ export function Inbox() {
   });
 
   const fresh = product && data !== null && rows.length === 0;
-  const session = usePoll<{ superadmin: boolean; role?: string; workspaceId?: string }>(fresh ? "/api/desk/session" : null, 30000);
   const canEdit = Boolean(session.data?.workspaceId) && canPerform(session.data ?? {}, "settings");
   const setup = usePoll<OnboardingView>(fresh && canEdit ? "/api/desk/onboarding" : null, 30000);
   const empty = inboxEmpty({ total: rows.length, shown: filtered.length, view: setup.data });
@@ -116,12 +117,16 @@ export function Inbox() {
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col gap-4 overflow-x-hidden overflow-y-auto p-5 sm:p-6">
-      <div className="order-2 shrink-0 lg:order-none">
-        <KpiRow metrics={metrics.data} channelMix={channelMix} locale={locale} t={t} />
-      </div>
-      <div className="order-3 shrink-0 lg:order-none">
-        <LeadExportBar />
-      </div>
+      {office ? (
+        <div className="order-2 shrink-0 lg:order-none">
+          <KpiRow metrics={metrics.data} channelMix={channelMix} locale={locale} t={t} />
+        </div>
+      ) : null}
+      {office ? (
+        <div className="order-3 shrink-0 lg:order-none">
+          <LeadExportBar />
+        </div>
+      ) : null}
       <section className="order-1 flex min-h-[320px] shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-surface lg:order-none lg:min-h-0 lg:flex-1 lg:shrink">
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
           <h2 className="text-[15px] font-semibold">{t.leads}</h2>

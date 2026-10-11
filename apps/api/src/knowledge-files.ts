@@ -131,11 +131,20 @@ const PLAN_FIGURE = /\d+(?:\.\d+)?\s*%|\d{1,2}\s*\/\s*\d{1,2}|\d[\d,]{3,}|[٠-٩
  * Payment-plan lines the owner has to confirm before retrieval may use them.
  * A line counts when it names a plan term and carries a figure (a percentage, a split, or an amount).
  */
+const PRINT_DATE = /^\d{1,2}\/\d{1,2}\/\d{2,4},\s+\d{1,2}:\d{2}\s*(AM|PM)?$/i;
+const PRINT_FOOTER = /\.html\s+\d{1,4}\s*\/\s*\d{1,4}\s*$/i;
+
+/** PDF and browser print chrome: a header date, or a footer like `file.html 1/1`. */
+function isPrintChrome(line: string): boolean {
+  return PRINT_DATE.test(line) || PRINT_FOOTER.test(line);
+}
+
 export function paymentPlanLines(text: string, limit = 12): string[] {
   const lines: string[] = [];
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     if (line.length < 4 || line.length > 240) continue;
+    if (isPrintChrome(line)) continue;
     if (!PLAN_LINE.test(line) || !PLAN_FIGURE.test(line)) continue;
     if (!lines.includes(line)) lines.push(line);
     if (lines.length >= limit) break;

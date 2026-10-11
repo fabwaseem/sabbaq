@@ -2,7 +2,7 @@
 
 Use this on the call. The brokerage owner walks the wizard at `https://app.getsabbaq.com`. You do the Meta, keys, and payment items in [Only Waseem](#only-waseem) before they sit down, and the invoice plan when they are ready to leave shadow.
 
-The owner signs up at `/signup`, confirms email, accepts terms, and lands on `/onboarding/profile`. Later visits resume the open step. An invited agent is not sent through this wizard.
+The owner signs up at `/signup` and confirms email. `/welcome` is next: brokerage name, an optional brand name, the workspace address, and acceptance of the Terms, Privacy Policy, and DPA. The wizard then starts at `/onboarding/profile`. Later visits resume the open step. An invited agent is not sent through this wizard.
 
 ## Before the call
 
@@ -26,12 +26,12 @@ The owner signs up at `/signup`, confirms email, accepts terms, and lands on `/o
 
 The wizard is profile, team, listings, knowledge, WhatsApp, plan, go live. Listings and knowledge are the only steps the owner can skip.
 
-1. **Brokerage profile.** Legal name, brand name (what the assistant says), at least one area, and a licence number or an explicit “add it before go live”. Timezone stays `Asia/Dubai`. A logo is optional.
-2. **Team.** At least one active agent, one fallback, the manager's phone, and the approver's phone. The approver may be the manager. Agents can be typed in or imported from CSV (dry-run, then apply). **SLA defaults to 5 minutes** (`slaMinutes`, schema default 5). The team step can change it (0.1 to 1440). A new workspace keeps 5 unless the platform setting `sla.minutes` says otherwise.
+1. **Brokerage profile.** Legal name, brand name (what the assistant says), at least one area, and a licence number or an explicit “add it before go live”. Timezone stays `Asia/Dubai`. Logo upload is coming soon. A “No logo” row is not something to fix.
+2. **Team.** At least one active agent, one fallback, the manager's phone, and the approver's phone. The approver may be the manager. Agents can be typed in or imported from CSV (dry-run, then apply). **Invite a login** on this step sends a desk login as Agent (email, and an optional WhatsApp number for handoff alerts). That is separate from the roster row. **SLA defaults to 5 minutes** (`slaMinutes`, schema default 5). The team step can change it (0.1 to 1440). A new workspace keeps 5 unless the platform setting `sla.minutes` says otherwise.
 3. **Listings (optional).** CSV, a published Google Sheet CSV URL, a portal feed URL, or one listing by hand. Skip is allowed. With no listings the assistant can still qualify and hand off, and it will not quote a price. A missing permit is a warning, not a blocker.
 4. **AI knowledge (optional).** FAQ rows, a PDF or DOCX, a site URL, tone, and phrases never to say. Files go to the EU R2 bucket when `R2_JURISDICTION=eu`. Skip is allowed. With no listings, skip asks the owner to confirm that unanswered questions are handed to a person. A failed upload stays on `error` (`uploads_unavailable`, `upload_failed`, `ingest_failed`).
 5. **WhatsApp.** Embedded Signup on this step, or the same buttons in Settings. “Yes, keep using the app” is coexistence. “No, use a new number” is Cloud API only. The number stays in their Meta account. The step is done when the token is `ok` or `expiring`. If Embedded Signup is not available, the screen says to ask Sabbaq, and you connect the number from admin. See [Only Waseem](#only-waseem).
-6. **Plan.** The owner presses **Start shadow trial**. No card. Paddle checkout stays off until `BILLING_CHECKOUT_ENABLED=true`, so a paid plan today is the invoice plan you set in admin. Starting the trial, or an invoice plan you already set, completes this step.
+6. **Plan.** The owner presses **Start shadow trial**. No card. While the founding window is open the headline is the **30-day founding trial**: no agent cap, 1 WhatsApp number, and 100 lead conversations (soft). The button starts that founding trial. It is not a 14-day trial with a 5-agent cap. After the window closes, the headline is the 14-day shadow trial (up to 5 agents). Paddle checkout stays off until `BILLING_CHECKOUT_ENABLED=true`, so a paid plan today is the invoice plan you set in admin. Starting the trial, or an invoice plan you already set, completes this step.
 7. **Go live.** **Start shadow mode** when the shadow checklist is green. The assistant drafts; the approver sends. **Go live** stays off until billing is `active`. A trial is not enough. Audit action for the admin switch: `workspace.live`. That switch also clears a billing suspension (`shadowForced`).
 
 After shadow starts, the inbox checklist hides once every required step is closed. Warnings stay visible.
@@ -73,7 +73,9 @@ Templates are not a shadow or go-live blocker. Replies inside the 24-hour window
 
 ## Agent invites
 
-From **People**, the owner invites with role Agent and a WhatsApp number in E.164 for handoff alerts. Resend sends the mail. The agent opens `/invite/…`, sets a password or continues with Google, and lands in the desk. Google must use the same email as the invite. They are not sent through owner onboarding. If mail is not configured, the workspace screen shows the invite link.
+**People** and **Settings → WhatsApp** are reachable only after WhatsApp is connected and shadow has started. Until then the owner stays in the wizard. On the team step, **Invite a login** already sends an Agent login.
+
+From **People**, the invite role defaults to Agent. If it shows Manager, switch it to Agent before sending. Add a WhatsApp number in E.164 for handoff alerts. Resend sends the mail. The agent opens `/invite/…`, sets a password or continues with Google, and lands in the desk. Google must use the same email as the invite. They are not sent through owner onboarding. If mail is not configured, the screen shows the invite link.
 
 ## Go-live checklist
 
@@ -90,7 +92,7 @@ Live needs the same rows, a real licence number, and billing `active`.
 - WhatsApp connected, token `ok` or `expiring`
 - Billing started for shadow; billing `active` for live
 
-Listings, permits, knowledge, and a logo are warnings, not blockers.
+Listings, permits, and knowledge are warnings, not blockers. Logo upload is coming soon. Ignore a “No logo” row. Do not treat it as something to fix.
 
 ## Portal email
 
@@ -137,5 +139,7 @@ These names are already in `.env.example`. Set them in production.
 | `encryption_required` | Set `ENCRYPTION_KEY_V2` and `ENCRYPTION_SALT_V2` before connecting in product mode. |
 | `uploads_unavailable` / `upload_failed` / `ingest_failed` | R2 keys or `R2_JURISDICTION=eu`. The knowledge row stays on `error` with that code. |
 | `plan_limit` on an agent or a second number | Standard trial is 5 agents and 1 number. Founding trial has no agent cap and still 1 number. A second number needs Scale after an invoice plan. |
+| `plan_limit` on knowledge | Trial caps (including a founding trial): 10 sources, 500 passages, 20 file pages, 20 crawled pages. Paid plans are larger: Starter 25 / 2,000 / 80 / 40, Growth 50 / 8,000 / 200 / 80, Scale 100 / 20,000 / 400 / 150, Enterprise 200 / 50,000 / 800 / 300. Every plan can still upload, crawl, and add notes. These caps are not on the pricing page. |
+| Knowledge status `partial` | The crawl kept the first passages under the plan cap. The row's message is kept, total, and the cap. The ingest did not fail. A later plan upgrade can recrawl it. |
 | Agent landed in owner onboarding | Their membership role is not `agent`. Re-invite as Agent. Google must use the same email as the invite. |
 | Go live says billing is required | The trial stays in shadow. Set the invoice plan with a future paid-until date so `billingStatus` is `active`. |

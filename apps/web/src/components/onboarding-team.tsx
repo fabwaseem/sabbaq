@@ -73,6 +73,9 @@ export const TeamStep = forwardRef<StepFormHandle, { t: Copy; external: FieldErr
   const [peopleError, setPeopleError] = useState<FieldError | null>(null);
   const [csv, setCsv] = useState<{ text: string; plan: ImportPlan } | null>(null);
   const [csvNote, setCsvNote] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [invitePhone, setInvitePhone] = useState("");
+  const [inviteNotice, setInviteNotice] = useState("");
   const nameInput = useRef<HTMLInputElement | null>(null);
   const areaNames = settings.data?.areas?.map((area) => area.name) ?? [];
 
@@ -126,6 +129,28 @@ export const TeamStep = forwardRef<StepFormHandle, { t: Copy; external: FieldErr
     }),
     [people],
   );
+
+  async function inviteLogin(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy !== null || !inviteEmail.trim()) return;
+    setBusy("invite");
+    setInviteNotice("");
+    const result = await deskJson<{ link?: string; added?: boolean }>("/api/desk/users/invite", "POST", {
+      email: inviteEmail.trim(),
+      role: "agent",
+      ...(invitePhone.trim() ? { phone: invitePhone.trim() } : {}),
+    });
+    setBusy(null);
+    if (!result.ok) {
+      setInviteNotice(t.inviteFailed);
+      return;
+    }
+    setInviteEmail("");
+    setInvitePhone("");
+    if (result.data.added) setInviteNotice(t.inviteAdded);
+    else if (result.data.link) setInviteNotice(`${t.inviteLinkNotice} ${result.data.link}`);
+    else setInviteNotice(t.inviteSent);
+  }
 
   async function addAgent(event: React.FormEvent) {
     event.preventDefault();
@@ -395,6 +420,45 @@ export const TeamStep = forwardRef<StepFormHandle, { t: Copy; external: FieldErr
                 {describe(agentError)}
               </p>
             ) : null}
+          </div>
+        </form>
+      </section>
+
+      <section className="rounded-lg border border-border bg-surface p-5" aria-labelledby="invite-title">
+        <h2 id="invite-title" className="text-[15px] font-semibold">{m.inviteTitle}</h2>
+        <p className="mt-0.5 text-[13px] text-text-muted">{m.inviteHint}</p>
+        <form onSubmit={(event) => void inviteLogin(event)} className="mt-4 grid gap-3 sm:grid-cols-2" noValidate>
+          <label className={labelClass}>
+            {m.inviteEmail}
+            <input
+              className={cn(inputClass, "mt-1.5")}
+              type="email"
+              autoComplete="email"
+              required
+              maxLength={200}
+              value={inviteEmail}
+              onChange={(event) => setInviteEmail(event.target.value)}
+            />
+          </label>
+          <label className={labelClass}>
+            {m.invitePhone}
+            <input
+              className={cn(inputClass, "mt-1.5 font-mono")}
+              dir="ltr"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              maxLength={24}
+              placeholder="+971501234567"
+              value={invitePhone}
+              onChange={(event) => setInvitePhone(event.target.value)}
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+            <button type="submit" className={btnPrimary} disabled={busy !== null || !inviteEmail.trim()}>
+              {busy === "invite" ? m.inviteSending : m.inviteSend}
+            </button>
+            {inviteNotice ? <p role="status" className="text-[13px] text-text-muted">{inviteNotice}</p> : null}
           </div>
         </form>
       </section>

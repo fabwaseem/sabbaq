@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
+import { goLiveReport, type GoLiveFacts } from "@sabbaq/core";
 import { describe, expect, it } from "vitest";
 import { AdminWorkspacesController } from "../src/admin/admin-workspaces.controller";
 import { adminCreditRow, extendTrial, invoicePlan, modePatch, planUpdate, resetOnboarding, resumePatch, suspendPatch, tokenReminderClear } from "../src/admin/workspace-actions";
@@ -7,6 +8,31 @@ import { anonymiseExpiredDeletes, workspaceExportZip } from "../src/admin/worksp
 import { filterWorkspaces } from "../src/admin/workspaces";
 import { isAdminKeyPath } from "../src/desk.guard";
 import { membershipForSession } from "../src/membership";
+
+function liveDesk(facts: Partial<GoLiveFacts> = {}) {
+  return {
+    goLiveState: async () =>
+      goLiveReport({
+        emailVerified: true,
+        termsAccepted: true,
+        areas: 1,
+        licenceNumber: true,
+        licenceDeferred: false,
+        activeAgents: 1,
+        fallbackAgents: 1,
+        managerPhone: true,
+        approverPhone: true,
+        whatsappReady: true,
+        billingActive: true,
+        billingStarted: true,
+        listings: 1,
+        missingPermits: 0,
+        faqs: 1,
+        logo: true,
+        ...facts,
+      }),
+  };
+}
 
 describe("admin workspaces", () => {
   it("keeps a null plan when the billing filter is unset", () => {
@@ -175,7 +201,10 @@ describe("admin workspaces", () => {
     expect(modePatch({ mode: "live", billingStatus: "trialing", liveSince: null, now }).ok).toBe(false);
     const live = modePatch({ mode: "live", billingStatus: "active", liveSince: null, now });
     expect(live.ok && live.data).toMatchObject({ shadowMode: false, shadowForced: false, liveSince: now });
-    expect(modePatch({ mode: "shadow", billingStatus: "active", liveSince: now, now }).ok && modePatch({ mode: "shadow", billingStatus: "active", liveSince: now, now }).data).toEqual({ shadowMode: true });
+    expect(modePatch({ mode: "shadow", billingStatus: "active", liveSince: now, now }).ok && modePatch({ mode: "shadow", billingStatus: "active", liveSince: now, now }).data).toEqual({ shadowMode: true, liveSince: null });
+    const blocked = modePatch({ mode: "live", billingStatus: "active", liveSince: null, now, missing: ["whatsapp", "agent", "billing"] });
+    expect(blocked).toMatchObject({ ok: false, error: "golive_blocked", missing: ["whatsapp", "agent"] });
+    expect(modePatch({ mode: "live", billingStatus: "active", liveSince: null, now, missing: ["billing"] })).toMatchObject({ ok: false, error: "billing_inactive", missing: ["billing"] });
     const credit = adminCreditRow({ workspaceId: "ws_1", amountUsd: 25, reason: "goodwill", actorEmail: "finance@getsabbaq.com" });
     expect(credit.ok && credit.data.amountUsd).toBe(25);
     expect(JSON.stringify(credit)).not.toMatch(/paddle/i);
@@ -201,7 +230,7 @@ describe("admin workspaces", () => {
     const audits: string[] = [];
     const row = { id: "ws_1", slug: "north", shadowMode: true, shadowForced: true, billingStatus: "trialing", trialEndsAt: null, liveSince: null as Date | null };
     const controller = new AdminWorkspacesController(
-      {} as never,
+      liveDesk() as never,
       { record: async (input: { action: string }) => { audits.push(input.action); } } as never,
       {} as never,
       {
@@ -223,7 +252,26 @@ describe("admin workspaces", () => {
     expect(row.liveSince).toBeInstanceOf(Date);
     await controller.mode(actor, "ws_1", { mode: "shadow" });
     expect(row.shadowMode).toBe(true);
+    expect(row.liveSince).toBeNull();
     expect(audits).toEqual(["workspace.plan", "workspace.live", "workspace.shadow"]);
+
+    const blocked = new AdminWorkspacesController(
+      liveDesk({ whatsappReady: false }) as never,
+      { record: async () => undefined } as never,
+      {} as never,
+      {
+        workspace: {
+          findUnique: async () => ({ id: "ws_1", shadowMode: true, shadowForced: false, billingStatus: "active", trialEndsAt: null, liveSince: null }),
+          update: async () => { throw new Error("checklist should stop the write"); },
+        },
+      } as never,
+    );
+    const refused = await blocked.mode(actor, "ws_1", { mode: "live" }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(refused).toBeInstanceOf(BadRequestException);
+    expect((refused as BadRequestException).getResponse()).toMatchObject({ error: "golive_blocked", missing: ["whatsapp"] });
   });
 
   it("resets one onboarding step without deleting agents and audits the template count", async () => {

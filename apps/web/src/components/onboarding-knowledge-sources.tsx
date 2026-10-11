@@ -19,7 +19,7 @@ import { deskJson, deskUpload } from "./onboarding-request";
 import { btnPrimary, btnSecondary, btnSm, inputClass, labelClass } from "./ui";
 
 type SourceKind = "faq" | "note" | "file" | "url";
-type SourceStatus = "queued" | "syncing" | "ready" | "error" | "stale";
+type SourceStatus = "queued" | "syncing" | "ready" | "partial" | "error" | "stale";
 
 export interface KnowledgeSourceItem {
   id: string;
@@ -314,11 +314,12 @@ export function KnowledgeSources({ t }: { t: Copy }) {
                       source.file ? fill(m.pages, { count: source.file.pages }) : null,
                       source.file?.scanned ? m.scanned : null,
                       source.site?.pages ? fill(m.sitePages, { count: source.site.pages }) : null,
-                      source.status === "ready" ? fill(m.passages, { count: source.chunks }) : null,
+                      source.status === "ready" || source.status === "partial" ? fill(m.passages, { count: source.chunks }) : null,
                     ]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
+                  {source.status === "partial" && source.error ? <p className="mt-0.5 text-[12px] text-text-muted">{source.error}</p> : null}
                   {source.status === "error" ? (
                     <p className="mt-0.5 text-[12px] text-danger">
                       {sourceFailure(source.error, m.failures)}{" "}
@@ -333,6 +334,7 @@ export function KnowledgeSources({ t }: { t: Copy }) {
                   className={cn(
                     "shrink-0 rounded-full px-2 py-0.5 text-[12px] font-medium",
                     source.status === "ready" && "bg-success-tint text-success",
+                    source.status === "partial" && "bg-surface-sunken text-text",
                     source.status === "error" && "bg-danger-tint text-danger",
                     (source.status === "queued" || source.status === "syncing" || source.status === "stale") && "bg-surface-sunken text-text-muted",
                   )}

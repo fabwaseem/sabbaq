@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus } from "@nestjs/common";
-import { PLAN_LIMITS, TRIAL_KNOWLEDGE_CAPS, planLimits, productMode, workspacePlanLimits } from "@sabbaq/core";
+import { PLAN_LIMITS, TRIAL_KNOWLEDGE_CAPS, knowledgeCapsFor, planLimits, productMode, workspacePlanLimits, type WorkspacePlan } from "@sabbaq/core";
 
 /** Starter's and the trial's agent count. */
 export const TRIAL_AGENT_CAP = PLAN_LIMITS.trial.agents ?? 5;
@@ -45,10 +45,18 @@ export const TRIAL_FILE_PAGE_CAP = TRIAL_KNOWLEDGE_CAPS.filePages;
 /** Website pages crawled per crawl. Over it the crawl stops with a warning, not an error. */
 export const TRIAL_CRAWL_PAGE_CAP = TRIAL_KNOWLEDGE_CAPS.crawlPages;
 
-export function knowledgeCaps(): { sources: number; chunks: number; filePages: number; crawlPages: number } | null {
-  return productMode()
-    ? { sources: TRIAL_KNOWLEDGE_SOURCE_CAP, chunks: TRIAL_KNOWLEDGE_CHUNK_CAP, filePages: TRIAL_FILE_PAGE_CAP, crawlPages: TRIAL_CRAWL_PAGE_CAP }
-    : null;
+/**
+ * Caps for this workspace. Outside product mode there is no cap.
+ * A missing workspace is the trial, so a lookup that finds nothing never opens the paid caps.
+ */
+export function knowledgeCaps(
+  workspace?: Pick<WorkspacePlan, "plan" | "founding" | "billingStatus"> | null,
+): { sources: number; chunks: number; filePages: number; crawlPages: number } | null {
+  if (!productMode()) return null;
+  if (!workspace) {
+    return { sources: TRIAL_KNOWLEDGE_SOURCE_CAP, chunks: TRIAL_KNOWLEDGE_CHUNK_CAP, filePages: TRIAL_FILE_PAGE_CAP, crawlPages: TRIAL_CRAWL_PAGE_CAP };
+  }
+  return knowledgeCapsFor(workspace);
 }
 
 const KNOWLEDGE_LIMIT_NOUN = { sources: "knowledge sources", chunks: "knowledge chunks", filePages: "file pages" } as const;
