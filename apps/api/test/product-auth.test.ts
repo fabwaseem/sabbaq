@@ -1,18 +1,18 @@
 import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import type { ExecutionContext } from "@nestjs/common";
-import { signDeskSession } from "../src/signed-session";
+import { signDeskSession } from "../src/modules/auth/signed-session";
 import { afterEach, describe, expect, it } from "vitest";
-import type { AuthService } from "../src/auth.service";
-import { DeskGuard } from "../src/desk.guard";
-import { loadConfig } from "../src/config";
-import { ProductAuthGuard } from "../src/product-auth.guard";
-import { defaultMembership } from "../src/membership";
+import type { AuthService } from "../src/modules/auth/auth.service";
+import { DeskGuard } from "../src/modules/desk/desk.guard";
+import { loadConfig } from "../src/modules/common/config";
+import { ProductAuthGuard } from "../src/modules/auth/product-auth.guard";
+import { defaultMembership } from "../src/modules/workspace/membership";
 import {
   authorizeProductRequest,
   permissionFor,
   roleAllows,
   type SessionUser,
-} from "../src/product-auth";
+} from "../src/modules/auth/product-auth";
 
 const secret = "product-session-secret-32-characters";
 const envKeys = ["PRODUCT_MODE", "SESSION_SECRET"] as const;

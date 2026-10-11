@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { compare } from "bcryptjs";
-import { signDeskSession } from "../src/signed-session";
+import { signDeskSession } from "../src/modules/auth/signed-session";
 import { describe, expect, it } from "vitest";
 import {
   AuthService,
@@ -9,10 +9,10 @@ import {
   INVITE_TTL_MS,
   RESET_TTL_MS,
   hashAuthToken,
-} from "../src/auth.service";
-import { deliverAuthMail } from "../src/mailer";
-import { resolveProductActor } from "../src/product-auth";
-import type { PrismaService } from "../src/prisma.service";
+} from "../src/modules/auth/auth.service";
+import { deliverAuthMail } from "../src/modules/mail/mailer";
+import { resolveProductActor } from "../src/modules/auth/product-auth";
+import type { PrismaService } from "../src/modules/common/prisma.service";
 
 const secret = "product-session-secret-32-characters";
 

@@ -1,11 +1,11 @@
 import { HttpException, UnauthorizedException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import { DeskController } from "../src/desk.controller";
-import type { DeskService } from "../src/desk.service";
-import { LOGIN_CAPTCHA_AFTER, LoginRateLimiter, clientIp, loginNeedsCaptcha } from "../src/login-limit";
-import { MemoryFixedWindowStore } from "../src/rate-limit";
-import { SignupAbuse } from "../src/signup-abuse";
-import type { WhatsAppService } from "../src/whatsapp";
+import { DeskController } from "../src/modules/desk/desk.controller";
+import type { DeskService } from "../src/modules/desk/desk.service";
+import { LOGIN_CAPTCHA_AFTER, LoginRateLimiter, clientIp, loginNeedsCaptcha } from "../src/modules/auth/login-limit";
+import { MemoryFixedWindowStore } from "../src/modules/common/rate-limit";
+import { SignupAbuse } from "../src/modules/auth/signup-abuse";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 describe("login rate limit", () => {
   it("limits failed attempts per email and per IP, then opens the window again", async () => {

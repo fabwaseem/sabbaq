@@ -1,13 +1,13 @@
 import "reflect-metadata";
 import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import { safeAuditMeta } from "../src/audit";
-import { adminLoginFailureMeta, listAdminAudit, parseAuditListQuery, type AuditListRow } from "../src/admin/admin-audit";
-import { AdminAuditController } from "../src/admin/admin-audit.controller";
-import { authorizeAdmin, missingAdminPerms } from "../src/admin/admin-perm";
-import { AdminSessionController } from "../src/admin/admin-session.controller";
-import { signAdminSession, type AdminUserRow, type AdminUserStore } from "../src/admin/admin-users";
-import { type AdminSessionStore } from "../src/admin/admin-session";
+import { safeAuditMeta } from "../src/modules/common/audit";
+import { adminLoginFailureMeta, listAdminAudit, parseAuditListQuery, type AuditListRow } from "../src/modules/admin/admin-audit";
+import { AdminAuditController } from "../src/modules/admin/admin-audit.controller";
+import { authorizeAdmin, missingAdminPerms } from "../src/modules/admin/admin-perm";
+import { AdminSessionController } from "../src/modules/admin/admin-session.controller";
+import { signAdminSession, type AdminUserRow, type AdminUserStore } from "../src/modules/admin/admin-users";
+import { type AdminSessionStore } from "../src/modules/admin/admin-session";
 
 const SECRET = "test-secret";
 const PASSWORD = "correct-horse-battery-staple";

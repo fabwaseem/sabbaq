@@ -1,9 +1,9 @@
 import { NotFoundException } from "@nestjs/common";
 import { shouldApplyStatus } from "@sabbaq/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { DeskController } from "../src/desk.controller";
-import type { DeskService } from "../src/desk.service";
-import { withPrismaPoolLimit } from "../src/prisma.service";
+import { DeskController } from "../src/modules/desk/desk.controller";
+import type { DeskService } from "../src/modules/desk/desk.service";
+import { withPrismaPoolLimit } from "../src/modules/common/prisma.service";
 import {
   LAST_ERROR_LIMIT,
   WebhookInbox,
@@ -19,7 +19,7 @@ import {
   type WebhookEventStore,
   type WebhookEventSummary,
   type WebhookStatus,
-} from "../src/webhook-inbox";
+} from "../src/modules/whatsapp/webhook-inbox";
 import {
   SCHEDULER_EXPIRE_SECONDS,
   SCHEDULER_INTERVAL_SECONDS,
@@ -33,8 +33,8 @@ import {
   type BossHandle,
   type BossStartOptions,
   type WebhookWorkOptions,
-} from "../src/webhook-jobs";
-import type { WhatsAppService } from "../src/whatsapp";
+} from "../src/modules/whatsapp/webhook-jobs";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const limits = { maxAttempts: 5, staleMinutes: 5, retrySeconds: 2, schema: "pgboss" };
 

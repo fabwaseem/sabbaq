@@ -1,13 +1,13 @@
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import { goLiveReport, type GoLiveFacts } from "@sabbaq/core";
 import { describe, expect, it } from "vitest";
-import { AdminWorkspacesController } from "../src/admin/admin-workspaces.controller";
-import { adminCreditRow, extendTrial, invoicePlan, modePatch, planUpdate, resetOnboarding, resumePatch, suspendPatch, tokenReminderClear } from "../src/admin/workspace-actions";
-import { presentWorkspaceContent, presentWorkspaceHistory, presentWorkspaceIdentity, presentWorkspacePeople } from "../src/admin/workspace-detail";
-import { anonymiseExpiredDeletes, workspaceExportZip } from "../src/admin/workspace-delete";
-import { filterWorkspaces } from "../src/admin/workspaces";
-import { isAdminKeyPath } from "../src/desk.guard";
-import { membershipForSession } from "../src/membership";
+import { AdminWorkspacesController } from "../src/modules/admin/admin-workspaces.controller";
+import { adminCreditRow, extendTrial, invoicePlan, modePatch, planUpdate, resetOnboarding, resumePatch, suspendPatch, tokenReminderClear } from "../src/modules/admin/workspace-actions";
+import { presentWorkspaceContent, presentWorkspaceHistory, presentWorkspaceIdentity, presentWorkspacePeople } from "../src/modules/admin/workspace-detail";
+import { anonymiseExpiredDeletes, workspaceExportZip } from "../src/modules/admin/workspace-delete";
+import { filterWorkspaces } from "../src/modules/admin/workspaces";
+import { isAdminKeyPath } from "../src/modules/desk/desk.guard";
+import { membershipForSession } from "../src/modules/workspace/membership";
 
 function liveDesk(facts: Partial<GoLiveFacts> = {}) {
   return {

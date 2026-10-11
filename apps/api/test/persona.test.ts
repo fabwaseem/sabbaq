@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { guardDoNotSay } from "../src/llm";
-import { replyPrompt } from "../src/llm-prompt";
+import { guardDoNotSay } from "../src/modules/llm/llm";
+import { replyPrompt } from "../src/modules/llm/llm-prompt";
 
 describe("persona in the reply prompt", () => {
   it("adds the tone line and quoted phrases just before the source text", () => {

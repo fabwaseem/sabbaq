@@ -8,15 +8,15 @@ import {
 } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_COMPLAINT_KEYWORDS, DEFAULT_OPT_IN_EN, DEFAULT_OPT_OUT_EN, DEMO_AREAS, emptyState } from "@sabbaq/core";
-import { AuthService } from "../src/auth.service";
-import { CryptoService } from "../src/crypto.service";
-import { DeskController } from "../src/desk.controller";
-import { DeskService } from "../src/desk.service";
-import { LISTING_IMPORT_TX } from "../src/listing-tx";
-import { GeminiService } from "../src/gemini";
-import { OnboardingService } from "../src/onboarding";
-import type { PrismaService } from "../src/prisma.service";
-import { WhatsAppService, type WhatsappContext } from "../src/whatsapp";
+import { AuthService } from "../src/modules/auth/auth.service";
+import { CryptoService } from "../src/modules/crypto/crypto.service";
+import { DeskController } from "../src/modules/desk/desk.controller";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { LISTING_IMPORT_TX } from "../src/modules/listings/listing-tx";
+import { GeminiService } from "../src/modules/llm/gemini";
+import { OnboardingService } from "../src/modules/onboarding/onboarding";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import { WhatsAppService, type WhatsappContext } from "../src/modules/whatsapp/whatsapp";
 
 const envPhone = process.env.WHATSAPP_PHONE_NUMBER_ID;
 const envEmail = process.env.SUPERADMIN_EMAIL;
@@ -1809,7 +1809,7 @@ describe("lead export", () => {
     await expect(desk.updateSettings({ leadExportUrl: "http://example.test/hook" }, "demo")).rejects.toBeInstanceOf(
       BadRequestException,
     );
-    const { setHostLookupForTests } = await import("../src/safe-url");
+    const { setHostLookupForTests } = await import("../src/modules/common/safe-url");
     setHostLookupForTests(async (hostname) => (hostname === "rebind.test" ? ["10.0.0.1"] : ["203.0.113.10"]));
     try {
     await expect(desk.updateSettings({ leadExportUrl: "https://127.0.0.1/hook" }, "demo")).rejects.toThrow("not allowed");
@@ -1829,7 +1829,7 @@ describe("lead export", () => {
       const lead = await desk.ingest({ phone: "+971501009001", text: "AGENT", channel: "whatsapp", workspaceId: "demo" });
       expect(lead?.id).toBeTruthy();
       expect(calls).toHaveLength(1);
-      const { signLeadExport } = await import("../src/lead-export");
+      const { signLeadExport } = await import("../src/modules/desk/lead-export");
       const signature = signLeadExport(calls[0]?.body ?? "", "shared-secret");
       expect(calls[0]?.headers["x-awwal-signature"]).toBe(`sha256=${signature}`);
       expect(calls[0]?.url).toContain(`sig=${signature}`);
@@ -1870,7 +1870,7 @@ describe("lead export", () => {
   it("posts the lead after the reply lock is released", async () => {
     delete process.env.WHATSAPP_PHONE_NUMBER_ID;
     process.env.DATA_ENCRYPTION_KEY = "unit-test-key";
-    const { setHostLookupForTests } = await import("../src/safe-url");
+    const { setHostLookupForTests } = await import("../src/modules/common/safe-url");
     setHostLookupForTests(async () => ["203.0.113.10"]);
     const db = tenantDb();
     const desk = deskOf(db);
@@ -1909,7 +1909,7 @@ describe("lead export", () => {
       "ref,title,community,building,purpose,bedrooms,bathrooms,sizeSqft,priceAed,furnishing,description,active",
       "URL-1,Tower,JVC,Crest,sale,2,2,900,1500000,Furnished,A flat,true",
     ].join("\n");
-    const { setHostLookupForTests } = await import("../src/safe-url");
+    const { setHostLookupForTests } = await import("../src/modules/common/safe-url");
     setHostLookupForTests(async () => ["203.0.113.10"]);
     const original = globalThis.fetch;
     globalThis.fetch = (async () => new Response(csv, { status: 200 })) as typeof fetch;
@@ -2010,7 +2010,7 @@ describe("lead export", () => {
       url: "https://feeds.example.test/pf.xml",
       status: "pending",
     });
-    const { setHostLookupForTests } = await import("../src/safe-url");
+    const { setHostLookupForTests } = await import("../src/modules/common/safe-url");
     const original = globalThis.fetch;
     let body = '<?xml version="1.0"?><list><property><reference_number>X</reference_number></property></list>';
     globalThis.fetch = (async () => new Response(body, { status: 200 })) as typeof fetch;

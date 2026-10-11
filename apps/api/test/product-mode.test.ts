@@ -1,12 +1,12 @@
 import { ForbiddenException, Logger, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { SEED_LISTINGS, VIEWING_SLOTS } from "@sabbaq/core";
-import { DeskController } from "../src/desk.controller";
-import { DeskService } from "../src/desk.service";
-import { GeminiService } from "../src/gemini";
-import { OnboardingService } from "../src/onboarding";
-import type { PrismaService } from "../src/prisma.service";
-import type { WhatsAppService } from "../src/whatsapp";
+import { DeskController } from "../src/modules/desk/desk.controller";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { GeminiService } from "../src/modules/llm/gemini";
+import { OnboardingService } from "../src/modules/onboarding/onboarding";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const envKeys = ["PRODUCT_MODE", "SUPERADMIN_EMAIL", "SUPERADMIN_PASSWORD", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_TOKEN"] as const;
 const previous = Object.fromEntries(envKeys.map((key) => [key, process.env[key]])) as Record<(typeof envKeys)[number], string | undefined>;

@@ -1,10 +1,10 @@
 import { BadRequestException, ConflictException, HttpException, ServiceUnavailableException } from "@nestjs/common";
 import { crc32 } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
-import { MAX_FILE_PAGES, detectFileType, extractFile, fileTitle, paymentPlanLines } from "../src/knowledge-files";
-import { KEYWORD_SEARCH_SQL, VECTOR_SEARCH_SQL } from "../src/knowledge-search";
-import type { ScannedReader } from "../src/knowledge-ingest";
-import { ObjectStoreError, R2ObjectStore, knowledgeObjectKey, r2ConfigFromEnv, type ObjectStore } from "../src/object-store";
+import { MAX_FILE_PAGES, detectFileType, extractFile, fileTitle, paymentPlanLines } from "../src/modules/knowledge/knowledge-files";
+import { KEYWORD_SEARCH_SQL, VECTOR_SEARCH_SQL } from "../src/modules/knowledge/knowledge-search";
+import type { ScannedReader } from "../src/modules/knowledge/knowledge-ingest";
+import { ObjectStoreError, R2ObjectStore, knowledgeObjectKey, r2ConfigFromEnv, type ObjectStore } from "../src/modules/common/object-store";
 import { memory, rejection } from "./knowledge-memory";
 
 const previousMode = process.env.PRODUCT_MODE;

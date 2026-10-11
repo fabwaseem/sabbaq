@@ -12,8 +12,8 @@ import {
   parseRobots,
   seedUrl,
   sitemapLocations,
-} from "../src/knowledge-crawl";
-import { RECRAWL_AFTER_MS, passageCapMessage } from "../src/knowledge-ingest";
+} from "../src/modules/knowledge/knowledge-crawl";
+import { RECRAWL_AFTER_MS, passageCapMessage } from "../src/modules/knowledge/knowledge-ingest";
 import { memory, rejection } from "./knowledge-memory";
 
 const previousMode = process.env.PRODUCT_MODE;

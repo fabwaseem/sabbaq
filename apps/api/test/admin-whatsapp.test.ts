@@ -1,9 +1,9 @@
 import { BadRequestException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import { tokenHealth } from "@sabbaq/core";
-import { AdminWhatsappController } from "../src/admin/whatsapp-admin.controller";
-import { presentNumber, refreshFromGraph } from "../src/admin/whatsapp-admin";
-import { isAdminKeyPath } from "../src/desk.guard";
+import { AdminWhatsappController } from "../src/modules/admin/whatsapp-admin.controller";
+import { presentNumber, refreshFromGraph } from "../src/modules/admin/whatsapp-admin";
+import { isAdminKeyPath } from "../src/modules/desk/desk.guard";
 
 describe("whatsapp inventory", () => {
   it("stores the Graph quality string and never returns the access token", async () => {

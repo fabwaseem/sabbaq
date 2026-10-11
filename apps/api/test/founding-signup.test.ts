@@ -2,15 +2,15 @@ import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { HttpException } from "@nestjs/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BillingService } from "../src/billing";
-import { DeskService } from "../src/desk.service";
-import { GeminiService } from "../src/gemini";
-import { OnboardingService } from "../src/onboarding";
-import type { PrismaService } from "../src/prisma.service";
-import { WhatsAppService } from "../src/whatsapp";
-import { AdminWorkspacesController } from "../src/admin/admin-workspaces.controller";
-import { agentCap } from "../src/plan-limits";
-import { fromWorkspace, type ResolvedWorkspace } from "../src/tenancy";
+import { BillingService } from "../src/modules/billing/billing";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { GeminiService } from "../src/modules/llm/gemini";
+import { OnboardingService } from "../src/modules/onboarding/onboarding";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
+import { AdminWorkspacesController } from "../src/modules/admin/admin-workspaces.controller";
+import { agentCap } from "../src/modules/billing/plan-limits";
+import { fromWorkspace, type ResolvedWorkspace } from "../src/modules/workspace/tenancy";
 
 const owner = {
   userId: "user-1",

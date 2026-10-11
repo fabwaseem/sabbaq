@@ -1,6 +1,6 @@
 import { readFileSync } from "fs";
 import { describe, expect, it } from "vitest";
-import { indexNowAudit, sitemapReport, urlsFromSitemap } from "../src/admin/site.controller";
+import { indexNowAudit, sitemapReport, urlsFromSitemap } from "../src/modules/admin/site.controller";
 
 describe("admin site", () => {
   it("counts sitemap urls, treats a 500 as down, and keeps the IndexNow key out of the audit", () => {

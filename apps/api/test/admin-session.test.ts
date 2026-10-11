@@ -1,9 +1,9 @@
 import { createHmac } from "crypto";
 import { UnauthorizedException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import { authorizeAdmin } from "../src/admin/admin-perm";
-import { type AdminSessionRow, type AdminSessionStore } from "../src/admin/admin-session";
-import { AdminSessionController } from "../src/admin/admin-session.controller";
+import { authorizeAdmin } from "../src/modules/admin/admin-perm";
+import { type AdminSessionRow, type AdminSessionStore } from "../src/modules/admin/admin-session";
+import { AdminSessionController } from "../src/modules/admin/admin-session.controller";
 import {
   ADMIN_COOKIE,
   ADMIN_PURPOSE,
@@ -13,7 +13,7 @@ import {
   writeAdminCookie,
   type AdminUserRow,
   type AdminUserStore,
-} from "../src/admin/admin-users";
+} from "../src/modules/admin/admin-users";
 
 const SECRET = "test-secret";
 const owner: AdminUserRow = {

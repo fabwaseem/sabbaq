@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { FSI, PDI } from "@sabbaq/core";
 import { APIError, APIUserAbortError } from "openai";
-import { EXTRACTION_SCHEMA } from "../src/llm-prompt";
-import { DeskService } from "../src/desk.service";
-import { GeminiService } from "../src/gemini";
-import { activeProvider, LlmService } from "../src/llm";
-import type { OnboardingService } from "../src/onboarding";
-import { OpenAIService } from "../src/openai";
-import type { PrismaService } from "../src/prisma.service";
-import type { WhatsAppService } from "../src/whatsapp";
+import { EXTRACTION_SCHEMA } from "../src/modules/llm/llm-prompt";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { GeminiService } from "../src/modules/llm/gemini";
+import { activeProvider, LlmService } from "../src/modules/llm/llm";
+import type { OnboardingService } from "../src/modules/onboarding/onboarding";
+import { OpenAIService } from "../src/modules/llm/openai";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 afterEach(() => {
   delete process.env.OPENAI_API_KEY;

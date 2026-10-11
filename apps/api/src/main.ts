@@ -7,10 +7,10 @@ import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { INBOUND_EMAIL_MAX_BYTES } from "@sabbaq/core";
 import { AppModule } from "./app.module";
-import { loadConfig } from "./config";
-import { adminDemoCorsMiddleware, adminDemoCorsOverride } from "./admin-demo";
-import { demoRequestCorsMiddleware, demoRequestCorsOverride } from "./demo-request";
-import { securityHeadersMiddleware } from "./security-headers";
+import { loadConfig } from "./modules/common/config";
+import { adminDemoCorsMiddleware, adminDemoCorsOverride } from "./modules/admin/admin-demo";
+import { demoRequestCorsMiddleware, demoRequestCorsOverride } from "./modules/demo/demo-request";
+import { securityHeadersMiddleware } from "./modules/common/security-headers";
 
 function inboundEmailPath(req: Request): boolean {
   const path = (req.originalUrl || req.url || "").split("?")[0] ?? "";

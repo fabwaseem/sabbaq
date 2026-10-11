@@ -1,5 +1,4 @@
 import { env } from "./env";
-import type { CreatedWorkspace, DemoItem, DemoList, GuaranteeReport, InviteResult, RefundRow, WebhookRow, WorkspaceRow } from "./types";
 
 function originOf(name: string, raw: string | undefined): string {
   if (!raw) throw new Error(`${name} is not set`);
@@ -53,11 +52,6 @@ export class ConsoleError extends Error {
   }
 }
 
-export interface Operator {
-  email: string;
-  ip?: string;
-}
-
 const FIELD_MESSAGES: Record<string, Record<string, string>> = {
   name: { required: "Enter the legal name", too_long: "Legal name is too long" },
   brandName: { too_long: "Brand name is too long" },
@@ -97,26 +91,6 @@ export function consoleFailure(status: number, body: unknown): ConsoleError {
   if (typeof record.message === "string" && status >= 400 && status < 500) return new ConsoleError(record.message, status);
   if (status === 404) return new ConsoleError("Not found", status);
   return new ConsoleError("The API could not complete that", status);
-}
-
-async function consoleCall<T>(
-  path: string,
-  operator: Operator,
-  init: { method?: "GET" | "POST"; body?: unknown } = {},
-): Promise<T> {
-  const headers = adminRequestHeaders(productAdminKey(), operator.email, operator.ip);
-  if (init.body !== undefined) headers["content-type"] = "application/json";
-  const res = await fetch(new URL(`/v1/admin/console/${path}`, `${productApiOrigin()}/`), {
-    method: init.method ?? "GET",
-    headers,
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
-    cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
-  });
-  const body = await readBody(res);
-  if (!res.ok) throw consoleFailure(res.status, body);
-  if (!body || typeof body !== "object") throw new ConsoleError("The API returned an empty response", res.status);
-  return body as T;
 }
 
 export async function listWorkspaces(operator: Operator): Promise<WorkspaceRow[]> {

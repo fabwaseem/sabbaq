@@ -1,6 +1,6 @@
 import { EMBEDDING_DIMS } from "@sabbaq/core";
-import { EmbeddingError, KnowledgeIngest, clearEmbeddingCache, type Embedder, type IngestOptions, type VectorStore } from "../src/knowledge-ingest";
-import type { PrismaService } from "../src/prisma.service";
+import { EmbeddingError, KnowledgeIngest, clearEmbeddingCache, type Embedder, type IngestOptions, type VectorStore } from "../src/modules/knowledge/knowledge-ingest";
+import type { PrismaService } from "../src/modules/common/prisma.service";
 
 export type Row = Record<string, unknown>;
 

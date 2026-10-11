@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { leadExportBody, postLeadExport, signLeadExport } from "../src/lead-export";
-import { fetchListingCsv } from "../src/listing-csv-url";
-import { isBlockedAddress, recheckedAddress, type HostLookup } from "../src/safe-url";
+import { leadExportBody, postLeadExport, signLeadExport } from "../src/modules/desk/lead-export";
+import { fetchListingCsv } from "../src/modules/listings/listing-csv-url";
+import { isBlockedAddress, recheckedAddress, type HostLookup } from "../src/modules/common/safe-url";
 
 const publicLookup: HostLookup = async () => ["203.0.113.10"];
 

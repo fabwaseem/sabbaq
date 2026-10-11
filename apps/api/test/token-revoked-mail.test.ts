@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DeskService } from "../src/desk.service";
-import { GeminiService } from "../src/gemini";
-import { tokenRevokedMail } from "../src/mailer";
-import { OnboardingService } from "../src/onboarding";
-import type { PrismaService } from "../src/prisma.service";
-import type { ResolvedWorkspace } from "../src/tenancy";
-import { WhatsAppService } from "../src/whatsapp";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { GeminiService } from "../src/modules/llm/gemini";
+import { tokenRevokedMail } from "../src/modules/mail/mailer";
+import { OnboardingService } from "../src/modules/onboarding/onboarding";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import type { ResolvedWorkspace } from "../src/modules/workspace/tenancy";
+import { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const envKeys = ["RESEND_API_KEY", "EMAIL_FROM", "APP_ORIGIN"] as const;
 const previous = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));

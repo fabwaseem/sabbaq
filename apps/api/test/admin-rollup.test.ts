@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { strictMedian } from "@sabbaq/core";
-import { buildRollup, monthlyEquivalentUsd, replaceRollupDay, type RollupSource } from "../src/admin/rollup";
+import { buildRollup, monthlyEquivalentUsd, replaceRollupDay, type RollupSource } from "../src/modules/admin/rollup";
 
 const day = "2026-10-10";
 const inside = new Date("2026-10-10T08:00:00+04:00");

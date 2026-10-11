@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config";
+import { loadConfig } from "../src/modules/common/config";
 
 const previousSecret = process.env.SESSION_SECRET;
 const previousEnv = process.env.NODE_ENV;

@@ -1,13 +1,13 @@
 import "reflect-metadata";
 import { ForbiddenException, ServiceUnavailableException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import { BillingService } from "../src/billing";
-import { LlmService } from "../src/llm";
-import { safeAuditMeta } from "../src/audit";
-import { authorizeAdmin } from "../src/admin/admin-perm";
-import { type AdminSessionStore } from "../src/admin/admin-session";
-import { signAdminSession, type AdminUserRow, type AdminUserStore } from "../src/admin/admin-users";
-import { checkoutOpen, flagEnabled, flagSetAudit, killOn, sendUnlessKilled, setFlag, type FlagRow, type FlagStore } from "../src/admin/flags";
+import { BillingService } from "../src/modules/billing/billing";
+import { LlmService } from "../src/modules/llm/llm";
+import { safeAuditMeta } from "../src/modules/common/audit";
+import { authorizeAdmin } from "../src/modules/admin/admin-perm";
+import { type AdminSessionStore } from "../src/modules/admin/admin-session";
+import { signAdminSession, type AdminUserRow, type AdminUserStore } from "../src/modules/admin/admin-users";
+import { checkoutOpen, flagEnabled, flagSetAudit, killOn, sendUnlessKilled, setFlag, type FlagRow, type FlagStore } from "../src/modules/admin/flags";
 
 const SECRET = "test-secret";
 

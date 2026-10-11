@@ -1,8 +1,8 @@
 import { UnauthorizedException } from "@nestjs/common";
 import type { ExecutionContext } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config";
-import { DeskGuard } from "../src/desk.guard";
+import { loadConfig } from "../src/modules/common/config";
+import { DeskGuard } from "../src/modules/desk/desk.guard";
 
 function context(path: string, url = path, key?: string, method = "GET"): ExecutionContext {
   return {

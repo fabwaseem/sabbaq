@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { DEMO_AREAS, DEMO_BUSINESS_HOURS, DEMO_SLOT_RULES, SEED_AGENTS, SEED_LISTINGS, emptyState, viewingReminderAt } from "@sabbaq/core";
-import { DeskService } from "../src/desk.service";
-import { GeminiService } from "../src/gemini";
-import type { OnboardingService } from "../src/onboarding";
-import type { PrismaService } from "../src/prisma.service";
-import type { WhatsAppService } from "../src/whatsapp";
-import { runScopedOperation, withWorkspace, type QueryArgs } from "../src/workspace-scope";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { GeminiService } from "../src/modules/llm/gemini";
+import type { OnboardingService } from "../src/modules/onboarding/onboarding";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
+import { runScopedOperation, withWorkspace, type QueryArgs } from "../src/modules/workspace/workspace-scope";
 
 const previousMode = process.env.PRODUCT_MODE;
 const WORKSPACE_ID = "ws-north";

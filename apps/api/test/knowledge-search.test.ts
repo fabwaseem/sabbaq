@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "fs";
 import { join } from "path";
 import { EMBEDDING_DIMS } from "@sabbaq/core";
 import { describe, expect, it } from "vitest";
-import { EmbeddingError } from "../src/knowledge-ingest";
+import { EmbeddingError } from "../src/modules/knowledge/knowledge-ingest";
 import {
   KEYWORD_SEARCH_SQL,
   KnowledgeSearch,
@@ -11,7 +11,7 @@ import {
   searchKnowledge,
   type QueryEmbedder,
   type RawQueryClient,
-} from "../src/knowledge-search";
+} from "../src/modules/knowledge/knowledge-search";
 
 type Row = { id: string; text: string; sourceId: string; kind: string; title: string; similarity?: number | string };
 

@@ -2,14 +2,14 @@ import { randomUUID } from "crypto";
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { emptyState } from "@sabbaq/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CryptoService } from "../src/crypto.service";
-import { DeskService } from "../src/desk.service";
-import { GeminiService } from "../src/gemini";
-import { searchKnowledge } from "../src/knowledge-search";
-import { OnboardingService } from "../src/onboarding";
-import { PrismaService } from "../src/prisma.service";
-import type { WhatsAppService } from "../src/whatsapp";
-import { withSystemScope, withWorkspace } from "../src/workspace-scope";
+import { CryptoService } from "../src/modules/crypto/crypto.service";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { GeminiService } from "../src/modules/llm/gemini";
+import { searchKnowledge } from "../src/modules/knowledge/knowledge-search";
+import { OnboardingService } from "../src/modules/onboarding/onboarding";
+import { PrismaService } from "../src/modules/common/prisma.service";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
+import { withSystemScope, withWorkspace } from "../src/modules/workspace/workspace-scope";
 
 const enabled = Boolean(process.env.DATABASE_URL && process.env.SABBAQ_SCOPE_INTEGRATION === "1");
 

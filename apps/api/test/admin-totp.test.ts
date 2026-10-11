@@ -2,10 +2,10 @@ import { ForbiddenException } from "@nestjs/common";
 import { randomBytes } from "crypto";
 import { hash } from "bcryptjs";
 import { afterEach, describe, expect, it } from "vitest";
-import { CryptoService } from "../src/crypto.service";
-import { confirmTotp, currentTotp, saveTotpSecret, startTotp, totpGate, TOTP_GRACE_MS, acceptSecondFactor, type RecoveryCodeRow, type TotpStore, type TotpUser } from "../src/admin/admin-totp";
-import { AdminUsers } from "../src/admin/admin-users";
-import { isAdminKeyPath, isAdminTotpPath } from "../src/desk.guard";
+import { CryptoService } from "../src/modules/crypto/crypto.service";
+import { confirmTotp, currentTotp, saveTotpSecret, startTotp, totpGate, TOTP_GRACE_MS, acceptSecondFactor, type RecoveryCodeRow, type TotpStore, type TotpUser } from "../src/modules/admin/admin-totp";
+import { AdminUsers } from "../src/modules/admin/admin-users";
+import { isAdminKeyPath, isAdminTotpPath } from "../src/modules/desk/desk.guard";
 
 const EMAIL = "owner@getsabbaq.com";
 const PASSWORD = "correct-horse-battery-staple";

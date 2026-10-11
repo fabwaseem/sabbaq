@@ -1,16 +1,16 @@
 import { randomUUID } from "crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { AuthService } from "../src/auth.service";
-import { BillingService } from "../src/billing";
-import { CryptoService } from "../src/crypto.service";
-import { DeskController } from "../src/desk.controller";
-import { DeskService } from "../src/desk.service";
-import { GeminiService } from "../src/gemini";
-import { LifecycleMail } from "../src/lifecycle-mail";
-import { OnboardingService } from "../src/onboarding";
-import { PrismaService } from "../src/prisma.service";
-import type { WhatsAppService } from "../src/whatsapp";
-import { withSystemScope, withWorkspace } from "../src/workspace-scope";
+import { AuthService } from "../src/modules/auth/auth.service";
+import { BillingService } from "../src/modules/billing/billing";
+import { CryptoService } from "../src/modules/crypto/crypto.service";
+import { DeskController } from "../src/modules/desk/desk.controller";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { GeminiService } from "../src/modules/llm/gemini";
+import { LifecycleMail } from "../src/modules/mail/lifecycle-mail";
+import { OnboardingService } from "../src/modules/onboarding/onboarding";
+import { PrismaService } from "../src/modules/common/prisma.service";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
+import { withSystemScope, withWorkspace } from "../src/modules/workspace/workspace-scope";
 
 const enabled = Boolean(process.env.DATABASE_URL && process.env.SABBAQ_SCOPE_INTEGRATION === "1");
 const DAY = 24 * 60 * 60 * 1000;

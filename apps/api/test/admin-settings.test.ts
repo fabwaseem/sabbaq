@@ -1,6 +1,6 @@
 import { TRIAL_DAYS, isOptOut } from "@sabbaq/core";
 import { describe, expect, it } from "vitest";
-import { parseSettings, trialLengthDays, workspaceInsertDefaults } from "../src/admin/platform-defaults";
+import { parseSettings, trialLengthDays, workspaceInsertDefaults } from "../src/modules/admin/platform-defaults";
 
 describe("platform defaults", () => {
   it("rejects a disclosure that does not name the assistant", () => {

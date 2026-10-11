@@ -1,14 +1,14 @@
 import { HttpException } from "@nestjs/common";
 import { goLiveReport, type GoLiveFacts } from "@sabbaq/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BillingService } from "../src/billing";
-import { DeskService } from "../src/desk.service";
-import { GeminiService } from "../src/gemini";
-import type { OnboardingService } from "../src/onboarding";
-import type { PrismaService } from "../src/prisma.service";
-import type { ResolvedWorkspace } from "../src/tenancy";
-import { fromWorkspace } from "../src/tenancy";
-import type { WhatsAppService } from "../src/whatsapp";
+import { BillingService } from "../src/modules/billing/billing";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { GeminiService } from "../src/modules/llm/gemini";
+import type { OnboardingService } from "../src/modules/onboarding/onboarding";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import type { ResolvedWorkspace } from "../src/modules/workspace/tenancy";
+import { fromWorkspace } from "../src/modules/workspace/tenancy";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const DAY = 24 * 60 * 60 * 1000;
 const previousMode = process.env.PRODUCT_MODE;

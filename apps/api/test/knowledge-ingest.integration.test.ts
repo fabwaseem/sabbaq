@@ -2,11 +2,11 @@ import { randomUUID } from "crypto";
 import { NotFoundException } from "@nestjs/common";
 import { EMBEDDING_DIMS, searchText } from "@sabbaq/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { KnowledgeIngest, PgVectorStore, type Embedder } from "../src/knowledge-ingest";
-import { searchKnowledge } from "../src/knowledge-search";
-import type { ObjectStore } from "../src/object-store";
-import { PrismaService } from "../src/prisma.service";
-import { withSystemScope, withWorkspace } from "../src/workspace-scope";
+import { KnowledgeIngest, PgVectorStore, type Embedder } from "../src/modules/knowledge/knowledge-ingest";
+import { searchKnowledge } from "../src/modules/knowledge/knowledge-search";
+import type { ObjectStore } from "../src/modules/common/object-store";
+import { PrismaService } from "../src/modules/common/prisma.service";
+import { withSystemScope, withWorkspace } from "../src/modules/workspace/workspace-scope";
 
 const enabled = Boolean(process.env.DATABASE_URL && process.env.SABBAQ_SCOPE_INTEGRATION === "1");
 

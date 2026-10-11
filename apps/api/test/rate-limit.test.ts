@@ -1,8 +1,8 @@
 import { HttpException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import type { AuthService } from "../src/auth.service";
-import { DeskController } from "../src/desk.controller";
-import type { DeskService } from "../src/desk.service";
+import type { AuthService } from "../src/modules/auth/auth.service";
+import { DeskController } from "../src/modules/desk/desk.controller";
+import type { DeskService } from "../src/modules/desk/desk.service";
 import {
   MemoryFixedWindowStore,
   PostgresRateWindowStore,
@@ -11,9 +11,9 @@ import {
   enforceLimits,
   take,
   type RateWindowStore,
-} from "../src/rate-limit";
-import { apiSecurityHeaders, securityHeadersMiddleware } from "../src/security-headers";
-import type { WhatsAppService } from "../src/whatsapp";
+} from "../src/modules/common/rate-limit";
+import { apiSecurityHeaders, securityHeadersMiddleware } from "../src/modules/common/security-headers";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 function headerMap(headers: { key: string; value: string }[]) {
   return new Map(headers.map((header) => [header.key, header.value]));

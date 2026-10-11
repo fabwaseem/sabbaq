@@ -1,11 +1,11 @@
 import { BadRequestException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_OPT_OUT_EN, SEED_AGENTS, SEED_LISTINGS } from "@sabbaq/core";
-import { DeskService } from "../src/desk.service";
-import { GeminiService } from "../src/gemini";
-import type { OnboardingService } from "../src/onboarding";
-import type { PrismaService } from "../src/prisma.service";
-import { WhatsappUnauthorizedError, type WhatsAppService } from "../src/whatsapp";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { GeminiService } from "../src/modules/llm/gemini";
+import type { OnboardingService } from "../src/modules/onboarding/onboarding";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import { WhatsappUnauthorizedError, type WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const originalFetch = globalThis.fetch;
 

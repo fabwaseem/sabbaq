@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
-import { currentWorkspaceScope, runScopedOperation, scopeCallbackProblems, withSystemScope, withWorkspace, type QueryArgs } from "../src/workspace-scope";
-import { WorkspaceScopeInterceptor } from "../src/workspace-scope.interceptor";
+import { currentWorkspaceScope, runScopedOperation, scopeCallbackProblems, withSystemScope, withWorkspace, type QueryArgs } from "../src/modules/workspace/workspace-scope";
+import { WorkspaceScopeInterceptor } from "../src/modules/workspace/workspace-scope.interceptor";
 
 const previousMode = process.env.PRODUCT_MODE;
 

@@ -1,6 +1,6 @@
 import { randomBytes } from "crypto";
 import { afterEach, describe, expect, it } from "vitest";
-import { CryptoService } from "../src/crypto.service";
+import { CryptoService } from "../src/modules/crypto/crypto.service";
 import {
   formatReencryptReport,
   parseReencryptArgs,
@@ -9,7 +9,7 @@ import {
   type ReencryptStore,
   type ReencryptWrites,
   type WorkspaceEncRow,
-} from "../src/reencrypt";
+} from "../src/modules/crypto/reencrypt";
 
 const names = ["DATA_ENCRYPTION_KEY", "ENCRYPTION_KEY_V2", "ENCRYPTION_SALT_V2"] as const;
 const previous = new Map<string, string | undefined>(names.map((name) => [name, process.env[name]]));

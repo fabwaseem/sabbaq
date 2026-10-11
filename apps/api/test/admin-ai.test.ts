@@ -2,10 +2,10 @@ import { BadRequestException } from "@nestjs/common";
 import { readFileSync } from "fs";
 import { GUARDRAIL_NAMES, matchFaq } from "@sabbaq/core";
 import { describe, expect, it } from "vitest";
-import { AdminAiController } from "../src/admin/ai.controller";
-import { groupMonthCosts } from "../src/admin/ai-costs";
-import { flagNote, scoreEval } from "../src/admin/eval-run";
-import { effectiveProvider, parseAiOverride } from "../src/admin/ai-config";
+import { AdminAiController } from "../src/modules/admin/ai.controller";
+import { groupMonthCosts } from "../src/modules/admin/ai-costs";
+import { flagNote, scoreEval } from "../src/modules/admin/eval-run";
+import { effectiveProvider, parseAiOverride } from "../src/modules/admin/ai-config";
 
 describe("admin ai config", () => {
   it("rejects undisclosed Gemini and an unknown model, and kill forces off", async () => {
@@ -47,7 +47,7 @@ describe("admin ai config", () => {
   });
 
   it("scores a failing fixture without reading the OpenAI key and updates a flag in place", async () => {
-    const source = readFileSync(new URL("../src/admin/eval-run.ts", import.meta.url), "utf8");
+    const source = readFileSync(new URL("../src/modules/admin/eval-run.ts", import.meta.url), "utf8");
     expect(source).not.toContain("OPENAI_API_KEY");
     expect(source).not.toContain("fetch(");
     const score = scoreEval([

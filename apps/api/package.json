@@ -7,8 +7,8 @@
     "build": "prisma generate && tsc -p tsconfig.json",
     "start": "node dist/main.js",
     "test": "vitest run",
-    "listings:import": "ts-node --compiler-options {\"module\":\"CommonJS\"} src/listings-import-cli.ts",
-    "reencrypt": "node dist/reencrypt-cli.js",
+    "listings:import": "ts-node --compiler-options {\"module\":\"CommonJS\"} src/modules/listings/listings-import-cli.ts",
+    "reencrypt": "node dist/modules/crypto/reencrypt-cli.js",
     "prisma": "prisma"
   },
   "dependencies": {

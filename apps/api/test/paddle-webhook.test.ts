@@ -1,11 +1,11 @@
 import { createHmac } from "crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { BillingService } from "../src/billing";
-import { DeskController } from "../src/desk.controller";
-import type { DeskService } from "../src/desk.service";
-import { parsePaddleEvent, paddleFacts, verifyPaddleSignature, type PaddleEvent } from "../src/paddle-webhook";
-import type { PrismaService } from "../src/prisma.service";
-import { permissionFor } from "../src/product-auth";
+import { BillingService } from "../src/modules/billing/billing";
+import { DeskController } from "../src/modules/desk/desk.controller";
+import type { DeskService } from "../src/modules/desk/desk.service";
+import { parsePaddleEvent, paddleFacts, verifyPaddleSignature, type PaddleEvent } from "../src/modules/billing/paddle-webhook";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import { permissionFor } from "../src/modules/auth/product-auth";
 import {
   WebhookInbox,
   type NewPaddleRow,
@@ -14,9 +14,9 @@ import {
   type WebhookEventRow,
   type WebhookEventStore,
   type WebhookStatus,
-} from "../src/webhook-inbox";
-import type { WebhookJobs } from "../src/webhook-jobs";
-import type { WhatsAppService } from "../src/whatsapp";
+} from "../src/modules/whatsapp/webhook-inbox";
+import type { WebhookJobs } from "../src/modules/whatsapp/webhook-jobs";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const SECRET = "pdl_ntfset_test_secret";
 const ENV_KEYS = ["PADDLE_WEBHOOK_SECRET", "PADDLE_PRICE_STARTER_MONTH", "PADDLE_PRICE_GROWTH_MONTH", "PADDLE_PRICE_GROWTH_YEAR", "PADDLE_PRICE_OVERAGE"] as const;

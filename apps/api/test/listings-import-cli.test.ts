@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseImportArgs } from "../src/listings-import-cli";
+import { parseImportArgs } from "../src/modules/listings/listings-import-cli";
 
 describe("listings import cli", () => {
   it("reads the workspace, file, apply flag, and strategy", () => {

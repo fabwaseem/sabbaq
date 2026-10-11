@@ -15,10 +15,10 @@ import {
   secretsEqual,
   updateData,
   type DemoDeskRecord,
-} from "../src/admin-demo";
-import { AdminApiKeyGuard, AdminDemoDeskController, assertAdminCaller } from "../src/admin-demo.controller";
-import { DeskGuard } from "../src/desk.guard";
-import type { PrismaService } from "../src/prisma.service";
+} from "../src/modules/admin/admin-demo";
+import { AdminApiKeyGuard, AdminDemoDeskController, assertAdminCaller } from "../src/modules/admin/admin-demo.controller";
+import { DeskGuard } from "../src/modules/desk/desk.guard";
+import type { PrismaService } from "../src/modules/common/prisma.service";
 
 const KEY = "a".repeat(ADMIN_LIMITS.keyMin);
 const ID = "clh0demo0000000000000001";

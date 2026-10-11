@@ -1,14 +1,14 @@
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { crmPayload, type CrmLeadData } from "@sabbaq/core";
-import { signCrmBody } from "../src/crm-webhook";
-import { DeskService } from "../src/desk.service";
-import { GeminiService } from "../src/gemini";
-import type { OnboardingService } from "../src/onboarding";
-import type { PrismaService } from "../src/prisma.service";
-import { setHostLookupForTests } from "../src/safe-url";
-import type { WhatsAppService } from "../src/whatsapp";
-import type { ResolvedWorkspace } from "../src/tenancy";
+import { signCrmBody } from "../src/modules/whatsapp/crm-webhook";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { GeminiService } from "../src/modules/llm/gemini";
+import type { OnboardingService } from "../src/modules/onboarding/onboarding";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import { setHostLookupForTests } from "../src/modules/common/safe-url";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
+import type { ResolvedWorkspace } from "../src/modules/workspace/tenancy";
 
 const previousMode = process.env.PRODUCT_MODE;
 const previousKey = process.env.DATA_ENCRYPTION_KEY;
@@ -81,7 +81,7 @@ describe("CRM webhook", () => {
     process.env.PRODUCT_MODE = "1";
     setHostLookupForTests(async () => ["203.0.113.10"]);
     harness.row.crmWebhookUrl = "https://example.test/hook";
-    harness.row.crmWebhookSecretEnc = new (await import("../src/crypto.service")).CryptoService().encrypt(SECRET);
+    harness.row.crmWebhookSecretEnc = new (await import("../src/modules/crypto/crypto.service")).CryptoService().encrypt(SECRET);
     await harness.desk.recordCrmEvents({
       settings: { id: "ws-1", legacy: false, crmWebhookUrl: harness.row.crmWebhookUrl, crmWebhookSecretSet: true } as ResolvedWorkspace,
       events: ["lead.created"],

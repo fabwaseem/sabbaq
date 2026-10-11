@@ -1,12 +1,12 @@
 import "reflect-metadata";
 import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import { AdminMeController } from "../src/admin/admin-me.controller";
-import { authorizeAdmin, missingAdminPerms } from "../src/admin/admin-perm";
-import { AdminSessionController } from "../src/admin/admin-session.controller";
-import { signAdminSession, type AdminUserRow, type AdminUserStore } from "../src/admin/admin-users";
-import { type AdminSessionRow, type AdminSessionStore } from "../src/admin/admin-session";
-import { signDeskSession } from "../src/signed-session";
+import { AdminMeController } from "../src/modules/admin/admin-me.controller";
+import { authorizeAdmin, missingAdminPerms } from "../src/modules/admin/admin-perm";
+import { AdminSessionController } from "../src/modules/admin/admin-session.controller";
+import { signAdminSession, type AdminUserRow, type AdminUserStore } from "../src/modules/admin/admin-users";
+import { type AdminSessionRow, type AdminSessionStore } from "../src/modules/admin/admin-session";
+import { signDeskSession } from "../src/modules/auth/signed-session";
 
 const SECRET = "test-secret";
 

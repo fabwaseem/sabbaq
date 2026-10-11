@@ -1,8 +1,8 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import { adminCan } from "@sabbaq/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { AdminReportsController } from "../src/admin/reports-admin.controller";
-import { leakTable } from "../src/admin/reports";
+import { AdminReportsController } from "../src/modules/admin/reports-admin.controller";
+import { leakTable } from "../src/modules/admin/reports";
 
 const previousKey = process.env.RESEND_API_KEY;
 const previousFrom = process.env.EMAIL_FROM;
