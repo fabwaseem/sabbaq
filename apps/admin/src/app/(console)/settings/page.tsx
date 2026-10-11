@@ -41,7 +41,7 @@ export default async function SettingsPage() {
         {FIELDS.map(([key, label]) => (
           <label key={key} className="flex flex-col gap-1">
             <span className="text-text-muted">{label}</span>
-            <input name={key} defaultValue={settings[key] ?? ""} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+            <input name={key} defaultValue={settings[key] ?? ""} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
           </label>
         ))}
         <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Save</button>

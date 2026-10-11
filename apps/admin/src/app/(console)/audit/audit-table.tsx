@@ -1,7 +1,6 @@
 "use client";
 
-import type { ColumnDef } from "@tanstack/react-table";
-import { DataTable } from "@/components/data-table";
+import { DataTable, type AdminColumn } from "@/components/data-table";
 import type { TableQuery } from "@/lib/table-query";
 
 export type AuditRow = {
@@ -13,7 +12,7 @@ export type AuditRow = {
   targetId: string;
 };
 
-const columns: ColumnDef<AuditRow, unknown>[] = [
+const columns: AdminColumn<AuditRow>[] = [
   { accessorKey: "createdAt", header: "When", enableSorting: false },
   { accessorKey: "actorEmail", header: "Actor", enableSorting: false },
   { accessorKey: "action", header: "Action", enableSorting: false },

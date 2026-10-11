@@ -69,10 +69,10 @@ export default async function WorkspaceDetailPage({ params, searchParams }: { pa
         <form action={connectWhatsappManual} className="mt-3 flex flex-col gap-2">
           <p className="text-sm text-text-muted">Manual connect when Embedded Signup is not approved. The token is encrypted and is not shown again.</p>
           <input type="hidden" name="id" value={id} />
-          <input name="wabaId" placeholder="WABA id" aria-label="WABA id" autoComplete="off" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
-          <input name="phoneNumberId" placeholder="Phone number id" aria-label="Phone number id" autoComplete="off" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
-          <input name="token" type="password" placeholder="System-user token" aria-label="System-user token" autoComplete="off" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
-          <input name="label" placeholder="Label (optional)" aria-label="Number label" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+          <input name="wabaId" placeholder="WABA id" aria-label="WABA id" autoComplete="off" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
+          <input name="phoneNumberId" placeholder="Phone number id" aria-label="Phone number id" autoComplete="off" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
+          <input name="token" type="password" placeholder="System-user token" aria-label="System-user token" autoComplete="off" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
+          <input name="label" placeholder="Label (optional)" aria-label="Number label" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
           <button className="inline-flex h-9 w-fit items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Connect manually</button>
         </form>
       </section>
@@ -169,19 +169,19 @@ export default async function WorkspaceDetailPage({ params, searchParams }: { pa
         <form action={workspaceAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="action" value="trial" />
-          <input name="days" type="number" min={1} max={30} defaultValue={7} aria-label="Trial days" className="h-[38px] w-20 rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+          <input name="days" type="number" min={1} max={30} defaultValue={7} aria-label="Trial days" className="h-[38px] w-20 rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
           <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Extend trial</button>
         </form>
         <form action={workspaceAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="action" value="plan" />
-          <select name="plan" defaultValue={body?.plan?.plan && body.plan.plan !== "trial" ? body.plan.plan : "growth"} aria-label="Plan" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none">
+          <select name="plan" defaultValue={body?.plan?.plan && body.plan.plan !== "trial" ? body.plan.plan : "growth"} aria-label="Plan" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden">
             <option value="starter">starter</option>
             <option value="growth">growth</option>
             <option value="scale">scale</option>
             <option value="enterprise">enterprise</option>
           </select>
-          <input name="paidUntil" type="date" aria-label="Paid until" required className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+          <input name="paidUntil" type="date" aria-label="Paid until" required className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
           <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Set invoice plan</button>
         </form>
         <form action={workspaceAction} className="flex flex-wrap gap-2">
@@ -199,20 +199,20 @@ export default async function WorkspaceDetailPage({ params, searchParams }: { pa
         <form action={workspaceAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="action" value="credits" />
-          <input name="amountUsd" type="number" defaultValue={25} aria-label="Credit USD" className="h-[38px] w-24 rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
-          <input name="reason" placeholder="Reason" aria-label="Credit reason" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+          <input name="amountUsd" type="number" defaultValue={25} aria-label="Credit USD" className="h-[38px] w-24 rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
+          <input name="reason" placeholder="Reason" aria-label="Credit reason" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
           <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Add credit</button>
         </form>
         <form action={workspaceAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="action" value="notes" />
-          <input name="body" placeholder="Note" aria-label="Note" className="h-[38px] min-w-48 rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+          <input name="body" placeholder="Note" aria-label="Note" className="h-[38px] min-w-48 rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
           <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Save note</button>
         </form>
         <form action={workspaceAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="action" value="tags" />
-          <input name="tag" placeholder="Tag" aria-label="Tag" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+          <input name="tag" placeholder="Tag" aria-label="Tag" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
           <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Add tag</button>
         </form>
         <form action={workspaceAction} className="flex flex-wrap gap-2">
@@ -223,7 +223,7 @@ export default async function WorkspaceDetailPage({ params, searchParams }: { pa
         <form action={workspaceAction} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="action" value="delete" />
-          <input name="confirmSlug" placeholder="Type the slug" aria-label="Confirm slug" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+          <input name="confirmSlug" placeholder="Type the slug" aria-label="Confirm slug" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
           <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Delete</button>
         </form>
         <form action={workspaceAction}>

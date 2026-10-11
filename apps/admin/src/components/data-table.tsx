@@ -1,6 +1,6 @@
 "use client";
 
-import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
+import { flexRender, stockFeatures, useTable, type ColumnDef, type RowData } from "@tanstack/react-table";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { btnSecondary, btnSm, emptyCell, inputInline, tableWrap, tdClass, thClass } from "@/components/ui";
@@ -8,7 +8,9 @@ import { TABLE_PAGE_SIZES, tableExportHref, tableQueryHref, type TableQuery } fr
 import { saveAdminView } from "@/lib/saved-views";
 import { cn } from "@/lib/utils";
 
-export function DataTable<T>({
+export type AdminColumn<T extends RowData> = ColumnDef<typeof stockFeatures, T>;
+
+export function DataTable<T extends RowData>({
   columns,
   rows,
   query,
@@ -16,7 +18,7 @@ export function DataTable<T>({
   empty = "Nothing to show",
   resource,
 }: {
-  columns: ColumnDef<T, unknown>[];
+  columns: AdminColumn<T>[];
   rows: T[];
   query: TableQuery;
   total: number;
@@ -24,10 +26,10 @@ export function DataTable<T>({
   resource?: string;
 }) {
   const path = usePathname();
-  const table = useReactTable({
+  const table = useTable({
+    features: stockFeatures,
     data: rows,
     columns,
-    getCoreRowModel: getCoreRowModel(),
     manualPagination: true,
     manualSorting: true,
     pageCount: Math.max(1, Math.ceil(total / query.pageSize)),

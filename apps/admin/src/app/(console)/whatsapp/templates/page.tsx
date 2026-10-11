@@ -16,7 +16,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
         <p className="mt-1 text-[18px] font-semibold leading-[26px] tracking-[-0.01em]">Templates</p>
       </div>
       <form method="get" className="flex gap-2">
-        <input name="workspaceId" defaultValue={workspaceId} placeholder="One workspace id" aria-label="Workspace" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+        <input name="workspaceId" defaultValue={workspaceId} placeholder="One workspace id" aria-label="Workspace" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
         <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-accent px-3.5 text-sm font-medium text-accent-fg">Filter</button>
       </form>
       {loaded.ok ? null : <p className="text-sm text-danger">{loaded.error}</p>}

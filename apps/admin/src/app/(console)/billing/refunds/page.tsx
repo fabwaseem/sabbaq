@@ -17,10 +17,10 @@ export default async function RefundsPage() {
       <p className="text-sm text-text-muted">Refund in Paddle first, then record the adjustment id. One guarantee refund per workspace, for the first paid month only.</p>
       {loaded.ok ? null : <p className="text-sm text-danger">{loaded.error}</p>}
       <form action={recordRefund} className="flex flex-col gap-2 text-sm">
-        <input name="workspaceId" placeholder="Workspace" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
-        <input name="month" type="month" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
-        <input name="medianMs" placeholder="Median ms, or empty" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
-        <input name="adjustmentId" placeholder="adj_…" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
+        <input name="workspaceId" placeholder="Workspace" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" required />
+        <input name="month" type="month" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" required />
+        <input name="medianMs" placeholder="Median ms, or empty" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
+        <input name="adjustmentId" placeholder="adj_…" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" required />
         <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Record adjustment</button>
       </form>
       <ul className="text-sm text-text-muted">

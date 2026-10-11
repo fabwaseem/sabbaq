@@ -24,7 +24,7 @@ describe("announcements", () => {
         endsAt: "2026-10-13T00:00:00.000Z",
       }),
     ).rejects.toBeInstanceOf(ConflictException);
-    const admin = readFileSync(new URL("../../admin/src/middleware.ts", import.meta.url), "utf8");
+    const admin = readFileSync(new URL("../../admin/src/proxy.ts", import.meta.url), "utf8");
     expect(admin).not.toContain("maintenance");
   });
 });

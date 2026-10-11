@@ -31,8 +31,8 @@ export default async function AiPage() {
         ))}
       </ul>
       <form action={saveWorkspaceCap} className="flex gap-2 text-sm">
-        <input name="workspaceId" placeholder="Workspace" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
-        <input name="cap" placeholder="Cap USD" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+        <input name="workspaceId" placeholder="Workspace" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
+        <input name="cap" placeholder="Cap USD" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
         <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Set cap</button>
       </form>
     </section>

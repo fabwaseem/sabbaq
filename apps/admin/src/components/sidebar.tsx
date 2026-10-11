@@ -136,7 +136,7 @@ function NavItem({ item, on, onNavigate }: { item: ConsoleNavItem; on: boolean; 
         on && "bg-surface-sunken font-medium text-text",
       )}
     >
-      {on ? <span className="absolute inset-y-2 -start-3.5 w-[3px] rounded-e-[3px] bg-accent" /> : null}
+      {on ? <span className="absolute inset-y-2 -inset-s-3.5 w-[3px] rounded-e-[3px] bg-accent" /> : null}
       <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
       <span className="truncate">{item.label}</span>
     </Link>

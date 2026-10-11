@@ -25,7 +25,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
               <input type="hidden" name="id" value={id} />
               <input type="hidden" name="action" value="role" />
               <input type="hidden" name="membershipId" value={membership.id} />
-              <input name="role" defaultValue={membership.role} aria-label="Role" className="h-[38px] w-24 rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+              <input name="role" defaultValue={membership.role} aria-label="Role" className="h-[38px] w-24 rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
               <button className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Change role</button>
             </form>
           </li>

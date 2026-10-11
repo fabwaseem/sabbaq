@@ -22,8 +22,8 @@ export default async function SalesPage() {
             <span className="text-text-muted">{item.utm ? Object.keys(item.utm).join(", ") : "No UTM"}</span>
             <form action={updateDemo} className="flex gap-2">
               <input type="hidden" name="id" value={item.id} />
-              <input name="status" defaultValue={item.status} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
-              <input name="notes" placeholder="Notes" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" />
+              <input name="status" defaultValue={item.status} className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
+              <input name="notes" placeholder="Notes" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" />
               <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Save</button>
             </form>
           </li>

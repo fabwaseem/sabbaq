@@ -21,11 +21,11 @@ export default async function CatalogPage() {
         ))}
       </ul>
       <form action={retryCharge} className="flex gap-2 text-sm">
-        <input name="id" placeholder="Failed charge" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none" required />
+        <input name="id" placeholder="Failed charge" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden" required />
         <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-sunken">Retry charge</button>
       </form>
       <form action={reconcileBilling}>
-        <button type="submit" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-none text-sm">Reconcile</button>
+        <button type="submit" className="h-[38px] rounded-md border border-border-strong bg-surface px-3 text-sm text-text outline-hidden text-sm">Reconcile</button>
       </form>
     </section>
   );
