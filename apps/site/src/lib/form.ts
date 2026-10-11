@@ -1,5 +1,8 @@
 import type { Locale } from "./config";
 
+/** Matches the API demo-request time trap. A real lead is created only after this. */
+export const BOOK_MIN_FILL_MS = 3_000;
+
 export const TEAM_SIZES = ["1-10", "11-30", "31-75", "76+"] as const;
 export const LEAD_VOLUMES = ["<300", "300-800", "800-2000", "2000+", "unsure"] as const;
 

@@ -66,15 +66,17 @@ export function LiteYouTube({
   }, [playing]);
 
   const poster = (
-    <Image
-      src="/brand/demo-poster_rev5.webp"
-      alt={alt}
-      width={1920}
-      height={1080}
-      sizes="(max-width: 1240px) 100vw, 1200px"
-      loading="lazy"
-      fetchPriority="low"
-    />
+    <span className="shot">
+      <Image
+        src="/brand/demo-poster_rev5.webp"
+        alt={alt}
+        width={1920}
+        height={1080}
+        sizes="(max-width: 1240px) 100vw, 1200px"
+        loading="lazy"
+        fetchPriority="low"
+      />
+    </span>
   );
   const cap = (
     <span className="cap">

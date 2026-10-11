@@ -9,11 +9,11 @@ import { TrackedLink } from "./TrackedLink";
 import { Container, Section, SectionHeader } from "./ui/primitives";
 import { getCopy } from "@/lib/copy";
 import { legalHref, signupHref, site, type Locale } from "@/lib/config";
-import { pricingFaqs, slot } from "@/lib/deck";
+import { pricingFaqs, slot, slotList } from "@/lib/deck";
 import type { FoundingState } from "@/lib/founding";
 import { META_PRICING_URL, PLAN_PRICE, pricingCopy, type PricingPlan } from "@/lib/plans";
 import { pricingGraph } from "@/lib/seo";
-import { overageNote, trialCapNote, trialUsageNote } from "@/lib/site-numbers";
+import { aed, overageNote, siteNumbers, trialCapNote, trialUsageNote } from "@/lib/site-numbers";
 
 function money(locale: Locale, id: PricingPlan["id"], from: boolean): string {
   const price = PLAN_PRICE[id].display;
@@ -34,7 +34,10 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
   const plans = page.plans.filter((plan) => plan.id !== "enterprise");
   const enterprise = page.plans.find((plan) => plan.id === "enterprise");
   const faqs = pricingFaqs(locale);
-  const compare = slot(locale, "pricing.d1.cmp.vals").split(" · ").map((item) => item.trim()).filter(Boolean);
+  const compare = slotList(locale, "pricing.d1.cmp.vals");
+  const [setupTok = "", agents5 = "", agents20 = "", unlimited = "", numbers10 = "", customTok = "", agreedTok = "", crmTok = "", extraTok = ""] = compare;
+  const annualParts = page.annual.split(/(?<=\.)\s+/);
+  const overParts = page.overage.split(/(?<=\.)\s+/);
 
   const cta = (plan: PricingPlan, className: string) => {
     const href = plan.cta === "demo" ? demoHref : trialHref;
@@ -153,7 +156,7 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
 
         <Section className="pricing-block" labelledBy="meta-h">
           <Container>
-            <SectionHeader id="meta-h" align="start" title={page.metaH} />
+            <SectionHeader id="meta-h" title={page.metaH} />
             <ul className="fact-grid">
               {page.meta.map((paragraph) => (
                 <li key={paragraph}>
@@ -178,15 +181,28 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
           <Container>
             <div className="split">
               <article className="card fact-card">
+                <p className="stat-num tnum">
+                  <bdi>{siteNumbers.annual.payMonths}</bdi>
+                  <span aria-hidden="true">→</span>
+                  <bdi>{siteNumbers.annual.receiveMonths}</bdi>
+                </p>
                 <h2 id="annual-h">{page.annualH}</h2>
                 <p>
-                  <Rich html={page.annual} />
+                  <Rich html={annualParts[0] ?? ""} />
                 </p>
+                {annualParts.length > 1 ? (
+                  <p className="fine">
+                    <Rich html={annualParts.slice(1).join(" ")} />
+                  </p>
+                ) : null}
               </article>
               <article className="card fact-card">
+                <p className="stat-num tnum">
+                  <bdi>{locale === "ar" ? siteNumbers.overage.aed : `AED ${siteNumbers.overage.aed}`}</bdi>
+                </p>
                 <h2 id="overage-h">{page.overageH}</h2>
                 <p>
-                  <Rich html={page.overage} />
+                  <Rich html={overParts.length > 1 ? overParts.slice(1).join(" ") : (overParts[0] ?? "")} />
                 </p>
                 <p className="fine">{overageNote(locale)}</p>
                 <p className="fine">{trialUsageNote(locale)}</p>
@@ -217,7 +233,7 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
 
         <Section className="pricing-block" id="founding" labelledBy="founding-h">
           <Container>
-            <SectionHeader id="founding-h" align="start" title={page.foundingH} />
+            <SectionHeader id="founding-h" title={page.foundingH} />
             <article className="card fact-card">
               <p>
                 <Rich html={slot(locale, "pricing.d1.f.body")} />
@@ -225,20 +241,67 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
               <p>
                 <Rich html={slot(locale, "pricing.d1.f.ask")} />
               </p>
-              {compare.length ? (
-                <ul className="cmp-vals">
-                  {compare.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              ) : null}
             </article>
+            {compare.length ? (
+              <table className="cmp">
+                <thead>
+                  <tr>
+                    <th>{slot(locale, "pricing.d1.cmp.h")}</th>
+                    {page.plans.map((plan) => (
+                      <th key={plan.id}>{plan.name}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th>{slot(locale, "pricing.d1.cmp.r3")}</th>
+                    <td>{agents5}</td>
+                    <td>{agents20}</td>
+                    <td>{unlimited}</td>
+                    <td>{unlimited}</td>
+                  </tr>
+                  <tr>
+                    <th>{slot(locale, "pricing.d1.cmp.r2")}</th>
+                    <td className="tnum">{siteNumbers.plans.starter.numbers}</td>
+                    <td className="tnum">{siteNumbers.plans.growth.numbers}</td>
+                    <td className="tnum">{siteNumbers.plans.scale.numbers}</td>
+                    <td>{numbers10}</td>
+                  </tr>
+                  <tr>
+                    <th>{slot(locale, "pricing.d1.cmp.r1")}</th>
+                    <td className="tnum">{aed(siteNumbers.plans.starter.conversations)}</td>
+                    <td className="tnum">{aed(siteNumbers.plans.growth.conversations)}</td>
+                    <td className="tnum">{aed(siteNumbers.plans.scale.conversations ?? 0)}</td>
+                    <td>{agreedTok}</td>
+                  </tr>
+                  <tr>
+                    <th>{slot(locale, "pricing.d1.cmp.r4")}</th>
+                    <td><Check /></td>
+                    <td><Check /></td>
+                    <td><Check /></td>
+                    <td>{customTok}</td>
+                  </tr>
+                  <tr>
+                    <th>{slot(locale, "pricing.d1.cmp.r5")}</th>
+                    <td colSpan={4}>{crmTok}</td>
+                  </tr>
+                  <tr>
+                    <th>{slot(locale, "pricing.d1.cmp.r6")}</th>
+                    <td colSpan={4}>{extraTok}</td>
+                  </tr>
+                  <tr>
+                    <th>{slot(locale, "pricing.d1.cmp.r7")}</th>
+                    <td colSpan={4}>{setupTok}</td>
+                  </tr>
+                </tbody>
+              </table>
+            ) : null}
           </Container>
         </Section>
 
         <Section className="pricing-block" labelledBy="faq-h">
           <Container>
-            <SectionHeader id="faq-h" align="start" title={page.faqH} />
+            <SectionHeader id="faq-h" title={page.faqH} />
             <FaqList items={faqs} />
           </Container>
         </Section>
@@ -295,7 +358,7 @@ function FactGrid({
   return (
     <Section className="pricing-block" labelledBy={id}>
       <Container>
-        <SectionHeader id={id} align="start" title={<Rich html={title} />} lede={lede ? <Rich html={lede} /> : undefined} />
+        <SectionHeader id={id} title={<Rich html={title} />} lede={lede ? <Rich html={lede} /> : undefined} />
         <ul className={cols === 3 ? "fact-grid cols-3" : "fact-grid"}>
           {items.map((item) => (
             <li key={item}>

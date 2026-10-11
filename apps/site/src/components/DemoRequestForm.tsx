@@ -50,12 +50,15 @@ export function DemoRequestForm({
   apiUrl,
   whatsappNumber,
   privacyHref,
+  pagePath,
 }: {
   locale: Locale;
   form: Dict;
   apiUrl: string | null;
   whatsappNumber: string | null;
   privacyHref: string;
+  /** Where the request was started. Home stays on `/${locale}`; /book passes its own path. */
+  pagePath?: string;
 }) {
   const [values, setValues] = useState<Values>({ name: "", brokerage: "", phone: "", team: "", leads: "", website: "" });
   const [errors, setErrors] = useState<Errors>({});
@@ -65,6 +68,7 @@ export function DemoRequestForm({
   const [done, setDone] = useState<null | { name: string; phone: string }>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const startedAt = useRef(0);
+  const [startedValue, setStartedValue] = useState("");
   const summaryRef = useRef<HTMLDivElement>(null);
   const doneRef = useRef<HTMLHeadingElement>(null);
   const touched = useRef<Partial<Record<FieldName, boolean>>>({});
@@ -72,6 +76,7 @@ export function DemoRequestForm({
 
   useEffect(() => {
     startedAt.current = Date.now();
+    setStartedValue(String(startedAt.current));
     const node = cardRef.current;
     if (!node) return;
     if (!document.documentElement.hasAttribute("data-motion")) {
@@ -157,8 +162,9 @@ export function DemoRequestForm({
     });
   }
 
-  async function onSubmit(event: FormEvent) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const startedFromDom = Number(event.currentTarget.elements.namedItem("startedAt") instanceof HTMLInputElement ? (event.currentTarget.elements.namedItem("startedAt") as HTMLInputElement).value : "");
     if (busy) return;
     const map = await codes(values);
     const next = apply(map);
@@ -188,8 +194,8 @@ export function DemoRequestForm({
       leadVolume: values.leads ? (values.leads as LeadVolume) : undefined,
       locale,
       honeypot: values.website,
-      startedAt: startedAt.current || Date.now(),
-      pagePath: `/${locale}`,
+      startedAt: startedFromDom || startedAt.current || Date.now(),
+      pagePath: pagePath ?? `/${locale}`,
       utm: readUtm(window.location.search),
     });
     try {
@@ -281,6 +287,7 @@ export function DemoRequestForm({
       </h3>
       <p className="fc-sub">{text(form.card_sub)}</p>
       <form noValidate aria-labelledby="rq-h" onSubmit={onSubmit}>
+        <input type="hidden" name="startedAt" value={startedValue} />
         {summary ? (
           <div className="summary" role="alert" tabIndex={-1} ref={summaryRef}>
             <Alert />

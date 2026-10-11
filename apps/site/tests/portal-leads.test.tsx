@@ -69,6 +69,12 @@ describe("Property Finder and Bayut leads", () => {
         if (id === "pfb.cta" || id === "pfb.close.cta" || id === "pfb.route.body") {
           continue;
         }
+        if (id === "pfb.badge.pf" || id === "pfb.badge.bayut") {
+          const colon = text.indexOf(":");
+          expect(page, `${locale} ${id} title`).toContain(text.slice(0, colon).trim());
+          expect(page, `${locale} ${id} body`).toContain(text.slice(colon + 1).trim());
+          continue;
+        }
         expect(page, `${locale} ${id}`).toContain(text);
       }
       for (const id of ["pfb.cta", "pfb.close.cta"] as const) {

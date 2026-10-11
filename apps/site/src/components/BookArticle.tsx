@@ -1,21 +1,30 @@
-import { BookForm } from "./BookForm";
+import { DemoRequestForm } from "./DemoRequestForm";
 import { JsonLd } from "./JsonLd";
 import { Shell } from "./Shell";
 import { Container, Section } from "./ui/primitives";
 import { Seal } from "./brand/Seal";
 import { TrackedLink } from "./TrackedLink";
-import { getCopy } from "@/lib/copy";
+import { getCopy, getFormCopy } from "@/lib/copy";
 import { signupHref, site, type Locale } from "@/lib/config";
 import { slot } from "@/lib/deck";
 import { webPageNode } from "@/lib/seo";
 
 const CALENDLY = "https://calendly.com/waseemaofficial/sabbaq-15-min-lead-response-review";
 
+function bookTitle(title: string) {
+  const needle = "15-minute";
+  const at = title.indexOf(needle);
+  if (at < 0) return title;
+  return (
+    <>
+      {title.slice(0, at)}
+      <span className="nb">{"15\u2011minute"}</span>
+      {title.slice(at + needle.length)}
+    </>
+  );
+}
+
 export function BookArticle({ locale }: { locale: Locale }) {
-  const fields = (["name", "brokerage", "phone", "agents", "leads"] as const).map((name) => ({
-    name,
-    label: slot(locale, `home.s14.f.${name}`),
-  }));
   return (
     <Shell locale={locale} copy={getCopy(locale)} suffix="/book">
       <JsonLd
@@ -35,7 +44,7 @@ export function BookArticle({ locale }: { locale: Locale }) {
             <div className="copy">
               <Seal />
               <h1 className="h2" id="book-h">
-                {slot(locale, "book.h1")}
+                {bookTitle(slot(locale, "book.h1"))}
               </h1>
               <p className="lede">{slot(locale, "book.sub")}</p>
               <ol className="next">
@@ -62,14 +71,13 @@ export function BookArticle({ locale }: { locale: Locale }) {
                 </p>
               </div>
             </div>
-            <BookForm
+            <DemoRequestForm
               locale={locale}
-              fields={fields}
-              submit={slot(locale, "home.s14.f.submit")}
-              success={slot(locale, "home.s14.success")}
-              phoneHelp={slot(locale, "home.s14.f.phone.help")}
-              consentHref={`/${locale}/privacy`}
-              consentLabel={slot(locale, "home.s14.consent")}
+              form={getFormCopy(locale)}
+              apiUrl={site.apiUrl}
+              whatsappNumber={site.whatsappNumber}
+              privacyHref={`/${locale}/privacy`}
+              pagePath={`/${locale}/book`}
             />
           </Container>
         </Section>
