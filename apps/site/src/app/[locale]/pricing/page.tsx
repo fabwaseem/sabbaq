@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Pricing } from "@/components/Pricing";
-import { loadFounding } from "@/lib/founding";
 import { isLocale, site } from "@/lib/config";
 import { pricingCopy } from "@/lib/plans";
 import { pageMetadata } from "@/lib/seo";
@@ -23,6 +22,5 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function PricingPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const founding = await loadFounding();
-  return <Pricing locale={locale} founding={founding} />;
+  return <Pricing locale={locale} />;
 }

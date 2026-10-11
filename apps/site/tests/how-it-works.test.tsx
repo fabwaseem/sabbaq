@@ -22,7 +22,7 @@ const SETUP = [
   "Add your listings (optional)",
   "Add AI knowledge (optional)",
   "Connect WhatsApp",
-  "Plan and shadow trial",
+  "Plan and 7-day trial",
   "Go live",
 ] as const;
 
@@ -32,7 +32,7 @@ const SETUP_AR = [
   "أضيفوا عقاراتكم (اختياري)",
   "أضيفوا المعرفة (اختياري)",
   "اربطوا واتساب",
-  "الباقة وتجربة الظل",
+  "الباقة وتجربة 7 أيام",
   "التشغيل المباشر",
 ] as const;
 

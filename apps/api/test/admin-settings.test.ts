@@ -14,10 +14,11 @@ describe("platform defaults", () => {
     expect(workspaceInsertDefaults({ "quiet.start": "08:00", "quiet.end": "17:00" }).businessHours.mon).toEqual({ open: "08:00", close: "17:00" });
   });
 
-  it("keeps the standard trial when only the founding length is set", () => {
+  it("uses 7 days on every plan, even when an old founding length is stored", () => {
     expect(trialLengthDays({ founding: false, foundingDays: "30" })).toBe(TRIAL_DAYS);
-    expect(trialLengthDays({ founding: true, foundingDays: "30" })).toBe(30);
-    expect(trialLengthDays({ founding: false, standard: "14" })).toBe(14);
+    expect(trialLengthDays({ founding: true, foundingDays: "30" })).toBe(TRIAL_DAYS);
+    expect(trialLengthDays({ founding: false, standard: "14" })).toBe(TRIAL_DAYS);
+    expect(TRIAL_DAYS).toBe(7);
   });
 
   it("still treats STOP as opt-out when extra keywords are saved", () => {

@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.join(__dirname),
   turbopack: {
+    root: path.join(__dirname),
     rules: {
       "*.md": {
         loaders: [path.join(__dirname, "md-loader.cjs")],

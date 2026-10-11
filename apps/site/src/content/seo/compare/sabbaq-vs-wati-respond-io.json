@@ -31,7 +31,7 @@
         "h2": "Pricing",
         "paragraphs": [
           "Wati and respond.io publish their prices on their own sites. This page does not quote a starting price, a plan name or a seat fee.",
-          "Sabbaq's published price is a 14-day free trial, then Starter at AED 790, Growth at AED 1,490 and Scale at AED 2,990 a month. Setup is free, excluding VAT. Meta bills the brokerage directly, with no Sabbaq markup."
+          "Sabbaq's published price is a 7-day free trial on every plan, then Starter at AED 790, Growth at AED 1,490 and Scale at AED 2,990 a month. Setup is free, excluding VAT. Meta bills the brokerage directly, with no Sabbaq markup."
         ]
       },
       {
@@ -66,7 +66,7 @@
         {
           "label": "Starting price",
           "cells": [
-            "14-day free trial, then from AED 790 a month",
+            "7-day free trial, then from AED 790 a month",
             "Check the vendor's pricing page"
           ]
         },
@@ -181,7 +181,7 @@
         "h2": "الأسعار",
         "paragraphs": [
           "تنشر <bdi dir=\"ltr\">Wati</bdi> و<bdi dir=\"ltr\">respond.io</bdi> أسعارهما على موقعيهما. لا تذكر هذه الصفحة سعراً ابتدائياً أو اسم باقة أو رسم مقعد.",
-          "السعر المنشور لسبّاق تجربة مجانية لمدة <bdi dir=\"ltr\">14</bdi> يوماً، ثم الأساسية <bdi dir=\"ltr\">790</bdi> درهماً، والنمو <bdi dir=\"ltr\">1,490</bdi>، والتوسّع <bdi dir=\"ltr\">2,990</bdi> شهرياً. والإعداد مجاني، من دون الضريبة. وتفوتر <bdi dir=\"ltr\">Meta</bdi> الوكالة مباشرة ومن دون هامش."
+          "السعر المنشور لسبّاق تجربة مجانية لمدة 7 أيام، ثم الأساسية <bdi dir=\"ltr\">790</bdi> درهماً، والنمو <bdi dir=\"ltr\">1,490</bdi>، والتوسّع <bdi dir=\"ltr\">2,990</bdi> شهرياً. والإعداد مجاني، من دون الضريبة. وتفوتر <bdi dir=\"ltr\">Meta</bdi> الوكالة مباشرة ومن دون هامش."
         ]
       },
       {
@@ -216,7 +216,7 @@
         {
           "label": "السعر الابتدائي",
           "cells": [
-            "تجربة مجانية <bdi dir=\"ltr\">14</bdi> يوماً، ثم من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً",
+            "تجربة مجانية 7 أيام، ثم من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً",
             "راجعوا صفحة أسعار المزوّد"
           ]
         },

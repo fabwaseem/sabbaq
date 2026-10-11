@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Home } from "@/components/Home";
-import { loadFounding } from "@/lib/founding";
 import { getCopy } from "@/lib/copy";
 import { isLocale, site } from "@/lib/config";
 import { pageMetadata } from "@/lib/seo";
@@ -23,6 +22,5 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const founding = await loadFounding();
-  return <Home locale={locale} founding={founding} />;
+  return <Home locale={locale} />;
 }

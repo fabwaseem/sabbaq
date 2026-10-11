@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { FOUNDING_SPOTS, type OnboardingView } from "@sabbaq/core";
+import type { OnboardingView } from "@sabbaq/core";
 import type { Copy } from "@/lib/i18n";
 import { billingAttention, fill } from "@/lib/onboarding";
 import type { BillingState } from "@/lib/types";
@@ -14,7 +14,7 @@ import { deskJson } from "./onboarding-request";
 import { usePrefs } from "./preferences";
 import { btnPrimary, btnSecondary } from "./ui";
 
-/** The wizard's plan step: start the cardless shadow trial, or see where the trial stands. */
+/** The wizard's plan step: start the 7-day trial, or see where it stands. */
 export function BillingStep({
   t,
   allowed,
@@ -79,20 +79,15 @@ export function BillingStep({
     <div className="flex flex-col gap-4">
       {state.status === null ? (
         <section className="rounded-lg border border-border bg-surface p-5">
-          <h2 className="text-[15px] font-semibold">{(state.foundingSpotsLeft ?? 0) > 0 ? b.trialTitleFounding : b.trialTitle}</h2>
+          <h2 className="text-[15px] font-semibold">{b.trialTitle}</h2>
           <ul className="mt-3 flex flex-col gap-2 text-sm">
-            {((state.foundingSpotsLeft ?? 0) > 0 ? b.trialPointsFounding : b.trialPoints).map((point) => (
+            {b.trialPoints.map((point) => (
               <li key={point} className="flex items-start gap-2">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" strokeWidth={2} />
                 <span>{point}</span>
               </li>
             ))}
           </ul>
-          {(state.foundingSpotsLeft ?? 0) > 0 ? (
-            <p className="mt-3 text-sm font-medium">
-              {fill(b.foundingLeft, { left: state.foundingSpotsLeft ?? 0, total: FOUNDING_SPOTS })} {b.foundingCaps}
-            </p>
-          ) : null}
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button type="button" className={btnPrimary} disabled={busy || !allowed} aria-busy={busy} onClick={() => void start()}>
               {busy ? b.starting : b.startTrial}
@@ -140,16 +135,11 @@ export function BillingStatus({ t, state }: { t: Copy; state: BillingState }) {
         <>
           <p className="font-medium">{fill(b.running, { days: state.trialDaysLeft ?? 0, date: date(state.trialEndsAt) })}</p>
           <p className="mt-2 text-text-muted">
-            {state.founding
-              ? fill(b.trialCapsFounding, {
-                  numbers: state.limits.numbers,
-                  conversations: state.limits.conversations ?? 100,
-                })
-              : fill(b.trialCapsStandard, {
-                  agents: state.limits.agents ?? 5,
-                  numbers: state.limits.numbers,
-                  conversations: state.limits.conversations ?? 100,
-                })}
+            {fill(b.trialCapsStandard, {
+              agents: state.limits.agents ?? 5,
+              numbers: state.limits.numbers,
+              conversations: state.limits.conversations ?? 100,
+            })}
           </p>
         </>
       ) : state.status === "canceled" && state.plan === "trial" ? (
@@ -160,11 +150,6 @@ export function BillingStatus({ t, state }: { t: Copy; state: BillingState }) {
       {attention ? (
         <p className="mt-2 font-medium text-danger">
           {attention.kind === "grace" ? fill(b.pastDueGrace, { date: date(attention.until.toISOString()) }) : b.pastDueForced}
-        </p>
-      ) : null}
-      {state.founding ? (
-        <p className="mt-2 text-text-muted">
-          {b.foundingYours} {b.foundingCrm}
         </p>
       ) : null}
       {!state.checkoutEnabled && state.status !== "active" ? <p className="mt-2 text-text-muted">{b.paidSoon}</p> : null}

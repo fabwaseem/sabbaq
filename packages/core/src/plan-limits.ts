@@ -53,9 +53,9 @@ export function planPrice(plan: PaidPlan, interval: BillingInterval): { aed: num
   return interval === "year" ? { aed: monthly.aed * 10, usd: monthly.usd * 10 } : { ...monthly };
 }
 
-export const TRIAL_DAYS = 14;
-/** First brokerages, or until the founding window closes. */
-export const FOUNDING_TRIAL_DAYS = 30;
+export const TRIAL_DAYS = 7;
+/** Kept so older settings rows still parse. New trials ignore it and use TRIAL_DAYS. */
+export const FOUNDING_TRIAL_DAYS = TRIAL_DAYS;
 /** After an ended trial, drafts keep working this long so the brokerage can export. */
 export const TRIAL_DRAFT_GRACE_DAYS = 7;
 /** `past_due` keeps its current shadow flag this long before shadow is forced. */
@@ -77,7 +77,7 @@ export const KNOWLEDGE_CAPS: Record<Plan, { sources: number; chunks: number; fil
 /** Trial knowledge caps from doc 06. */
 export const TRIAL_KNOWLEDGE_CAPS = KNOWLEDGE_CAPS.trial;
 
-/** Caps in force. A cardless trial uses the trial row even when founding removes the agent cap. */
+/** Caps in force. A cardless trial uses the trial row on every plan. */
 export function knowledgeCapsFor(input: WorkspacePlan = {}): (typeof KNOWLEDGE_CAPS)[Plan] {
   const plan = planOf(input.plan);
   const status = input.billingStatus ?? null;
@@ -112,18 +112,14 @@ export interface WorkspacePlan {
 
 /**
  * Caps in force for this workspace.
- * A standard trial is 5 agents, 1 number, and 100 conversations.
- * A founding trial has no agent cap, and the same number and conversation caps.
+ * A trial is 5 agents, 1 number, and 100 conversations, on every plan.
  * Go-live replaces them: an active paid plan uses that plan's caps.
  */
 export function workspacePlanLimits(input: WorkspacePlan = {}): PlanLimits {
   const plan = planOf(input.plan);
   const status = input.billingStatus ?? null;
   const onCardlessTrial = status === "trialing" || (status === null && plan === "trial");
-  if (onCardlessTrial) {
-    return { ...PLAN_LIMITS.trial, agents: input.founding === true ? null : PLAN_LIMITS.trial.agents };
-  }
-  if (input.founding === true && status === null) return { ...planLimits(plan), agents: null };
+  if (onCardlessTrial) return PLAN_LIMITS.trial;
   return planLimits(plan);
 }
 

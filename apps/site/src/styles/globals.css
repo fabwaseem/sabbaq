@@ -1,0 +1,48 @@
+@import "tailwindcss";
+@import "./sabbaq.css" layer(components);
+@import "./site.css" layer(components);
+@import "./landing.css" layer(components);
+@import "./form.css" layer(components);
+@import "./pages.css" layer(components);
+@import "./motion.css" layer(components);
+@import "./consent.css" layer(components);
+@import "./polish.css" layer(components);
+
+@source "../**/*.{tsx,ts}";
+
+/* Brand tokens resolve at runtime, including the polish.css overrides.
+   New UI uses Tailwind utilities. Those utilities win over the component layer above. */
+@theme inline {
+  --font-sans: var(--sb-font-sans);
+  --font-mono: var(--sb-font-mono);
+  --font-arabic: var(--sb-font-arabic);
+
+  --color-paper: var(--sb-c-paper);
+  --color-paper-2: var(--sb-c-paper-2);
+  --color-white: var(--sb-c-white);
+  --color-ink: var(--sb-c-graphite);
+  --color-steel: var(--sb-c-steel);
+  --color-ash: var(--sb-c-ash);
+  --color-ember: var(--sb-c-ember);
+  --color-signal: var(--sb-c-signal);
+  --color-line: var(--sb-c-line);
+  --color-line-strong: var(--sb-c-line-strong);
+  --color-chalk: var(--sb-c-chalk);
+  --color-void: var(--sb-c-void);
+  --color-carbon: var(--sb-c-carbon);
+  --color-fog: var(--sb-c-fog);
+  --color-ok: var(--sb-c-ok);
+  --color-danger: var(--sb-c-danger);
+
+  --color-background: var(--sb-bg);
+  --color-foreground: var(--sb-text);
+  --color-muted: var(--sb-text-muted);
+  --color-border: var(--sb-border);
+
+  --radius-card: 25px;
+  --radius-pill: 999px;
+
+  --shadow-sm: var(--sb-shadow-sm);
+  --shadow-md: var(--sb-shadow-md);
+  --shadow-lg: var(--sb-shadow-lg);
+}

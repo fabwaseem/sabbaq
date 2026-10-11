@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Container, Section } from "@/components/ui/primitives";
-import "@/styles/sabbaq.css";
-import "@/styles/site.css";
+import "@/styles/globals.css";
 
 export const metadata: Metadata = {
   title: "Page not found.",

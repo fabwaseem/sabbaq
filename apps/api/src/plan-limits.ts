@@ -4,7 +4,7 @@ import { PLAN_LIMITS, TRIAL_KNOWLEDGE_CAPS, knowledgeCapsFor, planLimits, produc
 /** Starter's and the trial's agent count. */
 export const TRIAL_AGENT_CAP = PLAN_LIMITS.trial.agents ?? 5;
 
-/** Active agents the workspace's plan allows, or null for no cap (the sales demo, Scale, Enterprise, a founding trial). */
+/** Active agents the workspace's plan allows, or null when the plan has no cap (the sales demo, Scale, Enterprise). */
 export function agentCap(
   plan?: unknown,
   workspace?: { founding?: boolean | null; billingStatus?: string | null },

@@ -18,9 +18,9 @@ function contentFiles(dir: string): string[] {
 
 describe("verbatim copy", () => {
   it("matches the kit byte for byte", () => {
-    expect(sha("src/content/copy.json")).toBe("409a6d6c0392b0d233cd4df8d431bd4a10629b876ba82c8f354570b9aea72c05");
-    expect(sha("src/content/copy.overrides.json")).toBe("4d8ae7c88731a97ca9ff55f29f06ce68ee9c03866202a67a8566ba955566e70f");
-    expect(sha("src/content/form.copy.json")).toBe("6f17d88e8a112ec98f129345441db8ec99532b3cf9b8178e619e0004ba24967f");
+    expect(sha("src/content/copy.json")).toBe("c3aefc6b081e4acb74106a52f402901e0c7c3ba911f7eabcb36bfe6eaefc448c");
+    expect(sha("src/content/copy.overrides.json")).toBe("cba2b08026465e92913bf042b289e18e86846c74fd1bd2d0abaf800f0d0ad43f");
+    expect(sha("src/content/form.copy.json")).toBe("92ccc9c5b3cfcb48819fc1527cfaaec3c2124eb1b5666bdd9261b2fb4c1ac703");
   });
 
   it("renders overrides and form copy", () => {
@@ -28,10 +28,9 @@ describe("verbatim copy", () => {
     const ar = getCopy("ar");
     expect(en.nav_cta).toBe("Book a call");
     expect(en.cta1).toBe("Book a call");
-    expect(en.offer).toContain("14-day shadow-mode trial");
-    expect(en.offer).toContain("first 10 brokerages or until 31 Dec 2026, whichever comes first");
-    expect(en.offer).toContain("price locked");
-    expect(en.offer).toContain("custom CRM integration free");
+    expect(en.offer).toContain("7-day trial");
+    expect(en.offer).not.toContain("founding");
+    expect(en.offer).not.toContain("price locked");
     expect(en.offer).toContain("AED 790/month");
     expect(en.sub).toBe(
       "Every Property Finder and Bayut lead answered in seconds, in Arabic or English, on your existing WhatsApp number. Median under 5 minutes, or your month back.",
@@ -46,14 +45,14 @@ describe("verbatim copy", () => {
       "No card: nothing to pay Sabbaq during the trial",
     );
     expect((getFormCopy("en").next as [string, string][])[2][1]).toContain(
-      "14 days, or 30 for the first 10 brokerages or until 31 Dec 2026, whichever comes first",
+      "7 days on every plan",
     );
     expect(en.f1_chip).toBe("0:01");
     expect(String(en.s3 && (en.s3 as { lede: string }).lede)).toContain("75-second");
     expect((en.s3 as { dur: string }).dur).toBe("1:15");
     expect((en.s2 as { steps: string[][] }).steps[0][1]).toContain("about 1–2 seconds");
     expect((en.s4 as { btn: string }).btn).toBe("Start with a call");
-    expect((en.s4 as { tier: string }).tier).toBe("Growth · founding price");
+    expect((en.s4 as { tier: string }).tier).toBe("Growth");
     expect((en.foot as { l1: string[] }).l1[2]).toBe("Pricing · free trial");
     expect((en.foot as { l1: string[] }).l1[3]).toBe("Book a call");
     expect(getFormCopy("en").pilot_line).toContain("TRIAL");

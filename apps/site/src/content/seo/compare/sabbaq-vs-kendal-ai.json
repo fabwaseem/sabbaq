@@ -23,7 +23,7 @@
       {
         "h2": "The short answer",
         "paragraphs": [
-          "Choose Kendal AI if you want one platform for CRM, WhatsApp lead nurturing, listing syndication to Property Finder, Bayut and Dubizzle, websites and brochures. Choose Sabbaq if you want to keep your current CRM and add a WhatsApp desk that answers every portal lead in seconds, with published prices, a free 14-day trial and a reply-time guarantee."
+          "Choose Kendal AI if you want one platform for CRM, WhatsApp lead nurturing, listing syndication to Property Finder, Bayut and Dubizzle, websites and brochures. Choose Sabbaq if you want to keep your current CRM and add a WhatsApp desk that answers every portal lead in seconds, with published prices, a free 7-day trial and a reply-time guarantee."
         ]
       }
     ],
@@ -53,7 +53,7 @@
         {
           "label": "Free trial",
           "cells": [
-            "14 days in shadow mode, started when the owner presses Start shadow trial; shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider). Standard trial: 5 agents, 1 WhatsApp number and 100 conversations. Founding trial: no agent cap, 1 WhatsApp number and 100 conversations. Soft cap: replies continue, no overage.",
+            "7 days on every plan. The owner starts it in the app. It never converts automatically. Trial limits: 5 agents, 1 WhatsApp number and 100 conversations. Soft cap: replies continue, no overage.",
             "Not stated publicly"
           ]
         },
@@ -140,7 +140,7 @@
           "You're happy with your CRM and only want the first reply fixed, without a CRM migration.",
           "You want to see the price before a call: plans start at AED 790 a month, setup free.",
           "You want buyers answered in Arabic or English, including voice notes, with real-estate guardrails in code.",
-          "You want a free 14-day shadow-mode trial and a written reply-time guarantee."
+          "You want a free 7-day trial on every plan and a written reply-time guarantee."
         ]
       }
     ],
@@ -170,11 +170,11 @@
     "cta": {
       "h2": "Try Sabbaq on your own leads",
       "paragraphs": [
-        "Start a free 14-day trial in shadow mode: the assistant drafts every reply and your agent approves it, so nothing reaches a buyer you haven't seen. Setup is free, the trial never converts automatically, and once the owner presses Start shadow trial, shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider)."
+        "Start a free 7-day trial on every plan. The assistant drafts every reply and your agent approves it, so nothing reaches a buyer you have not seen. Setup is free, and the trial never converts automatically."
       ],
       "links": [
         {
-          "label": "Start my free 14-day trial",
+          "label": "Start my free 7-day trial",
           "href": "https://app.getsabbaq.com/signup?locale=en"
         },
         {
@@ -238,7 +238,7 @@
       {
         "h2": "الجواب المختصر",
         "paragraphs": [
-          "اختاروا Kendal AI إذا أردتم منصة واحدة لنظام العملاء، ورعاية عملاء واتساب، ونشر الإعلانات على بروبرتي فايندر وبيوت ودوبيزل، والمواقع والكتيّبات. اختاروا سبّاق إذا أردتم الإبقاء على نظامكم الحالي وإضافة مكتب واتساب يرد على كل عميل من البوابات خلال ثوانٍ، بأسعار منشورة، وتجربة مجانية لـ14 يوماً، وضمان لزمن الرد."
+          "اختاروا Kendal AI إذا أردتم منصة واحدة لنظام العملاء، ورعاية عملاء واتساب، ونشر الإعلانات على بروبرتي فايندر وبيوت ودوبيزل، والمواقع والكتيّبات. اختاروا سبّاق إذا أردتم الإبقاء على نظامكم الحالي وإضافة مكتب واتساب يرد على كل عميل من البوابات خلال ثوانٍ، بأسعار منشورة، وتجربة مجانية لـ7 أيام، وضمان لزمن الرد."
         ]
       }
     ],
@@ -268,7 +268,7 @@
         {
           "label": "التجربة المجانية",
           "cells": [
-            "14 يوماً في وضع الظل، تبدأ حين يفعّل المالك تجربة وضع الظل؛ ويمكن أن يعمل الوضع خلال يوم (وحتى أسبوع إذا كان يجب تحرير الرقم من مزوّد آخر أولاً). التجربة القياسية: 5 وكلاء، ورقم واتساب واحد، و100 محادثة. تجربة التأسيس: دون حد لعدد الوكلاء، ورقم واتساب واحد، و100 محادثة. حد مرن: يستمر الرد، ولا رسوم إضافية.",
+            "7 أيام في كل باقة، تبدأ حين يفعّل المالك التجربة. حتى 5 وكلاء، ورقم واتساب واحد، و100 محادثة. حد مرن: يستمر الرد، ولا رسوم إضافية.",
             "غير مذكور علناً"
           ]
         },
@@ -355,7 +355,7 @@
           "نظامكم يناسبكم وتريدون إصلاح الرد الأول فقط، بلا نقل إلى نظام جديد.",
           "تريدون رؤية السعر قبل المكالمة: الباقات تبدأ من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً، والإعداد مجاني.",
           "تريدون الرد على المشترين بالعربية أو الإنجليزية، بما فيها الرسائل الصوتية، مع ضوابط عقارية في النظام.",
-          "تريدون تجربة مجانية لـ14 يوماً في وضع الظل وضمان زمن رد مكتوباً."
+          "تريدون تجربة مجانية لـ7 أيام في وضع الظل وضمان زمن رد مكتوباً."
         ]
       }
     ],
@@ -385,11 +385,11 @@
     "cta": {
       "h2": "جرّبوا سبّاق على عملائكم",
       "paragraphs": [
-        "ابدأوا تجربة مجانية لمدة 14 يوماً في وضع الظل: يكتب المساعد كل رد، ولا يصل شيء إلى المشتري حتى يعتمده أحد وكلائكم. الإعداد مجاني، والتجربة لا تتحول إلى اشتراك مدفوع تلقائياً. وبعد تفعيل تجربة وضع الظل، يمكن أن يعمل الوضع خلال يوم (وحتى أسبوع إذا كان يجب تحرير الرقم من مزوّد آخر أولاً)."
+        "ابدأوا تجربة مجانية لمدة 7 أيام في كل باقة: يكتب المساعد كل رد، ولا يصل شيء إلى المشتري حتى يعتمده أحد وكلائكم. الإعداد مجاني، والتجربة لا تتحول إلى اشتراك مدفوع تلقائياً. وبعد تفعيل تجربة وضع الظل، يمكن أن يعمل الوضع خلال يوم (وحتى أسبوع إذا كان يجب تحرير الرقم من مزوّد آخر أولاً)."
       ],
       "links": [
         {
-          "label": "ابدأوا تجربتي المجانية لـ14 يوماً",
+          "label": "ابدأوا تجربتي المجانية لـ7 أيام",
           "href": "https://app.getsabbaq.com/signup?locale=ar"
         },
         {

@@ -68,18 +68,19 @@ describe("shadow trial", () => {
     expect(started).toMatchObject({
       plan: "trial",
       status: "trialing",
-      founding: true,
-      trialEndsAt: "2026-11-08T10:00:00.000Z",
-      trialDaysLeft: 30,
+      founding: false,
+      trialEndsAt: "2026-10-16T10:00:00.000Z",
+      trialDaysLeft: 7,
       checkoutEnabled: false,
     });
-    expect(started.limits).toMatchObject({ agents: null, numbers: 1, conversations: 100 });
-    expect(db.rows[0]).toMatchObject({ plan: "trial", billingStatus: "trialing", founding: true, llmMonthlyCapUsd: 10, shadowMode: true });
-    expect(db.rows[0].paidUntil?.toISOString()).toBe("2026-11-08T10:00:00.000Z");
+    expect(started.limits).toMatchObject({ agents: 5, numbers: 1, conversations: 100 });
+    expect(db.rows[0]).toMatchObject({ plan: "trial", billingStatus: "trialing", llmMonthlyCapUsd: 10, shadowMode: true });
+    expect(db.rows[0].founding).not.toBe(true);
+    expect(db.rows[0].paidUntil?.toISOString()).toBe("2026-10-16T10:00:00.000Z");
 
     const again = await billing.startTrial("ws-1", new Date(now.getTime() + 3 * DAY));
-    expect(again.trialEndsAt).toBe("2026-11-08T10:00:00.000Z");
-    expect(again.trialDaysLeft).toBe(27);
+    expect(again.trialEndsAt).toBe("2026-10-16T10:00:00.000Z");
+    expect(again.trialDaysLeft).toBe(4);
 
     const used = await failure(() => billing.startTrial("ws-2", now));
     expect(used.getStatus()).toBe(409);

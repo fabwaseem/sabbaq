@@ -1,19 +1,15 @@
 import { BadRequestException, ConflictException, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { killOn, type FlagStore } from "./admin/flags";
-import { readSettingMap, trialLengthDays } from "./admin/platform-defaults";
+import { trialLengthDays } from "./admin/platform-defaults";
 import type { Prisma } from "./generated/prisma/client";
 import {
-  FOUNDING_LOCK_MONTHS,
   OVERAGE_BLOCK_PRICE,
   PAID_PLANS,
   PAST_DUE_GRACE_DAYS,
   PLAN_LIMITS,
-  addMonths,
   conversationAllowance,
   contactStart,
   dayKey,
-  foundingSignupOpen,
-  foundingSpotsLeft,
   isPortalSource,
   PORTAL_INTRO_TEMPLATE,
   isBillingInterval,
@@ -156,10 +152,6 @@ type PaddleWorkspace = {
   paddleSubscriptionId: string | null;
 };
 
-/** pg_advisory_xact_lock(int, int) for founding spots. Distinct from the scheduler's pair. */
-const FOUNDING_LOCK_KEY_1 = 727_001;
-const FOUNDING_LOCK_KEY_2 = 10;
-
 type PaddleTarget = "active" | "trialing" | "past_due" | "paused" | "canceled";
 
 export type PaddleOutcome =
@@ -200,7 +192,7 @@ export class BillingService {
     return {
       ...present(row, now),
       ...(await this.usage(workspaceId, row.plan, row.timezone, now, undefined, row)),
-      foundingSpotsLeft: foundingSpotsLeft(await this.foundingTaken(), now),
+      foundingSpotsLeft: 0,
     };
   }
 
@@ -342,12 +334,6 @@ export class BillingService {
       select: { id: true },
     });
     return Boolean(row);
-  }
-
-  private async foundingTaken(): Promise<number> {
-    const spots = (this.prisma as unknown as { foundingSpot?: { count?: unknown } }).foundingSpot;
-    if (typeof spots?.count !== "function") return 0;
-    return await withSystemScope(async () => await this.prisma.foundingSpot.count());
   }
 
   /**
@@ -561,7 +547,7 @@ export class BillingService {
   }
 
   /**
-   * "Start shadow trial". No card. A trial runs once per workspace: pressing it again while
+   * Starts the 7-day trial. No card. A trial runs once per workspace: pressing it again while
    * trialing or paid returns the current state, and an ended trial cannot restart.
    */
   async startTrial(workspaceId: string, now = new Date()): Promise<BillingSummary> {
@@ -570,28 +556,14 @@ export class BillingService {
     if (current.billingStatus) {
       throw new ConflictException({ code: "trial_used", field: "billing", message: "The trial has already been used. Choose a plan to continue." });
     }
-    const saved = await readSettingMap(this.prisma);
     const open = async (db: PrismaService) => {
-      if (typeof db.$queryRawUnsafe === "function") {
-        await db.$queryRawUnsafe("SELECT pg_advisory_xact_lock(727002, 11)::text AS locked");
-      }
       const fresh = await db.workspace.findUnique({
         where: { id: workspaceId },
-        select: { ...BILLING_SELECT, priceLockedUntil: true },
+        select: BILLING_SELECT,
       });
       if (!fresh) throw new NotFoundException("Workspace not found");
       if (fresh.billingStatus === "trialing" || fresh.billingStatus === "active" || fresh.billingStatus) return;
-      let founding = fresh.founding === true;
-      if (!founding) {
-        // The request is scoped to this workspace. The cap counts every founding row, so the read is system-scoped.
-        const existing = await withSystemScope(
-          async () => await db.workspace.findMany({ where: { founding: true }, select: { founding: true } }),
-        );
-        const taken = existing.filter((row) => row.founding === true).length;
-        founding = foundingSignupOpen(taken, now);
-      }
-      const days = trialLengthDays({ founding, standard: saved["trial.days"], foundingDays: saved["trial.founding_days"] });
-      const ends = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+      const ends = new Date(now.getTime() + trialLengthDays() * 24 * 60 * 60 * 1000);
       await db.workspace.updateMany({
         where: { id: workspaceId, billingStatus: null },
         data: {
@@ -601,8 +573,6 @@ export class BillingService {
           paidUntil: ends,
           llmMonthlyCapUsd: PLAN_LIMITS.trial.llmMonthlyCapUsd,
           shadowMode: true,
-          ...(founding ? { founding: true } : {}),
-          ...(founding && !fresh.priceLockedUntil ? { priceLockedUntil: addMonths(now, FOUNDING_LOCK_MONTHS.month) } : {}),
         },
       });
     };
@@ -739,7 +709,7 @@ export class BillingService {
     const apply = async (db: PrismaService) => {
       const result = await db.workspace.updateMany({ where, data });
       if (result.count === 0 || !priced) return { count: result.count, spot: null as number | null };
-      return { count: result.count, spot: await this.claimFoundingSpot(db, workspace.id, priced.interval, at) };
+      return { count: result.count, spot: await this.claimFoundingSpot() };
     };
     const result = await withWorkspace(workspace.id, async () =>
       typeof this.prisma.$transaction === "function"
@@ -785,30 +755,9 @@ export class BillingService {
     }
   }
 
-  /**
-   * Inside the activation transaction: take the next founding spot if one is left and the offer
-   * has not closed. The advisory lock serialises concurrent activations, so two webhooks cannot
-   * both take spot 10. A workspace keeps the spot it already has. Returns the spot number taken.
-   */
-  private async claimFoundingSpot(db: PrismaService, workspaceId: string, interval: BillingInterval, at: Date): Promise<number | null> {
-    const spots = (db as unknown as { foundingSpot?: { count?: unknown } }).foundingSpot;
-    if (typeof spots?.count !== "function") return null;
-    if (foundingSpotsLeft(0, at) === 0) return null;
-    const raw = db as unknown as { $queryRawUnsafe?: (query: string) => Promise<unknown> };
-    if (typeof raw.$queryRawUnsafe === "function") {
-      await raw.$queryRawUnsafe(`SELECT pg_advisory_xact_lock(${FOUNDING_LOCK_KEY_1}, ${FOUNDING_LOCK_KEY_2})::text AS locked`);
-    }
-    const existing = await db.foundingSpot.findUnique({ where: { workspaceId }, select: { number: true } });
-    if (existing) return null;
-    const taken = await db.foundingSpot.count();
-    if (foundingSpotsLeft(taken, at) === 0) return null;
-    const number = taken + 1;
-    await db.foundingSpot.create({ data: { workspaceId, number, claimedAt: at } });
-    await db.workspace.updateMany({
-      where: { id: workspaceId },
-      data: { founding: true, priceLockedUntil: addMonths(at, FOUNDING_LOCK_MONTHS[interval]) },
-    });
-    return number;
+  /** Founding spots are closed. Activating a plan does not lock a price or mark a brokerage founding. */
+  private async claimFoundingSpot(): Promise<number | null> {
+    return null;
   }
 
   /**

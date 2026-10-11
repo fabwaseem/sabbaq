@@ -98,12 +98,7 @@ describe("plan limits", () => {
 
   it("keeps trial caps until go-live, then uses the paid plan", () => {
     expect(workspacePlanLimits({ plan: "trial", founding: false, billingStatus: "trialing" })).toEqual(PLAN_LIMITS.trial);
-    expect(workspacePlanLimits({ plan: "trial", founding: true, billingStatus: "trialing" })).toEqual({
-      agents: null,
-      numbers: 1,
-      conversations: 100,
-      llmMonthlyCapUsd: 10,
-    });
+    expect(workspacePlanLimits({ plan: "trial", founding: true, billingStatus: "trialing" })).toEqual(PLAN_LIMITS.trial);
     expect(workspacePlanLimits({ plan: "starter", founding: true, billingStatus: "active" })).toEqual(PLAN_LIMITS.starter);
     expect(workspacePlanLimits({ plan: "growth", billingStatus: "active" })).toMatchObject({ agents: 20, numbers: 1, conversations: 1000 });
     expect(workspacePlanLimits({ plan: "scale", founding: true, billingStatus: "active" })).toMatchObject({
@@ -152,15 +147,15 @@ describe("plan limits", () => {
     expect(billingStarted("free")).toBe(false);
   });
 
-  it("runs the trial for 14 days and reports days left", () => {
+  it("runs the trial for 7 days and reports days left", () => {
     const start = new Date("2026-10-09T10:00:00Z");
     const end = trialEndFrom(start);
-    expect(end.toISOString()).toBe("2026-10-23T10:00:00.000Z");
-    expect(trialDaysLeft(end, start)).toBe(14);
-    expect(trialDaysLeft(end, new Date("2026-10-23T09:00:00Z"))).toBe(1);
-    expect(trialDaysLeft(end, new Date("2026-10-24T00:00:00Z"))).toBe(0);
+    expect(end.toISOString()).toBe("2026-10-16T10:00:00.000Z");
+    expect(trialDaysLeft(end, start)).toBe(7);
+    expect(trialDaysLeft(end, new Date("2026-10-16T09:00:00Z"))).toBe(1);
+    expect(trialDaysLeft(end, new Date("2026-10-17T00:00:00Z"))).toBe(0);
     expect(trialDaysLeft(null)).toBeNull();
-    expect(trialExpired({ billingStatus: "trialing", trialEndsAt: end }, new Date("2026-10-23T10:00:00Z"))).toBe(true);
+    expect(trialExpired({ billingStatus: "trialing", trialEndsAt: end }, new Date("2026-10-16T10:00:00Z"))).toBe(true);
     expect(trialExpired({ billingStatus: "trialing", trialEndsAt: end }, start)).toBe(false);
     expect(trialExpired({ billingStatus: "active", trialEndsAt: end }, new Date("2027-01-01"))).toBe(false);
   });

@@ -206,7 +206,7 @@ export function renderLegalMarkdown(body: string, locale: Locale): RenderedLegal
 }
 
 export function splitFrontMatter(raw: string): { fields: Record<string, string>; body: string } {
-  const text = raw.replace(/^\uFEFF/, "");
+  const text = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   if (!text.startsWith("---\n")) return { fields: {}, body: text };
   const end = text.indexOf("\n---", 4);
   if (end < 0) return { fields: {}, body: text };

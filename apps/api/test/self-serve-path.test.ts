@@ -200,8 +200,8 @@ describe.skipIf(!enabled)("self-serve path against postgres", () => {
 
     // 15 Jun 2026, with every other founding flag parked: the first 10 places are open, so this trial is 30 days.
     const trial = await withFoundingPaused(() => inWorkspace(() => desk.startTrial(workspaceId, FOUNDING_OPEN)));
-    expect(trial).toMatchObject({ status: "trialing", plan: "trial", trialDaysLeft: 30, founding: true, shadowForced: false });
-    expect(trial.trialEndsAt).toBe(new Date(FOUNDING_OPEN.getTime() + 30 * DAY).toISOString());
+    expect(trial).toMatchObject({ status: "trialing", plan: "trial", trialDaysLeft: 7, founding: false, shadowForced: false });
+    expect(trial.trialEndsAt).toBe(new Date(FOUNDING_OPEN.getTime() + 7 * DAY).toISOString());
     expect(trial.onboarding.completed).toEqual(expect.arrayContaining(["profile", "team", "listings", "whatsapp", "billing"]));
     expect(trial.onboarding.skipped).toEqual(["knowledge"]);
 
@@ -226,7 +226,7 @@ describe.skipIf(!enabled)("self-serve path against postgres", () => {
       sent.push(message.subject);
       return { emailed: true };
     });
-    const threeDaysOut = new Date(FOUNDING_OPEN.getTime() + 27 * DAY + 60_000);
+    const threeDaysOut = new Date(FOUNDING_OPEN.getTime() + 4 * DAY + 60_000);
     expect(await mail.send(workspaceId, "trial_3d", threeDaysOut)).toBe(true);
     expect(await mail.send(workspaceId, "trial_3d", threeDaysOut)).toBe(false);
     expect(sent.filter((subject) => subject.includes("3"))).toHaveLength(1);
@@ -234,7 +234,7 @@ describe.skipIf(!enabled)("self-serve path against postgres", () => {
     expect(workspace?.mailLocale).toBe("ar");
   });
 
-  it("gives a 14-day trial once 10 founding workspaces exist", async () => {
+  it("gives a 7-day trial once 10 founding workspaces exist", async () => {
     const { desk, billing } = trialDesk();
     const created: string[] = [];
     await withFoundingPaused(async () => {
@@ -249,23 +249,23 @@ describe.skipIf(!enabled)("self-serve path against postgres", () => {
         created.push(subject.id);
         extraIds.push(subject.id);
         const trial = await withWorkspace(subject.id, () => billing.startTrial(subject.id, FOUNDING_OPEN));
-        expect(trial).toMatchObject({ status: "trialing", plan: "trial", trialDaysLeft: 14, founding: false, shadowForced: false });
-        expect(trial.trialEndsAt).toBe(new Date(FOUNDING_OPEN.getTime() + 14 * DAY).toISOString());
+        expect(trial).toMatchObject({ status: "trialing", plan: "trial", trialDaysLeft: 7, founding: false, shadowForced: false });
+        expect(trial.trialEndsAt).toBe(new Date(FOUNDING_OPEN.getTime() + 7 * DAY).toISOString());
       } finally {
         await withSystemScope(() => prisma.workspace.deleteMany({ where: { id: { in: created } } }));
       }
     });
   });
 
-  it("gives a 14-day trial after 31 Dec 2026 in Dubai", async () => {
+  it("gives a 7-day trial after 31 Dec 2026 in Dubai", async () => {
     const { desk, billing } = trialDesk();
     await withFoundingPaused(async () => {
       const subject = await desk.createWorkspace({ name: "After date", slug: `after-date-${stamp}`, brandName: "After date" });
       extraIds.push(subject.id);
       try {
         const trial = await withWorkspace(subject.id, () => billing.startTrial(subject.id, FOUNDING_CLOSED));
-        expect(trial).toMatchObject({ status: "trialing", plan: "trial", trialDaysLeft: 14, founding: false, shadowForced: false });
-        expect(trial.trialEndsAt).toBe(new Date(FOUNDING_CLOSED.getTime() + 14 * DAY).toISOString());
+        expect(trial).toMatchObject({ status: "trialing", plan: "trial", trialDaysLeft: 7, founding: false, shadowForced: false });
+        expect(trial.trialEndsAt).toBe(new Date(FOUNDING_CLOSED.getTime() + 7 * DAY).toISOString());
       } finally {
         await withSystemScope(() => prisma.workspace.deleteMany({ where: { id: subject.id } }));
       }

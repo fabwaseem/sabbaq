@@ -23,7 +23,7 @@
       {
         "h2": "The short answer",
         "paragraphs": [
-          "Choose an agency or custom build if you need bespoke flows, integrations Sabbaq doesn't offer (for example direct portal APIs or a native CRM integration), languages beyond Arabic and English, or you want to own the code. Choose Sabbaq if you want a real-estate desk that's already built, free standard setup, published monthly prices, month-to-month terms and a free 14-day trial on your own leads before you pay."
+          "Choose an agency or custom build if you need bespoke flows, integrations Sabbaq doesn't offer (for example direct portal APIs or a native CRM integration), languages beyond Arabic and English, or you want to own the code. Choose Sabbaq if you want a real-estate desk that's already built, free standard setup, published monthly prices, month-to-month terms and a free 7-day trial on your own leads before you pay."
         ]
       }
     ],
@@ -60,14 +60,14 @@
         {
           "label": "Try before paying",
           "cells": [
-            "Free 14-day shadow-mode trial on your own WhatsApp number. Standard trial: 5 agents, 1 WhatsApp number and 100 conversations. Founding trial: no agent cap, 1 WhatsApp number and 100 conversations. Soft cap: replies continue, no overage.",
+            "Free 7-day trial on every plan, on your own WhatsApp number. Limits: 5 agents, 1 WhatsApp number and 100 conversations. Soft cap: replies continue, no overage.",
             "Ask: pilot or proof of concept, and its cost"
           ]
         },
         {
           "label": "Time to go live",
           "cells": [
-            "After the owner presses Start shadow trial, shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider)",
+            "After the owner starts the 7-day trial, the desk can be ready in as little as a day (up to a week if your number must first be released from another provider)",
             "Ask: build and testing timeline"
           ]
         },
@@ -171,11 +171,11 @@
     "cta": {
       "h2": "Try Sabbaq on your own leads",
       "paragraphs": [
-        "Start a free 14-day trial in shadow mode: the assistant drafts every reply and your agent approves it, so nothing reaches a buyer you haven't seen. Setup is free, the trial never converts automatically, and once the owner presses Start shadow trial, shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider)."
+        "Start a free 7-day trial on every plan. The assistant drafts every reply and your agent approves it, so nothing reaches a buyer you have not seen. Setup is free, and the trial never converts automatically."
       ],
       "links": [
         {
-          "label": "Start my free 14-day trial",
+          "label": "Start my free 7-day trial",
           "href": "https://app.getsabbaq.com/signup?locale=en"
         },
         {
@@ -235,7 +235,7 @@
       {
         "h2": "الجواب المختصر",
         "paragraphs": [
-          "اختاروا وكالة أو بناءً مخصصاً إذا احتجتم مسارات حسب الطلب، أو تكاملات لا يقدمها سبّاق (مثل واجهة بوابة مباشرة أو تكامل أصلي مع نظام العملاء)، أو لغات غير العربية والإنجليزية، أو أردتم ملكية الكود. اختاروا سبّاق إذا أردتم مكتب عقارات مبنياً، وإعداداً قياسياً مجانياً، وأسعاراً شهرية منشورة، وعقداً شهرياً، وتجربة مجانية لـ14 يوماً على عملائكم قبل أن تدفعوا."
+          "اختاروا وكالة أو بناءً مخصصاً إذا احتجتم مسارات حسب الطلب، أو تكاملات لا يقدمها سبّاق (مثل واجهة بوابة مباشرة أو تكامل أصلي مع نظام العملاء)، أو لغات غير العربية والإنجليزية، أو أردتم ملكية الكود. اختاروا سبّاق إذا أردتم مكتب عقارات مبنياً، وإعداداً قياسياً مجانياً، وأسعاراً شهرية منشورة، وعقداً شهرياً، وتجربة مجانية لـ7 أيام على عملائكم قبل أن تدفعوا."
         ]
       }
     ],
@@ -272,7 +272,7 @@
         {
           "label": "التجربة قبل الدفع",
           "cells": [
-            "تجربة مجانية لـ14 يوماً في وضع الظل على رقم واتساب الخاص بكم. التجربة القياسية: 5 وكلاء، ورقم واتساب واحد، و100 محادثة. تجربة التأسيس: دون حد لعدد الوكلاء، ورقم واتساب واحد، و100 محادثة. حد مرن: يستمر الرد، ولا رسوم إضافية.",
+            "تجربة مجانية 7 أيام في كل باقة على رقم واتساب الخاص بكم. حتى 5 وكلاء، ورقم واتساب واحد، و100 محادثة. حد مرن: يستمر الرد، ولا رسوم إضافية.",
             "اسألوا: تجربة أو إثبات مفهوم، وكلفة ذلك"
           ]
         },
@@ -350,7 +350,7 @@
         "paragraphs": [],
         "items": [
           "الفجوة الأساسية هي الرد الأول على استفسارات بروبرتي فايندر وبيوت ودوبيزل على واتساب، وتفضلون تجربة على مشروع بناء.",
-          "تريدون تجربته على عملائكم لمدة 14 يوماً قبل أن تدفعوا شيئاً، والإعداد مجاني.",
+          "تريدون تجربته على عملائكم لمدة 7 أيام قبل أن تدفعوا شيئاً، والإعداد مجاني.",
           "تريدون سعراً شهرياً واضحاً، وشهراً بشهر، ورسوم Meta بالكلفة.",
           "تريدون ضوابط عقارية مبنية، وضمان زمن رد على أول شهر مدفوع.",
           "وما زلتم تريدون قطعاً مخصصة لاحقاً: المسارات الخاصة بعرض سعر، والعملاء يذهبون إلى أي نظام عبر webhook."
@@ -383,11 +383,11 @@
     "cta": {
       "h2": "جرّبوا سبّاق على عملائكم",
       "paragraphs": [
-        "ابدأوا تجربة مجانية لمدة 14 يوماً في وضع الظل: يكتب المساعد كل رد، ولا يصل شيء إلى المشتري حتى يعتمده أحد وكلائكم. الإعداد مجاني، والتجربة لا تتحول إلى اشتراك مدفوع تلقائياً. وبعد تفعيل تجربة وضع الظل، يمكن أن يعمل الوضع خلال يوم (وحتى أسبوع إذا كان يجب تحرير الرقم من مزوّد آخر أولاً)."
+        "ابدأوا تجربة مجانية لمدة 7 أيام في كل باقة: يكتب المساعد كل رد، ولا يصل شيء إلى المشتري حتى يعتمده أحد وكلائكم. الإعداد مجاني، والتجربة لا تتحول إلى اشتراك مدفوع تلقائياً. وبعد تفعيل تجربة وضع الظل، يمكن أن يعمل الوضع خلال يوم (وحتى أسبوع إذا كان يجب تحرير الرقم من مزوّد آخر أولاً)."
       ],
       "links": [
         {
-          "label": "ابدأوا تجربتي المجانية لـ14 يوماً",
+          "label": "ابدأوا تجربتي المجانية لـ7 أيام",
           "href": "https://app.getsabbaq.com/signup?locale=ar"
         },
         {

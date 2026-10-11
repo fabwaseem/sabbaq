@@ -8,13 +8,7 @@ import { jakarta, plexArabic, plexMono } from "@/fonts";
 import { gaBootstrapScript, publicAnalytics } from "@/lib/analytics";
 import { isLocale, site } from "@/lib/config";
 import { UMAMI_DOMAIN } from "../../../site.config";
-import "@/styles/sabbaq.css";
-import "@/styles/site.css";
-import "@/styles/landing.css";
-import "@/styles/form.css";
-import "@/styles/pages.css";
-import "@/styles/motion.css";
-import "@/styles/consent.css";
+import "@/styles/globals.css";
 
 export const dynamicParams = false;
 
@@ -52,7 +46,7 @@ export default async function LocaleLayout({
       className={`${jakarta.variable} ${plexMono.variable}${locale === "ar" ? ` ${plexArabic.variable}` : ""}`}
       suppressHydrationWarning
     >
-      <body>
+      <body className="font-sans">
         <Script id="motion-flag" strategy="beforeInteractive">
           {`try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.setAttribute("data-motion","on")}catch(e){}`}
         </Script>

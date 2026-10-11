@@ -81,7 +81,7 @@
         {
           "label": "Free trial",
           "cells": [
-            "14 days in shadow mode, started when the owner presses Start shadow trial; shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider). Standard trial: 5 agents, 1 WhatsApp number and 100 conversations. Founding trial: no agent cap, 1 WhatsApp number and 100 conversations. Soft cap: replies continue, no overage.",
+            "7 days on every plan. The owner starts it in the app. It never converts automatically. Trial limits: 5 agents, 1 WhatsApp number and 100 conversations. Soft cap: replies continue, no overage.",
             "3 days on every plan"
           ]
         },
@@ -187,17 +187,17 @@
       },
       {
         "q": "Which has the longer trial?",
-        "a": "Sabbaq: 14 days free in shadow mode. The owner starts it by pressing Start shadow trial. Conversure: 3 days on every plan, with an AED 5 activation fee."
+        "a": "Sabbaq: 7 days free on every plan. The owner starts it in the app. Conversure: 3 days on every plan, with an AED 5 activation fee."
       }
     ],
     "cta": {
       "h2": "Try Sabbaq on your own leads",
       "paragraphs": [
-        "Start a free 14-day trial in shadow mode: the assistant drafts every reply and your agent approves it, so nothing reaches a buyer you haven't seen. Setup is free, the trial never converts automatically, and once the owner presses Start shadow trial, shadow mode can be live in as little as a day (up to a week if your number must first be released from another provider)."
+        "Start a free 7-day trial on every plan. The assistant drafts every reply and your agent approves it, so nothing reaches a buyer you have not seen. Setup is free, and the trial never converts automatically."
       ],
       "links": [
         {
-          "label": "Start my free 14-day trial",
+          "label": "Start my free 7-day trial",
           "href": "https://app.getsabbaq.com/signup?locale=en"
         },
         {
@@ -315,7 +315,7 @@
         {
           "label": "التجربة المجانية",
           "cells": [
-            "14 يوماً في وضع الظل، تبدأ حين يفعّل المالك تجربة وضع الظل؛ ويمكن أن يعمل الوضع خلال يوم (وحتى أسبوع إذا كان يجب تحرير الرقم من مزوّد آخر أولاً). التجربة القياسية: 5 وكلاء، ورقم واتساب واحد، و100 محادثة. تجربة التأسيس: دون حد لعدد الوكلاء، ورقم واتساب واحد، و100 محادثة. حد مرن: يستمر الرد، ولا رسوم إضافية.",
+            "7 أيام في كل باقة، تبدأ حين يفعّل المالك التجربة. حتى 5 وكلاء، ورقم واتساب واحد، و100 محادثة. حد مرن: يستمر الرد، ولا رسوم إضافية.",
             "3 أيام في كل الباقات"
           ]
         },
@@ -396,7 +396,7 @@
           "تريدون الرد على كل عميل من البوابات تلقائياً خلال ثوانٍ، بما في ذلك الليل وعطلة الأسبوع، بلا انتظار اعتماد وكيل.",
           "تفضلون الدفع عن كل محادثة عميل على مراقبة سقف رسائل شهري.",
           "تريدون ضوابط في النظام وتنبيه مهلة عند 5:00 حين لا يلتقط وكيل العميل.",
-          "تريدون إعداداً يُنجز معكم مجاناً، ثم 14 يوماً من وضع الظل على عملائكم.",
+          "تريدون إعداداً يُنجز معكم مجاناً، ثم 7 أيام في كل باقة على عملائكم.",
           "تريدون ضمان زمن الرد مكتوباً."
         ]
       }
@@ -421,17 +421,17 @@
       },
       {
         "q": "أيّهما تجربته أطول؟",
-        "a": "سبّاق: 14 يوماً مجاناً في وضع الظل. يبدأها المالك بتفعيل تجربة وضع الظل. Conversure: 3 أيام في كل الباقات، مع رسوم تفعيل 5 دراهم."
+        "a": "سبّاق: 7 أيام مجاناً في كل باقة. يبدأها المالك بتفعيل تجربة وضع الظل. Conversure: 3 أيام في كل الباقات، مع رسوم تفعيل 5 دراهم."
       }
     ],
     "cta": {
       "h2": "جرّبوا سبّاق على عملائكم",
       "paragraphs": [
-        "ابدأوا تجربة مجانية لمدة 14 يوماً في وضع الظل: يكتب المساعد كل رد، ولا يصل شيء إلى المشتري حتى يعتمده أحد وكلائكم. الإعداد مجاني، والتجربة لا تتحول إلى اشتراك مدفوع تلقائياً. وبعد تفعيل تجربة وضع الظل، يمكن أن يعمل الوضع خلال يوم (وحتى أسبوع إذا كان يجب تحرير الرقم من مزوّد آخر أولاً)."
+        "ابدأوا تجربة مجانية لمدة 7 أيام في كل باقة: يكتب المساعد كل رد، ولا يصل شيء إلى المشتري حتى يعتمده أحد وكلائكم. الإعداد مجاني، والتجربة لا تتحول إلى اشتراك مدفوع تلقائياً. وبعد تفعيل تجربة وضع الظل، يمكن أن يعمل الوضع خلال يوم (وحتى أسبوع إذا كان يجب تحرير الرقم من مزوّد آخر أولاً)."
       ],
       "links": [
         {
-          "label": "ابدأوا تجربتي المجانية لـ14 يوماً",
+          "label": "ابدأوا تجربتي المجانية لـ7 أيام",
           "href": "https://app.getsabbaq.com/signup?locale=ar"
         },
         {

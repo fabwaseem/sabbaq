@@ -10,7 +10,6 @@ import { Container, Section, SectionHeader } from "./ui/primitives";
 import { getCopy } from "@/lib/copy";
 import { legalHref, signupHref, site, type Locale } from "@/lib/config";
 import { pricingFaqs, slot, slotList } from "@/lib/deck";
-import type { FoundingState } from "@/lib/founding";
 import { META_PRICING_URL, PLAN_PRICE, pricingCopy, type PricingPlan } from "@/lib/plans";
 import { pricingGraph } from "@/lib/seo";
 import { aed, overageNote, siteNumbers, trialCapNote, trialUsageNote } from "@/lib/site-numbers";
@@ -24,7 +23,7 @@ function money(locale: Locale, id: PricingPlan["id"], from: boolean): string {
   return from ? `From AED ${price}` : `AED ${price}`;
 }
 
-export function Pricing({ locale, founding }: { locale: Locale; founding?: FoundingState }) {
+export function Pricing({ locale }: { locale: Locale }) {
   const page = pricingCopy(locale);
   const copy = getCopy(locale);
   const booking = site.bookingUrl;
@@ -61,7 +60,7 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
   };
 
   return (
-    <Shell locale={locale} copy={copy} suffix="/pricing" founding={founding}>
+    <Shell locale={locale} copy={copy} suffix="/pricing">
       <JsonLd graph={pricingGraph(site.siteUrl, locale)} />
       <main id="content" className="pricing">
         <Section className="pricing-top" labelledBy="pricing-h">
@@ -266,41 +265,6 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
                 </p>
               </div>
             </Reveal>
-          </Container>
-        </Section>
-
-        <Section className="pricing-block" id="founding" labelledBy="founding-h">
-          <Container>
-            <SectionHeader id="founding-h" kicker={locale === "ar" ? "التأسيس" : "Founding"} title={page.foundingH} />
-            <article className="card founding-card">
-              <ul className="founding-stats">
-                <li>
-                  <b className="tnum">
-                    <bdi>{siteNumbers.foundingTrialDays}</bdi>
-                  </b>
-                  <span>{locale === "ar" ? "يوماً" : "days"}</span>
-                </li>
-                <li>
-                  <b className="word">{locale === "ar" ? "دون بطاقة" : "No card"}</b>
-                  <span>{locale === "ar" ? "لسبّاق" : "for Sabbaq"}</span>
-                </li>
-                <li>
-                  <b className="word">
-                    {locale === "ar" ? "أول" : "First"} <bdi className="tnum">{siteNumbers.founding.total}</bdi>
-                  </b>
-                  <span>{locale === "ar" ? "وكالات" : "brokerages"}</span>
-                </li>
-              </ul>
-              <p>{slot(locale, "pricing.d1.f.ask")}</p>
-              <details className="price-details">
-                <summary>{locale === "ar" ? "التفاصيل" : "Details"}</summary>
-                <div className="price-details-body">
-                  <p>
-                    <Rich html={slot(locale, "pricing.d1.f.body")} />
-                  </p>
-                </div>
-              </details>
-            </article>
           </Container>
         </Section>
 
