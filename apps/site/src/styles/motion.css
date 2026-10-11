@@ -109,6 +109,8 @@ html[data-motion=on] .float.f2.hero-show { animation: sb-bubble-in 700ms var(--s
 .tick.is-read { color: var(--sb-chat-tick-read); }
 html[data-motion=on] .tick.is-read:not(.tick-on) { color: var(--sb-chat-meta); }
 html[data-motion=on] .tick.tick-on { color: var(--sb-chat-tick-read); transition: color 200ms var(--sb-ease-standard); }
+html[data-motion=on] .wa-ticks.is-read:not(.tick-on) { fill: #8696a0; }
+html[data-motion=on] .wa-ticks.tick-on { fill: #53bdeb; }
 
 @keyframes sb-live {
   0%, 100% { opacity: 1; }

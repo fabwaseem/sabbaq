@@ -1,4 +1,6 @@
 export type HeroFlags = {
+  /** The lead's first message has arrived. */
+  lead: boolean;
   typing: boolean;
   ai1: boolean;
   tick1: boolean;
@@ -12,6 +14,7 @@ export type HeroFlags = {
 };
 
 const FINAL: HeroFlags = {
+  lead: true,
   typing: false,
   ai1: true,
   tick1: true,
@@ -28,6 +31,7 @@ export function heroView(ms: number, motion: boolean): HeroFlags {
   if (!motion) return FINAL;
   const typing = (ms >= 250 && ms < 1450) || (ms >= 3550 && ms < 4750);
   return {
+    lead: ms >= 120,
     typing,
     ai1: ms >= 1450,
     tick1: ms >= 1750,

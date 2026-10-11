@@ -5,7 +5,15 @@ import { HeroChat } from "./HeroChat";
 import { Rich } from "./Rich";
 import { TrackedLink } from "./TrackedLink";
 import type { Locale } from "@/lib/config";
+import { getCopy } from "@/lib/copy";
 import { text, type Dict } from "@/lib/types";
+
+function assistantReply(locale: Locale): string {
+  const phone = getCopy(locale).phone as Dict;
+  const msgs = phone.msgs as unknown[];
+  const ai = msgs[1] as [string, string, string, string];
+  return ai[2];
+}
 
 export function Hero({ locale, copy }: { locale: Locale; copy: Dict }) {
   const facts = copy.facts as [string, string][];
@@ -35,7 +43,7 @@ export function Hero({ locale, copy }: { locale: Locale; copy: Dict }) {
             </TrackedLink>
           </div>
         </div>
-        <HeroChat locale={locale} copy={copy} />
+        <HeroChat locale={locale} copy={copy} replyAr={assistantReply("ar")} replyEn={assistantReply("en")} />
       </Container>
       <Container className="hero-foot">
         <p className="offer">
