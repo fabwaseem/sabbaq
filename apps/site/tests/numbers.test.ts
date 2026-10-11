@@ -52,6 +52,7 @@ describe("site numbers", () => {
     expect(siteNumbers.founding.endsLabel).toEqual({ en: "31 Dec 2026", ar: "31 ديسمبر 2026" });
     expect(siteNumbers.overage).toMatchObject({ aed: 50, per: 100, paidPlansOnly: true });
     expect(siteNumbers.usageEmailAtPercent).toEqual([80, 100]);
+    expect(siteNumbers.trialUsageEmailAtPercent).toBe(100);
     expect(siteNumbers.slaMinutes).toBe(5);
     expect(siteNumbers.sla).toBe("5:00");
     expect(siteNumbers.annual).toEqual({ payMonths: 10, receiveMonths: 12 });
@@ -79,8 +80,16 @@ describe("site numbers", () => {
     expect(overageNote("en")).toContain("AED 50 per 100");
     expect(overageNote("en")).toContain("paid plans only");
     expect(overageNote("ar")).toContain("50 درهماً لكل 100");
-    expect(trialUsageNote("en")).toContain("at 80% and at 100%");
-    expect(trialUsageNote("ar")).toContain("80% و100%");
+    expect(trialUsageNote("en")).toContain("an email at 100% of those conversations");
+    expect(trialUsageNote("en")).toContain("Paid plans are emailed at 80% and at 100%");
+    expect(trialUsageNote("en")).not.toContain("at 80% and at 100% of those conversations");
+    expect(trialUsageNote("ar")).toContain("عند بلوغ 100% من هذه المحادثات");
+    expect(trialUsageNote("ar")).toContain("والباقات المدفوعة عند 80% و100%");
+    expect(trialUsageNote("ar")).not.toContain("80% و100% من هذه المحادثات");
+    const shifted = { ...siteNumbers, trialUsageEmailAtPercent: 90, usageEmailAtPercent: [70, 100] } as unknown as SiteNumbers;
+    expect(applySiteNumbers("A trial emails the owner once, at 100%. Paid plans are emailed at 80% and at 100%.", shifted)).toBe(
+      "A trial emails the owner once, at 90%. Paid plans are emailed at 70% and at 100%.",
+    );
     expect(foundingBar("en")).toBe("30-day trial, no card*: first 10 brokerages or until 31 Dec 2026, whichever comes first");
     expect(foundingPlaces("ar", 3)).toBe("بقي 3 من 10");
 
@@ -94,6 +103,13 @@ describe("site numbers", () => {
       expect(home).toContain(amount);
       expect(homeAr).toContain(amount);
     }
+    expect(en).toContain(trialUsageNote("en"));
+    expect(ar).toContain(trialUsageNote("ar"));
+    expect(slot("en", "pricing.d1.faq.a3")).toContain("A trial emails the owner once, at 100%");
+    expect(slot("en", "pricing.d1.faq.a3")).toContain("Paid plans are emailed at 80% and at 100%");
+    expect(slot("ar", "pricing.d1.faq.a3")).toContain("بريداً واحداً عند 100%");
+    expect(slot("en", "pricing.d1.x.over2")).toBe(trialUsageNote("en"));
+    expect(slot("ar", "pricing.d1.x.over2")).toBe(trialUsageNote("ar"));
     expect(en).toContain(trialCapNote("en"));
     expect(ar).toContain(trialCapNote("ar"));
     expect(en).toContain(overageNote("en"));

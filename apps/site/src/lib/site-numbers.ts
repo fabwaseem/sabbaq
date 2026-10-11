@@ -29,8 +29,10 @@ export const siteNumbers = {
     ar: "عميل واحد أرسل رسالة واحدة على الأقل خلال شهر ميلادي",
   },
   overage: { aed: 50, per: 100, paidPlansOnly: true },
-  /** Owner email when a trial or plan reaches these shares of its conversation cap. */
+  /** Paid plans: the owner is emailed at these shares of the conversation cap. */
   usageEmailAtPercent: [80, 100],
+  /** Trials email once, at this share. The cap stays soft: replies continue, and there is no overage. */
+  trialUsageEmailAtPercent: 100,
   /** Clock shown on SLA alarms. The mock's "4:12" is a demo time, not this default. */
   slaMinutes: 5,
   sla: "5:00",
@@ -139,6 +141,10 @@ function pairs(numbers: SiteNumbers): Array<[string, string]> {
     ["ورقم واتساب واحد و100 محادثة", `ورقم واتساب واحد و${numbers.foundingTrial.conversations} محادثة`],
     ["The 100 conversations", `The ${numbers.trial.conversations} conversations`],
     ["المحادثات الـ100", `المحادثات الـ${numbers.trial.conversations}`],
+    ["The owner gets an email at 100% of those conversations", `The owner gets an email at ${numbers.trialUsageEmailAtPercent}% of those conversations`],
+    ["A trial emails the owner once, at 100%", `A trial emails the owner once, at ${numbers.trialUsageEmailAtPercent}%`],
+    ["عند بلوغ 100% من هذه المحادثات", `عند بلوغ ${numbers.trialUsageEmailAtPercent}% من هذه المحادثات`],
+    ["بريداً واحداً عند 100%", `بريداً واحداً عند ${numbers.trialUsageEmailAtPercent}%`],
     ["at 80% and at 100%", `at ${numbers.usageEmailAtPercent[0]}% and at ${numbers.usageEmailAtPercent[1]}%`],
     ["80% و100%", `${numbers.usageEmailAtPercent[0]}% و${numbers.usageEmailAtPercent[1]}%`],
     ["pay 10, get 12", `pay ${numbers.annual.payMonths}, get ${numbers.annual.receiveMonths}`],
@@ -302,11 +308,12 @@ export function overageNote(locale: SiteLocale, numbers: SiteNumbers = siteNumbe
 
 export function trialUsageNote(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {
   const cap = numbers.trial.conversations;
+  const trialPct = numbers.trialUsageEmailAtPercent;
   const [first, second] = numbers.usageEmailAtPercent;
   if (locale === "ar") {
-    return `المحادثات الـ${cap} في التجربة حد مرن: يستمر الرد، ولا رسوم إضافية. ويتلقى المالك بريداً عند بلوغ ${first}% و${second}% من هذه المحادثات.`;
+    return `المحادثات الـ${cap} في التجربة حد مرن: يستمر الرد، ولا رسوم إضافية. ويتلقى المالك بريداً عند بلوغ ${trialPct}% من هذه المحادثات. والباقات المدفوعة عند ${first}% و${second}%.`;
   }
-  return `The ${cap} conversations on a trial are a soft cap: replies continue, and there is no overage. The owner gets an email at ${first}% and at ${second}% of those conversations.`;
+  return `The ${cap} conversations on a trial are a soft cap: replies continue, and there is no overage. The owner gets an email at ${trialPct}% of those conversations. Paid plans are emailed at ${first}% and at ${second}%.`;
 }
 
 export function guaranteeSentence(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {

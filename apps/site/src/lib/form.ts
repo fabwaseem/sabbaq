@@ -84,6 +84,21 @@ export function buildPayload(input: {
   return body;
 }
 
+/** A demo request the visitor can treat as done: a new row, or a phone we already have. */
+export function demoRequestAccepted(status: number, payload: unknown): boolean {
+  if (status !== 200 && status !== 201) return false;
+  if (!payload || typeof payload !== "object") return false;
+  const body = payload as { ok?: unknown; saved?: unknown; duplicate?: unknown };
+  return body.ok === true && (body.saved === true || body.duplicate === true);
+}
+
+/** True only when this submit created a new demo request. */
+export function demoRequestSaved(status: number, payload: unknown): boolean {
+  if (status !== 201 || !payload || typeof payload !== "object") return false;
+  const body = payload as { ok?: unknown; saved?: unknown };
+  return body.ok === true && body.saved === true;
+}
+
 export function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 }

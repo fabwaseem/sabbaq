@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import formCopy from "@/content/form.copy.json";
 import { site } from "@/lib/config";
 import type { Locale } from "@/lib/config";
+import { demoRequestAccepted } from "@/lib/form";
 
 /** Matches the API demo-request time trap. A real lead is created only after this. */
 export const BOOK_MIN_FILL_MS = 3_000;
@@ -77,8 +78,9 @@ export function BookForm({
             pagePath: `/${locale}/book`,
           }),
         })
-          .then((response) => {
-            if (response.status === 201) setDone(true);
+          .then(async (response) => {
+            const payload = await response.json().catch(() => null);
+            if (demoRequestAccepted(response.status, payload)) setDone(true);
             else setSendError(true);
           })
           .catch(() => setSendError(true));

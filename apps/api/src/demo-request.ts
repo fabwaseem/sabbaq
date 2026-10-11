@@ -82,7 +82,11 @@ export interface DemoRequestHttp {
 
 export interface DemoRequestResult {
   status: number;
-  body: { ok: true } | { ok: false; errors?: DemoErrors; error?: string };
+  body:
+    | { ok: true; saved: true }
+    | { ok: true; duplicate: true }
+    | { ok: true; honeypot: true }
+    | { ok: false; errors?: DemoErrors; error?: string; reason?: "too_fast" };
   headers: Record<string, string>;
   logMessage?: string;
 }
@@ -432,12 +436,12 @@ export async function handleDemoRequest(
     return fail(429, { ok: false, error: "rate_limited" }, retry("ip", DEMO_LIMITS.ipWindowMs));
   }
 
-  if (honeypotTripped(http.body)) return fail(200, { ok: true });
+  if (honeypotTripped(http.body)) return fail(200, { ok: true, honeypot: true });
 
   const validated = validateDemoRequest(http.body);
   if (!validated.ok) return fail(400, { ok: false, errors: validated.errors });
 
-  if (timeTrapTripped(http.body.startedAt, now)) return fail(200, { ok: true });
+  if (timeTrapTripped(http.body.startedAt, now)) return fail(422, { ok: false, reason: "too_fast" });
 
   if (!(await limiter.allow("phone", validated.value.whatsapp, now))) {
     return fail(429, { ok: false, error: "rate_limited" }, retry("phone", DEMO_LIMITS.phoneWindowMs));
@@ -455,7 +459,7 @@ export async function handleDemoRequest(
       where: { whatsapp: validated.value.whatsapp, createdAt: { gte: new Date(now - DEMO_LIMITS.dedupeMs) } },
       select: { id: true },
     });
-    if (duplicate) return fail(200, { ok: true });
+    if (duplicate) return fail(200, { ok: true, duplicate: true });
 
     const userAgent = truncateUserAgent(http.userAgent);
     const created = await store.demoRequest.create({
@@ -476,7 +480,7 @@ export async function handleDemoRequest(
     });
     return {
       status: 201,
-      body: { ok: true },
+      body: { ok: true, saved: true },
       headers,
       logMessage: `demo-request id=${created.id} locale=${validated.value.locale} agents=${validated.value.agents}`,
     };
