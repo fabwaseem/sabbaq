@@ -1,4 +1,5 @@
 import { AppLink } from "./AppLink";
+import { InfoTip } from "./InfoTip";
 import { Reveal } from "./Reveal";
 import { Rich } from "./Rich";
 import { Container, Section, SectionHeader } from "./ui/primitives";
@@ -27,7 +28,14 @@ export function LeadLeak({ locale, copy }: { locale: Locale; copy: Dict }) {
         <div className="leak">
           <Reveal className="case card">
             <div className="src-h">
-              <Rich html={`<sup>1</sup> ${src["1"]}`} />
+              <InfoTip label={locale === "ar" ? "المصدر 1" : "Source 1"} side="below">
+                <Rich html={notes[0] ?? ""} />
+              </InfoTip>
+              <Rich html={src["1"]} />
+              <InfoTip label={locale === "ar" ? "ملاحظة" : "Note"} side="below">
+                {slot(locale, "home.s09.disclaimer")}{" "}
+                <AppLink href={`/${locale}/property-finder-bayut-leads`}>{locale === "ar" ? "كيف يصل العميل" : "How a portal lead arrives"}</AppLink>
+              </InfoTip>
             </div>
             <div className="trio">
               {stats.map(([n, unit, body]) => (
@@ -53,7 +61,10 @@ export function LeadLeak({ locale, copy }: { locale: Locale; copy: Dict }) {
           </Reveal>
           <Reveal className="stat hot card-dark" delay={120}>
             <div className="src-h">
-              <Rich html={`<sup>2</sup> ${src["2"]}`} />
+              <InfoTip label={locale === "ar" ? "المصدر 2" : "Source 2"} side="below">
+                <Rich html={notes[1] ?? ""} />
+              </InfoTip>
+              <Rich html={src["2"]} />
             </div>
             <div className="n">
               <Rich html={hot[0]} />
@@ -65,17 +76,6 @@ export function LeadLeak({ locale, copy }: { locale: Locale; copy: Dict }) {
               <Rich html={hot[2]} />
             </p>
           </Reveal>
-        </div>
-        <div className="notes">
-          {notes.map((note) => (
-            <p key={note}>
-              <Rich html={note} />
-            </p>
-          ))}
-          <p>
-            {slot(locale, "home.s09.disclaimer")}{" "}
-            <AppLink href={`/${locale}/property-finder-bayut-leads`}>{locale === "ar" ? "كيف يصل العميل" : "How a portal lead arrives"}</AppLink>
-          </p>
         </div>
       </Container>
     </Section>

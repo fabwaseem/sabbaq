@@ -5,7 +5,7 @@ import { LangSwitch } from "./LangSwitch";
 import { MobileMenu } from "./MobileMenu";
 import { NavMotion } from "./NavMotion";
 import { TrackedLink } from "./TrackedLink";
-import { loginHref, signupHref, type Locale } from "@/lib/config";
+import { signupHref, type Locale } from "@/lib/config";
 import { slot } from "@/lib/deck";
 import { text, type Dict } from "@/lib/types";
 
@@ -29,15 +29,13 @@ export function Nav({
     { href: `/${locale}/faq`, label: slot(locale, "home.s02.nav.faq") },
   ];
   const trial = signupHref(locale, undefined, { src: "header" });
-  const signIn = loginHref(locale);
   const trialLabel = slot(locale, "home.s02.cta");
-  const signInLabel = slot(locale, "home.s02.signin");
   const languageHref = langHref ?? `/${other}${suffix}`;
   const languageLabel = text(ui.lang_aria);
   return (
     <header className="nav">
       <NavMotion />
-      <Container>
+      <Container style={{ backdropFilter: "blur(28px) saturate(1.6)", WebkitBackdropFilter: "blur(28px) saturate(1.6)" }}>
         <AppLink className="logo" href={`/${locale}`} aria-label="Sabbaq">
           {locale === "ar" ? <LogoArabic /> : <LogoPrimary />}
         </AppLink>
@@ -50,9 +48,6 @@ export function Nav({
           ))}
         </nav>
         <LangSwitch locale={locale} href={languageHref} label={languageLabel} />
-        <AppLink className="btn btn-ghost-dark btn-sm nav-signin" href={signIn}>
-          {signInLabel}
-        </AppLink>
         <TrackedLink className="btn btn-primary btn-sm nav-cta" href={trial} event="cta_start_trial" eventParams={{ section: "nav", locale }}>
           {trialLabel}
         </TrackedLink>
@@ -61,8 +56,6 @@ export function Nav({
           links={links}
           ctaHref={trial}
           ctaLabel={trialLabel}
-          signInHref={signIn}
-          signInLabel={signInLabel}
           langHref={languageHref}
           langLabel={languageLabel}
           openLabel={locale === "ar" ? "القائمة" : "Menu"}

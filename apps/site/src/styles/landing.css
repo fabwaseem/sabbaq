@@ -346,8 +346,8 @@
 @media (min-width: 961px) {
   .stage { max-width: 540px; padding: 12px 0 20px; }
   [dir=rtl] .stage { padding: 12px 0 20px; }
-  .device { width: 300px; margin-inline-start: 0; margin-inline-end: auto; }
-  .float.f1 { width: 164px; max-width: 38%; top: 96px; inset-inline-end: 0; }
+  .device { width: 300px; margin-inline-start: auto; margin-inline-end: 0; }
+  .float.f1 { width: 164px; max-width: 38%; top: 96px; inset-inline-start: 0; inset-inline-end: auto; }
 }
 .float.f2 {
   display: flex;
@@ -362,7 +362,7 @@
   border-radius: 999px;
 }
 @media (min-width: 961px) {
-  .float.f2 { inset-inline-start: auto; inset-inline-end: 0; bottom: 24px; }
+  .float.f2 { inset-inline-start: 0; inset-inline-end: auto; bottom: 24px; }
 }
 
 /* ---------- problem: asymmetric bento ---------- */

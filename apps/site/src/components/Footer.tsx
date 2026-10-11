@@ -63,7 +63,7 @@ export function Footer({
   return (
     <footer className="foot">
       <Container className="top">
-        <div>
+        <div className="foot-brand">
           <AppLink className="logo" href={`/${locale}`} aria-label="Sabbaq">
             {locale === "ar" ? <LogoArabic /> : <LogoPrimary />}
           </AppLink>
@@ -74,76 +74,83 @@ export function Footer({
             </span>
           </p>
         </div>
-        <div>
-          <h2 className="foot-h">{text(foot.h1)}</h2>
-          <ul>
-            {l1.map((label, i) => (
-              <li key={product[i]}>
-                {product[i] === "#request" ? (
-                  <TrackedLink href={section(product[i])} event="cta_book_demo" eventParams={{ section: "footer", locale }}>
-                    <Rich html={label} />
+        <div className="foot-nav">
+          <div>
+            <h2 className="foot-h">{text(foot.h1)}</h2>
+            <ul>
+              {l1.map((label, i) => (
+                <li key={product[i]}>
+                  {product[i] === "#request" ? (
+                    <TrackedLink href={section(product[i])} event="cta_book_demo" eventParams={{ section: "footer", locale }}>
+                      <Rich html={label} />
+                    </TrackedLink>
+                  ) : (
+                    <AppLink href={section(product[i])}>
+                      <Rich html={label} />
+                    </AppLink>
+                  )}
+                </li>
+              ))}
+              <li>
+                <AppLink href={`/${locale}/security`}>{slot(locale, "home.s02.nav.security")}</AppLink>
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h2 className="foot-h">{text(foot.h2)}</h2>
+            <ul>
+              {wa ? (
+                <li>
+                  <TrackedLink href={wa} event="cta_whatsapp" eventParams={{ section: "footer", locale }}>
+                    {l2[0]}
                   </TrackedLink>
-                ) : (
-                  <AppLink href={section(product[i])}>
-                    <Rich html={label} />
-                  </AppLink>
-                )}
-              </li>
-            ))}
-            <li>
-              <AppLink href={`/${locale}/security`}>{slot(locale, "home.s02.nav.security")}</AppLink>
-            </li>
-          </ul>
-        </div>
-        <div>
-          <h2 className="foot-h">{text(foot.h2)}</h2>
-          <ul>
-            {wa ? (
+                </li>
+              ) : null}
+              {isViewable(hubCopy("faq", locale).status) ? (
+                <li>
+                  <AppLink href={`/${locale}/faq`}>{locale === "ar" ? "الأسئلة الشائعة" : "FAQ"}</AppLink>
+                </li>
+              ) : null}
+              {isViewable(hubCopy("compare", locale).status) ? (
+                <li>
+                  <AppLink href={`/${locale}/compare`}>{locale === "ar" ? "المقارنة" : "Compare"}</AppLink>
+                </li>
+              ) : null}
               <li>
-                <TrackedLink href={wa} event="cta_whatsapp" eventParams={{ section: "footer", locale }}>
-                  {l2[0]}
-                </TrackedLink>
+                <AppLink href={langHref ?? `/${other}${suffix}`} hrefLang={other}>
+                  {l2[3]}
+                </AppLink>
               </li>
-            ) : null}
-            <li>
-              <AppLink href={privacy}>{l2[1]}</AppLink>
-            </li>
-            {ga ? (
               <li>
-                <CookieSettings locale={locale} />
+                <a href="/llms.txt">llms.txt</a>
               </li>
-            ) : null}
-            <li>
-              <AppLink href={terms}>{l2[2]}</AppLink>
-            </li>
-            <li>
-              <AppLink href={refund}>{locale === "ar" ? "شروط الضمان والاسترداد" : "Guarantee & Refund Terms"}</AppLink>
-            </li>
-            <li>
-              <AppLink href={dpa}>{locale === "ar" ? "اتفاقية معالجة البيانات" : "Data Processing Agreement"}</AppLink>
-            </li>
-            <li>
-              <AppLink href={cookies}>{locale === "ar" ? "سياسة ملفات تعريف الارتباط" : "Cookie Policy"}</AppLink>
-            </li>
-            <li>
-              <AppLink href={langHref ?? `/${other}${suffix}`} hrefLang={other}>
-                {l2[3]}
-              </AppLink>
-            </li>
-            {isViewable(hubCopy("faq", locale).status) ? (
+            </ul>
+          </div>
+          <div>
+            <h2 className="foot-h">{locale === "ar" ? "قانوني" : "Legal"}</h2>
+            <ul>
               <li>
-                <AppLink href={`/${locale}/faq`}>{locale === "ar" ? "الأسئلة الشائعة" : "FAQ"}</AppLink>
+                <AppLink href={privacy}>{l2[1]}</AppLink>
               </li>
-            ) : null}
-            {isViewable(hubCopy("compare", locale).status) ? (
               <li>
-                <AppLink href={`/${locale}/compare`}>{locale === "ar" ? "المقارنة" : "Compare"}</AppLink>
+                <AppLink href={terms}>{l2[2]}</AppLink>
               </li>
-            ) : null}
-            <li>
-              <a href="/llms.txt">llms.txt</a>
-            </li>
-          </ul>
+              <li>
+                <AppLink href={refund}>{locale === "ar" ? "شروط الضمان والاسترداد" : "Guarantee & Refund Terms"}</AppLink>
+              </li>
+              <li>
+                <AppLink href={dpa}>{locale === "ar" ? "اتفاقية معالجة البيانات" : "Data Processing Agreement"}</AppLink>
+              </li>
+              <li>
+                <AppLink href={cookies}>{locale === "ar" ? "سياسة ملفات تعريف الارتباط" : "Cookie Policy"}</AppLink>
+              </li>
+              {ga ? (
+                <li>
+                  <CookieSettings locale={locale} />
+                </li>
+              ) : null}
+            </ul>
+          </div>
         </div>
       </Container>
       <Container>

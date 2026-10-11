@@ -21,8 +21,6 @@ export function MobileMenu({
   links,
   ctaHref,
   ctaLabel,
-  signInHref,
-  signInLabel,
   langHref,
   langLabel,
   openLabel,
@@ -32,8 +30,6 @@ export function MobileMenu({
   links: LinkItem[];
   ctaHref: string;
   ctaLabel: string;
-  signInHref: string;
-  signInLabel: string;
   langHref: string;
   langLabel: string;
   openLabel: string;
@@ -136,9 +132,6 @@ export function MobileMenu({
               </nav>
               <div className="nav-overlay-foot">
                 <LangSwitch locale={locale} href={langHref} label={langLabel} />
-                <AppLink className="btn btn-ghost-dark" href={signInHref}>
-                  {signInLabel}
-                </AppLink>
                 <TrackedLink className="btn btn-primary" href={ctaHref} event="cta_start_trial" eventParams={{ section: "nav-menu", locale }}>
                   {ctaLabel}
                 </TrackedLink>

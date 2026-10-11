@@ -245,7 +245,6 @@ export function HeroChat({
             </div>
           </div>
         </div>
-      </div>
       <div className={`float f1 ${held(view.float1)}`}>
         <div className="lbl">{text(copy.f1_lbl)}</div>
         <div style={{ marginTop: 9 }}>
@@ -264,6 +263,7 @@ export function HeroChat({
           <i />
           4:12
         </span>
+      </div>
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import { AppLink } from "./AppLink";
+import { InfoTip } from "./InfoTip";
 import { Reveal } from "./Reveal";
 import { Arrow, Check } from "./Icons";
 import { Rich, stripSoon } from "./Rich";
@@ -93,13 +94,19 @@ export function Pilot({ locale, copy }: { locale: Locale; copy: Dict }) {
             <div className="terms">
               {terms.map(([title, body]) => (
                 <div key={title}>
-                  <b>{title}</b>
-                  <Rich html={body} />
+                  <b>
+                    {title}
+                    <InfoTip label={title}>
+                      <Rich html={body} />
+                    </InfoTip>
+                  </b>
                 </div>
               ))}
             </div>
             <p className="fine">
-              <Rich html={fine} />
+              <InfoTip label={locale === "ar" ? "تفاصيل الأسعار" : "Pricing details"}>
+                <Rich html={fine} />
+              </InfoTip>
             </p>
           </Reveal>
         </div>
