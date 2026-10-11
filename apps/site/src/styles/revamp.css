@@ -262,6 +262,24 @@
 
 .timeline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 22px; }
 .timeline li { padding: 14px; border-radius: 16px; background: var(--sb-c-paper-2); font-weight: 600; }
+.flow { list-style: none; padding: 0; counter-reset: flow; }
+.flow li { display: grid; gap: 8px; align-content: start; }
+.flow li::before {
+  counter-increment: flow;
+  content: counter(flow);
+  color: var(--sb-c-ember);
+  font-size: 13px;
+  font-weight: 600;
+}
+.route-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+.route-grid article {
+  padding: 22px;
+  border-radius: 24px;
+  background: var(--sb-c-white);
+  box-shadow: inset 0 0 0 1px var(--sb-c-line);
+}
+.route-grid p { color: var(--sb-c-steel); font-size: 14.5px; line-height: 1.55; }
+.route-grid .fine { margin-top: 12px; }
 .pair { display: flex; gap: 8px; margin-top: 16px; }
 .pair span { padding: 8px 12px; border-radius: 999px; background: var(--sb-c-paper-2); font-size: 14px; }
 
@@ -341,7 +359,7 @@
   .feature-grid, .plan-tease, .foot-grid { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 800px) {
-  .hero-grid, .stat-grid, .step-grid, .feature-grid, .trust-grid, .timeline, .plan-tease, .foot-grid, .guarantee .measure-steps { grid-template-columns: 1fr; }
+  .hero-grid, .stat-grid, .step-grid, .feature-grid, .trust-grid, .timeline, .route-grid, .plan-tease, .foot-grid, .guarantee .measure-steps { grid-template-columns: 1fr; }
   .wrap { padding-inline: 20px; }
   .nav-demo { display: none; }
 }
