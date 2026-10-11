@@ -189,18 +189,19 @@ body::before {
   inset-inline: 0;
   top: 0;
   z-index: 9;
-  min-height: 36px;
-  display: flex;
+  height: 36px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: center;
   gap: 12px;
-  padding: 6px 16px;
+  padding-inline: 16px;
   background: var(--sb-c-graphite);
   color: var(--sb-c-chalk);
   font-size: 13px;
-  line-height: 1.35;
+  line-height: 1;
+  overflow: hidden;
 }
-.founding-bar p { margin: 0; text-align: center; }
+.founding-bar p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .founding-bar a { color: var(--sb-c-signal); font-weight: 600; white-space: nowrap; }
 .founding-bar button {
   appearance: none;
@@ -221,7 +222,7 @@ body::before {
   font-size: 12px;
 }
 .page:has(.founding-bar) .nav { top: 36px; }
-.page:has(.founding-bar) .hero { padding-top: 164px; }
+.page:has(.founding-bar) .hero-grid { padding-top: 164px; }
 
 .sb-grid { display: grid; gap: var(--sb-space-6); }
 .sb-grid[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -408,8 +409,8 @@ html.nav-open .nav { z-index: 24; }
   .wrap { padding-inline: 28px; }
   .nav .links, .nav .btn, .nav .nav-signin { display: none; }
   .sb-grid[data-cols="2"], .sb-grid[data-cols="3"] { grid-template-columns: minmax(0, 1fr); }
-  .page:has(.founding-bar) .nav { top: 52px; }
-  .page:has(.founding-bar) .hero { padding-top: 188px; }
+  .page:has(.founding-bar) .nav { top: 36px; }
+  .page:has(.founding-bar) .hero-grid { padding-top: 148px; }
   .nav .lang { margin-inline-start: auto; }
   .nav-toggle { display: flex; }
   :root { --sb-section-pad: 80px; }

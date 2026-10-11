@@ -12,7 +12,7 @@ for (const locale of ["en", "ar"] as const) {
     for (const width of [390, 1440] as const) {
       test(`${locale} ${name} ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
-        await page.goto(`/${locale}${path}`, { waitUntil: "networkidle" });
+        await page.goto(`/${locale}${path}`, { waitUntil: "domcontentloaded" });
         await page.evaluate(() => document.fonts.ready);
         await expect(page).toHaveScreenshot(`${locale}-${name}-${width}.png`, {
           fullPage: true,

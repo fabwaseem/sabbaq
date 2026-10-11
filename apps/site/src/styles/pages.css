@@ -360,7 +360,8 @@ figure.guarantee .measure-email { grid-column: 1 / -1; color: var(--sb-c-steel);
 .trust h3 { font-size: 18px; margin-bottom: 12px; }
 .trust ul, .trust ol { list-style: none; display: grid; gap: 10px; padding: 0; margin: 0; }
 .page:has(.founding-bar) .pricing .sec.pricing-top,
-.page:has(.founding-bar) .story .sec.pricing-top { padding-top: 176px; }
+.page:has(.founding-bar) .story .sec.pricing-top,
+.page:has(.founding-bar) .legal .sec-prose { padding-top: 176px; }
 @media (max-width: 960px) {
   ol.lead-flow, ol.setup-timeline, .route-grid { grid-template-columns: minmax(0, 1fr); }
 }
