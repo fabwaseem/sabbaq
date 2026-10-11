@@ -2,9 +2,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DeckArticle, SlotList } from "@/components/DeckArticle";
 import { LiteYouTube } from "@/components/LiteYouTube";
-import { isLocale, site } from "@/lib/config";
+import { isLocale, site, type Locale } from "@/lib/config";
 import { slot } from "@/lib/deck";
 import { faqNode, pageMetadata, webPageNode } from "@/lib/seo";
+import { siteNumbers } from "@/lib/site-numbers";
+
+const SETUP_STEPS = [1, 2, 3, 4, 5, 6, 7] as const;
+const OPTIONAL_SETUP = new Set([3, 4]);
+const FLOW_STEPS = [1, 2, 3, 4, 5] as const;
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale: raw } = await params;
@@ -18,13 +23,19 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   });
 }
 
-export default async function HowItWorksPage({ params }: { params: Promise<{ locale: string }> }) {
-  const { locale } = await params;
-  if (!isLocale(locale)) notFound();
-  const steps = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+function setupSteps(locale: Locale) {
+  return SETUP_STEPS.map((n) => ({
+    n,
+    optional: OPTIONAL_SETUP.has(n),
     name: slot(locale, `hiw.setup.s${n}.t`),
     text: slot(locale, `hiw.setup.s${n}.b`),
   }));
+}
+
+export default async function HowItWorksPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  if (!isLocale(locale)) notFound();
+  const steps = setupSteps(locale);
   const faqs = [1, 2, 3, 4].map((n) => ({ q: slot(locale, `hiw.faq.q${n}`), a: slot(locale, `hiw.faq.a${n}`) }));
   const graph = [
     webPageNode({
@@ -37,9 +48,10 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
     {
       "@type": "HowTo",
       name: slot(locale, "hiw.setup.h2"),
-      step: steps.map((step, index) => ({
+      inLanguage: locale,
+      step: steps.map((step) => ({
         "@type": "HowToStep",
-        position: index + 1,
+        position: step.n,
         name: step.name,
         text: step.text,
       })),
@@ -50,8 +62,10 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
     <DeckArticle
       locale={locale}
       path="/how-it-works"
+      pageClass="hiw"
       h1={slot(locale, "hiw.h1")}
       lede={slot(locale, "hiw.sub")}
+      cta={slot(locale, "hiw.cta")}
       graph={graph}
       closeH={slot(locale, "hiw.close.h2")}
       closeBody={slot(locale, "hiw.close.body")}
@@ -59,27 +73,31 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
     >
       <section className="sec" id="flow">
         <div className="wrap">
-          <h2 className="h2">{slot(locale, "hiw.flow.h2")}</h2>
+          <h2 className="h2" id="flow-h">{slot(locale, "hiw.flow.h2")}</h2>
           <p className="fine">{slot(locale, "hiw.flow.mock")}</p>
-          <div className="step-grid">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <article className="card" key={n} id={n === 4 ? "routing" : undefined}>
+          <ol className="lead-flow" aria-labelledby="flow-h">
+            {FLOW_STEPS.map((n) => (
+              <li key={n} id={n === 4 ? "routing" : undefined}>
+                <span className="n tnum">{String(n).padStart(2, "0")}</span>
                 <h3>{slot(locale, `hiw.flow.s${n}.t`)}</h3>
                 <p>{slot(locale, `hiw.flow.s${n}.b`)}</p>
-              </article>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
       <section className="sec" id="setup">
         <div className="wrap">
-          <h2 className="h2">{slot(locale, "hiw.setup.h2")}</h2>
+          <h2 className="h2" id="setup-h">{slot(locale, "hiw.setup.h2")}</h2>
           <p className="lede">{slot(locale, "hiw.setup.intro")}</p>
-          <ol className="timeline">
+          <ol className="setup-timeline" aria-labelledby="setup-h">
             {steps.map((step) => (
-              <li key={step.name}>
-                <b>{step.name}</b>
-                <span className="fine">{step.text}</span>
+              <li key={step.n} className={step.optional ? "is-optional" : undefined}>
+                <span className="mark tnum">{step.n}</span>
+                <div>
+                  <h3>{step.name}</h3>
+                  <p>{step.text}</p>
+                </div>
               </li>
             ))}
           </ol>
@@ -87,8 +105,13 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
       </section>
       <section className="sec" id="sla">
         <div className="wrap">
-          <h2 className="h2">{slot(locale, "hiw.sla.h2")}</h2>
-          <p className="lede">{slot(locale, "hiw.sla.body")}</p>
+          <div className="sla-panel">
+            <p className="sla-clock tnum">{siteNumbers.sla}</p>
+            <div>
+              <h2 className="h2">{slot(locale, "hiw.sla.h2")}</h2>
+              <p className="lede">{slot(locale, "hiw.sla.body")}</p>
+            </div>
+          </div>
         </div>
       </section>
       <section className="sec" id="number">
@@ -123,12 +146,12 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
           <p className="sr">{slot(locale, "hiw.video.transcript")}</p>
         </div>
       </section>
-      <section className="sec">
+      <section className="sec" id="faq">
         <div className="wrap">
           <h2 className="h2">{slot(locale, "hiw.faq.h2")}</h2>
           <div className="faq">
             {faqs.map((item) => (
-              <details key={item.q}>
+              <details key={item.q} name="hiw-faq">
                 <summary>{item.q}</summary>
                 <p>{item.a}</p>
               </details>
