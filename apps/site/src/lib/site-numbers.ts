@@ -29,9 +29,9 @@ export const siteNumbers = {
     ar: "عميل واحد أرسل رسالة واحدة على الأقل خلال شهر ميلادي",
   },
   overage: { aed: 50, per: 100, paidPlansOnly: true },
-  /** Paid plans: the owner is emailed at these shares of the conversation cap. */
+  /** Owner email when a paid plan reaches these shares of its conversation cap. */
   usageEmailAtPercent: [80, 100],
-  /** Trials email once, at this share. The cap stays soft: replies continue, and there is no overage. */
+  /** A trial is emailed once, at this share of the soft cap. */
   trialUsageEmailAtPercent: 100,
   /** Clock shown on SLA alarms. The mock's "4:12" is a demo time, not this default. */
   slaMinutes: 5,
@@ -157,10 +157,21 @@ function pairs(numbers: SiteNumbers): Array<[string, string]> {
     ["المحادثات الـ100", `المحادثات الـ${numbers.trial.conversations}`],
     ["The owner gets an email at 100% of those conversations", `The owner gets an email at ${numbers.trialUsageEmailAtPercent}% of those conversations`],
     ["A trial emails the owner once, at 100%", `A trial emails the owner once, at ${numbers.trialUsageEmailAtPercent}%`],
+    ["A trial is emailed once, at 100%", `A trial is emailed once, at ${numbers.trialUsageEmailAtPercent}%`],
     ["عند بلوغ 100% من هذه المحادثات", `عند بلوغ ${numbers.trialUsageEmailAtPercent}% من هذه المحادثات`],
     ["بريداً واحداً عند 100%", `بريداً واحداً عند ${numbers.trialUsageEmailAtPercent}%`],
+    ["رسالة واحدة عند 100%", `رسالة واحدة عند ${numbers.trialUsageEmailAtPercent}%`],
     ["at 80% and at 100%", `at ${numbers.usageEmailAtPercent[0]}% and at ${numbers.usageEmailAtPercent[1]}%`],
     ["80% و100%", `${numbers.usageEmailAtPercent[0]}% و${numbers.usageEmailAtPercent[1]}%`],
+    ["Up to 5 agents, 1 number and 100 conversations", `Up to ${numbers.trial.agents} agents, ${numbers.trial.numbers} number and ${numbers.trial.conversations} conversations`],
+    ["Both trials include 1 number and 100 conversations", `Both trials include ${numbers.trial.numbers} number and ${numbers.trial.conversations} conversations`],
+    ["1 number and 100 conversations", `${numbers.trial.numbers} number and ${numbers.trial.conversations} conversations`],
+    ["the 100-conversation cap", `the ${numbers.trial.conversations}-conversation cap`],
+    ["standard trials allow 5 agents", `standard trials allow ${numbers.trial.agents} agents`],
+    ["The 100 is a soft cap", `The ${numbers.trial.conversations} is a soft cap`],
+    ["ورقم واحد و100 محادثة", `ورقم واحد و${numbers.trial.conversations} محادثة`],
+    ["والقياسية 5 وكلاء", `والقياسية ${numbers.trial.agents} وكلاء`],
+    ["حد الـ100", `حد الـ${numbers.trial.conversations}`],
     ["pay 10, get 12", `pay ${numbers.annual.payMonths}, get ${numbers.annual.receiveMonths}`],
     ["10 months and get 12", `${numbers.annual.payMonths} months and get ${numbers.annual.receiveMonths}`],
     ["10 months paid for 12", `${numbers.annual.payMonths} months paid for ${numbers.annual.receiveMonths}`],
@@ -171,6 +182,7 @@ function pairs(numbers: SiteNumbers): Array<[string, string]> {
     ["اليوم 14 (أو 30)", `اليوم ${trial} (أو ${foundingDays})`],
     ["retained for 30 days", `retained for ${numbers.hosting.backupRetentionDays} days`],
     ["ويُحتفظ بها 30 يوماً", `ويُحتفظ بها ${numbers.hosting.backupRetentionDays} يوماً`],
+    ["وتُحفظ 30 يوماً", `وتُحفظ ${numbers.hosting.backupRetentionDays} يوماً`],
     ["{x} of 10 left", `{x} of ${total} left`],
     ["بقي {x} من 10", `بقي {x} من ${total}`],
     ["first 10 brokerages", `first ${total} brokerages`],
@@ -305,13 +317,15 @@ export function foundingTrialCaps(locale: SiteLocale, numbers: SiteNumbers = sit
 }
 
 export function trialCapNote(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {
-  const standard = numbers.trial;
-  const conversations = standard.conversations;
+  const trial = numbers.trial;
+  const agents = Number(trial.agents);
+  const lines = Number(trial.numbers);
   if (locale === "ar") {
-    return `ملاحظة: تشمل التجربتان رقماً واحداً و${conversations} محادثة (حد مرن: تستمر الردود). القياسية: ${standard.agents} وكلاء. التأسيسية: وكلاء بلا حد.`;
+    return `ملاحظة: تشمل التجربتان رقماً واحداً و${trial.conversations} محادثة (حد مرن: تستمر الردود). القياسية: ${agents} وكلاء. التأسيسية: وكلاء بلا حد.`;
   }
-  const numberWord = standard.numbers === 1 ? "number" : "numbers";
-  return `Small print: both trials include ${standard.numbers} ${numberWord} and ${conversations} conversations (a soft cap: replies continue). Standard: ${standard.agents} agents. Founding: no agent cap.`;
+  const numberWord = lines === 1 ? "number" : "numbers";
+  const agentWord = agents === 1 ? "agent" : "agents";
+  return `Small print: both trials include ${lines} ${numberWord} and ${trial.conversations} conversations (a soft cap: replies continue). Standard: ${agents} ${agentWord}. Founding: no agent cap.`;
 }
 
 export function overageNote(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {
@@ -325,12 +339,12 @@ export function overageNote(locale: SiteLocale, numbers: SiteNumbers = siteNumbe
 
 export function trialUsageNote(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {
   const cap = numbers.trial.conversations;
-  const trialPct = numbers.trialUsageEmailAtPercent;
+  const trialAt = numbers.trialUsageEmailAtPercent;
   const [first, second] = numbers.usageEmailAtPercent;
   if (locale === "ar") {
-    return `المحادثات الـ${cap} في التجربة حد مرن: يستمر الرد، ولا رسوم إضافية. ويتلقى المالك بريداً عند بلوغ ${trialPct}% من هذه المحادثات. والباقات المدفوعة عند ${first}% و${second}%.`;
+    return `لا رسوم إضافية في التجربة: حد الـ${cap} محادثة مرن وتستمر الردود. وتُرسل للتجربة رسالة واحدة عند ${trialAt}% من الحد المرن. أما الباقات المدفوعة فيصلها بريد عند ${first}% و${second}%.`;
   }
-  return `The ${cap} conversations on a trial are a soft cap: replies continue, and there is no overage. The owner gets an email at ${trialPct}% of those conversations. Paid plans are emailed at ${first}% and at ${second}%.`;
+  return `Trials have no overage: the ${cap}-conversation cap is soft, so replies continue. A trial is emailed once, at ${trialAt}% of the soft cap. Paid plans are emailed at ${first}% and at ${second}%.`;
 }
 
 export function guaranteeSentence(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {
@@ -343,7 +357,7 @@ export function backupLine(locale: SiteLocale, numbers: SiteNumbers = siteNumber
   const days = numbers.hosting.backupRetentionDays;
   if (locale === "ar") {
     const unit = days >= 3 && days <= 10 ? "أيام" : "يوماً";
-    return `تُؤخذ النسخ الاحتياطية يومياً وتُشفَّر وتُنسخ خارج الموقع إلى تخزين في الاتحاد الأوروبي، ويُحتفظ بها ${days} ${unit}، وتُختبر الاستعادة.`;
+    return `تُشفَّر النسخ الاحتياطية اليومية وتُنسخ خارج الخادم إلى تخزين في الاتحاد الأوروبي، وتُحفظ ${days} ${unit}، ونختبر استعادتها.`;
   }
   return `Daily backups are encrypted and copied off-site to EU storage, retained for ${days} days; restores are tested.`;
 }
@@ -351,11 +365,11 @@ export function backupLine(locale: SiteLocale, numbers: SiteNumbers = siteNumber
 export function hostingLine(locale: SiteLocale, which: "primary" | "knowledge", numbers: SiteNumbers = siteNumbers): string {
   const { primaryVendor, knowledgeVendor } = numbers.hosting;
   if (locale === "ar") {
-    if (which === "primary") return `يعمل التطبيق وقاعدة البيانات والسجلات على خوادم ${primaryVendor} في الاتحاد الأوروبي، خلف Cloudflare.`;
-    return `ملفات المعرفة والنسخ الاحتياطية المشفّرة خارج الموقع على ${knowledgeVendor} في الاتحاد الأوروبي.`;
+    if (which === "primary") return `يعمل التطبيق وقاعدة البيانات والسجلات والنسخ الاحتياطية على خوادم ${primaryVendor} في الاتحاد الأوروبي، خلف Cloudflare.`;
+    return `ملفات المعرفة التي ترفعونها، كالعقارات، ونسخنا الاحتياطية المشفّرة محفوظة على ${knowledgeVendor} في الاتحاد الأوروبي.`;
   }
-  if (which === "primary") return `The app, database and logs run on ${primaryVendor} servers in the EU, behind Cloudflare.`;
-  return `Knowledge files and encrypted off-site backups are on ${knowledgeVendor} in the EU.`;
+  if (which === "primary") return `The app, database, logs and backups run on ${primaryVendor} servers in the EU, behind Cloudflare.`;
+  return `Knowledge files you upload, such as listings and FAQs, and our encrypted backup copies are stored on ${knowledgeVendor} in the EU.`;
 }
 
 export function foundingBar(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {

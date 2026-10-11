@@ -63,7 +63,7 @@ export default async function SecurityPage({ params }: { params: Promise<{ local
       <section className="sec">
         <div className="wrap">
           <h2 className="h2">{slot(locale, "sec.host.h2")}</h2>
-          <SlotList items={[hostingLine(locale, "primary"), hostingLine(locale, "knowledge"), ...[3, 4, 5, 6].map((n) => slot(locale, `sec.host.${n}`))]} />
+          <SlotList items={[hostingLine(locale, "primary"), hostingLine(locale, "knowledge"), ...[3, 4, 5, 6, 7].map((n) => slot(locale, `sec.host.${n}`))]} />
           <p className="fine">
             <AppLink href={`/${locale}/privacy`}>{slot(locale, "sec.host.link")}</AppLink>
           </p>
@@ -103,7 +103,7 @@ export default async function SecurityPage({ params }: { params: Promise<{ local
             <article className="trust">
               <h3>{slot(locale, "sec.check.col1")}</h3>
               <ul>
-                {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                {[1, 2, 3, 4, 8, 5, 6, 7].map((n) => (
                   <li key={n}>{slot(locale, `sec.check.y${n}`)}</li>
                 ))}
               </ul>
