@@ -72,7 +72,7 @@ describe("form payload", () => {
     expect(demoRequestAccepted(200, { ok: true, duplicate: true })).toBe(true);
     expect(demoRequestSaved(201, { ok: true, saved: true })).toBe(true);
     expect(demoRequestSaved(200, { ok: true, duplicate: true })).toBe(false);
-    expect(demoRequestAccepted(200, { ok: true, honeypot: true })).toBe(false);
+    expect(demoRequestAccepted(200, { ok: true, duplicate: false, saved: false })).toBe(false);
     expect(demoRequestAccepted(200, { ok: true })).toBe(false);
     expect(demoRequestAccepted(422, { ok: false, reason: "too_fast" })).toBe(false);
   });
@@ -92,6 +92,12 @@ describe("links and rich text", () => {
     expect(html).toContain("<b>there</b>");
     expect(html).not.toContain("javascript:");
     expect(html).toContain("https://optif.ai/learn");
+    const mailed = renderToStaticMarkup(
+      createElement("div", null, parseRich('Email <a href="mailto:hello@getsabbaq.com">hello@getsabbaq.com</a> or hello@getsabbaq.com')),
+    );
+    expect(mailed).toContain("<!--email_off-->");
+    expect(mailed).toContain('href="mailto:hello@getsabbaq.com"');
+    expect(mailed.match(/mailto:hello@getsabbaq.com/g)).toHaveLength(2);
     const soon = renderToStaticMarkup(createElement("div", null, parseRich('Numbers <span class="soon">coming soon</span>')));
     expect(soon).toContain('class="soon"');
     expect(soon).toContain("coming soon");

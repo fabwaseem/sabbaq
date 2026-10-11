@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppLink } from "@/components/AppLink";
 import { DeckArticle } from "@/components/DeckArticle";
+import { EmailText } from "@/components/EmailText";
 import { isLocale, site } from "@/lib/config";
 import { slot } from "@/lib/deck";
 import { pageMetadata, webPageNode } from "@/lib/seo";
@@ -84,7 +85,9 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
             <article className="trust">
               <ul>
                 {[1, 2, 3, 4, 5].map((n) => (
-                  <li key={n}>{slot(locale, `guar.c.y${n}`)}</li>
+                  <li key={n}>
+                    <EmailText text={slot(locale, `guar.c.y${n}`)} />
+                  </li>
                 ))}
               </ul>
             </article>

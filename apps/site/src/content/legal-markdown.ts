@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/config";
+import { mailtoLink } from "@/lib/email-off";
 import { LEGAL_MARKDOWN } from "./legal-sources";
 
 /**
@@ -52,7 +53,7 @@ function inline(source: string, locale: Locale): string {
   });
   html = html.replace(
     /([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g,
-    (email) => `<a href="mailto:${email}"><bdi dir="ltr">${email}</bdi></a>`,
+    (email) => mailtoLink(email),
   );
   return html;
 }

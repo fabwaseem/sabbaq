@@ -543,6 +543,8 @@ describe("indexing files", () => {
     expect(pricingAr).not.toContain("إشعار 30");
     expect(pricingAr).toContain("دون حد لعدد الوكلاء في التجربة التأسيسية");
     expect(pricingAr).toContain('href="mailto:hello@getsabbaq.com"');
+    expect(pricingAr).toContain("<!--email_off-->");
+    expect(pricingAr).toContain("<!--/email_off-->");
     const replyAr = renderToStaticMarkup(
       createElement(DocPage, {
         locale: "ar",

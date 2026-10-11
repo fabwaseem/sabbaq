@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppLink } from "@/components/AppLink";
 import { DeckArticle, SlotList } from "@/components/DeckArticle";
+import { EmailText } from "@/components/EmailText";
 import { isLocale, site } from "@/lib/config";
 import { slot, slotList } from "@/lib/deck";
 import { backupLine, hostingLine } from "@/lib/site-numbers";
@@ -17,23 +18,6 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     description: slot(locale, "sec.seo.meta"),
     index: site.allowIndexing,
   });
-}
-
-function WithMailto({ text }: { text: string }) {
-  const bits = text.split(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/);
-  return (
-    <p className="lede">
-      {bits.map((bit, index) =>
-        bit.includes("@") ? (
-          <a key={`${bit}-${index}`} href={`mailto:${bit}`}>
-            {bit}
-          </a>
-        ) : (
-          bit
-        ),
-      )}
-    </p>
-  );
 }
 
 export default async function SecurityPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -74,7 +58,9 @@ export default async function SecurityPage({ params }: { params: Promise<{ local
           <h2 className="h2">{slot(locale, "sec.ops.h2")}</h2>
           <p className="lede">{backupLine(locale)}</p>
           <p className="lede">{slot(locale, "sec.ops.incident")}</p>
-          <WithMailto text={slot(locale, "sec.ops.disclose")} />
+          <p className="lede">
+            <EmailText text={slot(locale, "sec.ops.disclose")} />
+          </p>
         </div>
       </section>
       <section className="sec">
