@@ -230,13 +230,17 @@ export function Pricing({ locale, founding }: { locale: Locale; founding?: Found
                   <span>{locale === "ar" ? "مقابل" : "for"}</span>
                   <bdi>{siteNumbers.annual.payMonths}</bdi>
                 </p>
-                <p>{annualParts[1] ?? annualParts[0] ?? page.annual}</p>
+                <p>
+                  <Rich html={annualParts[1] ?? annualParts[0] ?? page.annual} />
+                </p>
               </article>
               <article className="card fact-card deal-card">
                 <p className="deal-figure tnum">
                   <bdi dir="ltr">{`AED ${siteNumbers.overage.aed} / ${siteNumbers.overage.per}`}</bdi>
                 </p>
-                <p>{overParts[0] ?? page.overage}</p>
+                <p>
+                  <Rich html={overParts[0] ?? page.overage} />
+                </p>
               </article>
             </div>
             <p className="fine deal-note">
