@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { handleTurn } from "../src/engine";
-import { identityLine } from "../src/copy";
+import { handleTurn } from "../src/assistant/engine";
+import { identityLine } from "../src/messaging/copy";
 import {
   attachDisclosure,
   DEFAULT_DISCLOSURE_AR,
   DEFAULT_DISCLOSURE_EN,
   DISCLOSURE_SILENCE_MS,
   disclosureIdentifiesAssistant,
-} from "../src/disclosure";
-import { isMarketingConsent, isOptOut } from "../src/opt-out";
-import { emptyState } from "../src/types";
-import { SEED_AGENTS, SEED_LISTINGS } from "../src/seed";
+} from "../src/assistant/disclosure";
+import { isMarketingConsent, isOptOut } from "../src/leads/opt-out";
+import { emptyState } from "../src/shared/types";
+import { SEED_AGENTS, SEED_LISTINGS } from "../src/shared/seed";
 
 function turn(text: string, state = emptyState(), extra: Record<string, unknown> = {}) {
   const { selectionId, buttonPayload, ...rest } = extra;

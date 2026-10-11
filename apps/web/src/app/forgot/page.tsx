@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AuthField, AuthPanel } from "@/components/auth-panel";
+import { AuthField, AuthPanel } from "@/components/auth/auth-panel";
 import { usePrefs } from "@/components/preferences";
-import { takeTurnstileToken, useTurnstile } from "@/components/turnstile";
+import { takeTurnstileToken, useTurnstile } from "@/components/auth/turnstile";
 import { btnPrimary, inputClass } from "@/components/ui";
 import { authErrorCode } from "@/lib/account";
 import { copy } from "@/lib/i18n";

@@ -1,8 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Home } from "@/components/Home";
-import { Pricing } from "@/components/Pricing";
+import { Home } from "@/components/home/Home";
+import { Pricing } from "@/components/home/Pricing";
 import { slot } from "@/lib/deck";
 import { llmsText } from "@/lib/llms";
 import {

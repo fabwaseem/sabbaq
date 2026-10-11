@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_ACTIONS, ADMIN_ROLES, adminCan, adminNav, type AdminAction, type AdminRole } from "../src/admin-access";
+import { ADMIN_ACTIONS, ADMIN_ROLES, adminCan, adminNav, type AdminAction, type AdminRole } from "../src/access/admin-access";
 
 const ALLOWED: Record<AdminRole, readonly AdminAction[]> = {
   owner: ADMIN_ACTIONS,

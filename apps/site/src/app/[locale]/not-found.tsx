@@ -1,9 +1,9 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { AppLink } from "@/components/AppLink";
+import { AppLink } from "@/components/chrome/AppLink";
 import { Arrow } from "@/components/Icons";
-import { Shell } from "@/components/Shell";
+import { Shell } from "@/components/chrome/Shell";
 import { Container, Section } from "@/components/ui/primitives";
 import { getCopy } from "@/lib/copy";
 import type { Locale } from "@/lib/config";

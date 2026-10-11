@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isOnboardingStep, onboardingSteps, onboardingView, stepAfter } from "../src/onboarding";
+import { isOnboardingStep, onboardingSteps, onboardingView, stepAfter } from "../src/onboarding/onboarding";
 
 describe("onboarding steps", () => {
   it("knows the seven step ids and nothing else", () => {

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { FSI, PDI } from "../src/bidi";
+import { FSI, PDI } from "../src/messaging/bidi";
 import {
   agentCard,
   agentFollowUp,
@@ -19,12 +19,12 @@ import {
   slotPendingMessage,
   viewingConfirmedMessage,
   viewingDeclinedMessage,
-} from "../src/copy";
-import { handleAgentAction, handleTurn } from "../src/engine";
-import { attachWawBeforeIsolate, correctArabicOrthography, finishModelReply, keepsConfiguredNames, scrubProductName } from "../src/lead-text";
-import { SEED_LISTINGS } from "../src/seed";
-import { VIEWING_SLOTS } from "../src/slots";
-import { emptyQualification, emptyState, type HandoffReason, type Language, type Outbound, type QuestionId } from "../src/types";
+} from "../src/messaging/copy";
+import { handleAgentAction, handleTurn } from "../src/assistant/engine";
+import { attachWawBeforeIsolate, correctArabicOrthography, finishModelReply, keepsConfiguredNames, scrubProductName } from "../src/leads/lead-text";
+import { SEED_LISTINGS } from "../src/shared/seed";
+import { VIEWING_SLOTS } from "../src/listings/slots";
+import { emptyQualification, emptyState, type HandoffReason, type Language, type Outbound, type QuestionId } from "../src/shared/types";
 
 const PRODUCT = /Sabbaq|سبّاق/;
 const BROKERAGE = "Palm Crest Properties";
@@ -121,8 +121,8 @@ function templates(): string[] {
 
 describe("lead-facing copy", () => {
   it("keeps the product name out of every outbound template", () => {
-    const copySource = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/copy.ts"), "utf8");
-    const slotSource = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/slots.ts"), "utf8");
+    const copySource = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/messaging/copy.ts"), "utf8");
+    const slotSource = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/listings/slots.ts"), "utf8");
     expect(copySource).not.toMatch(PRODUCT);
     expect(slotSource).not.toMatch(PRODUCT);
     const rendered = templates();

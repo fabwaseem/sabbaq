@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { AuthPanel } from "@/components/auth-panel";
+import { AuthPanel } from "@/components/auth/auth-panel";
 import { usePrefs } from "@/components/preferences";
 import { btnPrimary } from "@/components/ui";
 import { authErrorCode } from "@/lib/account";

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { AppLink } from "@/components/AppLink";
-import { DeckArticle } from "@/components/DeckArticle";
+import { AppLink } from "@/components/chrome/AppLink";
+import { DeckArticle } from "@/components/content/DeckArticle";
 import { Check, Cross } from "@/components/Icons";
-import { ReportSheet, WeeklyReport } from "@/components/Snippets";
+import { ReportSheet, WeeklyReport } from "@/components/content/Snippets";
 import { Container, Grid, Section, SectionHeader } from "@/components/ui/primitives";
-import { EmailText } from "@/components/EmailText";
+import { EmailText } from "@/components/content/EmailText";
 import { isLocale, site } from "@/lib/config";
 import { slot, slotList } from "@/lib/deck";
 import { pageMetadata, webPageNode } from "@/lib/seo";

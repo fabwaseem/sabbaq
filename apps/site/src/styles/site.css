@@ -185,45 +185,6 @@ body::before {
 
 .page { overflow-x: clip; }
 .chrome { display: contents; }
-.founding-bar {
-  position: fixed;
-  inset-inline: 0;
-  top: 0;
-  z-index: 9;
-  height: 36px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 12px;
-  padding-inline: 16px;
-  background: var(--sb-c-graphite);
-  color: var(--sb-c-chalk);
-  font-size: 13px;
-  line-height: 1;
-  overflow: hidden;
-}
-.founding-bar p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.founding-bar a { color: var(--sb-c-signal); font-weight: 600; white-space: nowrap; }
-.founding-bar button {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--sb-c-fog);
-  font: inherit;
-  cursor: pointer;
-}
-.founding-bar .chip {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding-inline: 8px;
-  border-radius: 999px;
-  background: var(--sb-c-carbon-2);
-  color: var(--sb-c-chalk);
-  font-size: 12px;
-}
-.page:has(.founding-bar) .nav { top: 36px; }
-.page:has(.founding-bar) .hero-grid { padding-top: 164px; }
 
 /* Flex, not a strict grid, so a short last row stays card-width and centres. */
 .sb-grid {
@@ -472,12 +433,7 @@ html.nav-open .nav { z-index: 24; }
   .nav .links, .nav .nav-cta, .nav .nav-signin { display: none; }
   .sb-grid > * { width: 100%; }
   .chrome { display: block; position: sticky; top: 0; z-index: 30; }
-  .founding-bar { position: relative; height: auto; min-height: 36px; padding-block: 8px; line-height: 1.35; overflow: visible; }
-  .founding-bar p { overflow: visible; text-overflow: unset; white-space: normal; }
   .nav { position: relative; top: 0; }
-  .page:has(.founding-bar) .nav { top: 0; }
-  .page:has(.founding-bar) .hero-grid,
-  .hero-grid { padding-top: 32px; }
   .nav .lang-switch { margin-inline-start: auto; }
   .nav-toggle { display: flex; }
   :root { --sb-section-pad: 80px; }
@@ -488,8 +444,6 @@ html.nav-open .nav { z-index: 24; }
   .foot .top > div:first-child { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
-  .founding-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-block: 8px; }
-  .founding-bar p { flex: 1 1 100%; }
   body { font-size: 15px; }
   .wrap { padding-inline: 20px; }
   .nav { padding: 12px 12px 0; }

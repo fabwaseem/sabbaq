@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { canPerform } from "@sabbaq/core";
-import { CostsBoard } from "@/components/costs-board";
+import { CostsBoard } from "@/components/reports/costs-board";
 import { usePrefs } from "@/components/preferences";
 import { useProductMode } from "@/components/product-mode";
 import { copy } from "@/lib/i18n";

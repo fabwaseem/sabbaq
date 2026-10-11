@@ -1,17 +1,17 @@
 import { readFileSync, readdirSync, statSync } from "fs";
 import { join, resolve } from "path";
 import { describe, expect, it } from "vitest";
-import { FSI, PDI, paragraphDirection } from "../src/bidi";
-import { agentCard, buildSummary, leadSaidLine, matchesMessage, questionMessage } from "../src/copy";
-import { handleTurn } from "../src/engine";
-import { extractFromText } from "../src/extract";
-import { latestCustomerPreview } from "../src/inbox-preview";
-import { leadStatusLabel } from "../src/labels";
-import { formatListingLine, rankListings } from "../src/listings";
-import { formatBudgetRange } from "../src/money";
-import { reconcileOptimistic } from "../src/pending";
-import { SEED_AGENTS, SEED_LISTINGS } from "../src/seed";
-import { emptyQualification, emptyState } from "../src/types";
+import { FSI, PDI, paragraphDirection } from "../src/messaging/bidi";
+import { agentCard, buildSummary, leadSaidLine, matchesMessage, questionMessage } from "../src/messaging/copy";
+import { handleTurn } from "../src/assistant/engine";
+import { extractFromText } from "../src/leads/extract";
+import { latestCustomerPreview } from "../src/leads/inbox-preview";
+import { leadStatusLabel } from "../src/leads/labels";
+import { formatListingLine, rankListings } from "../src/listings/listings";
+import { formatBudgetRange } from "../src/billing/money";
+import { reconcileOptimistic } from "../src/leads/pending";
+import { SEED_AGENTS, SEED_LISTINGS } from "../src/shared/seed";
+import { emptyQualification, emptyState } from "../src/shared/types";
 
 function turn(text: string, state = emptyState()) {
   return handleTurn({

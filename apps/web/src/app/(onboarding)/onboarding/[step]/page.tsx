@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { OnboardingWizard } from "@/components/onboarding-wizard";
-import { RoleGate } from "@/components/role-gate";
+import { OnboardingWizard } from "@/components/onboarding/onboarding-wizard";
+import { RoleGate } from "@/components/desk/role-gate";
 import { wizardStep } from "@/lib/onboarding";
 
 export default async function OnboardingStepPage({ params }: { params: Promise<{ step: string }> }) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { pickAgent } from "../src/routing";
-import { SEED_AGENTS } from "../src/seed";
+import { pickAgent } from "../src/leads/routing";
+import { SEED_AGENTS } from "../src/shared/seed";
 
 describe("routing", () => {
   it("prefers area and language together", () => {

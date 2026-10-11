@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { DeckArticle } from "@/components/DeckArticle";
-import { FaqList } from "@/components/FaqList";
+import { DeckArticle } from "@/components/content/DeckArticle";
+import { FaqList } from "@/components/content/FaqList";
 import { Badge, Check, Clock, Cross, Mail, WhatsApp } from "@/components/Icons";
-import { PortalFlow } from "@/components/Snippets";
+import { PortalFlow } from "@/components/content/Snippets";
 import { Container, Grid, Section, SectionHeader } from "@/components/ui/primitives";
 import { isLocale, site } from "@/lib/config";
 import { slot } from "@/lib/deck";

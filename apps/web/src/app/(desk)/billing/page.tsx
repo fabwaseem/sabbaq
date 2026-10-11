@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { canPerform } from "@sabbaq/core";
-import { BillingPlans } from "@/components/billing-plans";
-import { BillingUsage } from "@/components/billing-usage";
-import { BillingPortalButton, BillingStatus } from "@/components/onboarding-billing";
+import { BillingPlans } from "@/components/billing/billing-plans";
+import { BillingUsage } from "@/components/billing/billing-usage";
+import { BillingPortalButton, BillingStatus } from "@/components/onboarding/onboarding-billing";
 import { usePrefs } from "@/components/preferences";
 import { useProductMode } from "@/components/product-mode";
 import { copy } from "@/lib/i18n";

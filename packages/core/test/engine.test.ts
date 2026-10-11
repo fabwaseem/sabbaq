@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { handleAgentAction, handleTurn, type TurnArgs } from "../src/engine";
-import { emptyState } from "../src/types";
-import { SEED_AGENTS, SEED_LISTINGS } from "../src/seed";
-import { slaDue } from "../src/sla";
+import { handleAgentAction, handleTurn, type TurnArgs } from "../src/assistant/engine";
+import { emptyState } from "../src/shared/types";
+import { SEED_AGENTS, SEED_LISTINGS } from "../src/shared/seed";
+import { slaDue } from "../src/leads/sla";
 
 function turn(state: ReturnType<typeof emptyState>, input: TurnArgs["input"], cursor = 0) {
   return handleTurn({

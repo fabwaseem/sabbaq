@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { DeckArticle, SlotList } from "@/components/DeckArticle";
-import { FaqList } from "@/components/FaqList";
-import { ShadowLive } from "@/components/Snippets";
+import { DeckArticle, SlotList } from "@/components/content/DeckArticle";
+import { FaqList } from "@/components/content/FaqList";
+import { ShadowLive } from "@/components/content/Snippets";
 import { Container, Section, SectionHeader, balanceCols } from "@/components/ui/primitives";
-import { LiteYouTube } from "@/components/LiteYouTube";
+import { LiteYouTube } from "@/components/content/LiteYouTube";
 import { isLocale, site, type Locale } from "@/lib/config";
 import { slot } from "@/lib/deck";
 import { faqNode, pageMetadata, webPageNode } from "@/lib/seo";

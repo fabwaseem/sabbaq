@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { handleTurn } from "../src/engine";
-import { takeoverMessage } from "../src/copy";
-import { emptyState } from "../src/types";
-import { SEED_AGENTS, SEED_LISTINGS } from "../src/seed";
+import { handleTurn } from "../src/assistant/engine";
+import { takeoverMessage } from "../src/messaging/copy";
+import { emptyState } from "../src/shared/types";
+import { SEED_AGENTS, SEED_LISTINGS } from "../src/shared/seed";
 
 describe("human handoff", () => {
   it("pauses the assistant after AGENT or وكيل and says who replies and when", () => {

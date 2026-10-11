@@ -10,16 +10,16 @@
       "default": "./dist/index.js"
     },
     "./bidi": {
-      "types": "./dist/bidi.d.ts",
-      "default": "./dist/bidi.js"
+      "types": "./dist/messaging/bidi.d.ts",
+      "default": "./dist/messaging/bidi.js"
     },
     "./labels": {
-      "types": "./dist/labels.d.ts",
-      "default": "./dist/labels.js"
+      "types": "./dist/leads/labels.d.ts",
+      "default": "./dist/leads/labels.js"
     },
     "./pending": {
-      "types": "./dist/pending.d.ts",
-      "default": "./dist/pending.js"
+      "types": "./dist/leads/pending.d.ts",
+      "default": "./dist/leads/pending.js"
     }
   },
   "scripts": {

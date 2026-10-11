@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkBusinessHours, normalizeLicence, parseLanguages } from "../src/profile";
+import { checkBusinessHours, normalizeLicence, parseLanguages } from "../src/onboarding/profile";
 
 describe("brokerage profile input", () => {
   it("stores licence digits only", () => {

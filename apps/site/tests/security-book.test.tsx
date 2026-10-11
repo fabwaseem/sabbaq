@@ -1,9 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BookArticle } from "@/components/BookArticle";
-import { SecurityArticle } from "@/components/SecurityArticle";
-import { Home } from "@/components/Home";
+import { BookArticle } from "@/components/content/BookArticle";
+import { SecurityArticle } from "@/components/content/SecurityArticle";
+import { Home } from "@/components/home/Home";
 import deck from "@/content/deck.json";
 import { getFormCopy } from "@/lib/copy";
 import { slot } from "@/lib/deck";

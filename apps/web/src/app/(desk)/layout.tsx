@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { productMode, type OnboardingView } from "@sabbaq/core";
-import { Shell } from "@/components/shell";
+import { Shell } from "@/components/desk/shell";
 import { brokerageTitle } from "@/lib/brand";
 import { onboardingRedirectPath } from "@/lib/onboarding";
 import { readSession, type SessionClaims } from "@/lib/session";

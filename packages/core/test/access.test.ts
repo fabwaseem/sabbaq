@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MEMBER_ROLES, canPerform, isMemberRole } from "../src/access";
+import { MEMBER_ROLES, canPerform, isMemberRole } from "../src/access/access";
 
 describe("desk roles", () => {
   const manager = { role: "manager", superadmin: false };

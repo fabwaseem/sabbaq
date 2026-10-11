@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FOLLOW_UP_DEPLOYED_AT, followUpCreatedCutoff, followUpFreeform, planFollowUp, type FollowUpLead } from "../src/follow-up-days";
+import { FOLLOW_UP_DEPLOYED_AT, followUpCreatedCutoff, followUpFreeform, planFollowUp, type FollowUpLead } from "../src/leads/follow-up-days";
 
 const HOUR = 60 * 60 * 1000;
 

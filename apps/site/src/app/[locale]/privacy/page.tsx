@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { LegalPage } from "@/components/LegalPage";
+import { LegalPage } from "@/components/content/LegalPage";
 import { isLocale } from "@/lib/config";
 import { legalMetadata } from "@/lib/legal-meta";
 

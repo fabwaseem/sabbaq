@@ -1,4 +1,4 @@
-import { plain } from "@/components/Rich";
+import { plain } from "@/components/content/Rich";
 import type { Locale } from "@/lib/config";
 import { site } from "@/lib/config";
 import { applySiteNumbers } from "@/lib/site-numbers";

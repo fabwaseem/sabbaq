@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { paragraphDirection } from "@sabbaq/core/bidi";
-import { ConversationDesk } from "@/components/conversation-desk";
+import { ConversationDesk } from "@/components/desk/conversation-desk";
 
 export default function LeadPage() {
   const params = useParams<{ id: string }>();

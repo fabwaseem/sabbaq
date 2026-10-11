@@ -1,5 +1,5 @@
-import { Inbox } from "@/components/inbox";
-import { OnboardingChecklist } from "@/components/onboarding-checklist";
+import { Inbox } from "@/components/desk/inbox";
+import { OnboardingChecklist } from "@/components/onboarding/onboarding-checklist";
 
 export default function InboxPage() {
   return (

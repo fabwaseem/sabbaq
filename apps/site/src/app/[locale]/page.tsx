@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Home } from "@/components/Home";
+import { Home } from "@/components/home/Home";
 import { getCopy } from "@/lib/copy";
 import { isLocale, site } from "@/lib/config";
 import { pageMetadata } from "@/lib/seo";

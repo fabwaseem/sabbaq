@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoSeedEnabled, productMode, schedulerEnabled, sharedDemoPasswordAccepted } from "../src/product-mode";
+import { demoSeedEnabled, productMode, schedulerEnabled, sharedDemoPasswordAccepted } from "../src/access/product-mode";
 
 describe("PRODUCT_MODE", () => {
   it("stays off unless the flag is an explicit on value", () => {

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AuthPanel } from "@/components/auth-panel";
+import { AuthPanel } from "@/components/auth/auth-panel";
 import { usePrefs } from "@/components/preferences";
 import { btnPrimary, inputClass, labelClass } from "@/components/ui";
 import { authErrorCode, legalLinks, slugPreview } from "@/lib/account";

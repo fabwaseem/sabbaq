@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { handleTurn } from "../src/engine";
-import { matchFaq } from "../src/faq";
-import { DEFAULT_QUESTION_STEPS, nextQuestion } from "../src/qualification";
-import { emptyQualification, emptyState } from "../src/types";
-import { SEED_AGENTS, SEED_LISTINGS } from "../src/seed";
+import { handleTurn } from "../src/assistant/engine";
+import { matchFaq } from "../src/assistant/faq";
+import { DEFAULT_QUESTION_STEPS, nextQuestion } from "../src/leads/qualification";
+import { emptyQualification, emptyState } from "../src/shared/types";
+import { SEED_AGENTS, SEED_LISTINGS } from "../src/shared/seed";
 
 describe("question steps and verbatim FAQs", () => {
   it("keeps today's order when no steps are saved and can reorder or skip", () => {

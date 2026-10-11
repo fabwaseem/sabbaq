@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import type { OnboardingView } from "@sabbaq/core";
-import { OnboardingProgress } from "@/components/onboarding-progress";
+import { OnboardingProgress } from "@/components/onboarding/onboarding-progress";
 import { usePrefs } from "@/components/preferences";
 import { btnPrimary } from "@/components/ui";
 import { copy } from "@/lib/i18n";

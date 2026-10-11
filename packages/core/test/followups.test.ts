@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { guardrailReply, matchesMessage, questionMessage } from "../src/copy";
-import { handleTurn } from "../src/engine";
-import { formatListingLine, rankListings } from "../src/listings";
-import { SEED_AGENTS, SEED_LISTINGS } from "../src/seed";
-import { emptyQualification, emptyState, type Listing } from "../src/types";
+import { guardrailReply, matchesMessage, questionMessage } from "../src/messaging/copy";
+import { handleTurn } from "../src/assistant/engine";
+import { formatListingLine, rankListings } from "../src/listings/listings";
+import { SEED_AGENTS, SEED_LISTINGS } from "../src/shared/seed";
+import { emptyQualification, emptyState, type Listing } from "../src/shared/types";
 
 function qualifyBuy(budgetMax = 1_200_000) {
   const state = emptyState("ar");

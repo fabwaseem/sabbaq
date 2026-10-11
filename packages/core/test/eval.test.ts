@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { detectLanguage } from "../src/language";
-import { extractFromText } from "../src/extract";
+import { detectLanguage } from "../src/leads/language";
+import { extractFromText } from "../src/leads/extract";
 import { EVAL_CASES } from "./eval-set";
 
 describe("eval set", () => {
