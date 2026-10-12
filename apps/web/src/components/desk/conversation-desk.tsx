@@ -6,6 +6,7 @@ import { ArrowLeft, Phone, Send } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { conversationMiddle } from "@/lib/desk-workspace";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { ChatMessage, ConversationSummary, Interactive, Listing, Qualification, Settings } from "@/lib/types";
 import { agentLabel, assistantLabel } from "@/lib/assistant";
@@ -70,6 +71,7 @@ export function ConversationDesk({
   const { data: settings } = usePoll<Settings>("/api/desk/settings", 5000);
   const { data: listings } = usePoll<Listing[]>("/api/desk/listings", 10000);
   const selected = id ?? leads?.[0]?.id ?? null;
+  const middle = conversationMiddle(leads ? leads.length : null, id);
   const { data, error } = usePoll<Detail>(selected ? `/api/desk/conversations/${selected}` : null, 1200);
   const [now, setNow] = useState(() => Date.now());
   const [reply, setReply] = useState("");
@@ -205,7 +207,14 @@ export function ConversationDesk({
         ) : null}
       </aside>
       <section className={cn("min-w-0 flex-col overflow-hidden bg-bg", id ? "flex" : "hidden lg:flex")}>
-        {!data && !error ? (
+        {middle === "empty" ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center">
+            <Seal />
+            <p className="text-sm font-medium">{product ? t.freshTitle : t.emptyTitle}</p>
+            <p className="max-w-sm text-sm text-text-muted">{product ? t.freshLiveBody : t.emptyBody}</p>
+          </div>
+        ) : null}
+        {middle === "open" && !data && !error ? (
           <div className="p-6" aria-busy="true">
             <div className="h-8 w-48 animate-pulse rounded bg-surface-sunken" />
             <p className="sb-label mt-4">{t.loading}</p>

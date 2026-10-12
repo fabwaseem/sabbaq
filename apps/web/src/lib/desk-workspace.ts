@@ -23,6 +23,12 @@ export type DeskProxyDecision =
   | { kind: "json"; status: 401; body: string }
   | { kind: "redirect"; location: "/"; status: 303 };
 
+/** Zero leads with nothing open is an empty inbox. A missing list is still loading. */
+export function conversationMiddle(leadCount: number | null, openId: string | null | undefined): "empty" | "open" {
+  if (leadCount === 0 && !openId) return "empty";
+  return "open";
+}
+
 export function decideDeskProxy(input: { status: number; body: string; document: boolean }): DeskProxyDecision {
   if (input.status !== 401 || !isWorkspaceRequiredBody(input.body)) return { kind: "forward" };
   if (input.document) return { kind: "redirect", location: "/", status: 303 };

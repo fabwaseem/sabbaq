@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  conversationMiddle,
   decideDeskProxy,
   deskFailureAction,
   holdDeskPage,
@@ -10,6 +11,14 @@ import {
 } from "../src/lib/desk-workspace.ts";
 
 const nest = JSON.stringify({ message: "Workspace required", error: "Unauthorized", statusCode: 401 });
+
+test("zero leads leave the middle column empty instead of on the skeleton", () => {
+  assert.equal(conversationMiddle(null, undefined), "open");
+  assert.equal(conversationMiddle(0, undefined), "empty");
+  assert.equal(conversationMiddle(0, null), "empty");
+  assert.equal(conversationMiddle(0, "lead-1"), "open");
+  assert.equal(conversationMiddle(3, undefined), "open");
+});
 
 test("a blank superadmin workspace is the only session that parks the desk", () => {
   assert.equal(missingProductWorkspace({ superadmin: true, workspaceId: "" }), true);
