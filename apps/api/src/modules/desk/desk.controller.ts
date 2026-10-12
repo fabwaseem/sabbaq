@@ -50,7 +50,7 @@ import {
   type RateWindowStore,
 } from "../common/rate-limit";
 import { paddleConfig } from "../common/config";
-import { parsePaddleEvent, paddleWorkspaceHint, verifyPaddleSignature } from "../billing/paddle-webhook";
+import { configuredPaddlePriceIds, ignoredPaddleEvent, parsePaddleEvent, paddleWorkspaceHint, verifyPaddleSignature } from "../billing/paddle-webhook";
 import { WhatsAppService } from "../whatsapp/whatsapp";
 import { WebhookInbox } from "../whatsapp/webhook-inbox";
 import { WebhookJobs } from "../whatsapp/webhook-jobs";
@@ -227,6 +227,12 @@ export class DeskController {
     if (!event) {
       this.log.warn("Paddle webhook with a valid signature did not parse as an event");
       res.status(400).json({ ok: false });
+      return;
+    }
+    const ignored = ignoredPaddleEvent(event, configuredPaddlePriceIds());
+    if (ignored) {
+      this.log.debug(`Ignoring Paddle ${event.eventType} ${event.eventId}: ${ignored}`);
+      res.status(200).json({ ok: true });
       return;
     }
     if (!this.inbox) {

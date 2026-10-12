@@ -5,7 +5,7 @@ export interface Header {
 
 const HSTS = "max-age=15552000; includeSubDomains";
 const REFERRER = "strict-origin-when-cross-origin";
-const PADDLE_CHECKOUT = ["https://buy.paddle.com", "https://sandbox-buy.paddle.com"];
+const PADDLE_CHECKOUT = ["https://buy.paddle.com", "https://sandbox-buy.paddle.com", "https://checkout.paddle.com", "https://sandbox-checkout.paddle.com"];
 const PERMISSIONS = `camera=(), microphone=(), geolocation=(), payment=(self ${PADDLE_CHECKOUT.map((origin) => `"${origin}"`).join(" ")}), usb=()`;
 const TURNSTILE = "https://challenges.cloudflare.com";
 /** Production CDN, then the sandbox CDN the overlay stylesheet and script use after Environment.set("sandbox"). */
@@ -21,7 +21,9 @@ const FACEBOOK_GRAPH = "https://graph.facebook.com";
  * rather than report-only. The browser talks to this origin (/api), which
  * proxies the API. Fonts are self-hosted. Paddle.js loads from the production
  * CDN; sandbox checkout also loads its overlay from sandbox-cdn.paddle.com and
- * frames sandbox-buy.paddle.com. Facebook hosts are only what
+ * frames sandbox-buy.paddle.com. Live checkout is framed from buy.paddle.com
+ * and checkout.paddle.com, with sandbox-checkout.paddle.com beside them.
+ * Facebook hosts are only what
  * Embedded Signup loads: the SDK script, its app_config fetch on the same
  * host, the login frames, and the Graph API.
  */
