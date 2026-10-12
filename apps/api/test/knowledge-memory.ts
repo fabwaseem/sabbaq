@@ -93,6 +93,15 @@ export function memory(options: IngestOptions = {}) {
     },
     knowledgeChunk: {
       count: async ({ where }: { where: Row }) => db.chunks.filter((row) => matches(row, where, db)).length,
+      findMany: async ({ where, orderBy, take }: { where?: Row; orderBy?: { ordinal?: "asc" | "desc" }; take?: number }) => {
+        let rows = db.chunks.filter((row) => matches(row, where, db));
+        if (orderBy?.ordinal) {
+          const dir = orderBy.ordinal === "desc" ? -1 : 1;
+          rows = [...rows].sort((a, b) => ((Number(a.ordinal) || 0) - (Number(b.ordinal) || 0)) * dir || String(a.id).localeCompare(String(b.id)) * dir);
+        }
+        if (take !== undefined) rows = rows.slice(0, take);
+        return rows.map((row) => ({ ...row }));
+      },
       deleteMany: async ({ where }: { where: Row }) => {
         const before = db.chunks.length;
         db.chunks = db.chunks.filter((row) => !matches(row, where, db));
