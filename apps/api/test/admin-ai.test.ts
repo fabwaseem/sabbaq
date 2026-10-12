@@ -22,7 +22,7 @@ describe("admin ai config", () => {
   });
 
   it("restores a prompt as a new row and keeps the body out of the audit", async () => {
-    const source = readFileSync(new URL("../../../packages/core/src/guardrails.ts", import.meta.url), "utf8");
+    const source = readFileSync(new URL("../../../packages/core/src/assistant/guardrails.ts", import.meta.url), "utf8");
     const returned = [...source.matchAll(/return "([a-z_]+)"/g)].map((match) => match[1]);
     for (const name of returned) expect(GUARDRAIL_NAMES).toContain(name);
     const created: Array<{ body: string }> = [];
