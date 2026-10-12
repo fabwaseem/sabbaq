@@ -73,6 +73,10 @@ function readArg(argv, name) {
   return "";
 }
 
+/**
+ * @param {string[]} argv
+ * @param {Record<string, string | undefined>} [env]
+ */
 export function indexNowArgs(argv, env = process.env) {
   const explicit = readArg(argv, "--sitemap") || env.SITEMAP_URL || env.INDEXNOW_SITEMAP_URL || "";
   let sitemapUrl = DEFAULT_SITEMAP;

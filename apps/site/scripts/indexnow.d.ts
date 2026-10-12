@@ -14,7 +14,7 @@ export function indexNowBody(
 };
 export function indexNowArgs(
   argv: string[],
-  env?: NodeJS.ProcessEnv,
+  env?: Record<string, string | undefined>,
 ): {
   dryRun: boolean;
   sitemapUrl: string;
