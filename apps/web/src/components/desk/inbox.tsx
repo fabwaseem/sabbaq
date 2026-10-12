@@ -9,6 +9,7 @@ import { usePoll } from "@/lib/use-poll";
 import type { ConversationSummary, Qualification } from "@/lib/types";
 import { DEFAULT_SLA_MINUTES, canPerform, type OnboardingView } from "@sabbaq/core";
 import { needParts, sourceLabel, TextParts } from "@/lib/display";
+import { answeredKpi } from "@/lib/desk-workspace";
 import { inboxEmpty, stepHref } from "@/lib/onboarding";
 import { copy } from "@/lib/i18n";
 import { formatReplyTime, slaOf, slaRank, tickSla } from "@/lib/sla";
@@ -332,12 +333,15 @@ function KpiRow({
   const after = afterMs == null ? null : formatReplyTime(afterMs, locale);
   const before = beforeMs == null ? null : formatReplyTime(beforeMs, locale);
   const deltaMin = afterMs != null && beforeMs != null ? Math.round((beforeMs - afterMs) / 60_000) : null;
-  const answered = metrics?.after.answeredUnderFiveMinPct ?? null;
-  const beforeUnanswered = metrics?.before.unansweredPct;
-  const answeredDelta =
-    metrics && typeof beforeUnanswered === "number"
-      ? Math.round(metrics.after.answeredUnderFiveMinPct - (100 - beforeUnanswered))
-      : null;
+  const answeredStat = answeredKpi(
+    metrics
+      ? {
+          leads: metrics.after.leads,
+          answeredPct: metrics.after.answeredUnderFiveMinPct,
+          beforeUnansweredPct: metrics.before.unansweredPct,
+        }
+      : null,
+  );
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
       <article className="relative overflow-hidden rounded-lg border border-inverse bg-inverse p-4 text-inverse-fg">
@@ -373,12 +377,16 @@ function KpiRow({
       </article>
       <Kpi
         label={t.answered}
-        value={answered == null ? "—" : `${Math.round(answered)}`}
-        unit="%"
-        delta={answeredDelta == null ? null : `${answeredDelta >= 0 ? "▲" : "▼"} ${Math.abs(answeredDelta)} ${t.pts}`}
-        up={answeredDelta == null ? true : answeredDelta >= 0}
-        hint={t.vsBefore}
-        spark={answered == null ? null : { from: Math.max(0, (answered ?? 0) - (answeredDelta ?? 0)), to: answered }}
+        value={answeredStat.value === "—" ? "—" : String(answeredStat.value)}
+        unit={answeredStat.unit ? "%" : undefined}
+        delta={answeredStat.delta == null ? null : `${answeredStat.delta >= 0 ? "▲" : "▼"} ${Math.abs(answeredStat.delta)} ${t.pts}`}
+        up={answeredStat.delta == null || answeredStat.delta >= 0}
+        hint={answeredStat.delta == null ? undefined : t.vsBefore}
+        spark={
+          answeredStat.delta == null || answeredStat.value === "—"
+            ? null
+            : { from: Math.max(0, answeredStat.value - answeredStat.delta), to: answeredStat.value }
+        }
       />
       <Kpi
         label={t.leads}

@@ -23,6 +23,21 @@ export type DeskProxyDecision =
   | { kind: "json"; status: 401; body: string }
   | { kind: "redirect"; location: "/"; status: 303 };
 
+/**
+ * Answered-under-five for the inbox card. No leads in the current period is an em dash
+ * and no comparison, including when the before period is also empty (which used to read as −100 pts).
+ */
+export function answeredKpi(input: { leads: number; answeredPct: number; beforeUnansweredPct: number | null } | null): {
+  value: "—" | number;
+  unit: boolean;
+  delta: number | null;
+} {
+  if (!input || input.leads <= 0) return { value: "—", unit: false, delta: null };
+  const delta =
+    typeof input.beforeUnansweredPct === "number" ? Math.round(input.answeredPct - (100 - input.beforeUnansweredPct)) : null;
+  return { value: Math.round(input.answeredPct), unit: true, delta };
+}
+
 /** Zero leads with nothing open is an empty inbox. A missing list is still loading. */
 export function conversationMiddle(leadCount: number | null, openId: string | null | undefined): "empty" | "open" {
   if (leadCount === 0 && !openId) return "empty";
