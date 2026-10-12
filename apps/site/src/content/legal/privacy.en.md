@@ -3,13 +3,13 @@ title: Privacy Policy
 slug: /privacy
 lang: en
 dir: ltr
-version: "1.1"
-effective: on publication
+version: "1.2"
+effective: "12 October 2026"
 ---
 
 # Privacy Policy
 
-Version 1.1. Effective from the date of publication.
+Version 1.2. Effective from the date of publication.
 
 ## Summary
 
@@ -69,6 +69,7 @@ We do not ask for sensitive data (such as health data, religious beliefs or Emir
 - **Professional advisers** (lawyers, accountants) under confidentiality.
 - **Authorities**, where the law requires it or to protect rights, safety or security.
 - **A buyer or successor**, if our business is sold or reorganised, subject to this policy.
+- **A system the client controls**: if a brokerage sets up its own CRM webhook, Sabbaq sends that brokerage's lead data to the system it names.
 
 We do not sell personal data or share it for third-party advertising.
 
@@ -149,3 +150,5 @@ Sabbaq, Dubai, United Arab Emirates. Email: hello@getsabbaq.com. Legal notices t
 ---
 
 **What changed in version 1.1:** knowledge files are now stored on Cloudflare R2 in the EU, and daily backups are now encrypted and copied off-site to EU storage for 30 days.
+
+**What changed in version 1.2:** a brokerage's own CRM webhook sends its lead data to a system it controls.

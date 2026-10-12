@@ -3,11 +3,51 @@ import type { Request } from "express";
 import { AuditLog } from "../common/audit";
 import { AdminPerm, AdminSessionGuard, type AdminActor } from "./admin-perm";
 
-const SITEMAP_URL = "https://getsabbaq.com/sitemap.xml";
+const HOST = "getsabbaq.com";
+const SITEMAP_URL = `https://${HOST}/sitemap.xml`;
 const CACHE_MS = 10 * 60 * 1000;
 
-export function urlsFromSitemap(xml: string): string[] {
-  return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]?.trim() ?? "").filter(Boolean);
+const NAMED_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const REJECTED = /[\s"'`<>]/;
+
+function decodeXmlEntities(value: string): string {
+  return value.replace(/&(#(?:x[0-9a-fA-F]+|\d+)|[a-zA-Z]+);/g, (entity, body: string) => {
+    if (body[0] !== "#") return Object.hasOwn(NAMED_ENTITIES, body) ? NAMED_ENTITIES[body] : entity;
+    const code = body[1] === "x" || body[1] === "X" ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10);
+    if (!Number.isInteger(code) || code < 0 || code > 0x10ffff) return entity;
+    return String.fromCodePoint(code);
+  });
+}
+
+function acceptIndexNowUrl(value: string, host: string): boolean {
+  if (!value || REJECTED.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === host;
+  } catch {
+    return false;
+  }
+}
+
+/** Same `<loc>` rules as apps/site/scripts/indexnow.mjs. */
+export function urlsFromSitemap(xml: string, host = HOST): string[] {
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (const match of xml.matchAll(/<loc>(.*?)<\/loc>/gs)) {
+    const value = decodeXmlEntities(match[1] ?? "").trim();
+    if (!value) continue;
+    if (!acceptIndexNowUrl(value, host) || seen.has(value)) {
+      console.error(`indexnow: dropped ${value}`);
+      continue;
+    }
+    seen.add(value);
+    kept.push(value);
+  }
+  return kept;
+}
+
+export function indexNowAllowed(host = HOST, siteIndexing = process.env.SITE_INDEXING): boolean {
+  return host === HOST && siteIndexing !== "false";
 }
 
 export function sitemapReport(status: number, xml: string) {
@@ -46,18 +86,20 @@ export class AdminSiteController {
   @Header("Cache-Control", "no-store")
   @AdminPerm("system.write")
   async indexnow(@Req() req: Request & { adminActor?: AdminActor }) {
+    if (!indexNowAllowed()) return { ok: true as const, skipped: true as const, count: 0 };
     const key = process.env.INDEXNOW_KEY?.trim() ?? "";
     if (!key) throw new ServiceUnavailableException({ ok: false, error: "indexnow_unconfigured" });
     const response = await fetch(SITEMAP_URL, { signal: AbortSignal.timeout(5000) });
     if (!response.ok) throw new BadRequestException({ ok: false, error: "sitemap" });
     const urls = urlsFromSitemap(await response.text());
+    if (!urls.length) throw new BadRequestException({ ok: false, error: "sitemap" });
     await fetch("https://api.indexnow.org/indexnow", {
       method: "POST",
       headers: { "content-type": "application/json; charset=utf-8" },
       body: JSON.stringify({
-        host: "getsabbaq.com",
+        host: HOST,
         key,
-        keyLocation: `https://getsabbaq.com/${key}.txt`,
+        keyLocation: `https://${HOST}/${key}.txt`,
         urlList: urls,
       }),
       signal: AbortSignal.timeout(5000),
