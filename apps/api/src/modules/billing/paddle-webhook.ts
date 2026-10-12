@@ -22,6 +22,8 @@ export interface PaddleFacts {
   periodStart: Date | null;
   periodEnd: Date | null;
   occurredAt: Date | null;
+  /** `data.updated_at`. The subscription object's version, which can be older than `occurred_at`. */
+  updatedAt: Date | null;
 }
 
 /**
@@ -89,7 +91,16 @@ export function paddleFacts(event: PaddleEvent): PaddleFacts {
     periodStart: date(period?.starts_at),
     periodEnd: date(period?.ends_at),
     occurredAt: date(event.occurredAt),
+    updatedAt: date(data.updated_at),
   };
+}
+
+/**
+ * When this subscription snapshot was current. `updated_at` wins; `occurred_at` is only the fallback.
+ * A `subscription.created` notification can be delivered after a newer `trialing` event.
+ */
+export function paddleStateAt(facts: PaddleFacts): Date | null {
+  return facts.updatedAt ?? facts.occurredAt;
 }
 
 /** The inbox row's workspace hint. Not trusted for writes; see BillingService. */
