@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { deskSend, usePoll } from "@/lib/use-poll";
 import type { Agent, Listing, Settings } from "@/lib/types";
 import { DEFAULT_QUESTION_STEPS, canPerform, type FaqEntry, type QuestionStep, type ReportRecipient } from "@sabbaq/core";
-import { copy } from "@/lib/i18n";
+import { copy, weeklyReportNote } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useEmbeddedSignup, type EmbeddedSignupConfig, type SignupMode } from "@/lib/use-embedded-signup";
 import { fill, whatsappReady } from "@/lib/onboarding";
@@ -816,7 +816,7 @@ export function SettingsForm() {
           >
             Add recipient
           </button>
-          <p className="text-text-muted">Stored here only. Download the weekly CSV from the report. Nothing is sent.</p>
+          <p className="text-text-muted">{weeklyReportNote((recipients ?? []).length, product ? ownerFallback !== false : false, locale)}</p>
         </div>
         <div className="flex gap-2">
           <button type="button" onClick={() => void save()} className={btnPrimary}>

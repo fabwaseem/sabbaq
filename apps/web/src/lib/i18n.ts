@@ -131,11 +131,14 @@ const en = {
   pts: "pts",
   noLeads: "No leads yet.",
   settingsTitle: "Settings",
-  settingsHelp: "Rename the desk per prospect. The inbox title becomes “[name] · Leads”.",
+  settingsHelp: "The brokerage name, greeting, and reply rules for this desk.",
   followUps: "Automatic follow-ups on days 1, 3 and 7",
   followUpsHelp: "Quiet hours are 21:00–08:00 Dubai. A reply, opt-out, handoff, or closed lead stops the sequence.",
   reportOwnerFallback: "Email the weekly report to the owner when no recipients are set",
   reportOwnerFallbackHelp: "Starts with the first full week after go-live. A week that began before go-live is skipped.",
+  reportRecipientsSend: "The weekly report is emailed to the recipients above.",
+  reportOwnerSends: "The weekly report is emailed to the owner.",
+  reportNothingSent: "Nothing is sent. Download the weekly CSV from the report.",
   brokerageName: "Brokerage name",
   slaMinutes: "SLA minutes (0.25 is 15 seconds)",
   shadowHelp: "Shadow mode — drafts wait for Approve",
@@ -541,6 +544,7 @@ const en = {
       count: "{count} active",
       empty: "No listings yet. Without them the assistant can still qualify a lead and hand it off, but it cannot quote a price.",
       permitsMissing: "{count} listings have no valid permit. The assistant will not describe them until a permit is added.",
+      permitsMissingOne: "{count} listing has no valid permit. The assistant will not describe it until a permit is added.",
       permitNone: "No permit",
       permitExpired: "Permit expired",
       edit: "Edit",
@@ -908,6 +912,7 @@ const en = {
       warnings: {
         no_listings: "No listings. The assistant will not quote prices.",
         missing_permits: "{count} listings have no valid permit number.",
+        missing_permits_one: "{count} listing has no valid permit number.",
         no_knowledge: "No answers saved. More questions will go to agents.",
         no_logo: "No logo. Leads see your brand name only.",
       },
@@ -1215,11 +1220,14 @@ const ar: typeof en = {
   pts: "نقطة",
   noLeads: "لا عملاء بعد.",
   settingsTitle: "الإعدادات",
-  settingsHelp: "غيّر اسم المكتب لكل عميل محتمل. عنوان الصفحة يصبح «الاسم · العملاء».",
+  settingsHelp: "اسم المكتب والتحية وقواعد الرد في هذا المكتب.",
   followUps: "متابعات تلقائية في اليوم 1 و3 و7",
   followUpsHelp: "ساعات الهدوء من 21:00 إلى 08:00 بتوقيت دبي. يتوقف التسلسل عند الرد أو إلغاء الاشتراك أو تسليم المحادثة أو إغلاق العميل.",
   reportOwnerFallback: "أرسل التقرير الأسبوعي إلى المالك عند عدم تحديد مستلمين",
   reportOwnerFallbackHelp: "يبدأ من أول أسبوع كامل بعد التشغيل. يُتخطى الأسبوع الذي بدأ قبل التشغيل.",
+  reportRecipientsSend: "يُرسل التقرير الأسبوعي بالبريد إلى المستلمين أعلاه.",
+  reportOwnerSends: "يُرسل التقرير الأسبوعي بالبريد إلى المالك.",
+  reportNothingSent: "لا يُرسل شيء. نزّل ملف CSV الأسبوعي من التقرير.",
   brokerageName: "اسم المكتب",
   slaMinutes: "مهلة الدقائق (0.25 تعني 15 ثانية)",
   shadowHelp: "وضع المراجعة — المسودات تنتظر الاعتماد",
@@ -1623,6 +1631,7 @@ const ar: typeof en = {
       count: "{count} نشط",
       empty: "لا توجد عقارات بعد. بدونها يستطيع المساعد تأهيل العميل وتحويله، لكنه لا يستطيع ذكر الأسعار.",
       permitsMissing: "{count} عقارات بدون تصريح ساري. لن يصفها المساعد حتى يُضاف التصريح.",
+      permitsMissingOne: "عقار واحد بدون تصريح ساري. لن يصفه المساعد حتى يُضاف التصريح.",
       permitNone: "بدون تصريح",
       permitExpired: "انتهى التصريح",
       edit: "تعديل",
@@ -1990,6 +1999,7 @@ const ar: typeof en = {
       warnings: {
         no_listings: "لا توجد عقارات. لن يذكر المساعد الأسعار.",
         missing_permits: "{count} من العقارات بلا رقم تصريح صالح.",
+        missing_permits_one: "عقار واحد بلا رقم تصريح صالح.",
         no_knowledge: "لا توجد إجابات محفوظة. ستذهب أسئلة أكثر إلى الوكلاء.",
         no_logo: "لا يوجد شعار. سيرى العملاء اسم علامتك فقط.",
       },
@@ -2193,6 +2203,14 @@ const STATUS_AR: Record<string, string> = {
 export function statusText(status: string, locale: Locale): string {
   const table = locale === "ar" ? STATUS_AR : STATUS_EN;
   return table[status] ?? status.replace(/[_-]+/g, " ");
+}
+
+/** What the weekly-report settings say, matching who actually receives the mail. */
+export function weeklyReportNote(recipients: number, ownerFallback: boolean, locale: Locale): string {
+  const t = copy(locale);
+  if (recipients > 0) return t.reportRecipientsSend;
+  if (ownerFallback) return t.reportOwnerSends;
+  return t.reportNothingSent;
 }
 
 export function agentsLine(count: number, locale: Locale): string {

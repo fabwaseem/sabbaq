@@ -117,7 +117,7 @@ export function goLiveReport(facts: GoLiveFacts): GoLiveReport {
   if (facts.listings === 0) warnings.push({ warning: "no_listings", step: "listings" });
   else if (facts.missingPermits > 0) warnings.push({ warning: "missing_permits", step: "listings", count: facts.missingPermits });
   if (facts.faqs === 0) warnings.push({ warning: "no_knowledge", step: "knowledge" });
-  if (!facts.logo) warnings.push({ warning: "no_logo", step: "profile" });
+  // Logo upload is still "coming soon", so a missing logo is not a checklist row.
   return { shadow: rowsFor(facts, "shadow"), live: rowsFor(facts, "live"), warnings };
 }
 

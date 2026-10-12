@@ -9,6 +9,7 @@ import {
   csvErrorText,
   errorField,
   fill,
+  pluralLine,
   isoDay,
   missingPermits,
   permitState,
@@ -315,7 +316,7 @@ export function ListingsStep({ t }: { t: Copy }) {
           <>
             {unpermitted > 0 ? (
               <p role="status" className="mt-3 rounded-md bg-surface-sunken px-3 py-2 text-[13px]">
-                {fill(m.permitsMissing, { count: unpermitted })}
+                {pluralLine(unpermitted, m.permitsMissingOne, m.permitsMissing)}
               </p>
             ) : null}
             <ul className="mt-3 flex max-h-80 flex-col divide-y divide-border overflow-auto rounded-md border border-border">

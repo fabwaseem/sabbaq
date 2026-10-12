@@ -535,6 +535,11 @@ export function fill(template: string, values: Record<string, string | number>):
   return template.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
 }
 
+/** Singular copy when the count is one, otherwise the plural template. */
+export function pluralLine(count: number, one: string, many: string): string {
+  return fill(count === 1 ? one : many, { count });
+}
+
 /** SLA minutes as typed. Null when outside 0.1 to 1440. */
 export function slaInput(value: string): number | null {
   const minutes = Number(value.trim().replace(",", "."));
@@ -542,15 +547,9 @@ export function slaInput(value: string): number | null {
   return minutes;
 }
 
-/** Suggested first-agent name from the signed-in email. Only ever a placeholder the owner replaces. */
-export function nameHint(email: string | undefined): string {
-  const local = (email ?? "").split("@")[0] ?? "";
-  return local
-    .split(/[._-]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ")
-    .slice(0, 80);
+/** Placeholder for the first agent. A saved profile name, never the email local part. */
+export function nameHint(_email: string | undefined, profileName?: string | null): string {
+  return (profileName ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
 }
 
 export function stepIndex(step: OnboardingStep): number {
