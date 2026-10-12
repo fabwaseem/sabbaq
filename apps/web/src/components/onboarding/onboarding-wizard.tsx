@@ -81,7 +81,8 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
     setError(null);
     if (kind === "complete" && hasForm) {
       const saved = (await form.current?.save()) ?? false;
-      if (!saved) {
+      if (saved !== true) {
+        if (saved && typeof saved === "object") setError(saved);
         setBusy(null);
         return;
       }
@@ -197,9 +198,9 @@ export function OnboardingWizard({ step }: { step: OnboardingStep }) {
           </label>
         ) : null}
 
-        {error && !(hasForm && error.field) ? (
+        {error ? (
           <p role="alert" className="text-sm text-danger">
-            {fill(o.errors[error.code], { limit: error.limit ?? 5 })}
+            {error.code === "generic" && error.message ? error.message : fill(o.errors[error.code], { limit: error.limit ?? 5 })}
           </p>
         ) : null}
 
