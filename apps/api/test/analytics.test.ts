@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Analytics, analyticsProperties } from "../src/analytics";
-import type { PrismaService } from "../src/prisma.service";
-import { withWorkspace } from "../src/workspace-scope";
+import { Analytics, analyticsProperties } from "../src/modules/common/analytics";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import { withWorkspace } from "../src/modules/workspace/workspace-scope";
 
 const PII_FIXTURE = {
   email: "owner@north.test",

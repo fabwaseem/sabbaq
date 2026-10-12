@@ -1,10 +1,10 @@
 import { readFileSync } from "fs";
 import { describe, expect, it } from "vitest";
-import { AdminMailController, previewLifecycle } from "../src/admin/mail-admin.controller";
+import { AdminMailController, previewLifecycle } from "../src/modules/admin/mail-admin.controller";
 
 describe("admin mail preview", () => {
   it("renders an Arabic trial subject without writing mail or calling Resend", async () => {
-    const source = readFileSync(new URL("../src/admin/mail-admin.controller.ts", import.meta.url), "utf8");
+    const source = readFileSync(new URL("../src/modules/admin/mail-admin.controller.ts", import.meta.url), "utf8");
     expect(source).not.toContain("deliverAuthMail");
     expect(source).not.toContain("resend");
     expect(previewLifecycle("trial_3d", "ar").subject).toContain("خلال 3 أيام");

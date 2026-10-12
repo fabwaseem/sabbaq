@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import GuaranteePage, { generateMetadata } from "@/app/[locale]/guarantee/page";
-import { Home } from "@/components/Home";
+import { Home } from "@/components/home/Home";
 import deckJson from "@/content/deck.json";
 import { slot } from "@/lib/deck";
 

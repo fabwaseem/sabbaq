@@ -1,11 +1,11 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { failingChecks } from "@sabbaq/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { DeskController } from "../src/desk.controller";
-import type { DeskService } from "../src/desk.service";
-import { OnboardingStates, stepFailure, stepsWithData } from "../src/onboarding-state";
-import type { PrismaService } from "../src/prisma.service";
-import type { WhatsAppService } from "../src/whatsapp";
+import { DeskController } from "../src/modules/desk/desk.controller";
+import type { DeskService } from "../src/modules/desk/desk.service";
+import { OnboardingStates, stepFailure, stepsWithData } from "../src/modules/onboarding/onboarding-state";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const previousMode = process.env.PRODUCT_MODE;
 

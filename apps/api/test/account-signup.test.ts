@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, NotFoundExc
 import { compare } from "bcryptjs";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Response } from "express";
-import { MemoryFixedWindowStore, PUBLIC_LIMITS, TooManyRequestsException } from "../src/rate-limit";
+import { MemoryFixedWindowStore, PUBLIC_LIMITS, TooManyRequestsException } from "../src/modules/common/rate-limit";
 import {
   ACCOUNT_LIMITS,
   DPA_VERSION,
@@ -12,22 +12,22 @@ import {
   emailShapeOk,
   parseNewWorkspace,
   parseSignup,
-} from "../src/account";
-import { normalizeSlug } from "../src/admin-console";
-import type { AuditInput, AuditLog } from "../src/audit";
-import { AuthService, hashAuthToken } from "../src/auth.service";
-import { DeskController } from "../src/desk.controller";
-import type { DeskService } from "../src/desk.service";
-import { deliverAuthMail, verifyMail, type OutboundMail } from "../src/mailer";
-import type { PrismaService } from "../src/prisma.service";
-import { authorizeProductRequest, permissionFor } from "../src/product-auth";
-import { signDeskSession } from "../src/signed-session";
-import { SignupAbuse, isDeniedDomain, parseDenyDomains, type SignupAbuseOptions } from "../src/signup-abuse";
-import { bookingUrl, readSignupStatus, signupOpen } from "../src/signup-availability";
-import { PublicDemoController } from "../src/public-demo.controller";
-import { GOOGLE_STATE_TTL_MS, GoogleAuth, googleConfig, readGoogleState, signGoogleState } from "../src/google-auth";
+} from "../src/modules/workspace/account";
+import { normalizeSlug } from "../src/modules/admin/admin-console";
+import type { AuditInput, AuditLog } from "../src/modules/common/audit";
+import { AuthService, hashAuthToken } from "../src/modules/auth/auth.service";
+import { DeskController } from "../src/modules/desk/desk.controller";
+import type { DeskService } from "../src/modules/desk/desk.service";
+import { deliverAuthMail, verifyMail, type OutboundMail } from "../src/modules/mail/mailer";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import { authorizeProductRequest, permissionFor } from "../src/modules/auth/product-auth";
+import { signDeskSession } from "../src/modules/auth/signed-session";
+import { SignupAbuse, isDeniedDomain, parseDenyDomains, type SignupAbuseOptions } from "../src/modules/auth/signup-abuse";
+import { bookingUrl, readSignupStatus, signupOpen } from "../src/modules/auth/signup-availability";
+import { PublicDemoController } from "../src/modules/demo/public-demo.controller";
+import { GOOGLE_STATE_TTL_MS, GoogleAuth, googleConfig, readGoogleState, signGoogleState } from "../src/modules/auth/google-auth";
 import { createHash } from "crypto";
-import type { WhatsAppService } from "../src/whatsapp";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const envKeys = [
   "PRODUCT_MODE",

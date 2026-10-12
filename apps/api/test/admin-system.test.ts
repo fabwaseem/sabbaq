@@ -1,9 +1,9 @@
 import { readFileSync } from "fs";
 import { describe, expect, it } from "vitest";
-import { AdminSystemController } from "../src/admin/system.controller";
-import { buildHealth, versionCard } from "../src/admin/system-health";
-import { presentLimitKey, restoreStale, touchHeartbeat } from "../src/admin/system-queues";
-import { presentEnv } from "../src/admin/env-view";
+import { AdminSystemController } from "../src/modules/admin/system.controller";
+import { buildHealth, versionCard } from "../src/modules/admin/system-health";
+import { presentLimitKey, restoreStale, touchHeartbeat } from "../src/modules/admin/system-queues";
+import { presentEnv } from "../src/modules/admin/env-view";
 
 describe("system health", () => {
   it("marks a timed-out site check down while the database check still returns", async () => {
@@ -24,7 +24,7 @@ describe("system health", () => {
   });
 
   it("retries a job through pg-boss, hashes limit keys, and flags an old restore test", async () => {
-    const source = readFileSync(new URL("../src/admin/system.controller.ts", import.meta.url), "utf8");
+    const source = readFileSync(new URL("../src/modules/admin/system.controller.ts", import.meta.url), "utf8");
     expect(source).not.toContain('UPDATE "pgboss"');
     const retried: string[] = [];
     const logs: string[] = [];

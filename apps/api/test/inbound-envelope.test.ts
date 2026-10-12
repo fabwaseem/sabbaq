@@ -3,17 +3,17 @@ import { parseGmailForwardingConfirmation, readInboundBody } from "@sabbaq/core"
 // The real Cloudflare worker signer, so a change on either side breaks this test.
 // @ts-expect-error plain ESM JavaScript without types
 import { forwardHeaders } from "../../../infra/email-worker/src/index.js";
-import { DeskController } from "../src/desk.controller";
-import type { DeskService } from "../src/desk.service";
+import { DeskController } from "../src/modules/desk/desk.controller";
+import type { DeskService } from "../src/modules/desk/desk.service";
 import {
   InboundEmailService,
   checkInboundSignature,
   inboundAddressCandidates,
   signInboundBody,
   signInboundEnvelope,
-} from "../src/inbound-email";
-import type { PrismaService } from "../src/prisma.service";
-import type { WhatsAppService } from "../src/whatsapp";
+} from "../src/modules/mail/inbound-email";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const SECRET = "test-inbound-secret";
 const ADDRESS = "leads+gulf-homes-abc123def456@in.getsabbaq.com";

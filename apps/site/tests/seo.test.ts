@@ -3,20 +3,20 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { allDocuments, bySlug, hubCopy, pathFor, publishedIn, publishedLocales, relatedFaqs, renderedBlob } from "@/content/seo";
 import sitemap from "@/app/sitemap";
-import { Nav } from "@/components/Nav";
-import { Footer } from "@/components/Footer";
-import { DocPage } from "@/components/DocPage";
-import { HubPage } from "@/components/HubPage";
+import { Nav } from "@/components/chrome/Nav";
+import { Footer } from "@/components/chrome/Footer";
+import { DocPage } from "@/components/content/DocPage";
+import { HubPage } from "@/components/content/HubPage";
 import { brand } from "@/lib/brand-facts";
 import { getCopy } from "@/lib/copy";
 import { llmsText } from "@/lib/llms";
-import { plain } from "@/components/Rich";
+import { plain } from "@/components/content/Rich";
 import { pricingFaqs, slot } from "@/lib/deck";
 import { AI_CRAWLERS, homeGraph, languageSwitchHref, pageMetadata, pricingGraph, robotsPolicy } from "@/lib/seo";
 import { decideIndexing, DEFAULT_APP_URL, PRODUCTION_SITE_URL } from "../site.config";
 import { legalDoc, legalMode } from "@/content/legal";
-import { Pricing } from "@/components/Pricing";
-import { LegalPage } from "@/components/LegalPage";
+import { Pricing } from "@/components/home/Pricing";
+import { LegalPage } from "@/components/content/LegalPage";
 import { signupHref, validApp } from "@/lib/config";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -248,7 +248,8 @@ describe("indexing files", () => {
       for (const kind of ["refund", "terms", "privacy", "dpa", "cookies"]) {
         expect(foot).toContain(`href="/${locale}/${kind}"`);
       }
-      expect(foot).toContain(locale === "ar" ? "يعمل من لاهور" : "operated from Lahore, Pakistan");
+      expect(foot).toContain(locale === "ar" ? "دبي، الإمارات العربية المتحدة" : "Dubai, United Arab Emirates");
+      expect(foot).not.toContain(locale === "ar" ? "لاهور" : "Lahore");
       expect(foot).toContain('href="/llms.txt"');
     }
   });
@@ -399,11 +400,13 @@ describe("indexing files", () => {
     expect(text).toContain(brand.nameAr);
     expect(text).toContain(brand.description);
     expect(text).toContain(brand.audience);
-    expect(text).toContain("operated from Lahore, Pakistan");
+    expect(text).toContain("Dubai, United Arab Emirates");
+    expect(text).not.toContain("Lahore");
+    expect(text).not.toContain("Waseem");
     expect(text).toContain("/en/refund");
     expect(text).toContain("/ar/cookies");
     expect(text).not.toContain("Google Sheets");
-    expect(text).not.toContain("Dubai, United Arab Emirates");
+    expect(text).toContain("Location: Dubai, United Arab Emirates");
     expect(text).toContain("/en/faq/does-meta-charge-for-ai-replies-whatsapp");
     expect(text).not.toContain("is-ai-whatsapp-assistant-legal");
     expect(text).not.toContain("[VERIFY]");
@@ -426,8 +429,9 @@ describe("indexing files", () => {
     expect(org?.areaServed).toBe("Dubai, United Arab Emirates");
     expect(org).not.toHaveProperty("address");
     expect(JSON.stringify(org)).not.toContain("Dubai Marina");
-    expect(text).toContain("operated from Lahore, Pakistan");
-    expect(text).not.toContain("Location: Dubai");
+    expect(text).toContain("Dubai, United Arab Emirates");
+    expect(text).not.toContain("Lahore");
+    expect(text).not.toContain("Waseem");
   });
 
   it("indexes the production origin and stays closed on every other host", () => {
@@ -465,12 +469,12 @@ describe("indexing files", () => {
     expect(blob).not.toContain("in the first paid month, or that month is refunded");
     expect(blob).not.toContain("in the first paid month is not under five minutes, that month is refunded");
     const shadowMeta =
-      "Shadow mode: the assistant drafts every reply and nothing reaches the buyer until an agent approves it. Sabbaq's trial (no card for Sabbaq) runs this way.";
+      "Shadow mode: the assistant drafts every reply and nothing reaches the buyer until an agent approves it. The 7-day trial needs a card and charges nothing.";
     expect(shadow.en.description).toBe(shadowMeta);
     expect(shadow.en.description.length).toBeLessThanOrEqual(155);
     const shadowHtml = renderToStaticMarkup(createElement(DocPage, { locale: "en", doc: shadow }));
     expect(shadowHtml).toContain(shadowMeta);
-    expect(shadowHtml).toContain("The standard trial is 14 days.");
+    expect(shadowHtml).toContain("Every plan includes the same 7 days.");
     expect(shadowHtml).not.toContain("Sabbaq's 14-day trial runs this way");
     expect(shadowHtml).not.toContain("an agent approves every draft. 14-day trial");
     const shadowMetaTags = pageMetadata({
@@ -483,13 +487,13 @@ describe("indexing files", () => {
     expect(shadowMetaTags.description).toBe(shadowMeta);
     expect(shadowMetaTags.openGraph?.description).toBe(shadowMeta);
     expect(shadowMetaTags.twitter?.description).toBe(shadowMeta);
-    expect(shadow.en.answer).toContain("30 days for founding brokerages");
+    expect(shadow.en.answer).toContain("7 days on every plan");
     expect(shadow.en.sections[0].paragraphs[1]).toContain('href="/en/refund#guarantee"');
     expect(shadow.lastChecked).toBe("2026-10-11");
     const hub = renderToStaticMarkup(createElement(HubPage, { locale: "en", kind: "faq" }));
-    expect(hub).toContain("30 days for founding brokerages, with no card for Sabbaq");
+    expect(hub).toContain("7 days on every plan, with a card and no charge");
     const shadowAr = renderToStaticMarkup(createElement(DocPage, { locale: "ar", doc: bySlug(shadow.slug)! }));
-    expect(shadowAr).toContain("هكذا تعمل تجربة سبّاق، 14 يوماً أو 30 للوكالات المؤسِّسة");
+    expect(shadowAr).toContain("تجربة سبّاق 7 أيام في كل باقة");
     expect(shadowAr).toContain("وسيط الرد الأول");
     expect(shadowAr).not.toContain("تجربة القياسية: 5 وكلاء");
     expect(hub).toContain("2026-10-10");
@@ -520,18 +524,17 @@ describe("indexing files", () => {
       `the first ${siteNumbers.founding.total} brokerages or until ${siteNumbers.founding.endsLabel.en}, whichever comes first`,
     );
     const pricing = renderToStaticMarkup(createElement(Pricing, { locale: "en" }));
-    expect(pricing).toContain(siteNumbers.founding.endsLabel.en);
-    expect(pricing).toContain("free custom CRM integration");
+    expect(pricing).toContain("7-day trial on every plan");
+    expect(pricing).not.toContain(siteNumbers.founding.endsLabel.en);
+    expect(pricing).not.toContain("free custom CRM integration");
     expect(pricing.toLowerCase()).not.toContain("limited time");
     expect(pricing).toContain("cancel any time");
     expect(pricing).toContain("with no notice");
     expect(pricing).not.toContain("30 days' notice");
-    expect(pricing).toContain("Founding: no agent cap");
-    expect(pricing).toContain("No agent cap in the founding trial");
-    expect(pricing).not.toContain("No agent cap during the trial");
-    expect(pricing).toContain("Standard: 5 agents");
-    expect(pricing).toContain("Up to 5 agents, 1 number and 100 conversations on the standard 14-day trial");
-    expect(pricing).toContain("both trials include 1 number and 100 conversations");
+    expect(pricing).not.toContain("Founding:");
+    expect(pricing).not.toContain("No agent cap");
+    expect(pricing).toContain("Up to 5 agents, 1 number and 100 conversations on the 7-day trial");
+    expect(pricing).toContain("the trial includes 1 number and 100 conversations");
     expect(pricing).toContain("soft cap: replies continue");
     expect(pricing).toContain("A trial is emailed once, at 100%");
     expect(pricing).toContain("Paid plans are emailed at 80% and at 100%");
@@ -541,7 +544,8 @@ describe("indexing files", () => {
     expect(pricingAr).toContain("الإلغاء في أي وقت");
     expect(pricingAr).toContain("دون إشعار مسبق");
     expect(pricingAr).not.toContain("إشعار 30");
-    expect(pricingAr).toContain("دون حد لعدد الوكلاء في التجربة التأسيسية");
+    expect(pricingAr).not.toContain("التجربة التأسيسية");
+    expect(pricingAr).toContain("7 أيام");
     expect(pricingAr).toContain('href="mailto:hello@getsabbaq.com"');
     expect(pricingAr).toContain("<!--email_off-->");
     expect(pricingAr).toContain("<!--/email_off-->");
@@ -561,10 +565,11 @@ describe("indexing files", () => {
     const pricingMeta = slot("en", "pricing.seo.meta");
     const pricingMetaAr = slot("ar", "pricing.seo.meta");
     expect(pricingMeta).toBe(
-      "From AED 790/month per office. Free setup, 14-day trial (30 for founding brokerages), Meta fees at cost. Median reply under 5 min or your month back.",
+      "From AED 790/month per office. Free setup, 7-day trial on every plan, Meta fees at cost. Median reply under 5 min or your month back.",
     );
     expect([...pricingMeta].length).toBeLessThanOrEqual(155);
-    expect(pricingMetaAr).toContain("30 للتأسيس");
+    expect(pricingMetaAr).toContain("7 أيام");
+    expect(pricingMetaAr).not.toContain("للتأسيس");
     expect(pricingMetaAr).toContain("وسيط");
     expect([...pricingMetaAr].length).toBeLessThanOrEqual(155);
     expect(pricingCopy("en").description).toBe(pricingMeta);

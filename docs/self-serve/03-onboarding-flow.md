@@ -214,7 +214,7 @@ Full behaviour is [05-billing-paddle.md](05-billing-paddle.md).
 
 **Screen.** Three cards (Starter, Growth, Scale) using the same numbers as `apps/site/src/lib/plans.ts`. Enterprise is “Talk to us” and links to the existing demo form, not to checkout. Monthly and annual toggle. Annual is 10 months for 12. Founding line if spots remain.
 
-Primary action starts the 14-day shadow trial without a card. Secondary action is “Pay now”.
+The billing step is choosing Starter, Growth, or Scale and adding a card. The first 7 days are not charged.
 
 **Empty.** No subscription. Trial not started.
 

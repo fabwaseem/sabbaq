@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import HowItWorksPage, { generateMetadata } from "@/app/[locale]/how-it-works/page";
-import { Home } from "@/components/Home";
+import { Home } from "@/components/home/Home";
 import deckJson from "@/content/deck.json";
 import { slot } from "@/lib/deck";
 import { siteNumbers } from "@/lib/site-numbers";
@@ -22,7 +22,7 @@ const SETUP = [
   "Add your listings (optional)",
   "Add AI knowledge (optional)",
   "Connect WhatsApp",
-  "Plan and shadow trial",
+  "Plan and 7-day trial",
   "Go live",
 ] as const;
 
@@ -32,7 +32,7 @@ const SETUP_AR = [
   "أضيفوا عقاراتكم (اختياري)",
   "أضيفوا المعرفة (اختياري)",
   "اربطوا واتساب",
-  "الباقة وتجربة الظل",
+  "الباقة وتجربة 7 أيام",
   "التشغيل المباشر",
 ] as const;
 

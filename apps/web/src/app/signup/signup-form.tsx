@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AuthField, AuthPanel } from "@/components/auth-panel";
+import { AuthField, AuthPanel } from "@/components/auth/auth-panel";
 import { usePrefs } from "@/components/preferences";
-import { PasswordField } from "@/components/password-field";
-import { takeTurnstileToken, useTurnstile } from "@/components/turnstile";
-import { GoogleSignIn, OrDivider } from "@/components/google-button";
+import { PasswordField } from "@/components/auth/password-field";
+import { takeTurnstileToken, useTurnstile } from "@/components/auth/turnstile";
+import { GoogleSignIn, OrDivider } from "@/components/auth/google-button";
 import { btnPrimary, inputClass } from "@/components/ui";
 import { authErrorCode, legalLinks } from "@/lib/account";
 import { copy } from "@/lib/i18n";

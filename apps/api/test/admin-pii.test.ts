@@ -1,8 +1,8 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import { adminCan } from "@sabbaq/core";
-import { AdminSupportController } from "../src/admin/support.controller";
-import { matchConversations, piiAccessRow, presentConversations, presentThread, retryDecision } from "../src/admin/support";
+import { AdminSupportController } from "../src/modules/admin/support.controller";
+import { matchConversations, piiAccessRow, presentConversations, presentThread, retryDecision } from "../src/modules/admin/support";
 
 describe("admin conversation search", () => {
   const rows = [

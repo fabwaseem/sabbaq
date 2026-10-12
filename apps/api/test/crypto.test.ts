@@ -6,7 +6,7 @@ import {
   V2_PREFIX,
   encryptionStartupError,
   v2Configured,
-} from "../src/crypto.service";
+} from "../src/modules/crypto/crypto.service";
 
 const names = ["DATA_ENCRYPTION_KEY", "ENCRYPTION_KEY_V2", "ENCRYPTION_SALT_V2"] as const;
 const previous = new Map<string, string | undefined>(names.map((name) => [name, process.env[name]]));

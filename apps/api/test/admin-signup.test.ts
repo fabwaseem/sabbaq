@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SignupAbuse } from "../src/signup-abuse";
-import { readSignupStatus, signupOpen } from "../src/signup-availability";
+import { SignupAbuse } from "../src/modules/auth/signup-abuse";
+import { readSignupStatus, signupOpen } from "../src/modules/auth/signup-availability";
 
 const production = {
   NODE_ENV: "production",

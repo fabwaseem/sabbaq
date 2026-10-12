@@ -1,6 +1,6 @@
 import type { Locale } from "./config";
 import { slot } from "./deck";
-import { aed, foundingScope, foundingTrialCaps, siteNumbers, standardTrialCaps, usdFromAed, withNumbers } from "./site-numbers";
+import { aed, siteNumbers, standardTrialCaps, usdFromAed, withNumbers } from "./site-numbers";
 
 /** Public prices. AED figures exclude VAT. USD is the peg in siteNumbers, rounded. */
 function priceOf(amount: number) {
@@ -142,16 +142,16 @@ const en: PricingCopy = {
     "Qualification",
     "An SLA alarm if no agent picks the lead up",
     "Free standard setup",
-    `A ${siteNumbers.trialDays}-day shadow-mode trial`,
+    `A ${siteNumbers.trialDays}-day trial on every plan`,
     "Your WhatsApp number stays in your Meta account",
   ],
   trialH: `How the ${siteNumbers.trialDays}-day trial works`,
-  trialLede: "A free shadow-mode trial. The owner starts it by pressing Start shadow trial.",
+  trialLede: "Every plan includes the same 7-day trial. Subscribe and add a card. Nothing is charged for 7 days.",
   trial: [
     "The assistant drafts every reply. Nothing reaches the buyer until an agent approves it.",
-    `You can let it reply after hours from day 8 through day ${siteNumbers.trialDays}. ${soonEn}`,
-    `It runs on your own WhatsApp Business account, with Meta’s payment method on file. The standard trial is ${standardTrialCaps("en")}. Founding trial: ${foundingTrialCaps("en")}. Soft cap: replies continue, no overage.`,
-    `The standard trial is ${siteNumbers.trialDays} days. Founding brokerages (${foundingScope("en")}) get ${siteNumbers.foundingTrialDays} days.`,
+    "Starter, Growth, Scale and Enterprise all include the same 7 days.",
+    `It runs on your own WhatsApp Business account, with Meta’s payment method on file. The trial is ${standardTrialCaps("en")}. Soft cap: replies continue, no overage.`,
+    `The trial is ${siteNumbers.trialDays} days on every plan. It starts when you subscribe and add a card. Nothing is charged for 7 days. Then the plan you chose is billed, unless you cancel first.`,
   ],
   metaH: "Meta fees are billed separately",
   meta: [
@@ -162,19 +162,19 @@ const en: PricingCopy = {
   setupH: "Setup and extras",
   setupLede: "Standard setup is free on every plan.",
   setup: [
-    `Free: connecting the WhatsApp Business number, importing listings from a CSV, FAQs, routing rules, Arabic and English prompt tuning, and the ${siteNumbers.trialDays}-day shadow mode.`,
+    `Free: connecting the WhatsApp Business number, importing listings from a CSV, FAQs, routing rules, Arabic and English prompt tuning, and the ${siteNumbers.trialDays}-day trial.`,
     `A custom CRM integration is AED ${aed(siteNumbers.crmAed)}, once, set up on request. Leads can be sent to any system by webhook today.`,
     `Each extra number migration is AED 500. ${soonEn}`,
     "Bespoke flows are quoted.",
   ],
   annualH: "Annual billing",
-  annual: `Pay for ${siteNumbers.annual.payMonths} months and get ${siteNumbers.annual.receiveMonths}, about 17% off. Founding customers who prepay a year keep the founding price for 24 months.`,
+  annual: `Pay for ${siteNumbers.annual.payMonths} months and get ${siteNumbers.annual.receiveMonths}, about 17% off.`,
   overageH: "Extra conversations",
   overage: `A lead conversation is one unique lead who messages you in a calendar month. Extra conversations are AED ${siteNumbers.overage.aed} per ${siteNumbers.overage.per}, or you can move to the next plan.`,
   guaranteeH: `The ${siteNumbers.guaranteeMinutes}-minute guarantee`,
   guarantee: `If the median first reply on leads we handle in your first paid month isn’t under ${siteNumbers.guaranteeMinutes} minutes, that month is refunded. It covers reply time, not sales. Once you are live, Sabbaq typically replies in about 1–2 seconds.`,
-  foundingH: "Founding offer",
-  founding: `For ${foundingScope("en")}: a ${siteNumbers.foundingTrialDays}-day free trial, no card*, your price locked for 12 months (24 with annual prepay) and a free custom CRM integration. Founding trial: ${foundingTrialCaps("en")} (a soft cap: replies continue, no overage). In return: a named case study with before-and-after reply times, your logo on our site, and a 20-minute feedback call each month. *No card required for Sabbaq: nothing to pay Sabbaq during the trial. Meta still bills its own WhatsApp fees to your account.`,
+  foundingH: "7-day trial",
+  founding: `Every plan includes a ${siteNumbers.trialDays}-day trial. Subscribe and add a card. Nothing is charged for 7 days, then the plan you chose is billed unless you cancel.`,
   faqH: "Pricing questions",
   faq: [
     {
@@ -195,15 +195,15 @@ const en: PricingCopy = {
     },
     {
       q: "Is there a lock-in?",
-      a: `Monthly plans are billed month to month. Annual billing is ${siteNumbers.annual.payMonths} months paid for ${siteNumbers.annual.receiveMonths}. Founding prices stay locked for 12 months, or 24 months if you prepay a year. Setup is free.`,
+      a: `Monthly plans are billed month to month. Annual billing is ${siteNumbers.annual.payMonths} months paid for ${siteNumbers.annual.receiveMonths}. Setup is free.`,
     },
     {
       q: "Does Sabbaq sync with our CRM?",
-      a: `Leads can be sent to any system by webhook today. A custom CRM integration is AED ${aed(siteNumbers.crmAed)} once, on every plan. ${foundingScope("en").replace(/^the/, "The")} get a free custom CRM integration.`,
+      a: `Leads can be sent to any system by webhook today. A custom CRM integration is AED ${aed(siteNumbers.crmAed)} once, on every plan.`,
     },
   ],
   ctaH: "Start on your own leads.",
-  ctaSub: `A ${siteNumbers.trialDays}-day shadow-mode trial. The owner starts it by pressing Start shadow trial. Setup is free.`,
+  ctaSub: `A ${siteNumbers.trialDays}-day trial on every plan. Add a card when you subscribe. Nothing is charged for 7 days. Setup is free.`,
   trialCta: `Start ${siteNumbers.trialDays}-day trial`,
   demoCta: "Book a 15-min demo",
 };
@@ -280,16 +280,16 @@ const ar: PricingCopy = {
     "تأهيل العميل",
     "تنبيه المهلة إذا لم يستلم وكيل العميل",
     "إعداد قياسي مجاني",
-    `تجربة وضع الظل لمدة ${n(String(siteNumbers.trialDays))} يوماً`,
+    `تجربة ${n(String(siteNumbers.trialDays))} أيام في كل باقة`,
     "يبقى رقم واتساب في حسابكم لدى Meta",
   ],
-  trialH: `كيف تعمل تجربة الـ ${n(String(siteNumbers.trialDays))} يوماً`,
-  trialLede: "تجربة مجانية في وضع الظل. يبدأها المالك بالضغط على «ابدأ الفترة التجريبية».",
+  trialH: `كيف تعمل تجربة الـ ${n(String(siteNumbers.trialDays))} أيام`,
+  trialLede: "كل باقة تشمل التجربة نفسها لمدة 7 أيام. اشتركوا وأضيفوا بطاقة. لا يُخصم شيء لمدة 7 أيام.",
   trial: [
     "يكتب المساعد كل رد، ولا يصل شيء إلى المشتري حتى يعتمده وكيل.",
-    `من اليوم ${n("8")} إلى اليوم ${n(String(siteNumbers.trialDays))} يمكنكم السماح له بالرد خارج ساعات العمل. ${soonAr}`,
-    `تعمل على حساب واتساب للأعمال الخاص بكم، مع وسيلة دفع Meta محفوظة. التجربة القياسية ${standardTrialCaps("ar")}. تجربة التأسيس: ${foundingTrialCaps("ar")}. حد مرن: يستمر الرد، ولا رسوم إضافية.`,
-    `التجربة المعتادة ${n(String(siteNumbers.trialDays))} يوماً. والوكالات المؤسِّسة (${n(String(siteNumbers.founding.total))} وكالات أو حتى ${siteNumbers.founding.endsLabel.ar}، أيهما أسبق) تحصل على ${n(String(siteNumbers.foundingTrialDays))} يوماً.`,
+    "الأساسية والنمو والتوسّع والمؤسسات تشمل الأيام السبعة نفسها.",
+    `تعمل على حساب واتساب للأعمال الخاص بكم، مع وسيلة دفع Meta محفوظة. التجربة: ${standardTrialCaps("ar")}. حد مرن: يستمر الرد، ولا رسوم إضافية.`,
+    `التجربة ${n(String(siteNumbers.trialDays))} أيام في كل باقة. تبدأ عند الاشتراك وإضافة بطاقة. لا يُخصم شيء لمدة 7 أيام، ثم تُفوتر الباقة التي اخترتموها ما لم تلغوا قبل ذلك.`,
   ],
   metaH: "رسوم Meta تُفوتر على حدة",
   meta: [
@@ -300,19 +300,19 @@ const ar: PricingCopy = {
   setupH: "الإعداد والإضافات",
   setupLede: "الإعداد القياسي مجاني في كل باقة.",
   setup: [
-    `مجاناً: ربط رقم واتساب للأعمال، واستيراد العقارات من ${n("CSV")}، والأسئلة الشائعة، وقواعد التوجيه، وضبط الرد بالعربية والإنجليزية، وتجربة الظل لمدة ${n(String(siteNumbers.trialDays))} يوماً.`,
+    `مجاناً: ربط رقم واتساب للأعمال، واستيراد العقارات من ${n("CSV")}، والأسئلة الشائعة، وقواعد التوجيه، وضبط الرد بالعربية والإنجليزية، وتجربة ${n(String(siteNumbers.trialDays))} أيام.`,
     `ربط مخصص مع نظام العملاء ${n(aed(siteNumbers.crmAed))} درهم، مرة واحدة، يُجهَّز عند الطلب. ويمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم.`,
     `نقل كل رقم إضافي ${n("500")} درهم. ${soonAr}`,
     "مسارات العمل الخاصة تُسعَّر على حدة.",
   ],
   annualH: "الدفع السنوي",
-  annual: `ادفعوا ${n(String(siteNumbers.annual.payMonths))} أشهر واحصلوا على ${n(String(siteNumbers.annual.receiveMonths))}، أي خصم نحو ${n("17%")}. من يدفع سنة مقدماً من عملاء التأسيس يثبت سعر التأسيس لمدة ${n("24")} شهراً.`,
+  annual: `ادفعوا ${n(String(siteNumbers.annual.payMonths))} أشهر واحصلوا على ${n(String(siteNumbers.annual.receiveMonths))}، أي خصم نحو ${n("17%")}.`,
   overageH: "محادثات إضافية",
   overage: `محادثة العميل هي عميل واحد يراسلكم خلال شهر تقويمي. المحادثات الإضافية ${n(String(siteNumbers.overage.aed))} درهماً لكل ${n(String(siteNumbers.overage.per))}، أو يمكنكم الانتقال إلى الباقة التالية.`,
   guaranteeH: "ضمان الدقائق الخمس",
   guarantee: `إذا لم يكن وسيط أول رد على العملاء الذين نتولاهم في أول شهر مدفوع أقل من ${n(String(siteNumbers.guaranteeMinutes))} دقائق، نعيد رسوم ذلك الشهر. الضمان لزمن الرد، لا للمبيعات. بعد التشغيل، يرد سبّاق عادةً خلال ثانية إلى ثانيتين تقريباً.`,
-  foundingH: "عرض التأسيس",
-  founding: `لأول ${n(String(siteNumbers.founding.total))} وكالات أو حتى ${siteNumbers.founding.endsLabel.ar}، أيهما أسبق: تجربة مجانية ${n(String(siteNumbers.foundingTrialDays))} يوماً دون بطاقة*، وسعر ثابت ${n("12")} شهراً (${n("24")} شهراً مع الدفع السنوي المسبق)، وربط CRM مخصص مجاناً. تجربة التأسيس: ${foundingTrialCaps("ar")} (حد مرن: يستمر الرد، ولا رسوم إضافية). وفي المقابل: دراسة حالة باسمكم بأزمنة الرد قبل وبعد، وشعاركم على موقعنا، ومكالمة ملاحظات لمدة ${n("20")} دقيقة كل شهر. *دون بطاقة لسبّاق: لا تدفعون لسبّاق شيئاً خلال التجربة، وتبقى رسوم رسائل واتساب تُحتسب على حسابكم لدى Meta.`,
+  foundingH: "تجربة 7 أيام",
+  founding: `كل باقة تشمل تجربة ${n(String(siteNumbers.trialDays))} أيام. اشتركوا وأضيفوا بطاقة. لا يُخصم شيء لمدة 7 أيام، ثم تُفوتر الباقة ما لم تلغوا.`,
   faqH: "أسئلة عن الأسعار",
   faq: [
     {
@@ -333,16 +333,16 @@ const ar: PricingCopy = {
     },
     {
       q: "هل هناك التزام طويل؟",
-      a: `الباقات الشهرية تُفوتر شهراً بشهر. والدفع السنوي هو ${n(String(siteNumbers.annual.payMonths))} أشهر مدفوعة مقابل ${n(String(siteNumbers.annual.receiveMonths))}. سعر التأسيس يثبت ${n("12")} شهراً، أو ${n("24")} شهراً إذا دفعتم السنة مقدماً. والإعداد مجاني.`,
+      a: `الباقات الشهرية تُفوتر شهراً بشهر. والدفع السنوي هو ${n(String(siteNumbers.annual.payMonths))} أشهر مدفوعة مقابل ${n(String(siteNumbers.annual.receiveMonths))}. والإعداد مجاني.`,
     },
     {
       q: "هل يتزامن سبّاق مع نظام العملاء؟",
-      a: `يمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. الربط المخصص بنظام CRM بسعر ${n(aed(siteNumbers.crmAed))} درهم لمرة واحدة في كل الباقات. وأول ${n(String(siteNumbers.founding.total))} وكالات أو حتى ${siteNumbers.founding.endsLabel.ar}، أيهما أسبق، لها ربط CRM مخصص مجاناً.`,
+      a: `يمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. الربط المخصص بنظام CRM بسعر ${n(aed(siteNumbers.crmAed))} درهم لمرة واحدة في كل الباقات.`,
     },
   ],
   ctaH: "ابدأوا على عملائكم.",
-  ctaSub: `تجربة وضع الظل لمدة ${n(String(siteNumbers.trialDays))} يوماً. يبدأها المالك بالضغط على «ابدأ الفترة التجريبية». والإعداد مجاني.`,
-  trialCta: `ابدأوا تجربة ${n(String(siteNumbers.trialDays))} يوماً`,
+  ctaSub: `تجربة ${n(String(siteNumbers.trialDays))} أيام في كل باقة. أضيفوا بطاقة عند الاشتراك. لا يُخصم شيء لمدة 7 أيام. والإعداد مجاني.`,
+  trialCta: `ابدأوا تجربة ${n(String(siteNumbers.trialDays))} أيام`,
   demoCta: `احجزوا عرضاً توضيحياً (${n("15")} دقيقة)`,
 };
 

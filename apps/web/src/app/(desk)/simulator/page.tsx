@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { productMode } from "@sabbaq/core";
-import { Simulator } from "@/components/simulator";
+import { Simulator } from "@/components/desk/simulator";
 
 export const dynamic = "force-dynamic";
 

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { DeckArticle, SlotList } from "@/components/DeckArticle";
-import { FaqList } from "@/components/FaqList";
-import { ShadowLive } from "@/components/Snippets";
+import { DeckArticle, SlotList } from "@/components/content/DeckArticle";
+import { FaqList } from "@/components/content/FaqList";
+import { ShadowLive } from "@/components/content/Snippets";
 import { Container, Section, SectionHeader, balanceCols } from "@/components/ui/primitives";
-import { LiteYouTube } from "@/components/LiteYouTube";
+import { LiteYouTube } from "@/components/content/LiteYouTube";
 import { isLocale, site, type Locale } from "@/lib/config";
 import { slot } from "@/lib/deck";
 import { faqNode, pageMetadata, webPageNode } from "@/lib/seo";
@@ -39,7 +39,6 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const steps = setupSteps(locale);
-  const ar = locale === "ar";
   const faqs = [1, 2, 3, 4].map((n) => ({ q: slot(locale, `hiw.faq.q${n}`), a: slot(locale, `hiw.faq.a${n}`) }));
   const graph = [
     webPageNode({
@@ -69,9 +68,7 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
       pageClass="hiw"
       h1={slot(locale, "hiw.h1")}
       lede={slot(locale, "hiw.sub")}
-      eyebrow={ar ? "كيف يعمل" : "How it works"}
       cta={slot(locale, "hiw.cta")}
-      closeKicker={ar ? "التالي" : "Next"}
       graph={graph}
       closeH={slot(locale, "hiw.close.h2")}
       closeBody={slot(locale, "hiw.close.body")}
@@ -79,7 +76,7 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
     >
       <Section id="flow" labelledBy="flow-h">
         <Container>
-          <SectionHeader id="flow-h" kicker={ar ? "المسار" : "The path"} title={slot(locale, "hiw.flow.h2")} />
+          <SectionHeader id="flow-h" title={slot(locale, "hiw.flow.h2")} />
           <ol className="lead-flow" data-cols={balanceCols(FLOW_STEPS.length)} aria-labelledby="flow-h">
             {FLOW_STEPS.map((n) => (
               <li key={n} id={n === 4 ? "routing" : undefined}>
@@ -93,7 +90,7 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
       </Section>
       <Section id="setup" labelledBy="setup-h">
         <Container>
-          <SectionHeader id="setup-h" kicker={ar ? "الإعداد" : "Setup"} title={slot(locale, "hiw.setup.h2")} lede={slot(locale, "hiw.setup.intro")} />
+          <SectionHeader id="setup-h" title={slot(locale, "hiw.setup.h2")} lede={slot(locale, "hiw.setup.intro")} />
           <ol className="setup-timeline" data-cols={balanceCols(steps.length)} aria-labelledby="setup-h">
             {steps.map((step) => (
               <li key={step.n} className={step.optional ? "is-optional" : undefined}>
@@ -109,7 +106,7 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
       </Section>
       <Section id="sla" labelledBy="sla-h">
         <Container>
-          <SectionHeader id="sla-h" kicker={ar ? "المهلة" : "The clock"} title={slot(locale, "hiw.sla.h2")} lede={slot(locale, "hiw.sla.body")} />
+          <SectionHeader id="sla-h" title={slot(locale, "hiw.sla.h2")} lede={slot(locale, "hiw.sla.body")} />
           <div className="sla-panel is-clock card-dark">
             <p className="sla-clock tnum">{siteNumbers.sla}</p>
           </div>
@@ -117,19 +114,19 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
       </Section>
       <Section id="number">
         <Container>
-          <SectionHeader kicker={ar ? "ما يلزمكم" : "You need"} title={slot(locale, "hiw.need.h2")} />
+          <SectionHeader title={slot(locale, "hiw.need.h2")} />
           <SlotList icons items={[1, 2, 3, 4, 5, 6].map((n) => slot(locale, `hiw.need.${n}`))} />
         </Container>
       </Section>
       <Section labelledBy="live-h">
         <Container>
-          <SectionHeader id="live-h" kicker={ar ? "وضع الظل" : "Shadow mode"} title={slot(locale, "hiw.live.h2")} lede={slot(locale, "hiw.live.body")} />
+          <SectionHeader id="live-h" title={slot(locale, "hiw.live.h2")} lede={slot(locale, "hiw.live.body")} />
           <ShadowLive locale={locale} />
         </Container>
       </Section>
       <Section id="demo">
         <Container>
-          <SectionHeader kicker={ar ? "عرض توضيحي" : "Demo"} title={slot(locale, "hiw.video.h2")} />
+          <SectionHeader title={slot(locale, "hiw.video.h2")} />
           {site.videoId ? (
             <LiteYouTube
               videoId={site.videoId}
@@ -148,7 +145,7 @@ export default async function HowItWorksPage({ params }: { params: Promise<{ loc
       </Section>
       <Section id="faq">
         <Container>
-          <SectionHeader kicker={ar ? "أسئلة" : "Questions"} title={slot(locale, "hiw.faq.h2")} />
+          <SectionHeader title={slot(locale, "hiw.faq.h2")} />
           <FaqList items={faqs} />
         </Container>
       </Section>

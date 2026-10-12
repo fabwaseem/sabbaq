@@ -1,11 +1,11 @@
 import { createHmac } from "crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { BillingService } from "../src/billing";
-import { DeskController } from "../src/desk.controller";
-import type { DeskService } from "../src/desk.service";
-import { parsePaddleEvent, paddleFacts, verifyPaddleSignature, type PaddleEvent } from "../src/paddle-webhook";
-import type { PrismaService } from "../src/prisma.service";
-import { permissionFor } from "../src/product-auth";
+import { BillingService } from "../src/modules/billing/billing";
+import { DeskController } from "../src/modules/desk/desk.controller";
+import type { DeskService } from "../src/modules/desk/desk.service";
+import { parsePaddleEvent, paddleFacts, verifyPaddleSignature, type PaddleEvent } from "../src/modules/billing/paddle-webhook";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import { permissionFor } from "../src/modules/auth/product-auth";
 import {
   WebhookInbox,
   type NewPaddleRow,
@@ -14,9 +14,9 @@ import {
   type WebhookEventRow,
   type WebhookEventStore,
   type WebhookStatus,
-} from "../src/webhook-inbox";
-import type { WebhookJobs } from "../src/webhook-jobs";
-import type { WhatsAppService } from "../src/whatsapp";
+} from "../src/modules/whatsapp/webhook-inbox";
+import type { WebhookJobs } from "../src/modules/whatsapp/webhook-jobs";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const SECRET = "pdl_ntfset_test_secret";
 const ENV_KEYS = ["PADDLE_WEBHOOK_SECRET", "PADDLE_PRICE_STARTER_MONTH", "PADDLE_PRICE_GROWTH_MONTH", "PADDLE_PRICE_GROWTH_YEAR", "PADDLE_PRICE_OVERAGE"] as const;
@@ -170,6 +170,27 @@ describe("Paddle webhook route", () => {
 });
 
 describe("Paddle state machine", () => {
+  it("records the chosen plan and a 7-day trial end when the subscription is trialing", async () => {
+    const db = workspaceDb([workspace("ws-1", { billingStatus: null, plan: null, shadowMode: false, llmMonthlyCapUsd: null })]);
+    db.checkouts.push({ transactionId: "txn_bind", workspaceId: "ws-1" });
+    const billing = new BillingService(db as unknown as PrismaService);
+    const applied = await billing.applyPaddleEvent(
+      parsed(subscriptionEvent("t1", "subscription.created", "trialing", "2026-11-01T00:00:00Z", { transaction: "txn_bind", endsAt: "2026-11-08T00:00:00Z" })),
+    );
+    expect(applied).toMatchObject({ applied: true, status: "trialing" });
+    expect(db.rows[0]).toMatchObject({
+      billingStatus: "trialing",
+      plan: "growth",
+      paddlePriceId: "pri_growth_m",
+      paddleSubscriptionId: "sub_01",
+      shadowMode: true,
+      shadowForced: false,
+      llmMonthlyCapUsd: 10,
+    });
+    expect(db.rows[0].trialEndsAt?.toISOString()).toBe("2026-11-08T00:00:00.000Z");
+    expect(db.rows[0].paidUntil?.toISOString()).toBe("2026-11-08T00:00:00.000Z");
+  });
+
   it("walks trialing → active → past_due → active → canceled on one workspace", async () => {
     const db = workspaceDb([workspace("ws-1", { billingStatus: "trialing", plan: "trial", shadowMode: true, llmMonthlyCapUsd: 10 })]);
     db.checkouts.push({ transactionId: "txn_bind", workspaceId: "ws-1" });
@@ -281,6 +302,7 @@ type Ws = {
   plan: string | null;
   billingStatus: string | null;
   paidUntil: Date | null;
+  trialEndsAt: Date | null;
   shadowForced: boolean;
   shadowMode: boolean;
   llmMonthlyCapUsd: number | null;
@@ -296,6 +318,7 @@ function workspace(id: string, fields: Partial<Ws> = {}): Ws {
     plan: null,
     billingStatus: null,
     paidUntil: null,
+    trialEndsAt: null,
     shadowForced: false,
     shadowMode: false,
     llmMonthlyCapUsd: null,

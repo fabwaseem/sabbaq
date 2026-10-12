@@ -1,10 +1,10 @@
 import { ForbiddenException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import { adminCan } from "@sabbaq/core";
-import { accountDisabled, disablePatch, filterAdminUsers, loginEventRow, membershipRoleChange, presentAdminUser, resetAuditMeta } from "../src/admin/admin-users-query";
-import { AdminUsersController } from "../src/admin/users.controller";
-import { isAdminKeyPath } from "../src/desk.guard";
-import { LoginRateLimiter } from "../src/login-limit";
+import { accountDisabled, disablePatch, filterAdminUsers, loginEventRow, membershipRoleChange, presentAdminUser, resetAuditMeta } from "../src/modules/admin/admin-users-query";
+import { AdminUsersController } from "../src/modules/admin/users.controller";
+import { isAdminKeyPath } from "../src/modules/desk/desk.guard";
+import { LoginRateLimiter } from "../src/modules/auth/login-limit";
 
 describe("admin users", () => {
   it("searches email without case and shows every membership", () => {

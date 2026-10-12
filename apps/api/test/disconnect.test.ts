@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { CryptoService } from "../src/crypto.service";
-import { OnboardingService } from "../src/onboarding";
-import type { PrismaService } from "../src/prisma.service";
-import { WhatsAppService } from "../src/whatsapp";
+import { CryptoService } from "../src/modules/crypto/crypto.service";
+import { OnboardingService } from "../src/modules/onboarding/onboarding";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const originalFetch = globalThis.fetch;
 

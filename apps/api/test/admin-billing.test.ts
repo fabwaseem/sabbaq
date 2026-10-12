@@ -2,12 +2,12 @@ import { readFileSync } from "fs";
 import { BadRequestException } from "@nestjs/common";
 import { adminCan, foundingSpotsLeft } from "@sabbaq/core";
 import { describe, expect, it } from "vitest";
-import { parseRefund } from "../src/admin-console";
-import { AdminBillingController } from "../src/admin/billing-admin.controller";
-import { presentBillingWorkspace, presentDunning, projectBillingTransaction, saveBillingTransaction } from "../src/admin/billing-transactions";
-import { catalogRows } from "../src/admin/billing-catalog";
-import { paddleConfig } from "../src/config";
-import { parsePaddleEvent } from "../src/paddle-webhook";
+import { parseRefund } from "../src/modules/admin/admin-console";
+import { AdminBillingController } from "../src/modules/admin/billing-admin.controller";
+import { presentBillingWorkspace, presentDunning, projectBillingTransaction, saveBillingTransaction } from "../src/modules/admin/billing-transactions";
+import { catalogRows } from "../src/modules/admin/billing-catalog";
+import { paddleConfig } from "../src/modules/common/config";
+import { parsePaddleEvent } from "../src/modules/billing/paddle-webhook";
 
 function transaction(eventId: string, price: string) {
   return parsePaddleEvent({
@@ -77,7 +77,7 @@ describe("billing transactions", () => {
     expect(row.days).toBe(4);
     expect(row.shadowForced).toBe(true);
     expect(foundingSpotsLeft(3, now)).toBe(7);
-    const source = readFileSync(new URL("../src/admin/billing-admin.controller.ts", import.meta.url), "utf8");
+    const source = readFileSync(new URL("../src/modules/admin/billing-admin.controller.ts", import.meta.url), "utf8");
     expect(source).not.toMatch(/@Post\("(dunning|founding)"\)/);
     const spots = [{ number: 1 }, { number: 2 }, { number: 3 }];
     const controller = new AdminBillingController({

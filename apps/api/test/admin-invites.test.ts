@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { AdminInvitesController } from "../src/admin/invites.controller";
-import { inviteAcceptable, presentInvites } from "../src/admin/invites";
-import { isAdminKeyPath } from "../src/desk.guard";
+import { AdminInvitesController } from "../src/modules/admin/invites.controller";
+import { inviteAcceptable, presentInvites } from "../src/modules/admin/invites";
+import { isAdminKeyPath } from "../src/modules/desk/desk.guard";
 
 describe("admin invites", () => {
   it("hides impersonate tokens and makes a revoked invite unacceptable", async () => {

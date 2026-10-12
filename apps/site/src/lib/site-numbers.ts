@@ -12,7 +12,7 @@ export const siteNumbers = {
     scale: { price: 2990, agents: null, numbers: 3, conversations: 3000 },
     enterprise: { price: 4990, agents: null, numbers: 10, conversations: null },
   },
-  trialDays: 14,
+  trialDays: 7,
   /** Standard trial. Soft: replies continue, and trials are not billed overage. */
   trial: { agents: 5, numbers: 1, conversations: 100, soft: true },
   foundingTrialDays: 30,
@@ -107,7 +107,7 @@ function pairs(numbers: SiteNumbers): Array<[string, string]> {
     ["1 WhatsApp number · Up to 20 agents · 1,000 lead conversations a month", `1 WhatsApp number · Up to ${p.growth.agents} agents · ${aed(p.growth.conversations)} lead conversations a month`],
     ["3 WhatsApp numbers · Unlimited agents · 3,000 lead conversations a month", `${p.scale.numbers} WhatsApp numbers · Unlimited agents · ${aed(p.scale.conversations ?? 0)} lead conversations a month`],
     ["Up to 10 WhatsApp numbers", `Up to ${p.enterprise.numbers} WhatsApp numbers`],
-    ["14-day shadow-mode trial", `${trial}-day shadow-mode trial`],
+    ["14-day shadow-mode trial", `${trial}-day trial`],
     ["standard 14-day trial", `standard ${trial}-day trial`],
     ["14-day trial", `${trial}-day trial`],
     ["30-day free trial", `${foundingDays}-day free trial`],
@@ -117,8 +117,8 @@ function pairs(numbers: SiteNumbers): Array<[string, string]> {
     ["30 days for founding", `${foundingDays} days for founding`],
     ["Day 14 (30)", `Day ${trial} (${foundingDays})`],
     ["day 14 (30)", `day ${trial} (${foundingDays})`],
-    ["تجربة 14 يوماً", `تجربة ${trial} يوماً`],
-    ["لمدة 14 يوماً", `لمدة ${trial} يوماً`],
+    ["تجربة 14 يوماً", `تجربة ${trial} أيام`],
+    ["لمدة 14 يوماً", `لمدة ${trial} أيام`],
     ["تجربة 30 يوماً", `تجربة ${foundingDays} يوماً`],
     ["تجربة مجانية 30 يوماً", `تجربة مجانية ${foundingDays} يوماً`],
     ["لمدة 30 يوماً", `لمدة ${foundingDays} يوماً`],
@@ -148,7 +148,7 @@ function pairs(numbers: SiteNumbers): Array<[string, string]> {
     ["ورقم واحد و100 محادثة خلال تجربتها لمدة 30 يوماً", `ورقم واحد و${numbers.foundingTrial.conversations} محادثة خلال تجربتها لمدة ${foundingDays} يوماً`],
     ["القياسية: 5 وكلاء", `القياسية: ${numbers.trial.agents} وكلاء`],
     ["القياسية 5 وكلاء", `القياسية ${numbers.trial.agents} وكلاء`],
-    ["مدتها 14 يوماً", `مدتها ${trial} يوماً`],
+    ["مدتها 14 يوماً", `مدتها ${trial} أيام`],
     ["أو 30 يوماً للوكالات المؤسِّسة", `أو ${foundingDays} يوماً للوكالات المؤسِّسة`],
     ["دون حد لعدد الوكلاء، ورقم واتساب واحد، و100 محادثة", `دون حد لعدد الوكلاء، ورقم واتساب واحد، و${numbers.foundingTrial.conversations} محادثة`],
     ["مع رقم واتساب واحد و100 محادثة", `مع رقم واتساب واحد و${numbers.foundingTrial.conversations} محادثة`],
@@ -178,7 +178,7 @@ function pairs(numbers: SiteNumbers): Array<[string, string]> {
     ["10 months for 12", `${numbers.annual.payMonths} months for ${numbers.annual.receiveMonths}`],
     ["12 شهراً بسعر 10", `${numbers.annual.receiveMonths} شهراً بسعر ${numbers.annual.payMonths}`],
     ["10 أشهر مقابل 12", `${numbers.annual.payMonths} أشهر مقابل ${numbers.annual.receiveMonths}`],
-    ["لـ14 يوماً", `لـ${trial} يوماً`],
+    ["لـ14 يوماً", `لـ${trial} أيام`],
     ["اليوم 14 (أو 30)", `اليوم ${trial} (أو ${foundingDays})`],
     ["retained for 30 days", `retained for ${numbers.hosting.backupRetentionDays} days`],
     ["وتُحفظ 30 يوماً", `وتُحفظ ${numbers.hosting.backupRetentionDays} يوماً`],
@@ -323,11 +323,11 @@ export function trialCapNote(locale: SiteLocale, numbers: SiteNumbers = siteNumb
   const agents = Number(trial.agents);
   const lines = Number(trial.numbers);
   if (locale === "ar") {
-    return `ملاحظة: تشمل التجربتان رقماً واحداً و${trial.conversations} محادثة (حد مرن: تستمر الردود). القياسية: ${agents} وكلاء. التأسيسية: وكلاء بلا حد.`;
+    return `ملاحظة: تشمل التجربة رقماً واحداً و${trial.conversations} محادثة (حد مرن: تستمر الردود) وحتى ${agents} وكلاء. والحدود نفسها في كل باقة.`;
   }
   const numberWord = lines === 1 ? "number" : "numbers";
   const agentWord = agents === 1 ? "agent" : "agents";
-  return `Small print: both trials include ${lines} ${numberWord} and ${trial.conversations} conversations (a soft cap: replies continue). Standard: ${agents} ${agentWord}. Founding: no agent cap.`;
+  return `Small print: the trial includes ${lines} ${numberWord} and ${trial.conversations} conversations (a soft cap: replies continue) and up to ${agents} ${agentWord}. The same on every plan.`;
 }
 
 export function overageNote(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {
@@ -378,8 +378,8 @@ export function foundingBar(locale: SiteLocale, numbers: SiteNumbers = siteNumbe
   const days = numbers.foundingTrialDays;
   const total = numbers.founding.total;
   const date = numbers.founding.endsLabel[locale];
-  if (locale === "ar") return `تجربة ${days} يوماً دون بطاقة* لأول ${total} وكالات أو حتى ${date}، أيهما أسبق`;
-  return `${days}-day trial, no card*: first ${total} brokerages or until ${date}, whichever comes first`;
+  if (locale === "ar") return `تجربة ${days} يوماً ببطاقة ودون خصم* لأول ${total} وكالات أو حتى ${date}، أيهما أسبق`;
+  return `${days}-day trial, card required, no charge*: first ${total} brokerages or until ${date}, whichever comes first`;
 }
 
 export function foundingPlaces(locale: SiteLocale, spotsLeft: number, numbers: SiteNumbers = siteNumbers): string {

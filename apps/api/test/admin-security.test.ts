@@ -1,11 +1,11 @@
 import { readFileSync } from "fs";
 import { BadRequestException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import { AdminSecurityController } from "../src/admin/security.controller";
+import { AdminSecurityController } from "../src/modules/admin/security.controller";
 
 describe("admin security", () => {
   it("anonymises an old conversation and leaves consent and audit rows alone", async () => {
-    const source = readFileSync(new URL("../src/admin/security.controller.ts", import.meta.url), "utf8");
+    const source = readFileSync(new URL("../src/modules/admin/security.controller.ts", import.meta.url), "utf8");
     expect(source).not.toContain("consentEvent.delete");
     expect(source).not.toContain("auditEvent.delete");
     const updated: string[] = [];

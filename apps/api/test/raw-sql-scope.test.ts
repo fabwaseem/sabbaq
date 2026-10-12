@@ -1,15 +1,16 @@
 import { readdirSync, readFileSync, statSync } from "fs";
-import { join } from "path";
+import { join, relative } from "path";
+import { fileURLToPath } from "url";
 import { NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { EMBEDDING_DIMS } from "@sabbaq/core";
-import { PgVectorStore } from "../src/knowledge-ingest";
-import { searchKnowledge, type QueryEmbedder, type RawQueryClient } from "../src/knowledge-search";
-import { lookupTenantOwner } from "../src/prisma.service";
-import { withSystemScope, withWorkspace } from "../src/workspace-scope";
+import { PgVectorStore } from "../src/modules/knowledge/knowledge-ingest";
+import { searchKnowledge, type QueryEmbedder, type RawQueryClient } from "../src/modules/knowledge/knowledge-search";
+import { lookupTenantOwner } from "../src/modules/common/prisma.service";
+import { withSystemScope, withWorkspace } from "../src/modules/workspace/workspace-scope";
 
 const previousMode = process.env.PRODUCT_MODE;
-const SRC = new URL("../src/", import.meta.url);
+const SRC = fileURLToPath(new URL("../src/", import.meta.url));
 const TEST = new URL("./", import.meta.url);
 
 /**
@@ -18,13 +19,13 @@ const TEST = new URL("./", import.meta.url);
  * do not read a tenant table: locks, the health check, and rate-limit counters.
  */
 const PRODUCTION = [
-  { file: "desk.service.ts", calls: 1, scope: "system", marker: "pg_try_advisory_xact_lock" },
-  { file: "billing.ts", calls: 3, scope: "system", marker: "pg_advisory_xact_lock" },
-  { file: "knowledge-ingest.ts", calls: 2, scope: "tenant", marker: '"workspaceId"' },
-  { file: "prisma.service.ts", calls: 1, scope: "tenant", marker: 'AND "workspaceId" = $2' },
-  { file: "rate-limit.ts", calls: 3, scope: "system", marker: '"RateLimitCounter"' },
-  { file: "knowledge-search.ts", calls: 2, scope: "tenant", marker: 'c."workspaceId" = $1' },
-  { file: "admin/system.controller.ts", calls: 1, scope: "system", marker: "SELECT 1" },
+  { file: "modules/desk/desk.service.ts", calls: 1, scope: "system", marker: "pg_try_advisory_xact_lock" },
+  { file: "modules/billing/billing.ts", calls: 1, scope: "system", marker: "pg_advisory_xact_lock" },
+  { file: "modules/knowledge/knowledge-ingest.ts", calls: 2, scope: "tenant", marker: '"workspaceId"' },
+  { file: "modules/common/prisma.service.ts", calls: 1, scope: "tenant", marker: 'AND "workspaceId" = $2' },
+  { file: "modules/common/rate-limit.ts", calls: 3, scope: "system", marker: '"RateLimitCounter"' },
+  { file: "modules/knowledge/knowledge-search.ts", calls: 2, scope: "tenant", marker: 'c."workspaceId" = $1' },
+  { file: "modules/admin/system.controller.ts", calls: 1, scope: "system", marker: "SELECT 1" },
 ] as const;
 
 const TENANT_TABLES = [
@@ -79,26 +80,26 @@ function rawCallCount(source: string): number {
 
 describe("raw SQL workspace scope", () => {
   it("lists every production raw call and keeps tenant SQL on workspaceId", () => {
-    const files = walk(SRC.pathname).filter((path) => !path.endsWith(`${join("src", "app.module.ts")}`));
+    const files = walk(SRC).filter((path) => !path.endsWith(".module.ts"));
     const counts = new Map<string, number>();
     for (const path of files) {
       const count = rawCallCount(readFileSync(path, "utf8"));
-      if (count > 0) counts.set(path.slice(SRC.pathname.length), count);
+      if (count > 0) counts.set(relative(SRC, path).replaceAll("\\", "/"), count);
     }
     expect([...counts.keys()].sort()).toEqual(PRODUCTION.map((row) => row.file).sort());
     for (const row of PRODUCTION) {
-      const source = readFileSync(new URL(row.file, SRC), "utf8");
+      const source = readFileSync(join(SRC, row.file), "utf8");
       expect(rawCallCount(source), row.file).toBe(row.calls);
       expect(source).toContain(row.marker);
       if (row.scope === "tenant") {
         expect(source).toContain('"workspaceId"');
       }
     }
-    const search = readFileSync(new URL("knowledge-search.ts", SRC), "utf8");
+    const search = readFileSync(join(SRC, "modules/knowledge/knowledge-search.ts"), "utf8");
     expect(search.match(/"workspaceId" = \$1/g)?.length).toBeGreaterThanOrEqual(3);
-    const owners = readFileSync(new URL("prisma.service.ts", SRC), "utf8");
+    const owners = readFileSync(join(SRC, "modules/common/prisma.service.ts"), "utf8");
     expect(owners.match(/AND "workspaceId" = \$2/g)?.length).toBe(3);
-    const passthrough = readFileSync(new URL("app.module.ts", SRC), "utf8");
+    const passthrough = readFileSync(join(SRC, "app.module.ts"), "utf8");
     expect(passthrough).not.toMatch(/FROM "|UPDATE "|INSERT |DELETE /);
   });
 

@@ -1,12 +1,12 @@
 import { HttpException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
-import { CryptoService } from "../src/crypto.service";
-import { DeskService } from "../src/desk.service";
-import { GeminiService } from "../src/gemini";
-import { OnboardingService, primaryConnection } from "../src/onboarding";
-import { whatsappNumberCap } from "../src/plan-limits";
-import type { PrismaService } from "../src/prisma.service";
-import { WhatsAppService } from "../src/whatsapp";
+import { CryptoService } from "../src/modules/crypto/crypto.service";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { GeminiService } from "../src/modules/llm/gemini";
+import { OnboardingService, primaryConnection } from "../src/modules/onboarding/onboarding";
+import { whatsappNumberCap } from "../src/modules/billing/plan-limits";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const originalFetch = globalThis.fetch;
 const envKeys = [

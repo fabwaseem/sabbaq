@@ -1,7 +1,7 @@
 import { BadRequestException, HttpException, NotFoundException } from "@nestjs/common";
 import { EMBEDDING_DIMS, MAX_INGEST_ATTEMPTS } from "@sabbaq/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { EmbeddingError, parseVector, retryDelaySeconds, sha256, vectorLiteral } from "../src/knowledge-ingest";
+import { EmbeddingError, parseVector, retryDelaySeconds, sha256, vectorLiteral } from "../src/modules/knowledge/knowledge-ingest";
 import { memory, rejection } from "./knowledge-memory";
 
 const previousMode = process.env.PRODUCT_MODE;

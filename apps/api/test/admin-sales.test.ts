@@ -1,7 +1,7 @@
 import { BadRequestException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import { AdminDemoDeskController } from "../src/admin-demo.controller";
-import { AdminFollowUpsController, AdminSalesController, presentDemo, trialFollowUp } from "../src/admin/sales.controller";
+import { AdminDemoDeskController } from "../src/modules/admin/admin-demo.controller";
+import { AdminFollowUpsController, AdminSalesController, presentDemo, trialFollowUp } from "../src/modules/admin/sales.controller";
 
 const row = {
   id: "abcd1234",

@@ -2,15 +2,15 @@ import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { HttpException } from "@nestjs/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BillingService } from "../src/billing";
-import { DeskService } from "../src/desk.service";
-import { GeminiService } from "../src/gemini";
-import { OnboardingService } from "../src/onboarding";
-import type { PrismaService } from "../src/prisma.service";
-import { WhatsAppService } from "../src/whatsapp";
-import { AdminWorkspacesController } from "../src/admin/admin-workspaces.controller";
-import { agentCap } from "../src/plan-limits";
-import { fromWorkspace, type ResolvedWorkspace } from "../src/tenancy";
+import { BillingService } from "../src/modules/billing/billing";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { GeminiService } from "../src/modules/llm/gemini";
+import { OnboardingService } from "../src/modules/onboarding/onboarding";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
+import { AdminWorkspacesController } from "../src/modules/admin/admin-workspaces.controller";
+import { agentCap } from "../src/modules/billing/plan-limits";
+import { fromWorkspace, type ResolvedWorkspace } from "../src/modules/workspace/tenancy";
 
 const owner = {
   userId: "user-1",
@@ -34,11 +34,10 @@ describe("self-serve founding flag", () => {
     expect(created.founding).not.toBe(true);
     expect(db.locks).toBe(0);
 
-    const started = await new BillingService(db as never).startTrial(String(created.id), new Date("2026-10-10T08:00:00Z"));
-    expect(started.founding).toBe(true);
-    expect(started.trialEndsAt).toBe(new Date("2026-11-09T08:00:00Z").toISOString());
-    expect(db.rows.find((row) => row.id === created.id)?.priceLockedUntil).toEqual(new Date("2027-10-10T08:00:00Z"));
-    expect(db.locks).toBe(1);
+    await expect(new BillingService(db as never).startTrial(String(created.id), new Date("2026-10-10T08:00:00Z"))).rejects.toBeInstanceOf(HttpException);
+    expect(db.rows.find((row) => row.id === created.id)?.founding).not.toBe(true);
+    expect(db.rows.find((row) => row.id === created.id)?.priceLockedUntil ?? null).toBeNull();
+    expect(db.locks).toBe(0);
 
     const admin = await desk.createWorkspace({ name: "Admin Made", slug: "admin-made", brandName: "Admin" });
     expect(admin.founding).not.toBe(true);
@@ -53,29 +52,29 @@ describe("self-serve founding flag", () => {
     const b = await desk.createWorkspace({ name: "Eleventh", slug: "eleventh", brandName: "Eleventh" }, { ...owner, userId: "user-2" });
     const billing = new BillingService(db as never);
     const now = new Date("2026-12-31T19:59:59Z");
-    await Promise.all([billing.startTrial(String(a.id), now), billing.startTrial(String(b.id), now)]);
-    expect(db.rows.filter((row) => row.founding === true)).toHaveLength(10);
+    await expect(billing.startTrial(String(a.id), now)).rejects.toBeInstanceOf(HttpException);
+    await expect(billing.startTrial(String(b.id), now)).rejects.toBeInstanceOf(HttpException);
+    expect(db.rows.filter((row) => row.founding === true)).toHaveLength(9);
 
     vi.setSystemTime(new Date("2026-12-31T20:00:00Z"));
     const late = signupDb(0);
     const closed = await deskOf(late).createWorkspace({ name: "Late", slug: "late", brandName: "Late" }, owner);
-    const started = await new BillingService(late as never).startTrial(String(closed.id), new Date("2026-12-31T20:00:00Z"));
-    expect(started.founding).toBe(false);
-    expect(started.trialEndsAt).toBe(new Date("2027-01-14T20:00:00Z").toISOString());
+    await expect(new BillingService(late as never).startTrial(String(closed.id), new Date("2026-12-31T20:00:00Z"))).rejects.toBeInstanceOf(HttpException);
+    expect(late.rows.find((row) => row.id === closed.id)?.founding).not.toBe(true);
   });
 });
 
 describe("founding trial agent cap", () => {
-  it("removes the agent cap only while a founding workspace is on trial", () => {
+  it("keeps the 5-agent trial cap even when an old founding flag is set", () => {
     process.env.PRODUCT_MODE = "1";
-    expect(agentCap("trial", { founding: true, billingStatus: "trialing" })).toBeNull();
-    expect(agentCap("trial", { founding: true, billingStatus: null })).toBeNull();
+    expect(agentCap("trial", { founding: true, billingStatus: "trialing" })).toBe(5);
+    expect(agentCap("trial", { founding: true, billingStatus: null })).toBe(5);
     expect(agentCap("trial", { founding: true, billingStatus: "active" })).toBe(5);
     expect(agentCap("trial", { founding: false, billingStatus: "trialing" })).toBe(5);
     expect(agentCap("scale", { founding: true, billingStatus: "active" })).toBeNull();
   });
 
-  it("lets a founding trial add a sixth agent", async () => {
+  it("refuses a sixth agent on a trial, even with an old founding flag", async () => {
     process.env.PRODUCT_MODE = "1";
     const agents = Array.from({ length: 5 }, (_, index) => ({
       id: `a${index}`,
@@ -88,8 +87,10 @@ describe("founding trial agent cap", () => {
     const prisma = { agent: { findMany: async () => agents, create, update: vi.fn() } };
     const desk = new DeskService(prisma as unknown as PrismaService, {} as WhatsAppService, new GeminiService(), {} as OnboardingService);
     vi.spyOn(desk, "getSettings").mockResolvedValue(workspace({ founding: true, billingStatus: "trialing", plan: "trial" }));
-    await desk.createAgent({ name: "Sixth", phone: "+971509999999", languages: ["en"], areas: [] }, "ws-1");
-    expect(create).toHaveBeenCalledTimes(1);
+    const blocked = await desk.createAgent({ name: "Sixth", phone: "+971509999999", languages: ["en"], areas: [] }, "ws-1").catch((error: unknown) => error);
+    expect(blocked).toBeInstanceOf(HttpException);
+    expect((blocked as HttpException).getStatus()).toBe(402);
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("uses the paid plan's agent cap once billing is active", async () => {

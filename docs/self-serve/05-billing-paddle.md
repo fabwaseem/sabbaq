@@ -73,28 +73,20 @@ Do not store card numbers or Paddle’s raw webhook body on `Workspace`.
 
 `llmMonthlyCapUsd` already exists. Trial sets it to `10`. Paid plans: Starter 25, Growth 60, Scale 150. These are internal cost caps, not a customer-facing allowance. Document them in code next to the plan table, not on the pricing page.
 
-## Trial: no card up front
+## Trial: card required, no charge for 7 days
 
-Recommend a **14-day shadow trial with no Sabbaq card**.
-
-Why this and not “card required, not charged yet”:
-
-- The approved pricing is a free shadow trial. Competitors in that note do not take a setup fee. A card wall before the first draft fights that.
-- Shadow mode is already the safe default (`createWorkspace` sets `shadowMode: true`). Nothing is sent until someone approves it.
-- The brokerage still has to pass Meta’s own checks (business portfolio, and Meta’s payment method on the WABA). That is a stronger filter than a card you never charge.
-- The payment wall sits on “reply without approval”, which is the moment the product is doing the job unattended.
+Subscribe to Starter, Growth, or Scale and add a card. Paddle collects the card and charges nothing for 7 days. Unless the brokerage cancels, the chosen plan is billed when the trial ends.
 
 Rules:
 
-- Trial starts when they press “Start shadow trial” on the billing step, not at signup. `trialEndsAt = now + 14 days`, `plan = trial`, `billingStatus = trialing`, `paidUntil = trialEndsAt`.
-- Standard trial: 14 days, 5 agents, 1 number, 100 lead conversations. Founding trial: 30 days, no agent cap, 1 number, 100 lead conversations. The conversation cap is soft on a trial: replies continue, there is no overage charge, and the only notices are the desk, admin, and one owner email at 100. `llmMonthlyCapUsd = 10`.
-- `shadowMode` cannot be turned off while `billingStatus` is `trialing`.
-- At `trialEndsAt`, a pg-boss job sets `billingStatus` to `canceled` if there is no subscription, and forces `shadowMode` true. Drafts still work for 7 more days so they can export. Then the assistant stops drafting as well (a banner tells them to choose a plan). Data is not deleted by this job.
-- “Pay now” during the trial opens checkout. On `active` (go-live), the trial caps are replaced by the paid plan’s caps. Unused trial days are not credited.
+- The owner subscribes to Starter, Growth, or Scale in checkout and adds a card. There is no cardless “Start trial” button. `POST /billing/trial` returns `card_required`.
+- The catalog price carries a free 7-day trial with `requires_payment_method: true`. Checkout saves the card and Paddle charges nothing until the trial ends.
+- While `billingStatus` is `trialing`, caps stay at 5 agents, 1 number, and 100 lead conversations. The conversation cap is soft: replies continue, there is no overage charge, and the only notices are the desk, admin, and one owner email at 100. `llmMonthlyCapUsd = 10`. `shadowMode` stays on.
+- A `subscription.created` or `subscription.updated` with status `trialing` stores the chosen plan, `trialEndsAt` from the billing period end, and `paddleSubscriptionId`.
+- When the 7 days end, Paddle bills the card and sends `active`. The local expiry job does not cancel a workspace that already has a Paddle subscription. Cancel before the trial ends and nothing is charged for Sabbaq.
+- On `active`, the trial caps are replaced by the paid plan’s caps.
 
-If trial-to-paid stays under about 30% for four weeks, switch the trial button to a Paddle price that collects a payment method and has a 14-day trial. That is a different price id, not a rewrite, as long as checkout and webhooks already work. Do not build both flows now.
-
-The pricing note also says the trial starts after a demo call. That remains the concierge path (you create the workspace). Self-serve replaces the call with signup plus Embedded Signup. Do not require a `DemoRequest` row before `POST /v1/billing/trial`.
+The pricing note also says the trial starts after a demo call. That remains the concierge path (you create the workspace). Self-serve replaces the call with signup plus checkout. Do not require a `DemoRequest` row before checkout.
 
 ## Founding offer
 
@@ -265,7 +257,7 @@ Also required in practice: a working contact email, the legal name you sell unde
 ## Checklist
 
 - [ ] Prices in env match the table above. The client cannot choose an amount.
-- [ ] Trial starts with no card, `shadowMode` true, caps applied.
+- [ ] Trial starts only after checkout with a card, `shadowMode` true, caps applied, and nothing charged for 7 days.
 - [ ] A signed webhook moves `trialing` → `active` and sets `paidUntil`.
 - [ ] A duplicate event id does not extend `paidUntil` twice.
 - [ ] A bad signature returns 401 and writes no row.

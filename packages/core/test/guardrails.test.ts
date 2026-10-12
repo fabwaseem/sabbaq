@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { asksForIdDocument, classifyGuardrail } from "../src/guardrails";
-import { groundingIssues } from "../src/reply-guards";
+import { asksForIdDocument, classifyGuardrail } from "../src/assistant/guardrails";
+import { groundingIssues } from "../src/assistant/reply-guards";
 import { EVAL_CASES } from "./eval-set";
 
 describe("ID and card numbers", () => {

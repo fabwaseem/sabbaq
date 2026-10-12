@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { FSI, PDI, isolateModelRuns } from "../src/bidi";
-import { agentCard, buildSummary, matchesMessage, noMatchMessage } from "../src/copy";
-import { handleTurn } from "../src/engine";
-import { extractFromText } from "../src/extract";
-import { formatBudgetRange } from "../src/money";
-import { rankListings } from "../src/listings";
-import { SEED_AGENTS, SEED_LISTINGS } from "../src/seed";
-import { emptyQualification, emptyState } from "../src/types";
+import { FSI, PDI, isolateModelRuns } from "../src/messaging/bidi";
+import { agentCard, buildSummary, matchesMessage, noMatchMessage } from "../src/messaging/copy";
+import { handleTurn } from "../src/assistant/engine";
+import { extractFromText } from "../src/leads/extract";
+import { formatBudgetRange } from "../src/billing/money";
+import { rankListings } from "../src/listings/listings";
+import { SEED_AGENTS, SEED_LISTINGS } from "../src/shared/seed";
+import { emptyQualification, emptyState } from "../src/shared/types";
 
 function turn(text: string, extra: Parameters<typeof handleTurn>[0] = {
   state: emptyState(),

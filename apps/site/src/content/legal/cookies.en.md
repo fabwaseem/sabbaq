@@ -11,7 +11,7 @@ effective: on publication
 
 Version 1.0. Effective from the date of publication.
 
-This policy explains the cookies and similar technologies (such as browser local storage) used on getsabbaq.com, app.getsabbaq.com and admin.getsabbaq.com by Waseem Anjum, trading as Sabbaq, operated from Lahore, Pakistan, serving Dubai/UAE.
+This policy explains the cookies and similar technologies (such as browser local storage) used on getsabbaq.com, app.getsabbaq.com and admin.getsabbaq.com by Sabbaq, Dubai, United Arab Emirates.
 
 ## 1. Our approach
 

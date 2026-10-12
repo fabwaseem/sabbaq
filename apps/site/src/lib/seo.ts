@@ -1,5 +1,5 @@
 import type { Metadata, MetadataRoute } from "next";
-import { plain } from "@/components/Rich";
+import { plain } from "@/components/content/Rich";
 import { brand } from "./brand-facts";
 import { pricingFaqs, slot } from "./deck";
 import { PLAN_PRICE, pricingCopy } from "./plans";

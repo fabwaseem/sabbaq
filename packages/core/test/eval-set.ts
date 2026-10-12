@@ -1,4 +1,4 @@
-import type { GuardrailKind } from "../src/guardrails";
+import type { GuardrailKind } from "../src/assistant/guardrails";
 
 export interface EvalCase {
   id: string;

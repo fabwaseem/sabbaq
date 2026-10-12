@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { WhatsAppService } from "../src/whatsapp";
+import { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const original = globalThis.fetch;
 

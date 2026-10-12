@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Home } from "@/components/Home";
+import { Home } from "@/components/home/Home";
 import PortalLeadsPage, { generateMetadata } from "@/app/[locale]/property-finder-bayut-leads/page";
 import sitemap from "@/app/sitemap";
 import deck from "@/content/deck.json";

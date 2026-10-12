@@ -1,8 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Home } from "@/components/Home";
-import { Pricing } from "@/components/Pricing";
+import { Home } from "@/components/home/Home";
+import { Pricing } from "@/components/home/Pricing";
 import { slot } from "@/lib/deck";
 import { llmsText } from "@/lib/llms";
 import {
@@ -45,7 +45,7 @@ describe("site numbers", () => {
     expect(siteNumbers.plans.scale).toMatchObject({ price: 2990, agents: null, numbers: 3, conversations: 3000 });
     expect(siteNumbers.plans.enterprise).toMatchObject({ price: 4990, agents: null, numbers: 10, conversations: null });
     expect(siteNumbers.trial).toMatchObject({ agents: 5, numbers: 1, conversations: 100, soft: true });
-    expect(siteNumbers.trialDays).toBe(14);
+    expect(siteNumbers.trialDays).toBe(7);
     expect(siteNumbers.foundingTrial).toMatchObject({ agents: null, numbers: 1, conversations: 100, soft: true });
     expect(siteNumbers.foundingTrialDays).toBe(30);
     expect(siteNumbers.founding.total).toBe(10);
@@ -73,12 +73,12 @@ describe("site numbers", () => {
     expect(planTeaserLine("ar", "enterprise")).toBe("وكلاء بلا حد · حتى 10 أرقام · حسب الاتفاق");
     expect(planLimitLines("en", "enterprise")).toEqual(["Up to 10 WhatsApp numbers", "Unlimited agents", "Conversation volume agreed with you"]);
     expect(trialCapNote("en")).toBe(
-      "Small print: both trials include 1 number and 100 conversations (a soft cap: replies continue). Standard: 5 agents. Founding: no agent cap.",
+      "Small print: the trial includes 1 number and 100 conversations (a soft cap: replies continue) and up to 5 agents. The same on every plan.",
     );
-    expect(trialCapNote("en")).not.toContain("No agent cap during the trial");
+    expect(trialCapNote("en")).not.toContain("Founding");
     expect(trialCapNote("ar")).toContain("5 وكلاء");
     expect(trialCapNote("ar")).toContain("100 محادثة");
-    expect(trialCapNote("ar")).toContain("وكلاء بلا حد");
+    expect(trialCapNote("ar")).toContain("في كل باقة");
     expect(overageNote("en")).toContain("AED 50 per 100");
     expect(overageNote("en")).toContain("paid plans only");
     expect(overageNote("ar")).toContain("50 درهماً لكل 100");
@@ -94,7 +94,7 @@ describe("site numbers", () => {
     expect(applySiteNumbers("A trial emails the owner once, at 100%. Paid plans are emailed at 80% and at 100%.", shifted)).toBe(
       "A trial emails the owner once, at 90%. Paid plans are emailed at 70% and at 100%.",
     );
-    expect(foundingBar("en")).toBe("30-day trial, no card*: first 10 brokerages or until 31 Dec 2026, whichever comes first");
+    expect(foundingBar("en")).toBe("30-day trial, card required, no charge*: first 10 brokerages or until 31 Dec 2026, whichever comes first");
     expect(foundingPlaces("ar", 3)).toBe("بقي 3 من 10");
 
     const en = renderToStaticMarkup(createElement(Pricing, { locale: "en" }));
@@ -134,8 +134,10 @@ describe("site numbers", () => {
       expect(html).not.toContain("Google Sheets");
       expect(html.toLowerCase()).not.toContain("encrypted at rest");
     }
-    expect(en).toContain(foundingBar("en"));
-    expect(ar).toContain(foundingBar("ar"));
+    expect(en).not.toContain(foundingBar("en"));
+    expect(ar).not.toContain(foundingBar("ar"));
+    expect(en).toContain("7-day trial");
+    expect(ar).toContain("7 أيام");
     const text = llmsText("https://example.test");
     expect(text).toContain(backupLine("en"));
     expect(text).not.toContain("60 days");

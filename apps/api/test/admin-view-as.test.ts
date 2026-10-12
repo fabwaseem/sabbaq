@@ -1,7 +1,7 @@
 import { ForbiddenException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
-import { authorizeProductRequest, type SessionUser } from "../src/product-auth";
-import { signDeskSession } from "../src/signed-session";
+import { authorizeProductRequest, type SessionUser } from "../src/modules/auth/product-auth";
+import { signDeskSession } from "../src/modules/auth/signed-session";
 
 const secret = "product-session-secret-32-characters";
 const previous = process.env.PRODUCT_MODE;

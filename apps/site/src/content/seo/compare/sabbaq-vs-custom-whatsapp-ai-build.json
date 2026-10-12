@@ -15,9 +15,9 @@
   "en": {
     "status": "draft",
     "title": "Sabbaq vs a custom WhatsApp AI build",
-    "description": "A published Dubai case study put a custom build at AED 22,000 up front and AED 3,400 a month, plus Meta's fees. Sabbaq starts with a 14-day trial, or a founding 30-day trial (no card*), then plans from AED 790 a month, and setup is free. A custom build wins when the workflow is unusual and you have a team to maintain it.",
+    "description": "A published Dubai case study put a custom build at AED 22,000 up front and AED 3,400 a month, plus Meta's fees. Sabbaq starts with a 7-day trial on every plan, a card and no charge for 7 days, then plans from AED 790 a month, and setup is free. A custom build wins when the workflow is unusual and you have a team to maintain it.",
     "h1": "Sabbaq vs a custom WhatsApp AI build: what a Dubai brokerage pays either way",
-    "answer": "A custom build is the better choice when the workflow is unusual, the integrations are deep, and a technical team will keep it current. Sabbaq is the better choice when you want the lead desk that is already built: a 14-day free trial, then plans from AED 790 a month, with Growth at AED 1,490. The custom figure below is one vendor's case study, not a market rate.",
+    "answer": "A custom build is the better choice when the workflow is unusual, the integrations are deep, and a technical team will keep it current. Sabbaq is the better choice when you want the lead desk that is already built: a 7-day free trial on every plan, then plans from AED 790 a month, with Growth at AED 1,490. The custom figure below is one vendor's case study, not a market rate.",
     "sections": [
       {
         "h2": "The published example",
@@ -28,7 +28,7 @@
       {
         "h2": "Time to a live reply",
         "paragraphs": [
-          "A custom project takes as long as the build takes. Sabbaq's trial is 14 days on one number, in shadow mode, and you can go live after hours from day 8 <span class=\"soon\">coming soon</span>. The standard trial is 5 agents, 1 WhatsApp number and 100 conversations. Founding trial: no agent cap, 1 WhatsApp number and 100 conversations. Soft cap: replies continue, no overage. Setup is free."
+          "A custom project takes as long as the build takes. Sabbaq's trial is 7 days on every plan. The assistant drafts until an agent approves. Limits: 5 agents, 1 WhatsApp number and 100 conversations. Soft cap: replies continue, no overage. Setup is free."
         ]
       },
       {
@@ -76,7 +76,7 @@
         {
           "label": "Time to a live reply",
           "cells": [
-            "14-day shadow-mode trial, then live",
+            "7-day trial on every plan, then live",
             "However long the project takes"
           ]
         },
@@ -135,9 +135,9 @@
   "ar": {
     "status": "draft",
     "title": "سبّاق مقابل بناء خاص لواتساب بالذكاء الاصطناعي",
-    "description": "وضعت دراسة حالة منشورة في دبي بناءً خاصاً عند <bdi dir=\"ltr\">22000</bdi> درهم مقدماً و<bdi dir=\"ltr\">3400</bdi> درهم شهرياً، إضافة إلى رسوم Meta. يبدأ سبّاق بتجربة <bdi dir=\"ltr\">14</bdi> يوماً، أو تجربة تأسيس <bdi dir=\"ltr\">30</bdi> يوماً دون بطاقة*، ثم باقات من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً، والإعداد مجاني. البناء الخاص أنسب إذا كان العمل غير معتاد ولديكم فريق يصونه.",
+    "description": "وضعت دراسة حالة منشورة في دبي بناءً خاصاً عند <bdi dir=\"ltr\">22000</bdi> درهم مقدماً و<bdi dir=\"ltr\">3400</bdi> درهم شهرياً، إضافة إلى رسوم Meta. يبدأ سبّاق بتجربة 7 أيام، ثم باقات من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً، والإعداد مجاني. البناء الخاص أنسب إذا كان العمل غير معتاد ولديكم فريق يصونه.",
     "h1": "سبّاق مقابل بناء خاص لواتساب بالذكاء الاصطناعي: ماذا تدفع وكالة في دبي في الحالين",
-    "answer": "البناء الخاص أنسب إذا كان مسار العمل غير معتاد، والربط عميقاً، وفريق تقني سيبقيه محدثاً. سبّاق أنسب إذا أردتم مكتب الاستقبال المبني أصلاً: تجربة مجانية لمدة <bdi dir=\"ltr\">14</bdi> يوماً، ثم باقات من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً، والنمو <bdi dir=\"ltr\">1,490</bdi>. الرقم الخاص أدناه من دراسة حالة لمزوّد واحد، وليس سعر السوق.",
+    "answer": "البناء الخاص أنسب إذا كان مسار العمل غير معتاد، والربط عميقاً، وفريق تقني سيبقيه محدثاً. سبّاق أنسب إذا أردتم مكتب الاستقبال المبني أصلاً: تجربة مجانية لمدة 7 أيام، ثم باقات من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً، والنمو <bdi dir=\"ltr\">1,490</bdi>. الرقم الخاص أدناه من دراسة حالة لمزوّد واحد، وليس سعر السوق.",
     "sections": [
       {
         "h2": "المثال المنشور",
@@ -148,7 +148,7 @@
       {
         "h2": "الزمن حتى رد فعلي",
         "paragraphs": [
-          "المشروع الخاص يأخذ ما يأخذه البناء. تجربة سبّاق <bdi dir=\"ltr\">14</bdi> يوماً على رقم واحد في وضع الظل، ويمكن التشغيل خارج الدوام من اليوم <bdi dir=\"ltr\">8</bdi> <span class=\"soon\">قريباً</span>. التجربة القياسية: <bdi dir=\"ltr\">5</bdi> وكلاء، ورقم واتساب واحد، و<bdi dir=\"ltr\">100</bdi> محادثة. تجربة التأسيس: دون حد لعدد الوكلاء، ورقم واتساب واحد، و<bdi dir=\"ltr\">100</bdi> محادثة. حد مرن: يستمر الرد، ولا رسوم إضافية. والإعداد مجاني."
+          "المشروع الخاص يأخذ ما يأخذه البناء. تجربة سبّاق 7 أيام في كل باقة، على رقم واحد، والمساعد يكتب مسودة حتى يعتمدها الوكيل. حتى <bdi dir=\"ltr\">5</bdi> وكلاء، ورقم واتساب واحد، و<bdi dir=\"ltr\">100</bdi> محادثة. حد مرن: يستمر الرد، ولا رسوم إضافية. والإعداد <bdi dir=\"ltr\">1,500</bdi> درهم في كل باقة."
         ]
       },
       {
@@ -231,7 +231,7 @@
         {
           "label": "الخروج",
           "cells": [
-            "شهرياً بلا التزام. يُثبَّت سعر العرض التأسيسي <bdi dir=\"ltr\">12</bdi> شهراً. ويبقى رقمكم في حسابكم لدى <bdi dir=\"ltr\">Meta</bdi>",
+            "شهرياً بلا التزام. ويبقى رقمكم في حسابكم لدى <bdi dir=\"ltr\">Meta</bdi>",
             "ما يقوله العقد"
           ]
         },

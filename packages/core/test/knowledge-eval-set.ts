@@ -1,4 +1,4 @@
-import type { Listing } from "../src/types";
+import type { Listing } from "../src/shared/types";
 
 /** A chunk as the index stores it. `workspace` stands in for the bound `$1` of the search SQL. */
 export interface EvalChunk {

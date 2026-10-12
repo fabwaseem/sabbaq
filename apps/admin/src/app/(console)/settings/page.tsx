@@ -10,8 +10,7 @@ type Payload = {
 };
 
 const FIELDS = [
-  ["trial.days", "Standard trial days"],
-  ["trial.founding_days", "Founding trial days"],
+  ["trial.days", "Trial days (every plan is 7)"],
   ["sla.minutes", "SLA minutes for new workspaces"],
   ["quiet.start", "Opening time for new workspaces"],
   ["quiet.end", "Closing time for new workspaces"],

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { HubPage } from "@/components/HubPage";
+import { HubPage } from "@/components/content/HubPage";
 import { hubCopy, isViewable, publishedLocales } from "@/content/seo";
 import { isLocale } from "@/lib/config";
 import { indexable, pageMetadata } from "@/lib/seo";

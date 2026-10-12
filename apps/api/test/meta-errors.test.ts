@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { META_ERROR, terminalMetaCode, WhatsAppService } from "../src/whatsapp";
+import { META_ERROR, terminalMetaCode, WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const originalFetch = globalThis.fetch;
 

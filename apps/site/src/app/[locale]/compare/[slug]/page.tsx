@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { DocPage } from "@/components/DocPage";
+import { DocPage } from "@/components/content/DocPage";
 import { bySlug, comparisons, isViewable, publishedLocales } from "@/content/seo";
 import { isLocale } from "@/lib/config";
 import { indexable, pageMetadata } from "@/lib/seo";

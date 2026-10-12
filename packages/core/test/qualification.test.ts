@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { nextQuestion } from "../src/qualification";
-import { emptyQualification } from "../src/types";
+import { nextQuestion } from "../src/leads/qualification";
+import { emptyQualification } from "../src/shared/types";
 
 describe("qualification state machine", () => {
   it("asks buyers live or invest after financing, and skips fields already answered", () => {

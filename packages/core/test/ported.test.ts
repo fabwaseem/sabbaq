@@ -1,22 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { fabricatedLinkIssues } from "../src/reply-guards";
-import { resolveReplyLanguage, shouldPersistLanguage } from "../src/conversation-language";
-import { assistantPaused, leadTurnReachesAssistant } from "../src/handoff-policy";
-import { serviceWindowIsOpen, SERVICE_WINDOW_MS } from "../src/service-window";
-import { tokenDaysLeft, tokenExpiresAt, tokenExpiryStatus, BUSINESS_TOKEN_TTL_MS } from "../src/token-expiry";
+import { fabricatedLinkIssues } from "../src/assistant/reply-guards";
+import { resolveReplyLanguage, shouldPersistLanguage } from "../src/leads/conversation-language";
+import { assistantPaused, leadTurnReachesAssistant } from "../src/leads/handoff-policy";
+import { serviceWindowIsOpen, SERVICE_WINDOW_MS } from "../src/leads/service-window";
+import { tokenDaysLeft, tokenExpiresAt, tokenExpiryStatus, BUSINESS_TOKEN_TTL_MS } from "../src/messaging/token-expiry";
 import {
   applyAgentEcho,
   echoTimestamp,
   historyAffectsLiveClocks,
   parseCloudWebhook,
-} from "../src/coexistence";
-import { runLeadTool } from "../src/tools";
-import { DEMO_BUSINESS_HOURS, VIEWING_SLOTS } from "../src/slots";
-import { emptyQualification } from "../src/types";
-import { SEED_AGENTS, SEED_LISTINGS } from "../src/seed";
-import { handleTurn } from "../src/engine";
-import { emptyState } from "../src/types";
-import { replyIsSafe } from "../src/copy";
+} from "../src/messaging/coexistence";
+import { runLeadTool } from "../src/assistant/tools";
+import { DEMO_BUSINESS_HOURS, VIEWING_SLOTS } from "../src/listings/slots";
+import { emptyQualification } from "../src/shared/types";
+import { SEED_AGENTS, SEED_LISTINGS } from "../src/shared/seed";
+import { handleTurn } from "../src/assistant/engine";
+import { emptyState } from "../src/shared/types";
+import { replyIsSafe } from "../src/messaging/copy";
 
 describe("reply guards", () => {
   it("rejects a bracketed placeholder that pretends to be a link", () => {

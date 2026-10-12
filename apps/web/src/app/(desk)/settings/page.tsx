@@ -1,5 +1,5 @@
-import { RoleGate } from "@/components/role-gate";
-import { SettingsForm } from "@/components/settings-form";
+import { RoleGate } from "@/components/desk/role-gate";
+import { SettingsForm } from "@/components/desk/settings-form";
 
 export default function SettingsPage() {
   return (

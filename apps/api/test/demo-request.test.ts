@@ -20,9 +20,9 @@ import {
   validateDemoRequest,
   type DemoRequestHttp,
   type DemoRequestStore,
-} from "../src/demo-request";
-import { DemoRequestAdminController, PublicDemoController } from "../src/public-demo.controller";
-import type { PrismaService } from "../src/prisma.service";
+} from "../src/modules/demo/demo-request";
+import { DemoRequestAdminController, PublicDemoController } from "../src/modules/demo/public-demo.controller";
+import type { PrismaService } from "../src/modules/common/prisma.service";
 
 const NOW = 1_700_000_000_000;
 

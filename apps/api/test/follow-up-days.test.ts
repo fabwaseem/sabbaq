@@ -1,12 +1,12 @@
 import { emptyState } from "@sabbaq/core";
 import { DEMO_AREAS, DEMO_BUSINESS_HOURS, DEMO_SLOT_RULES } from "@sabbaq/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DeskService } from "../src/desk.service";
-import { GeminiService } from "../src/gemini";
-import type { OnboardingService } from "../src/onboarding";
-import type { PrismaService } from "../src/prisma.service";
-import { fromWorkspace, type ResolvedWorkspace } from "../src/tenancy";
-import type { WhatsAppService } from "../src/whatsapp";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { GeminiService } from "../src/modules/llm/gemini";
+import type { OnboardingService } from "../src/modules/onboarding/onboarding";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import { fromWorkspace, type ResolvedWorkspace } from "../src/modules/workspace/tenancy";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const previousMode = process.env.PRODUCT_MODE;
 

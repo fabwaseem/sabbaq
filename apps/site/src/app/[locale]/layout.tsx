@@ -2,19 +2,16 @@ import type { ReactNode } from "react";
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { notFound } from "next/navigation";
-import { ConsentBar } from "@/components/ConsentBar";
-import { MotionRoot } from "@/components/MotionRoot";
-import { jakarta, plexArabic, plexMono } from "@/fonts";
+import { ConsentBar } from "@/components/chrome/ConsentBar";
+import { MotionRoot } from "@/components/chrome/MotionRoot";
+import { SiteFrame } from "@/components/chrome/SiteFrame";
+import { cairo, jakarta, plexMono } from "@/fonts";
 import { gaBootstrapScript, publicAnalytics } from "@/lib/analytics";
 import { isLocale, site } from "@/lib/config";
+import { getCopy } from "@/lib/copy";
+import { languageSwitchMap } from "@/lib/lang-hrefs";
 import { UMAMI_DOMAIN } from "../../../site.config";
-import "@/styles/sabbaq.css";
-import "@/styles/site.css";
-import "@/styles/landing.css";
-import "@/styles/form.css";
-import "@/styles/pages.css";
-import "@/styles/motion.css";
-import "@/styles/consent.css";
+import "@/styles/globals.css";
 
 export const dynamicParams = false;
 
@@ -45,14 +42,15 @@ export default async function LocaleLayout({
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const analytics = publicAnalytics();
+  const copy = getCopy(locale);
   return (
     <html
       lang={locale}
       dir={locale === "ar" ? "rtl" : "ltr"}
-      className={`${jakarta.variable} ${plexMono.variable}${locale === "ar" ? ` ${plexArabic.variable}` : ""}`}
+      className={`${jakarta.variable} ${plexMono.variable}${locale === "ar" ? ` ${cairo.variable}` : ""}`}
       suppressHydrationWarning
     >
-      <body>
+      <body className="font-sans">
         <Script id="motion-flag" strategy="beforeInteractive">
           {`try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.setAttribute("data-motion","on")}catch(e){}`}
         </Script>
@@ -73,7 +71,11 @@ export default async function LocaleLayout({
             defer
           />
         ) : null}
-        <MotionRoot>{children}</MotionRoot>
+        <MotionRoot>
+          <SiteFrame locale={locale} copy={copy} langHrefs={languageSwitchMap(locale)}>
+            {children}
+          </SiteFrame>
+        </MotionRoot>
         {analytics.gaId ? <ConsentBar locale={locale} measurementId={analytics.gaId} /> : null}
       </body>
     </html>

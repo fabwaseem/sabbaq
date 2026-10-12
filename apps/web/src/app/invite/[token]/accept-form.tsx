@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AuthPanel } from "@/components/auth-panel";
-import { GoogleSignIn, OrDivider } from "@/components/google-button";
-import { PasswordField } from "@/components/password-field";
+import { AuthPanel } from "@/components/auth/auth-panel";
+import { GoogleSignIn, OrDivider } from "@/components/auth/google-button";
+import { PasswordField } from "@/components/auth/password-field";
 import { usePrefs } from "@/components/preferences";
 import { btnPrimary } from "@/components/ui";
 import { authErrorCode } from "@/lib/account";

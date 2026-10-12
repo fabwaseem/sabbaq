@@ -1,9 +1,9 @@
 import "reflect-metadata";
 import { BadRequestException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import { safeAuditMeta } from "../src/audit";
-import { missingAdminPerms } from "../src/admin/admin-perm";
-import { AdminSavedViewsController } from "../src/admin/admin-saved-views.controller";
+import { safeAuditMeta } from "../src/modules/common/audit";
+import { missingAdminPerms } from "../src/modules/admin/admin-perm";
+import { AdminSavedViewsController } from "../src/modules/admin/admin-saved-views.controller";
 import {
   EXPORT_ROW_CAP,
   assertExportCap,
@@ -14,8 +14,8 @@ import {
   parseSavedView,
   type SavedViewRow,
   type SavedViewStore,
-} from "../src/admin/saved-views";
-import { isAdminKeyPath } from "../src/desk.guard";
+} from "../src/modules/admin/saved-views";
+import { isAdminKeyPath } from "../src/modules/desk/desk.guard";
 
 function memory(seed: SavedViewRow[] = []) {
   const rows = [...seed];

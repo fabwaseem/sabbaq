@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AdminOverviewController } from "../src/admin/admin-overview.controller";
+import { AdminOverviewController } from "../src/modules/admin/admin-overview.controller";
 
 describe("admin overview", () => {
   it("does not scan conversations and hides the kill url from support", async () => {

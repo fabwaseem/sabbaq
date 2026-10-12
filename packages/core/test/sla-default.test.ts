@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SLA_MINUTES } from "../src/sla";
-import { handleTurn } from "../src/engine";
-import { emptyState } from "../src/types";
-import { SEED_AGENTS, SEED_LISTINGS } from "../src/seed";
+import { DEFAULT_SLA_MINUTES } from "../src/leads/sla";
+import { handleTurn } from "../src/assistant/engine";
+import { emptyState } from "../src/shared/types";
+import { SEED_AGENTS, SEED_LISTINGS } from "../src/shared/seed";
 
 describe("default SLA", () => {
   it("is 5 minutes when a turn does not pass one", () => {

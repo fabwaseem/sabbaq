@@ -51,6 +51,7 @@ export const ONBOARDING_ERROR_CODES = [
   "billing_required",
   "trial_required",
   "trial_used",
+  "card_required",
   "checkout_unavailable",
   "checkout_failed",
   "invalid_plan",

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { graphApiBase } from "../src/config";
+import { graphApiBase } from "../src/modules/common/config";
 
 const previous = process.env.WHATSAPP_GRAPH_BASE;
 

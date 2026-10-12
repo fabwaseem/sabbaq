@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { DemoRequestForm } from "@/components/DemoRequestForm";
+import { DemoRequestForm } from "@/components/form/DemoRequestForm";
 import { getFormCopy } from "@/lib/copy";
 import { BOOK_MIN_FILL_MS } from "@/lib/form";
 

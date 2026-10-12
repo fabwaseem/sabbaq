@@ -4,7 +4,7 @@ import { heroView } from "@/lib/hero";
 import { buildPayload, demoRequestAccepted, demoRequestSaved, validateBrokerage, validateName, validateTeam } from "@/lib/form";
 import { parseAePhone } from "@/lib/phone";
 import { waLink } from "@/lib/wa";
-import { parseRich } from "@/components/Rich";
+import { parseRich } from "@/components/content/Rich";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 

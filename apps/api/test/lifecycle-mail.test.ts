@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { LifecycleMail, mailDate, trialMailKind } from "../src/lifecycle-mail";
-import { goLiveMail, trialEndingMail, welcomeMail, type OutboundMail } from "../src/mailer";
-import type { PrismaService } from "../src/prisma.service";
+import { LifecycleMail, mailDate, trialMailKind } from "../src/modules/mail/lifecycle-mail";
+import { goLiveMail, trialEndingMail, welcomeMail, type OutboundMail } from "../src/modules/mail/mailer";
+import type { PrismaService } from "../src/modules/common/prisma.service";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date("2026-10-20T08:00:00.000Z");

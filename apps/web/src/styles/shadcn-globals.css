@@ -1,7 +1,6 @@
-/* Sabbaq shadcn/ui tokens (oklch, light + dark), from final/tokens/shadcn-globals.css.
-   Tailwind v3.4 reads these variables from tailwind.config.ts (this repo's Tailwind version).
-   The v4 @theme / @import "tailwindcss" block is not loaded here; the same roles are mapped
-   in tailwind.config.ts. Chat geometry, RTL, and .sb-* classes live in sabbaq.css. */
+/* Sabbaq shadcn/ui tokens (oklch, light + dark).
+   Tailwind v4 maps these variables in src/app/globals.css via @theme.
+   Chat geometry, RTL, and .sb-* classes live in sabbaq.css. */
 
 :root {
   --radius: 0.5rem;
@@ -129,7 +128,7 @@
 }
 
 
-:lang(ar) { font-family: var(--font-arabic, var(--font-readex-pro, 'Readex Pro')), ui-sans-serif, sans-serif; letter-spacing: 0; }
+:lang(ar) { font-family: var(--font-arabic, var(--font-cairo, 'Cairo')), var(--font-geist-sans, 'Geist'), ui-sans-serif, sans-serif; letter-spacing: 0; }
 :lang(en) { font-family: var(--font-geist-sans, 'Geist'), ui-sans-serif, system-ui, sans-serif; }
 [dir=rtl] .rtl-flip { transform: scaleX(-1); }
 .tabular { font-variant-numeric: tabular-nums; }

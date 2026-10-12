@@ -1,8 +1,8 @@
 import { ConflictException } from "@nestjs/common";
 import { readFileSync } from "fs";
 import { describe, expect, it } from "vitest";
-import { AdminAnnounceController } from "../src/admin/announce.controller";
-import { activeAnnouncement, announcementsOverlap } from "../src/admin/announce";
+import { AdminAnnounceController } from "../src/modules/admin/announce.controller";
+import { activeAnnouncement, announcementsOverlap } from "../src/modules/admin/announce";
 
 describe("announcements", () => {
   it("rejects an overlap and hides a banner after it ends", async () => {

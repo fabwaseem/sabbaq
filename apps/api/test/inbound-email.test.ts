@@ -1,8 +1,8 @@
 import { createHmac } from "crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_BUSINESS_HOURS, DEMO_SLOT_RULES, emptyState } from "@sabbaq/core";
-import { DeskService } from "../src/desk.service";
-import { GeminiService } from "../src/gemini";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { GeminiService } from "../src/modules/llm/gemini";
 import {
   InboundEmailService,
   PrismaInboundStore,
@@ -10,11 +10,11 @@ import {
   signInboundBody,
   verifySabbaqSignature,
   verifySvixSignature,
-} from "../src/inbound-email";
-import type { OnboardingService } from "../src/onboarding";
-import type { PrismaService } from "../src/prisma.service";
-import { permissionFor } from "../src/product-auth";
-import type { WhatsAppService } from "../src/whatsapp";
+} from "../src/modules/mail/inbound-email";
+import type { OnboardingService } from "../src/modules/onboarding/onboarding";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import { permissionFor } from "../src/modules/auth/product-auth";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const previous = {
   mode: process.env.PRODUCT_MODE,

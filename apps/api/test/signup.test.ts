@@ -1,13 +1,13 @@
 import { BadRequestException, ForbiddenException, HttpException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_TEMPLATES } from "@sabbaq/core";
-import type { AuthService } from "../src/auth.service";
-import { CryptoService } from "../src/crypto.service";
-import { DeskController } from "../src/desk.controller";
-import type { DeskService } from "../src/desk.service";
-import { OnboardingService } from "../src/onboarding";
-import type { PrismaService } from "../src/prisma.service";
-import { WhatsAppService } from "../src/whatsapp";
+import type { AuthService } from "../src/modules/auth/auth.service";
+import { CryptoService } from "../src/modules/crypto/crypto.service";
+import { DeskController } from "../src/modules/desk/desk.controller";
+import type { DeskService } from "../src/modules/desk/desk.service";
+import { OnboardingService } from "../src/modules/onboarding/onboarding";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const originalFetch = globalThis.fetch;
 const envKeys = [

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isoWeekOf, weeklyClientReport, type OutcomeLead } from "../src/metrics";
-import { fullWeekAfterGoLive, previousIsoWeek, weeklyReportMail } from "../src/weekly-mail";
+import { isoWeekOf, weeklyClientReport, type OutcomeLead } from "../src/messaging/metrics";
+import { fullWeekAfterGoLive, previousIsoWeek, weeklyReportMail } from "../src/messaging/weekly-mail";
 
 describe("weekly report mail", () => {
   it("waits for a full week after go-live", () => {

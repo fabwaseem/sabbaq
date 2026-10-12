@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BookArticle } from "@/components/BookArticle";
+import { BookArticle } from "@/components/content/BookArticle";
 import { isLocale, site } from "@/lib/config";
 import { slot } from "@/lib/deck";
 import { pageMetadata } from "@/lib/seo";

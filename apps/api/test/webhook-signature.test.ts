@@ -1,8 +1,8 @@
 import { createHmac } from "crypto";
 import { afterEach, describe, expect, it } from "vitest";
-import { DeskController } from "../src/desk.controller";
-import type { DeskService } from "../src/desk.service";
-import { WhatsAppService } from "../src/whatsapp";
+import { DeskController } from "../src/modules/desk/desk.controller";
+import type { DeskService } from "../src/modules/desk/desk.service";
+import { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const previousSecret = process.env.WHATSAPP_APP_SECRET;
 

@@ -91,7 +91,7 @@ Set both, or neither. A malformed value, or only one of the pair, stops the API 
 
 v2 decrypt accepts only a 16-byte GCM authentication tag. A shorter tag is rejected.
 
-Re-encrypt existing rows after the new process is up and the API has been compiled. The script is `node dist/reencrypt-cli.js` (the old `ts-node --compiler-options` JSON quoting breaks in a shell). From the repo root in the API container (env already injected):
+Re-encrypt existing rows after the new process is up and the API has been compiled. The script is `node dist/modules/crypto/reencrypt-cli.js` (the old `ts-node --compiler-options` JSON quoting breaks in a shell). From the repo root in the API container (env already injected):
 
 ```bash
 pnpm --filter @sabbaq/api build

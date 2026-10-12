@@ -1,4 +1,4 @@
-import { AgentReplyBoard } from "@/components/agent-reply-report";
+import { AgentReplyBoard } from "@/components/reports/agent-reply-report";
 
 export default function AgentReplyPage() {
   return <AgentReplyBoard />;

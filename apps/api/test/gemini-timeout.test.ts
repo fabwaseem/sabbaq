@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { SEED_AGENTS, SEED_LISTINGS } from "@sabbaq/core";
-import { DeskService, isMissingRow } from "../src/desk.service";
-import { GeminiService, GEMINI_CIRCUIT_OPEN_MS } from "../src/gemini";
-import type { OnboardingService } from "../src/onboarding";
-import type { PrismaService } from "../src/prisma.service";
-import type { WhatsAppService } from "../src/whatsapp";
+import { DeskService, isMissingRow } from "../src/modules/desk/desk.service";
+import { GeminiService, GEMINI_CIRCUIT_OPEN_MS } from "../src/modules/llm/gemini";
+import type { OnboardingService } from "../src/modules/onboarding/onboarding";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
 
 const originalFetch = globalThis.fetch;
 

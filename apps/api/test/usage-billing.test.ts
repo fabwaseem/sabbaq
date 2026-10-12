@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { BillingService } from "../src/billing";
-import { usageNoticeMail } from "../src/mailer";
-import { PaddleClient, PaddleError } from "../src/paddle";
-import { parsePaddleEvent } from "../src/paddle-webhook";
-import type { PrismaService } from "../src/prisma.service";
+import { BillingService } from "../src/modules/billing/billing";
+import { usageNoticeMail } from "../src/modules/mail/mailer";
+import { PaddleClient, PaddleError } from "../src/modules/billing/paddle";
+import { parsePaddleEvent } from "../src/modules/billing/paddle-webhook";
+import type { PrismaService } from "../src/modules/common/prisma.service";
 
 const ENV_KEYS = ["PADDLE_API_KEY", "PADDLE_PRICE_OVERAGE", "RESEND_API_KEY", "EMAIL_FROM"] as const;
 const saved = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
@@ -224,7 +224,7 @@ describe("usage meter", () => {
       limits: { agents: 5, numbers: 1, conversations: 100 },
     });
     row.founding = true;
-    expect((await billing.summary("ws-1", now)).limits).toMatchObject({ agents: null, numbers: 1, conversations: 100 });
+    expect((await billing.summary("ws-1", now)).limits).toMatchObject({ agents: 5, numbers: 1, conversations: 100 });
     row.plan = "starter";
     row.billingStatus = "active";
     expect(await billing.summary("ws-1", now)).toMatchObject({

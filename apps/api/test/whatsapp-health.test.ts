@@ -1,14 +1,14 @@
 import { HttpException } from "@nestjs/common";
 import { tokenReminderDue, tokenReminderReset } from "@sabbaq/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CryptoService } from "../src/crypto.service";
-import { DeskService } from "../src/desk.service";
-import { GeminiService } from "../src/gemini";
-import { tokenExpiryMail } from "../src/mailer";
-import { OnboardingService, type TokenReminder } from "../src/onboarding";
-import type { PrismaService } from "../src/prisma.service";
-import type { ResolvedWorkspace } from "../src/tenancy";
-import { WhatsAppService, WhatsappUnauthorizedError } from "../src/whatsapp";
+import { CryptoService } from "../src/modules/crypto/crypto.service";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { GeminiService } from "../src/modules/llm/gemini";
+import { tokenExpiryMail } from "../src/modules/mail/mailer";
+import { OnboardingService, type TokenReminder } from "../src/modules/onboarding/onboarding";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import type { ResolvedWorkspace } from "../src/modules/workspace/tenancy";
+import { WhatsAppService, WhatsappUnauthorizedError } from "../src/modules/whatsapp/whatsapp";
 
 const DAY = 24 * 60 * 60 * 1000;
 const originalFetch = globalThis.fetch;

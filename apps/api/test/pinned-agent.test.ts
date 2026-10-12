@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Dispatcher } from "undici";
-import { pinnedAgent, pinnedConnectLookup } from "../src/safe-url";
+import { pinnedAgent, pinnedConnectLookup } from "../src/modules/common/safe-url";
 
 describe("pinned lookup", () => {
   const agents: Dispatcher[] = [];

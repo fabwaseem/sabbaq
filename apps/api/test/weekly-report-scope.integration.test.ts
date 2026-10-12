@@ -1,12 +1,12 @@
 import { randomUUID } from "crypto";
 import { emptyState, WEEKLY_REPORT_ACTOR } from "@sabbaq/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DeskService } from "../src/desk.service";
-import { GeminiService } from "../src/gemini";
-import type { OnboardingService } from "../src/onboarding";
-import { PrismaService } from "../src/prisma.service";
-import type { WhatsAppService } from "../src/whatsapp";
-import { currentWorkspaceScope, withSystemScope } from "../src/workspace-scope";
+import { DeskService } from "../src/modules/desk/desk.service";
+import { GeminiService } from "../src/modules/llm/gemini";
+import type { OnboardingService } from "../src/modules/onboarding/onboarding";
+import { PrismaService } from "../src/modules/common/prisma.service";
+import type { WhatsAppService } from "../src/modules/whatsapp/whatsapp";
+import { currentWorkspaceScope, withSystemScope } from "../src/modules/workspace/workspace-scope";
 
 const enabled = Boolean(process.env.DATABASE_URL && process.env.SABBAQ_SCOPE_INTEGRATION === "1");
 const monday = new Date("2026-10-12T05:00:00.000Z");

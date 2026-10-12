@@ -11,7 +11,7 @@ effective: on publication
 
 Version 1.0. Effective from the date of publication.
 
-These Terms are a contract between Waseem Anjum, trading as Sabbaq, operated from Lahore, Pakistan, serving Dubai/UAE ("Sabbaq", "we") and the business that creates a Sabbaq account ("Customer", "you"). By creating an account, starting a trial or paying for a plan, you accept these Terms, the Data Processing Agreement (/dpa), the Guarantee & Refund Terms (/refund) and the Privacy Policy (/privacy).
+These Terms are a contract between Sabbaq, Dubai, United Arab Emirates ("Sabbaq", "we") and the business that creates a Sabbaq account ("Customer", "you"). By creating an account, starting a trial or paying for a plan, you accept these Terms, the Data Processing Agreement (/dpa), the Guarantee & Refund Terms (/refund) and the Privacy Policy (/privacy).
 
 ## 1. Who may use Sabbaq
 
@@ -43,27 +43,25 @@ Every feature is included on every plan. Plans differ only by their limits.
 - Prices are in UAE dirhams (AED). Prices exclude VAT; VAT is added where required by law. As merchant of record, Paddle calculates and collects any VAT due.
 - Plans are billed monthly in advance, or annually in advance at the price of 10 months for 12. Annual plans get no pro-rata refund on cancellation, except under the guarantee, for billing errors, or where the law requires it. The reply-time guarantee does apply to annual plans: for a qualifying month that misses it, we refund 1/12 of the annual fee as paid, including any VAT charged (see /refund).
 - Extra lead conversations above the plan's monthly limit cost AED 50 per 100, billed in arrears.
-- Setup is free. A custom CRM integration costs AED 1,500 one-off (free for founding brokerages, see section 6).
+- Setup is free. A custom CRM integration costs AED 1,500 one-off on every plan.
 - **Meta fees:** WhatsApp messaging fees are charged by Meta directly to the Customer's Meta account. They are not part of Sabbaq's fees, and the Customer must keep a valid payment method with Meta.
 - **How you pay:** either through Paddle, which processes payments as merchant of record and whose checkout terms then also apply, or by invoice from us, payable by bank transfer or Payoneer within the time stated on the invoice. Your plan starts once we have set it up on your account. Where Paddle processes the payment, it calculates and collects any VAT due.
 - **Late payment:** if a payment is overdue, we will email you. After a 3-day grace period, the workspace switches to shadow mode until the payment is received. Your data is kept.
-- We may change prices with notice under section 17. Founding price commitments in section 6 still apply.
+- We may change prices with notice under section 17.
 
 ## 5. Trials
 
-- **Standard trial:** 14 days. No card is required for Sabbaq. Meta's WhatsApp fees are billed by Meta directly.
-- **Founding trial:** 30 days with no card, for the first 10 brokerages accepted into the founding programme or until 31 December 2026, whichever comes first.
-- Both trials start when the account owner starts the shadow trial on the connected WhatsApp number, not at signup.
-- During any trial the assistant runs in shadow mode: every reply needs an agent's approval.
-- Trial limits: standard trial, up to 5 agents, 1 WhatsApp number and 100 lead conversations. Founding trial: no agent cap, covering all agents on the Customer's plan. We may extend a trial at our discretion.
+- Every plan includes one 7-day trial. You subscribe to a plan and add a card. Sabbaq does not charge that card for 7 days. Meta's WhatsApp fees are billed by Meta directly.
+- The trial starts when the subscription is confirmed, not at signup.
+- During the trial the assistant drafts every reply and an agent approves it before it is sent.
+- Trial limits: up to 5 agents, 1 WhatsApp number and 100 lead conversations. We may extend a trial at our discretion.
 - One trial per brokerage. We may refuse or end a trial if we reasonably suspect misuse.
-- **No automatic conversion.** A trial never turns into a paid plan unless you choose a plan and pay. If you don't, when the trial ends the workspace stays in shadow mode, drafts can no longer be approved or sent, and your data is kept. If the account is closed, section 14 applies.
+- **After 7 days.** Unless you cancel before the trial ends, the plan you subscribed to is billed to the card. If you cancel during the trial, nothing is charged for Sabbaq and your data is kept. If the account is closed, section 14 applies.
 
-## 6. Founding programme
+## 6. Plans
 
-- Open to the first 10 brokerages we accept, or until 31 December 2026, whichever comes first. Acceptance is at our discretion.
-- Benefits: the 30-day no-card trial; the founding price, held for 12 months from the first paid month, or 24 months with an annual prepayment; and a custom CRM integration at no charge, if requested during the founding period.
-- In return, the Customer agrees to: a monthly 20-minute feedback call during the first paid months; let us publish a case study with its before-and-after reply-time figures, which the Customer reviews before publication; and let us show its name and logo as a customer. The Customer may withdraw permission to use its name and logo for future materials at any time.
+- The plans are Starter, Growth, Scale and Enterprise. Enterprise is quoted separately.
+- There is no founding programme, no founding price, and no trial longer than 7 days.
 
 ## 7. Your responsibilities
 

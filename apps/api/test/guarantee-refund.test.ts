@@ -1,13 +1,13 @@
 import { BadRequestException, ConflictException, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ADMIN_LIMITS } from "../src/admin-demo";
-import { AdminConsoleController } from "../src/admin-console.controller";
-import { isAdjustmentId, parseRefund } from "../src/admin-console";
-import { AuditLog } from "../src/audit";
-import { BillingService, GUARANTEE_MEDIAN_MS, guaranteeFacts } from "../src/billing";
-import type { DeskService } from "../src/desk.service";
-import type { PrismaService } from "../src/prisma.service";
-import { permissionFor } from "../src/product-auth";
+import { ADMIN_LIMITS } from "../src/modules/admin/admin-demo";
+import { AdminConsoleController } from "../src/modules/admin/admin-console.controller";
+import { isAdjustmentId, parseRefund } from "../src/modules/admin/admin-console";
+import { AuditLog } from "../src/modules/common/audit";
+import { BillingService, GUARANTEE_MEDIAN_MS, guaranteeFacts } from "../src/modules/billing/billing";
+import type { DeskService } from "../src/modules/desk/desk.service";
+import type { PrismaService } from "../src/modules/common/prisma.service";
+import { permissionFor } from "../src/modules/auth/product-auth";
 
 const KEY = "k".repeat(ADMIN_LIMITS.keyMin);
 const ACTOR = "waseem@example.com";

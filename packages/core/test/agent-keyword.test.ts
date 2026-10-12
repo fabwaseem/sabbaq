@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { classifyGuardrail } from "../src/guardrails";
-import { handleTurn } from "../src/engine";
-import { embedLatin } from "../src/bidi";
-import { identityLine } from "../src/copy";
-import { emptyState } from "../src/types";
-import { SEED_AGENTS, SEED_LISTINGS } from "../src/seed";
+import { classifyGuardrail } from "../src/assistant/guardrails";
+import { handleTurn } from "../src/assistant/engine";
+import { embedLatin } from "../src/messaging/bidi";
+import { identityLine } from "../src/messaging/copy";
+import { emptyState } from "../src/shared/types";
+import { SEED_AGENTS, SEED_LISTINGS } from "../src/shared/seed";
 
 describe("bare agent hand-off", () => {
   it.each(["AGENT", "agent", "Agent.", "وكيل", "موظف", "أبغى وكيل"])("hands off %s the same way as talk to an agent", (text) => {

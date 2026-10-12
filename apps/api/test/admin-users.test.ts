@@ -1,8 +1,8 @@
 import { UnauthorizedException } from "@nestjs/common";
 import { hash } from "bcryptjs";
 import { describe, expect, it, vi } from "vitest";
-import { AdminSessionController } from "../src/admin/admin-session.controller";
-import { isAdminKeyPath, isAdminSessionPath } from "../src/desk.guard";
+import { AdminSessionController } from "../src/modules/admin/admin-session.controller";
+import { isAdminKeyPath, isAdminSessionPath } from "../src/modules/desk/desk.guard";
 import {
   DUMMY_PASSWORD_HASH,
   authenticateAdmin,
@@ -12,7 +12,7 @@ import {
   type AdminUserRow,
   type AdminUserStore,
   type AdminUsers,
-} from "../src/admin/admin-users";
+} from "../src/modules/admin/admin-users";
 
 const EMAIL = "owner@getsabbaq.com";
 const PASSWORD = "correct-horse-battery-staple";

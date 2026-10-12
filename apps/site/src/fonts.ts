@@ -23,16 +23,12 @@ export const plexMono = localFont({
   preload: false,
 });
 
-/** IBM Plex Sans Arabic. Self-hosted (SIL OFL). Loaded on Arabic pages only. */
-export const plexArabic = localFont({
-  src: [
-    { path: "./fonts/IBMPlexSansArabic-400.woff2", weight: "400", style: "normal" },
-    { path: "./fonts/IBMPlexSansArabic-500.woff2", weight: "500", style: "normal" },
-    { path: "./fonts/IBMPlexSansArabic-600.woff2", weight: "600", style: "normal" },
-    { path: "./fonts/IBMPlexSansArabic-700.woff2", weight: "700", style: "normal" },
-  ],
-  variable: "--font-plex-arabic",
+/** Cairo, variable, Arabic only. Self-hosted (SIL OFL). Loaded on Arabic pages only. */
+export const cairo = localFont({
+  src: "./fonts/Cairo-Arabic.woff2",
+  variable: "--font-cairo",
   display: "swap",
+  weight: "200 900",
   adjustFontFallback: "Arial",
   preload: false,
 });

@@ -1,7 +1,7 @@
 import { ConflictException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
-import { AdminWebhooksController } from "../src/admin/webhooks.controller";
-import { filterWebhookEvents } from "../src/admin/webhooks";
+import { AdminWebhooksController } from "../src/modules/admin/webhooks.controller";
+import { filterWebhookEvents } from "../src/modules/admin/webhooks";
 
 describe("admin webhooks", () => {
   const rows = [
