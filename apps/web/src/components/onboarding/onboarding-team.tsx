@@ -366,7 +366,7 @@ export const TeamStep = forwardRef<StepFormHandle, { t: Copy; external: FieldErr
               className={cn(inputClass, "mt-1.5")}
               maxLength={80}
               required
-              placeholder={agents?.length === 0 ? nameHint(session.data?.email) : undefined}
+              placeholder={agents?.length === 0 ? nameHint(session.data?.email, settings.data?.managerName) || undefined : undefined}
               value={draft.name}
               aria-invalid={agentField === "name"}
               onChange={(event) => setDraft({ ...draft, name: event.target.value })}

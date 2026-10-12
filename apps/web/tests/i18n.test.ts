@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { linkedLocale } from "../src/lib/account.ts";
-import { copy, sidebarAgents, sidebarPerson } from "../src/lib/i18n.ts";
+import { copy, sidebarAgents, sidebarPerson, weeklyReportNote } from "../src/lib/i18n.ts";
 import { fillNodes, Ltr } from "../src/lib/ltr.ts";
 import { csvErrorText } from "../src/lib/onboarding.ts";
 
@@ -30,6 +30,20 @@ test("the Arabic copy has every English key, and the self-serve screens are tran
     if (!ARABIC.test(value)) english.push(`${key}: ${value}`);
   }
   assert.deepEqual(english, []);
+});
+
+test("settings copy matches the desk, and the weekly report follows the toggle", () => {
+  assert.doesNotMatch(copy("en").settingsHelp, /Rename the desk per prospect/);
+  assert.doesNotMatch(copy("ar").settingsHelp, /لكل عميل محتمل/);
+  assert.match(copy("en").settingsHelp, /brokerage name/);
+  assert.match(copy("ar").settingsHelp, ARABIC);
+  assert.equal(weeklyReportNote(2, true, "en"), copy("en").reportRecipientsSend);
+  assert.equal(weeklyReportNote(0, true, "en"), copy("en").reportOwnerSends);
+  assert.equal(weeklyReportNote(0, false, "en"), copy("en").reportNothingSent);
+  assert.equal(weeklyReportNote(0, false, "ar"), copy("ar").reportNothingSent);
+  assert.match(copy("ar").reportOwnerSends, ARABIC);
+  assert.match(copy("en").onboarding.listings.permitsMissingOne, /1 listing has|\{count\} listing has/);
+  assert.match(copy("ar").onboarding.golive.warnings.missing_permits_one, ARABIC);
 });
 
 test("the sidebar uses the signed-in email and hides an unknown agent count", () => {

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AlertTriangle, Check, X } from "lucide-react";
 import type { GoLiveRow, OnboardingView } from "@sabbaq/core";
 import type { Copy } from "@/lib/i18n";
-import { fill, goLiveFixHref, stepHref } from "@/lib/onboarding";
+import { fill, goLiveFixHref, pluralLine, stepHref } from "@/lib/onboarding";
 import type { GoLiveState, Settings } from "@/lib/types";
 import { usePoll } from "@/lib/use-poll";
 import { cn } from "@/lib/utils";
@@ -126,7 +126,9 @@ export function GoLiveStep({ t, onStarted }: { t: Copy; onStarted: (view: Onboar
               <li key={item.warning} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                 <span className="flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4 shrink-0 text-warning" strokeWidth={1.75} />
-                  {fill(g.warnings[item.warning], { count: item.count ?? 0 })}
+                  {item.warning === "missing_permits"
+                    ? pluralLine(item.count ?? 0, g.warnings.missing_permits_one, g.warnings.missing_permits)
+                    : fill(g.warnings[item.warning], { count: item.count ?? 0 })}
                 </span>
                 <Link href={stepHref(item.step)} className="shrink-0 font-medium hover:underline">
                   {g.fix}

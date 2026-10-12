@@ -17,6 +17,7 @@ import {
   licenceInput,
   missingPermits,
   nameHint,
+  pluralLine,
   permitState,
   slaInput,
   wholeNumber,
@@ -298,8 +299,11 @@ test("team helpers", () => {
   assert.equal(slaInput("1441"), null);
   assert.equal(slaInput("soon"), null);
   assert.equal(slaInput(""), null);
-  assert.equal(nameHint("noor.haddad@palm.ae"), "Noor Haddad");
+  assert.equal(nameHint("noor.haddad@palm.ae"), "");
+  assert.equal(nameHint("noor.haddad@palm.ae", "  Noor Haddad  "), "Noor Haddad");
   assert.equal(nameHint(undefined), "");
+  assert.equal(pluralLine(1, "{count} listing has no valid permit.", "{count} listings have no valid permit."), "1 listing has no valid permit.");
+  assert.equal(pluralLine(2, "{count} listing has no valid permit.", "{count} listings have no valid permit."), "2 listings have no valid permit.");
   assert.equal(onboardingErrorCode(402, { code: "plan_limit", limit: 5 }), "plan_limit");
 });
 
