@@ -19,7 +19,8 @@ import {
 import { embedLatin, isolateQuote } from "../messaging/bidi";
 import { answerFromListings, findMentioned, rankListings, sharedFact } from "../listings/listings";
 import { extractFromText, extractionPatch, isLostIntent, isIdentityQuestion } from "../leads/extract";
-import { classifyGuardrail, type GuardrailKind } from "./guardrails";
+import { classifyGuardrail, isBrokerageQuestion, type GuardrailKind } from "./guardrails";
+import { checkWithAgentReply } from "./knowledge";
 import { DEFAULT_SLA_MINUTES } from "../leads/sla";
 import { productMode } from "../access/product-mode";
 import { resolveReplyLanguage, shouldPersistLanguage } from "../leads/conversation-language";
@@ -226,6 +227,18 @@ export function handleTurn(args: TurnArgs): { result: TurnResult; rrCursor: numb
     lead.push({ text: withIntro(state, args.brokerageName, reply), verbatim: true });
     state.greeted = true;
     pushHandoff(state, args, agent, events, reason);
+    return finish(state, lead, agent, events, rrCursor);
+  }
+
+  if (isBrokerageQuestion(text) && !args.faq && !args.input.selectionId) {
+    const assigned = assignAgent(state, args, rrCursor);
+    rrCursor = assigned.rrCursor;
+    state.handoffReason = "unanswered";
+    state.status = "handed_off";
+    state.pendingQuestion = null;
+    lead.push({ text: withIntro(state, args.brokerageName, checkWithAgentReply(state.language)), verbatim: true });
+    state.greeted = true;
+    pushHandoff(state, args, agent, events, "unanswered");
     return finish(state, lead, agent, events, rrCursor);
   }
 

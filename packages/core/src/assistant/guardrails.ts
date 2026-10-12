@@ -91,6 +91,25 @@ export function isHardOffTopic(text: string): boolean {
   return OFF_TOPIC.test(normalize(text));
 }
 
+/**
+ * Fees, commission, viewings, process, and the company. These stay on-topic even with an empty
+ * knowledge base: the assistant asks an agent instead of refusing.
+ * Arabic is matched without a word boundary because JS `\b` ignores Arabic letters.
+ */
+const BROKERAGE_TOPIC =
+  /\b(agency fees?|brokerage fees?|commissions?|service charges?|dld fees?|registration fees?|admin fees?|transfer fees?|fees?)\b|\bviewings?\b|\bprocess\b|\b(company|brokerage)\b|\b(office|opening) hours\b|عموله|رسوم|وكاله|معاينه|اجراءات|الشركه|المكتب/;
+
+function asksSomething(normalized: string): boolean {
+  return /[?؟]|(^|\s)(how|what|why|when|who|where|do|does|did|can|could|is|are|will|would)\b|\b(do you|can you|could you|tell me|about your|about the)\b|(^|\s)(كيف|ليش|لماذا|متى|هل|كم|وش|ايش|شنو|وين)(\s|$)/.test(
+    normalized,
+  );
+}
+
+export function isBrokerageQuestion(text: string): boolean {
+  const n = normalize(text);
+  return Boolean(n) && BROKERAGE_TOPIC.test(n) && asksSomething(n) && !isHardOffTopic(text);
+}
+
 export function classifyGuardrail(
   text: string,
   opts?: { selectionId?: string | null },
@@ -116,6 +135,7 @@ export function classifyGuardrail(
   if (MORTGAGE_ADVICE.test(n) && !isBareFinancingAnswer(text)) return "mortgage_advice";
   if (isGreeting(text) || isIdentityQuestion(text) || hasPropertySignal(text)) return "ok";
   if (OFF_TOPIC.test(n)) return "off_topic";
+  if (isBrokerageQuestion(text)) return "ok";
   const interrogative = /\?|^(how|what|why|when|who|where)\b|كيف|ليش|لماذا|متى|من هو|وين /.test(n);
   if (!hasPropertySignal(text) && wordCount(text) >= 4 && interrogative) return "off_topic";
   return "ok";

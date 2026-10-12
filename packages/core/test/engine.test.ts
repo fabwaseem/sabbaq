@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { handleAgentAction, handleTurn, type TurnArgs } from "../src/assistant/engine";
+import { classifyGuardrail } from "../src/assistant/guardrails";
 import { emptyState } from "../src/shared/types";
 import { SEED_AGENTS, SEED_LISTINGS } from "../src/shared/seed";
 import { slaDue } from "../src/leads/sla";
@@ -180,5 +181,34 @@ describe("loom conversation", () => {
     expect(weather.result.lead[0].text.toLowerCase()).toMatch(/property enquiries/);
     expect(weather.result.state.status).toBe("new");
     expect(weather.result.agent).toHaveLength(0);
+  });
+
+  it("asks an agent about brokerage fees instead of refusing, in English and Arabic", () => {
+    const english = turn(emptyState(), { text: "Do you charge an agency fee?" });
+    expect(classifyGuardrail("Do you charge an agency fee?")).toBe("ok");
+    expect(english.result.lead[0].text).toMatch(/check that with an agent/i);
+    expect(english.result.lead[0].text).not.toMatch(/property enquiries/i);
+    expect(english.result.state.status).toBe("handed_off");
+    expect(english.result.state.handoffReason).toBe("unanswered");
+    expect(english.result.events).toContain("handoff:unanswered");
+
+    const arabic = turn(emptyState("ar"), { text: "هل تأخذون عمولة؟" });
+    expect(classifyGuardrail("كم رسوم الوكالة؟")).toBe("ok");
+    expect(arabic.result.lead[0].text).toMatch(/الوكيل/);
+    expect(arabic.result.lead[0].text).not.toMatch(/أساعد فقط/);
+    expect(arabic.result.state.handoffReason).toBe("unanswered");
+
+    const answered = handleTurn({
+      state: emptyState(),
+      input: { text: "Do you charge an agency fee?" },
+      listings: SEED_LISTINGS,
+      agents: SEED_AGENTS,
+      rrCursor: 0,
+      brokerageName: "Meridian Properties",
+      leadPhone: "+971551000001",
+      faq: { label: "Agency fee", answerEn: "The agency fee is 2%.", answerAr: "رسوم الوكالة ٢٪.", keywords: ["agency fee"] },
+    });
+    expect(answered.result.lead[0].text).toMatch(/2%/);
+    expect(answered.result.lead[0].text).not.toMatch(/property enquiries/i);
   });
 });
