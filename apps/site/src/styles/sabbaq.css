@@ -1,8 +1,8 @@
 /* Sabbaq design tokens: CSS custom properties. v2.0, 2026-10-10.
    Usage: import once. Light is the default; dark via .dark or [data-theme="dark"] on <html>.
    Fonts: no @font-face here (safe to import in Next.js). Families read the next/font variables
-   --font-jakarta / --font-plex-mono / --font-plex-arabic first, then the plain family names.
-   Brand colors are unchanged. Plus Jakarta Sans, IBM Plex Mono, and IBM Plex Sans Arabic are SIL OFL. */
+   --font-jakarta / --font-plex-mono / --font-cairo first, then the plain family names.
+   Brand colors are unchanged. Plus Jakarta Sans, IBM Plex Mono, and Cairo are SIL OFL. */
 
 :root {
   color-scheme: light;
@@ -42,7 +42,7 @@
   /* families */
   --sb-font-sans: var(--font-jakarta, 'Plus Jakarta Sans'), ui-sans-serif, system-ui, sans-serif;
   --sb-font-mono: var(--font-plex-mono, 'IBM Plex Mono'), ui-monospace, SFMono-Regular, monospace;
-  --sb-font-arabic: var(--font-plex-arabic, 'IBM Plex Sans Arabic'), var(--font-jakarta, 'Plus Jakarta Sans'), ui-sans-serif, sans-serif;
+  --sb-font-arabic: var(--font-cairo, 'Cairo'), var(--font-jakarta, 'Plus Jakarta Sans'), ui-sans-serif, sans-serif;
   /* type scale (size / leading latin / leading arabic / weight / tracking) */
   --sb-text-display: 56px; --sb-leading-display: 60px; --sb-leading-display-ar: 72px; --sb-weight-display: 600; --sb-tracking-display: -0.02em;
   --sb-text-h1: 40px; --sb-leading-h1: 44px; --sb-leading-h1-ar: 56px; --sb-weight-h1: 600; --sb-tracking-h1: -0.015em;
@@ -255,7 +255,7 @@ body { font-size: var(--sb-text-body); line-height: var(--sb-leading-body); }
 :lang(ar) h1 { line-height: var(--sb-leading-h1-ar); }
 :lang(ar) h2 { line-height: var(--sb-leading-h2-ar); }
 :lang(ar) h3 { line-height: var(--sb-leading-h3-ar); }
-/* Mono labels never go uppercase/tracked in Arabic; use IBM Plex Sans Arabic 500 instead. */
+/* Mono labels never go uppercase/tracked in Arabic; use Cairo instead. */
 :lang(ar) .sb-label { font-family: var(--sb-font-arabic); font-size: 12px; }
 /* 2. Layout: use logical properties everywhere so [dir=rtl] mirrors for free:
       margin-inline-start (not margin-left), padding-inline-end, inset-inline-start, border-inline-start,

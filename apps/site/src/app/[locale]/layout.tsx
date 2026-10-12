@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ConsentBar } from "@/components/chrome/ConsentBar";
 import { MotionRoot } from "@/components/chrome/MotionRoot";
 import { SiteFrame } from "@/components/chrome/SiteFrame";
-import { jakarta, plexArabic, plexMono } from "@/fonts";
+import { cairo, jakarta, plexMono } from "@/fonts";
 import { gaBootstrapScript, publicAnalytics } from "@/lib/analytics";
 import { isLocale, site } from "@/lib/config";
 import { getCopy } from "@/lib/copy";
@@ -47,7 +47,7 @@ export default async function LocaleLayout({
     <html
       lang={locale}
       dir={locale === "ar" ? "rtl" : "ltr"}
-      className={`${jakarta.variable} ${plexMono.variable}${locale === "ar" ? ` ${plexArabic.variable}` : ""}`}
+      className={`${jakarta.variable} ${plexMono.variable}${locale === "ar" ? ` ${cairo.variable}` : ""}`}
       suppressHydrationWarning
     >
       <body className="font-sans">
