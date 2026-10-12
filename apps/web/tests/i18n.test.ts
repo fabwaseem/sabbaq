@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { linkedLocale } from "../src/lib/account.ts";
-import { copy } from "../src/lib/i18n.ts";
+import { copy, sidebarAgents, sidebarPerson } from "../src/lib/i18n.ts";
 import { fillNodes, Ltr } from "../src/lib/ltr.ts";
 import { csvErrorText } from "../src/lib/onboarding.ts";
 
@@ -30,6 +30,18 @@ test("the Arabic copy has every English key, and the self-serve screens are tran
     if (!ARABIC.test(value)) english.push(`${key}: ${value}`);
   }
   assert.deepEqual(english, []);
+});
+
+test("the sidebar uses the signed-in email and hides an unknown agent count", () => {
+  assert.equal(sidebarPerson("", "waseem@getsabbaq.com"), "waseem@getsabbaq.com");
+  assert.equal(sidebarPerson("—", "waseem@getsabbaq.com"), "waseem@getsabbaq.com");
+  assert.equal(sidebarPerson("Noor Haddad", "noor@palm.ae"), "Noor Haddad");
+  assert.equal(sidebarPerson("  ", null), null);
+  assert.equal(sidebarAgents(null, "en", { superadmin: true }), null);
+  assert.equal(sidebarAgents(0, "en", { superadmin: true }), null);
+  assert.equal(sidebarAgents(0, "ar", { superadmin: true, impersonating: true }), "0 وكلاء");
+  assert.equal(sidebarAgents(1, "en", { superadmin: false }), "1 agent");
+  assert.equal(sidebarAgents(3, "ar", null), "3 وكلاء");
 });
 
 test("portal email waits until 08:00 only during quiet hours", () => {
