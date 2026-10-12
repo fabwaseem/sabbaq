@@ -91,7 +91,7 @@ export function HeroChat({
     );
     io.observe(stage);
 
-    const hero = stage.closest(".hero");
+    const hero = stage.closest<HTMLElement>(".hero");
     const onMove = (event: PointerEvent) => {
       if (!hero) return;
       const box = hero.getBoundingClientRect();
