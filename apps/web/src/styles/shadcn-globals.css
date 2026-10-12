@@ -128,7 +128,7 @@
 }
 
 
-:lang(ar) { font-family: var(--font-arabic, var(--font-readex-pro, 'Readex Pro')), ui-sans-serif, sans-serif; letter-spacing: 0; }
+:lang(ar) { font-family: var(--font-arabic, var(--font-cairo, 'Cairo')), var(--font-geist-sans, 'Geist'), ui-sans-serif, sans-serif; letter-spacing: 0; }
 :lang(en) { font-family: var(--font-geist-sans, 'Geist'), ui-sans-serif, system-ui, sans-serif; }
 [dir=rtl] .rtl-flip { transform: scaleX(-1); }
 .tabular { font-variant-numeric: tabular-nums; }

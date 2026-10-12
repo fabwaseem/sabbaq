@@ -20,11 +20,12 @@ const geistMono = localFont({
   display: "swap",
 });
 
-const readex = localFont({
-  src: "../fonts/ReadexPro-Variable.ttf",
-  variable: "--font-readex-pro",
-  weight: "160 700",
+const cairo = localFont({
+  src: "../fonts/Cairo-Arabic.woff2",
+  variable: "--font-cairo",
+  weight: "200 900",
   display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -54,7 +55,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       data-theme={theme}
       suppressHydrationWarning
     >
-      <body className={`${geistSans.variable} ${geistMono.variable} ${readex.variable} font-sans antialiased`}>
+      <body className={`${geistSans.variable} ${geistMono.variable} ${cairo.variable} font-sans antialiased`}>
         <PreferencesProvider initialLocale={locale} initialTheme={theme}>
           <ProductModeProvider enabled={productMode()}>{children}</ProductModeProvider>
         </PreferencesProvider>

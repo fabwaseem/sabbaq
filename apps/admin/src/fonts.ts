@@ -18,11 +18,12 @@ export const geistMono = localFont({
   preload: true,
 });
 
-export const readex = localFont({
-  src: "./fonts/ReadexPro.woff2",
-  variable: "--font-readex-pro",
+/** Cairo, variable, Arabic only. Self-hosted (SIL OFL). Latin falls through to Geist. */
+export const cairo = localFont({
+  src: "./fonts/Cairo-Arabic.woff2",
+  variable: "--font-cairo",
   display: "swap",
-  weight: "400 700",
+  weight: "200 900",
   adjustFontFallback: "Arial",
-  preload: true,
+  preload: false,
 });
