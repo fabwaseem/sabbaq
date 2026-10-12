@@ -2200,6 +2200,28 @@ export function agentsLine(count: number, locale: Locale): string {
   return count === 1 ? "1 agent" : `${count} agents`;
 }
 
+/** Footer name. A blank manager falls through to the signed-in email. */
+export function sidebarPerson(managerName: string | null | undefined, email: string | null | undefined): string | null {
+  const name = managerName?.trim();
+  if (name && name !== "—") return name;
+  const mail = email?.trim();
+  return mail || null;
+}
+
+/**
+ * Agent count under the workspace. Hide it while the list is still loading, and hide a zero
+ * for a superadmin who is not inside a customer's workspace.
+ */
+export function sidebarAgents(
+  count: number | null,
+  locale: Locale,
+  session: { superadmin?: boolean; impersonating?: boolean } | null | undefined,
+): string | null {
+  if (count == null) return null;
+  if (session?.superadmin && !session.impersonating && count === 0) return null;
+  return agentsLine(count, locale);
+}
+
 export function wasBefore(value: string, locale: Locale): string {
   return locale === "ar" ? `${value} قبل` : `${value} before`;
 }
