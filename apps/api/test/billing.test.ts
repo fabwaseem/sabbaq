@@ -28,6 +28,7 @@ type Row = {
   shadowForced: boolean;
   shadowMode: boolean;
   llmMonthlyCapUsd: number | null;
+  paddleSubscriptionId?: string | null;
 };
 
 function billingDb(rows: Row[]) {
@@ -59,32 +60,14 @@ function row(id: string, fields: Partial<Row> = {}): Row {
 }
 
 describe("shadow trial", () => {
-  it("sets the trial columns once, and refuses a second trial after it ended", async () => {
+  it("refuses a cardless trial and leaves the workspace untouched", async () => {
     const db = billingDb([row("ws-1", { llmMonthlyCapUsd: 200 }), row("ws-2", { billingStatus: "canceled", plan: "trial" })]);
     const billing = new BillingService(db as unknown as PrismaService);
-    const now = new Date("2026-10-09T10:00:00Z");
-
-    const started = await billing.startTrial("ws-1", now);
-    expect(started).toMatchObject({
-      plan: "trial",
-      status: "trialing",
-      founding: false,
-      trialEndsAt: "2026-10-16T10:00:00.000Z",
-      trialDaysLeft: 7,
-      checkoutEnabled: false,
-    });
-    expect(started.limits).toMatchObject({ agents: 5, numbers: 1, conversations: 100 });
-    expect(db.rows[0]).toMatchObject({ plan: "trial", billingStatus: "trialing", llmMonthlyCapUsd: 10, shadowMode: true });
-    expect(db.rows[0].founding).not.toBe(true);
-    expect(db.rows[0].paidUntil?.toISOString()).toBe("2026-10-16T10:00:00.000Z");
-
-    const again = await billing.startTrial("ws-1", new Date(now.getTime() + 3 * DAY));
-    expect(again.trialEndsAt).toBe("2026-10-16T10:00:00.000Z");
-    expect(again.trialDaysLeft).toBe(4);
-
-    const used = await failure(() => billing.startTrial("ws-2", now));
+    const used = await failure(() => billing.startTrial("ws-1", new Date("2026-10-09T10:00:00Z")));
     expect(used.getStatus()).toBe(409);
-    expect(used.getResponse()).toMatchObject({ code: "trial_used" });
+    expect(used.getResponse()).toMatchObject({ code: "card_required" });
+    expect(db.rows[0]).toMatchObject({ plan: null, billingStatus: null, llmMonthlyCapUsd: 200 });
+    expect(db.rows[1]).toMatchObject({ plan: "trial", billingStatus: "canceled" });
   });
 
   it("keeps drafts for 7 days after a trial ends, then cancels, and leaves paid and running ones alone", async () => {
@@ -94,6 +77,12 @@ describe("shadow trial", () => {
       row("lapsed", { plan: "trial", billingStatus: "trialing", trialEndsAt: new Date(now.getTime() - 8 * DAY) }),
       row("running", { plan: "trial", billingStatus: "trialing", trialEndsAt: new Date(now.getTime() + DAY) }),
       row("paid", { plan: "starter", billingStatus: "active", trialEndsAt: new Date(now.getTime() - 10 * DAY) }),
+      row("card", {
+        plan: "growth",
+        billingStatus: "trialing",
+        trialEndsAt: new Date(now.getTime() - DAY),
+        paddleSubscriptionId: "sub_card",
+      }),
     ]);
     const billing = new BillingService(db as unknown as PrismaService);
     expect(await billing.expireTrials(now)).toBe(2);
@@ -101,18 +90,20 @@ describe("shadow trial", () => {
     expect(db.rows[1]).toMatchObject({ billingStatus: "canceled", shadowForced: true, plan: "trial" });
     expect(db.rows[2]).toMatchObject({ billingStatus: "trialing", shadowForced: false });
     expect(db.rows[3]).toMatchObject({ billingStatus: "active", shadowForced: false });
+    expect(db.rows[4]).toMatchObject({ billingStatus: "trialing", shadowForced: false, paddleSubscriptionId: "sub_card" });
     expect(await billing.expireTrials(now)).toBe(0);
   });
 
-  it("starts the trial from the desk and closes the billing step", async () => {
+  it("does not start a cardless trial from the desk", async () => {
     process.env.PRODUCT_MODE = "1";
     const db = billingDb([row("ws-1")]);
     const desk = new DeskService(db as unknown as PrismaService, {} as WhatsAppService, new GeminiService(), {} as OnboardingService);
     const complete = vi.fn(async () => ({ completed: ["billing"] }));
     Object.assign(desk as unknown as { progress: unknown }, { progress: { complete } });
-    const result = await desk.startTrial("ws-1");
-    expect(result).toMatchObject({ status: "trialing", onboarding: { completed: ["billing"] } });
-    expect(complete).toHaveBeenCalledWith("ws-1", "billing");
+    const used = await failure(() => desk.startTrial("ws-1"));
+    expect(used.getStatus()).toBe(409);
+    expect(used.getResponse()).toMatchObject({ code: "card_required" });
+    expect(complete).not.toHaveBeenCalled();
   });
 });
 
@@ -255,12 +246,22 @@ describe("Paddle checkout", () => {
   }
 
   function paddleFetch() {
-    const calls: Array<{ url: string; body: Record<string, unknown>; auth: string | null }> = [];
+    const calls: Array<{ url: string; method: string; body: Record<string, unknown>; auth: string | null }> = [];
     globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
       const url = String(input);
+      const method = init?.method ?? "GET";
       const body = init?.body ? JSON.parse(String(init.body)) : {};
-      calls.push({ url, body, auth: new Headers(init?.headers).get("authorization") });
+      calls.push({ url, method, body, auth: new Headers(init?.headers).get("authorization") });
       if (url.endsWith("/customers")) return Response.json({ data: { id: "ctm_01new" } }, { status: 201 });
+      if (url.includes("/prices/")) {
+        const ready = url.endsWith("pri_growth_year");
+        return Response.json({
+          data: {
+            id: url.split("/").pop(),
+            trial_period: ready ? { interval: "day", frequency: 7, requires_payment_method: true, unit_price: null } : null,
+          },
+        });
+      }
       if (url.endsWith("/transactions")) return Response.json({ data: { id: "txn_01abc" } }, { status: 201 });
       return Response.json({ error: { code: "not_found" } }, { status: 404 });
     }) as typeof fetch;
@@ -282,22 +283,33 @@ describe("Paddle checkout", () => {
       environment: "sandbox",
       successUrl: "https://app.example.com/billing?checkout=return",
     });
-    expect(calls.map((call) => call.url)).toEqual(["https://sandbox-api.paddle.com/customers", "https://sandbox-api.paddle.com/transactions"]);
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+      "POST https://sandbox-api.paddle.com/customers",
+      "GET https://sandbox-api.paddle.com/prices/pri_growth_month",
+      "PATCH https://sandbox-api.paddle.com/prices/pri_growth_month",
+      "POST https://sandbox-api.paddle.com/transactions",
+    ]);
     expect(calls[0].body).toMatchObject({ email: "owner@example.com", name: "Desk Realty" });
-    expect(calls[1].body).toEqual({
+    expect(calls[2].body).toEqual({
+      trial_period: { interval: "day", frequency: 7, requires_payment_method: true, unit_price: null },
+    });
+    expect(calls[3].body).toEqual({
       items: [{ price_id: "pri_growth_month", quantity: 1 }],
       customer_id: "ctm_01new",
       custom_data: { workspaceId: "ws-1" },
       collection_mode: "automatic",
     });
-    expect(calls[1].auth).toBe("Bearer pdl_sdbx_apikey_test");
+    expect(calls[3].auth).toBe("Bearer pdl_sdbx_apikey_test");
     expect(db.row.paddleCustomerId).toBe("ctm_01new");
     expect(db.row.billingStatus).toBe("trialing");
     expect(db.checkouts).toEqual([{ transactionId: "txn_01abc", workspaceId: "ws-1" }]);
 
     await billing.checkout("ws-1", { plan: "growth", interval: "year" });
-    expect(calls.slice(2).map((call) => call.url)).toEqual(["https://sandbox-api.paddle.com/transactions"]);
-    expect(calls[2].body.items).toEqual([{ price_id: "pri_growth_year", quantity: 1 }]);
+    expect(calls.slice(4).map((call) => `${call.method} ${call.url}`)).toEqual([
+      "GET https://sandbox-api.paddle.com/prices/pri_growth_year",
+      "POST https://sandbox-api.paddle.com/transactions",
+    ]);
+    expect(calls[5].body.items).toEqual([{ price_id: "pri_growth_year", quantity: 1 }]);
   });
 
   it("reuses the customer Paddle already has for that email", async () => {

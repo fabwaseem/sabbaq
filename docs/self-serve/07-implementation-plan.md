@@ -497,7 +497,7 @@ That lands the full set at the end of February 2027. Pulling SS-23 and SS-27 ahe
 
 | Risk | What you do |
 |---|---|
-| Paddle rejects the seller application or takes longer than the build | Ship SS-27 (trial, no card) anyway. Keep `BILLING_CHECKOUT_ENABLED` off. Concierge invoices still work. Do not block shadow mode on Paddle. |
+| Paddle rejects the seller application or takes longer than the build | Keep `BILLING_CHECKOUT_ENABLED` off. Concierge invoices still work. Do not open a cardless trial, and do not block shadow mode on Paddle. |
 | AED never appears as a Paddle currency | Charge the USD amounts in doc 05. The site already says “about”. Re-check `GET /currencies` once before you create live prices. |
 | Meta domain list or the test popup is not done | SS-23 can merge behind a disabled button (`publicConfig().available` is already false when the env is missing). Do not point a customer at it. |
 | `User.email` unique plus a half-finished membership migration | SS-04 is additive and dual-writes. Do not drop `User.workspaceId` in the same release as signup. |
@@ -508,7 +508,7 @@ That lands the full set at the end of February 2027. Pulling SS-23 and SS-27 ahe
 | Going live by toggling shadow in settings | SS-15 and SS-31 both refuse the toggle. The send path checks `shadowForced` as well, so a stale client cannot approve a send. |
 | Founding count races | Insert `FoundingSpot` in the same transaction as `billingStatus = active`, with a count check. Two webhooks cannot both take spot 10. |
 | Legal stubs | Pricing is live. Terms, privacy, and refund are not good enough for Paddle. SS-33 does not invent the policy text. |
-| Scope from the older roadmap (AED 990 Starter, cardless rules that disagree with a later note) | This folder wins on price and on “no card for the shadow trial”. If you change the price, change `plans.ts` and the Paddle price together. |
+| Scope from the older roadmap (AED 990 Starter, a cardless trial) | Price stays in `plans.ts` and the matching Paddle price. The trial is 7 days, with a card, and nothing is charged until it ends. |
 | One person, pilots, and this track | The December shadow cut is the commitment. The February full set slips a week every week a pilot needs you. That is the plan, not a failure of the plan. |
 
 ## Definition of done, mapped to tasks

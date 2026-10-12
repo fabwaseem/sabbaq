@@ -2,7 +2,7 @@
   "en": {
     "kick": "Book a demo",
     "h": "Your next enquiry is already typing.",
-    "lede": "Tell us about your brokerage and we’ll message you on WhatsApp to set up a 15-minute demo. The 7-day trial starts in the app when the owner starts it.",
+    "lede": "Tell us about your brokerage and we’ll message you on WhatsApp to set up a 15-minute demo. The 7-day trial starts when you subscribe to a plan and add a card. Nothing is charged for 7 days.",
     "next": [
       [
         "You send the form",
@@ -14,13 +14,13 @@
       ],
       [
         "15 minutes, live",
-        "Your lead flow, the desk answering on WhatsApp, and how the free trial works: 7 days on every plan."
+        "Your lead flow, the desk answering on WhatsApp, and how the free trial works: 7 days on every plan, with a card and no charge."
       ]
     ],
     "alt_h": "Prefer WhatsApp?",
     "wa": "Message us on WhatsApp",
     "cal": "Pick a time in our calendar",
-    "pilot_line": "Or reply <b>TRIAL</b> on WhatsApp to see a sample reply. The 7-day trial starts in the app when the owner starts it.",
+    "pilot_line": "Or reply <b>TRIAL</b> on WhatsApp to see a sample reply. The 7-day trial starts when you subscribe to a plan and add a card. Nothing is charged for 7 days.",
     "card_h": "Request a 15-min demo",
     "card_sub": "We’ll reply on WhatsApp to agree a time.",
     "l_name": "Your name",
@@ -91,7 +91,7 @@
   "ar": {
     "kick": "احجزوا عرضاً توضيحياً",
     "h": "استفساركم التالي يُكتب الآن.",
-    "lede": "أخبرونا عن وكالتكم وسنراسلكم عبر واتساب لترتيب عرض توضيحي مدته <bdi dir=\"ltr\">15</bdi> دقيقة. تبدأ تجربة الـ7 أيام في التطبيق عندما يبدأها المالك.",
+    "lede": "أخبرونا عن وكالتكم وسنراسلكم عبر واتساب لترتيب عرض توضيحي مدته <bdi dir=\"ltr\">15</bdi> دقيقة. تبدأ تجربة الـ7 أيام عند الاشتراك في باقة وإضافة بطاقة. لا يُخصم شيء لمدة 7 أيام.",
     "next": [
       [
         "ترسلون النموذج",
@@ -103,14 +103,14 @@
       ],
       [
         "<bdi dir=\"ltr\">15</bdi> دقيقة، مباشرة",
-        "تدفق العملاء لديكم، والمنصة وهي ترد عبر واتساب، وتفاصيل التجربة المجانية: 7 أيام في كل باقة."
+        "تدفق العملاء لديكم، والمنصة وهي ترد عبر واتساب، وتفاصيل التجربة المجانية: 7 أيام في كل باقة، ببطاقة ودون خصم."
       ]
     ],
     "alt_h": "تفضّلون واتساب؟",
     "wa": "راسلونا عبر واتساب",
     "cal": "اختاروا موعداً من التقويم",
-    "pilot_line": "أو أرسلوا كلمة <b>«تجربة»</b> عبر واتساب لتروا رداً تجريبياً. تبدأ تجربة الـ7 أيام في التطبيق عندما يبدأها المالك.",
-    "pilot_line_latin": "أو أرسلوا كلمة <b><bdi dir=\"ltr\">TRIAL</bdi></b> عبر واتساب لتروا رداً تجريبياً. تبدأ تجربة الـ7 أيام في التطبيق عندما يبدأها المالك.",
+    "pilot_line": "أو أرسلوا كلمة <b>«تجربة»</b> عبر واتساب لتروا رداً تجريبياً. تبدأ تجربة الـ7 أيام عند الاشتراك في باقة وإضافة بطاقة. لا يُخصم شيء لمدة 7 أيام.",
+    "pilot_line_latin": "أو أرسلوا كلمة <b><bdi dir=\"ltr\">TRIAL</bdi></b> عبر واتساب لتروا رداً تجريبياً. تبدأ تجربة الـ7 أيام عند الاشتراك في باقة وإضافة بطاقة. لا يُخصم شيء لمدة 7 أيام.",
     "card_h": "اطلبوا عرضاً توضيحياً مدته <bdi dir=\"ltr\">15</bdi> دقيقة",
     "card_sub": "سنرد عليكم عبر واتساب لنتفق على موعد.",
     "l_name": "الاسم",

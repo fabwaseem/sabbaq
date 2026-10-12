@@ -91,8 +91,10 @@ export function HeroChat({
     );
     io.observe(stage);
 
+    const hero = stage.closest(".hero");
     const onMove = (event: PointerEvent) => {
-      const box = stage.getBoundingClientRect();
+      if (!hero) return;
+      const box = hero.getBoundingClientRect();
       const px = (event.clientX - box.left) / box.width - 0.5;
       const py = (event.clientY - box.top) / box.height - 0.5;
       stage.style.setProperty("--tilt-y", `${px * -14}deg`);
@@ -102,17 +104,17 @@ export function HeroChat({
       stage.style.removeProperty("--tilt-y");
       stage.style.removeProperty("--tilt-x");
     };
-    if (fine && !reduce) {
-      stage.addEventListener("pointermove", onMove);
-      stage.addEventListener("pointerleave", onLeave);
+    if (fine && !reduce && hero) {
+      hero.addEventListener("pointermove", onMove);
+      hero.addEventListener("pointerleave", onLeave);
     }
 
     return () => {
       stopped = true;
       io.disconnect();
       cancelAnimationFrame(raf);
-      stage.removeEventListener("pointermove", onMove);
-      stage.removeEventListener("pointerleave", onLeave);
+      hero?.removeEventListener("pointermove", onMove);
+      hero?.removeEventListener("pointerleave", onLeave);
     };
   }, []);
 

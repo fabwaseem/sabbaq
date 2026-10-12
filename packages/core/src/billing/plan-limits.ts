@@ -63,7 +63,7 @@ export const PAST_DUE_GRACE_DAYS = 3;
 
 /**
  * Knowledge cost caps. Not on the pricing page. Every plan can upload files, crawl a website, and add notes.
- * A cardless trial (including founding) stays on the trial row. A paid plan uses its own row.
+ * A trial (status trialing) stays on the trial row. A paid plan uses its own row.
  * A website crawl that would pass the passage cap keeps the first passages and is marked partial.
  */
 export const KNOWLEDGE_CAPS: Record<Plan, { sources: number; chunks: number; filePages: number; crawlPages: number }> = {
@@ -77,7 +77,7 @@ export const KNOWLEDGE_CAPS: Record<Plan, { sources: number; chunks: number; fil
 /** Trial knowledge caps from doc 06. */
 export const TRIAL_KNOWLEDGE_CAPS = KNOWLEDGE_CAPS.trial;
 
-/** Caps in force. A cardless trial uses the trial row on every plan. */
+/** Caps in force. A trial uses the trial row on every plan until the card is charged. */
 export function knowledgeCapsFor(input: WorkspacePlan = {}): (typeof KNOWLEDGE_CAPS)[Plan] {
   const plan = planOf(input.plan);
   const status = input.billingStatus ?? null;

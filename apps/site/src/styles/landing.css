@@ -228,8 +228,9 @@
   overflow: auto;
   padding: 6px 8px 4px;
   background-color: #efeae2;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140' fill='none' stroke='%23d5cdc2' stroke-width='1.2'><circle cx='18' cy='22' r='6'/><path d='M40 16h12v9H40zM46 16v-4M70 20c6 0 8 8 2 8s-4-8 2-8zM100 18l4 8h-8zM22 58h10M18 70c8-8 16 8 8 8M52 62a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM80 66h14M86 60v12M108 64v10M104 74h8M24 104l6-10 6 10M50 98h12v10H50zM78 102a7 7 0 1 0 14 0c0-5-7-8-7-8s-7 3-7 8zM112 96v14'/></svg>");
-  background-size: 140px 140px;
+  background-image: linear-gradient(rgba(239, 234, 226, 0.82), rgba(239, 234, 226, 0.82)), url("/brand/wa-chat-tile.png");
+  background-repeat: repeat;
+  background-size: auto, 240px auto;
   scrollbar-width: none;
 }
 .wa-thread::-webkit-scrollbar { display: none; }
@@ -660,6 +661,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .stage { transition: transform 220ms var(--sb-ease-standard); }
+  .iphone { transition: transform 120ms linear; }
 }
 @media (max-width: 960px), (prefers-reduced-motion: reduce) {
   .iphone { --tilt-x: 0deg; --tilt-y: 0deg; transform: none; }

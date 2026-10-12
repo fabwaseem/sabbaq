@@ -14,7 +14,7 @@ import { deskJson } from "./onboarding-request";
 import { usePrefs } from "../preferences";
 import { btnPrimary, btnSecondary } from "../ui";
 
-/** The wizard's plan step: start the 7-day trial, or see where it stands. */
+/** The wizard's plan step: subscribe with a card for a 7-day trial, or see where it stands. */
 export function BillingStep({
   t,
   allowed,
@@ -29,11 +29,9 @@ export function BillingStep({
 }) {
   const b = t.onboarding.billing;
   const polled = usePoll<BillingState>("/api/desk/billing", 60000);
-  const [local, setLocal] = useState<BillingState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<FieldError | null>(null);
-  const [showPlans, setShowPlans] = useState(false);
-  const state = local ?? polled.data;
+  const state = polled.data;
 
   async function continueStarted() {
     if (busy || !allowed) return;
@@ -46,21 +44,6 @@ export function BillingStep({
       return;
     }
     onStarted(result.data);
-  }
-
-  async function start() {
-    if (busy || !allowed) return;
-    setBusy(true);
-    setError(null);
-    const result = await deskJson<BillingState & { onboarding: OnboardingView }>("/api/desk/billing/trial", "POST");
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    const { onboarding, ...billing } = result.data;
-    setLocal(billing);
-    onStarted(onboarding);
   }
 
   if (!state) {
@@ -88,12 +71,8 @@ export function BillingStep({
               </li>
             ))}
           </ul>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button type="button" className={btnPrimary} disabled={busy || !allowed} aria-busy={busy} onClick={() => void start()}>
-              {busy ? b.starting : b.startTrial}
-            </button>
-            {!allowed ? <span className="text-[12.5px] text-text-muted">{b.ownerOnly}</span> : null}
-          </div>
+          {!allowed ? <p className="mt-4 text-[12.5px] text-text-muted">{b.ownerOnlyPay}</p> : null}
+          {!state.checkoutEnabled ? <p className="mt-4 text-sm text-text-muted">{b.paidSoon}</p> : null}
         </section>
       ) : (
         <>
@@ -108,14 +87,8 @@ export function BillingStep({
       {error ? (
         <p role="alert" className="text-sm text-danger">{t.onboarding.errors[error.code]}</p>
       ) : null}
-      {state.checkoutEnabled && state.status !== "active" ? (
-        showPlans ? (
-          <BillingPlans t={t} state={state} allowed={allowed} />
-        ) : (
-          <button type="button" className={cn(btnSecondary, "self-start")} onClick={() => setShowPlans(true)}>
-            {b.payNow}
-          </button>
-        )
+      {state.checkoutEnabled && state.status !== "active" && !(state.status === "trialing" && state.plan && state.plan !== "trial") ? (
+        <BillingPlans t={t} state={state} allowed={allowed} />
       ) : null}
     </div>
   );

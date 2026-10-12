@@ -416,7 +416,7 @@ export function stepFailure(step: OnboardingStep, facts: StepFacts): StepFailure
     case "whatsapp":
       return facts.whatsappReady ? null : { code: "whatsapp_required", field: "whatsapp", message: "Connect a WhatsApp number" };
     case "billing":
-      return facts.billingStarted ? null : { code: "trial_required", field: "billing", message: "Start the shadow trial, or choose a plan" };
+      return facts.billingStarted ? null : { code: "trial_required", field: "billing", message: "Subscribe to a plan and add a card. Nothing is charged for 7 days." };
     default:
       return { code: "step_unavailable", field: null, message: "This step is not available yet" };
   }

@@ -4,10 +4,8 @@ import { FaqList } from "../content/FaqList";
 import { JsonLd } from "../content/JsonLd";
 import { Reveal } from "../content/Reveal";
 import { Rich, stripSoon } from "../content/Rich";
-import { Shell } from "../chrome/Shell";
 import { TrackedLink } from "../chrome/TrackedLink";
 import { Container, Section, SectionHeader } from "../ui/primitives";
-import { getCopy } from "@/lib/copy";
 import { legalHref, signupHref, site, type Locale } from "@/lib/config";
 import { pricingFaqs, slot, slotList } from "@/lib/deck";
 import { META_PRICING_URL, PLAN_PRICE, pricingCopy, type PricingPlan } from "@/lib/plans";
@@ -25,7 +23,6 @@ function money(locale: Locale, id: PricingPlan["id"], from: boolean): string {
 
 export function Pricing({ locale }: { locale: Locale }) {
   const page = pricingCopy(locale);
-  const copy = getCopy(locale);
   const booking = site.bookingUrl;
   const trialHref = signupHref(locale);
   const demoHref = booking ?? `/${locale}/book`;
@@ -60,21 +57,18 @@ export function Pricing({ locale }: { locale: Locale }) {
   };
 
   return (
-    <Shell locale={locale} copy={copy} suffix="/pricing">
+    <>
       <JsonLd graph={pricingGraph(site.siteUrl, locale)} />
       <main id="content" className="pricing">
         <Section className="pricing-top" labelledBy="pricing-h">
           <Container>
-            <nav className="crumbs" aria-label={locale === "ar" ? "مسار الصفحة" : "Breadcrumb"}>
-              <AppLink href={`/${locale}`}>{page.home}</AppLink>
-              <span aria-hidden="true">/</span>
-              <span>{page.h1}</span>
-            </nav>
-            <span className="kick">{locale === "ar" ? "الأسعار" : "Pricing"}</span>
-            <h1 id="pricing-h">{page.h1}</h1>
-            <p className="lede">
-              <Rich html={page.sub} />
-            </p>
+            <SectionHeader
+              id="pricing-h"
+              as="h1"
+              align="start"
+              title={page.h1}
+              lede={<Rich html={page.sub} />}
+            />
             <p className="fine">
               <Rich html={slot(locale, "pricing.d1.vat")} />
             </p>
@@ -152,13 +146,12 @@ export function Pricing({ locale }: { locale: Locale }) {
           </Container>
         </Section>
 
-        <FactGrid id="included-h" kicker={locale === "ar" ? "مشمول" : "Included"} title={page.includedH} lede={stripSoon(page.includedLede)} items={page.included.map(stripSoon)} cols={3} />
+        <FactGrid id="included-h" title={page.includedH} lede={stripSoon(page.includedLede)} items={page.included.map(stripSoon)} cols={3} />
 
         <Section className="pricing-block" labelledBy="before-h">
           <Container>
             <SectionHeader
               id="before-h"
-              kicker={locale === "ar" ? "قبل الاشتراك" : "Before you subscribe"}
               title={locale === "ar" ? "التجربة ورسوم Meta والإعداد" : "Trial, Meta fees and setup"}
             />
             <ul className="icon-row">
@@ -219,7 +212,6 @@ export function Pricing({ locale }: { locale: Locale }) {
           <Container>
             <SectionHeader
               id="annual-h"
-              kicker={locale === "ar" ? "الفوترة" : "Billing"}
               title={locale === "ar" ? "الدفع السنوي والمحادثات الإضافية" : "Annual billing and extra conversations"}
             />
             <div className="split deal-split">
@@ -250,7 +242,7 @@ export function Pricing({ locale }: { locale: Locale }) {
 
         <Section className="pricing-block" labelledBy="guarantee-h">
           <Container>
-            <SectionHeader id="guarantee-h" kicker={locale === "ar" ? "زمن الرد" : "Reply time"} title={page.guaranteeH} />
+            <SectionHeader id="guarantee-h" title={page.guaranteeH} />
             <Reveal className="guarantee is-framed">
               <div className="badge">
                 <b className="ltr">{siteNumbers.sla}</b>
@@ -271,7 +263,7 @@ export function Pricing({ locale }: { locale: Locale }) {
         {compare.length ? (
           <Section className="pricing-block" labelledBy="compare-h">
             <Container>
-              <SectionHeader id="compare-h" kicker={locale === "ar" ? "الباقات" : "Plans"} title={slot(locale, "pricing.d1.cmp.h")} />
+              <SectionHeader id="compare-h" title={slot(locale, "pricing.d1.cmp.h")} />
               <div className="cmp-scroll">
                 <p className="cmp-hint">{locale === "ar" ? "مرّروا ←" : "scroll →"}</p>
               <table className="cmp">
@@ -335,7 +327,7 @@ export function Pricing({ locale }: { locale: Locale }) {
 
         <Section className="pricing-block" labelledBy="faq-h">
           <Container>
-            <SectionHeader id="faq-h" kicker={locale === "ar" ? "أسئلة" : "Questions"} title={page.faqH} />
+            <SectionHeader id="faq-h" title={page.faqH} />
             <FaqList items={faqs} />
           </Container>
         </Section>
@@ -343,7 +335,6 @@ export function Pricing({ locale }: { locale: Locale }) {
         <Section className="cta" labelledBy="pricing-cta">
           <Container>
           <Reveal>
-            <span className="kick on-dark">{locale === "ar" ? "ابدأوا" : "Start"}</span>
             <h2 className="h2" id="pricing-cta">
               <Rich html={page.ctaH} />
             </h2>
@@ -375,13 +366,12 @@ export function Pricing({ locale }: { locale: Locale }) {
           </Container>
         </Section>
       </main>
-    </Shell>
+    </>
   );
 }
 
 function FactGrid({
   id,
-  kicker,
   title,
   lede,
   items,
@@ -389,7 +379,6 @@ function FactGrid({
   cols = 2,
 }: {
   id: string;
-  kicker?: string;
   title: string;
   lede?: string;
   items: string[];
@@ -399,7 +388,7 @@ function FactGrid({
   return (
     <Section className="pricing-block" labelledBy={id}>
       <Container>
-        <SectionHeader id={id} kicker={kicker} title={<Rich html={title} />} lede={lede ? <Rich html={lede} /> : undefined} />
+        <SectionHeader id={id} title={<Rich html={title} />} lede={lede ? <Rich html={lede} /> : undefined} />
         <ul className={cols === 3 ? "fact-grid cols-3" : "fact-grid"}>
           {items.map((item) => (
             <li key={item}>

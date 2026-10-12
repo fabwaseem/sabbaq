@@ -20,7 +20,6 @@ export function Book({ locale, copy, form }: { locale: Locale; copy: Dict; form:
       <Container>
         <div className="copy">
           <Seal />
-          <span className="kick on-dark">{text(form.kick)}</span>
           <h2 className="h2" id="book-h">
             {text(form.h)}
           </h2>

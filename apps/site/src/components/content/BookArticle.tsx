@@ -1,10 +1,9 @@
 import { DemoRequestForm } from "../form/DemoRequestForm";
 import { JsonLd } from "./JsonLd";
-import { Shell } from "../chrome/Shell";
 import { Container, Section } from "../ui/primitives";
 import { Seal } from "../brand/Seal";
 import { TrackedLink } from "../chrome/TrackedLink";
-import { getCopy, getFormCopy } from "@/lib/copy";
+import { getFormCopy } from "@/lib/copy";
 import { signupHref, site, type Locale } from "@/lib/config";
 import { slot } from "@/lib/deck";
 import { webPageNode } from "@/lib/seo";
@@ -26,7 +25,7 @@ function bookTitle(title: string) {
 
 export function BookArticle({ locale }: { locale: Locale }) {
   return (
-    <Shell locale={locale} copy={getCopy(locale)} suffix="/book">
+    <>
       <JsonLd
         graph={[
           webPageNode({
@@ -82,6 +81,6 @@ export function BookArticle({ locale }: { locale: Locale }) {
           </Container>
         </Section>
       </main>
-    </Shell>
+    </>
   );
 }

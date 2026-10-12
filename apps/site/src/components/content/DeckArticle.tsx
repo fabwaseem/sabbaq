@@ -3,10 +3,8 @@ import { AppLink } from "../chrome/AppLink";
 import { EmailText } from "./EmailText";
 import { Check, Cross } from "../Icons";
 import { JsonLd } from "./JsonLd";
-import { Shell } from "../chrome/Shell";
 import { TrackedLink } from "../chrome/TrackedLink";
 import { balanceCols, Container, Section, SectionHeader } from "../ui/primitives";
-import { getCopy } from "@/lib/copy";
 import { signupHref, type Locale } from "@/lib/config";
 import { slot } from "@/lib/deck";
 
@@ -46,13 +44,11 @@ export function DeckArticle({
   path,
   h1,
   lede,
-  eyebrow,
   graph,
   children,
   closeH,
   closeBody,
   closeCta,
-  closeKicker,
   cta,
   pageClass,
 }: {
@@ -60,25 +56,22 @@ export function DeckArticle({
   path: string;
   h1: string;
   lede?: string;
-  eyebrow?: string;
   graph: Record<string, unknown>[];
   children: ReactNode;
   closeH?: string;
   closeBody?: string;
   closeCta?: string;
-  closeKicker?: string;
   /** Hero actions, split on " · " the same way as the closing CTA. */
   cta?: string;
   pageClass?: string;
 }) {
-  const copy = getCopy(locale);
   return (
-    <Shell locale={locale} copy={copy} suffix={path}>
+    <>
       <JsonLd graph={graph} />
       <main id="content" className={["story", pageClass].filter(Boolean).join(" ")}>
         <Section className="pricing-top" labelledBy="deck-h">
           <Container>
-            <SectionHeader id="deck-h" as="h1" kicker={eyebrow} title={h1} lede={lede ? <EmailText text={lede} /> : undefined} />
+            <SectionHeader id="deck-h" as="h1" title={h1} lede={lede ? <EmailText text={lede} /> : undefined} />
             {cta ? <CtaPair locale={locale} path={path} label={cta} section={`${path}#hero`} ghost="btn-ghost" /> : null}
           </Container>
         </Section>
@@ -86,13 +79,13 @@ export function DeckArticle({
         {closeH ? (
           <Section className="closing cta" labelledBy="close-h">
             <Container>
-              <SectionHeader id="close-h" kicker={closeKicker} title={closeH} lede={closeBody ? <EmailText text={closeBody} /> : undefined} />
+              <SectionHeader id="close-h" title={closeH} lede={closeBody ? <EmailText text={closeBody} /> : undefined} />
               {closeCta ? <CtaPair locale={locale} path={path} label={closeCta} section={path} ghost="btn-ghost-dark" /> : null}
             </Container>
           </Section>
         ) : null}
       </main>
-    </Shell>
+    </>
   );
 }
 

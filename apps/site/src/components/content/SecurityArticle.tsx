@@ -45,15 +45,12 @@ function opsTitles(heading: string): [string, string, string] {
 export function SecurityArticle({ locale }: { locale: Locale }) {
   const links = slotList(locale, "sec.links");
   const hrefs = [`/${locale}/privacy`, `/${locale}/dpa`, `/${locale}/privacy`];
-  const ar = locale === "ar";
   return (
     <DeckArticle
       locale={locale}
       path="/security"
       h1={slot(locale, "sec.h1")}
       lede={slot(locale, "sec.sub")}
-      eyebrow={ar ? "الأمان" : "Security"}
-      closeKicker={ar ? "التالي" : "Next"}
       graph={[
         webPageNode({
           siteUrl: site.siteUrl,
@@ -69,7 +66,7 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
     >
       <Section>
         <Container>
-          <SectionHeader kicker={ar ? "الاستضافة" : "Hosting"} title={slot(locale, "sec.host.h2")} />
+          <SectionHeader title={slot(locale, "sec.host.h2")} />
           <IconCards items={[hostingLine(locale, "primary"), hostingLine(locale, "knowledge"), ...HOST_SLOTS.map((n) => slot(locale, `sec.host.${n}`))]} />
           <p className="fine">
             <AppLink href={`/${locale}/privacy`}>{slot(locale, "sec.host.link")}</AppLink>
@@ -78,7 +75,7 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
       </Section>
       <Section>
         <Container>
-          <SectionHeader kicker={ar ? "التشغيل" : "Operations"} title={slot(locale, "sec.ops.h2")} />
+          <SectionHeader title={slot(locale, "sec.ops.h2")} />
           <Grid cols={3}>
             {([backupLine(locale), slot(locale, "sec.ops.incident"), slot(locale, "sec.ops.disclose")] as const).map((body, index) => (
               <Card className="icon-card" key={body}>
@@ -94,7 +91,7 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
       </Section>
       <Section>
         <Container>
-          <SectionHeader kicker={ar ? "التشفير" : "Encryption"} title={slot(locale, "sec.enc.h2")} />
+          <SectionHeader title={slot(locale, "sec.enc.h2")} />
           <div className="snippet-row">
             <AccessDiagram locale={locale} />
             <AuditLog locale={locale} />
@@ -104,13 +101,13 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
       </Section>
       <Section>
         <Container>
-          <SectionHeader kicker={ar ? "بياناتكم" : "Your data"} title={slot(locale, "sec.data.h2")} />
+          <SectionHeader title={slot(locale, "sec.data.h2")} />
           <IconCards items={[1, 2, 3, 4, 5, 6].map((n) => slot(locale, `sec.data.${n}`))} />
         </Container>
       </Section>
       <Section>
         <Container>
-          <SectionHeader kicker={ar ? "الضوابط" : "Guardrails"} title={slot(locale, "sec.ai.h2")} />
+          <SectionHeader title={slot(locale, "sec.ai.h2")} />
           <Grid cols={2}>
             <Card className="icon-card">
               <Check />
@@ -127,7 +124,7 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
       </Section>
       <Section>
         <Container>
-          <SectionHeader kicker={ar ? "الحد" : "The line"} title={slot(locale, "sec.check.h2")} />
+          <SectionHeader title={slot(locale, "sec.check.h2")} />
           <h3 className="band-label">{slot(locale, "sec.check.col1")}</h3>
           <IconCards items={TRUST_YES_ORDER.map((n) => trustYes(locale, n))} />
           <h3 className="band-label">{slot(locale, "sec.check.col2")}</h3>
@@ -136,7 +133,7 @@ export function SecurityArticle({ locale }: { locale: Locale }) {
       </Section>
       <Section>
         <Container>
-          <SectionHeader kicker={ar ? "ما لا ندّعيه" : "Not claimed"} title={slot(locale, "sec.no.h2")} />
+          <SectionHeader title={slot(locale, "sec.no.h2")} />
           <IconCards mark="cross" items={[1, 2, 3].map((n) => slot(locale, `sec.no.${n}`))} />
           <p className="fine">
             {links.map((label, index) => (

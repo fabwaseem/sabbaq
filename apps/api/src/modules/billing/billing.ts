@@ -547,42 +547,15 @@ export class BillingService {
   }
 
   /**
-   * Starts the 7-day trial. No card. A trial runs once per workspace: pressing it again while
-   * trialing or paid returns the current state, and an ended trial cannot restart.
+   * A trial starts only by subscribing to a plan and adding a card. Nothing is charged for 7 days.
+   * This endpoint no longer opens a cardless trial.
    */
-  async startTrial(workspaceId: string, now = new Date()): Promise<BillingSummary> {
-    const current = await this.row(workspaceId);
-    if (current.billingStatus === "trialing" || current.billingStatus === "active") return await this.withMeter(workspaceId, current, now);
-    if (current.billingStatus) {
-      throw new ConflictException({ code: "trial_used", field: "billing", message: "The trial has already been used. Choose a plan to continue." });
-    }
-    const open = async (db: PrismaService) => {
-      const fresh = await db.workspace.findUnique({
-        where: { id: workspaceId },
-        select: BILLING_SELECT,
-      });
-      if (!fresh) throw new NotFoundException("Workspace not found");
-      if (fresh.billingStatus === "trialing" || fresh.billingStatus === "active" || fresh.billingStatus) return;
-      const ends = new Date(now.getTime() + trialLengthDays() * 24 * 60 * 60 * 1000);
-      await db.workspace.updateMany({
-        where: { id: workspaceId, billingStatus: null },
-        data: {
-          plan: "trial",
-          billingStatus: "trialing",
-          trialEndsAt: ends,
-          paidUntil: ends,
-          llmMonthlyCapUsd: PLAN_LIMITS.trial.llmMonthlyCapUsd,
-          shadowMode: true,
-        },
-      });
-    };
-    if (typeof this.prisma.$transaction === "function") await this.prisma.$transaction(async (tx) => await open(tx as PrismaService));
-    else await open(this.prisma);
-    const after = await this.row(workspaceId);
-    if (after.billingStatus !== "trialing" && after.billingStatus !== "active") {
-      throw new ConflictException({ code: "trial_used", field: "billing", message: "The trial has already been used. Choose a plan to continue." });
-    }
-    return await this.withMeter(workspaceId, after, now);
+  async startTrial(_workspaceId: string, _now = new Date()): Promise<BillingSummary> {
+    throw new ConflictException({
+      code: "card_required",
+      field: "billing",
+      message: "Subscribe to a plan and add a card. Nothing is charged for 7 days.",
+    });
   }
 
   /**
@@ -613,7 +586,13 @@ export class BillingService {
     if (workspace.plan === "enterprise") {
       throw new ConflictException({ code: "enterprise_plan", message: "Enterprise is invoiced directly. Contact us to change it." });
     }
-    if (workspace.paddleSubscriptionId && (workspace.billingStatus === "active" || workspace.billingStatus === "past_due" || workspace.billingStatus === "paused")) {
+    if (
+      workspace.paddleSubscriptionId &&
+      (workspace.billingStatus === "active" ||
+        workspace.billingStatus === "trialing" ||
+        workspace.billingStatus === "past_due" ||
+        workspace.billingStatus === "paused")
+    ) {
       throw new ConflictException({ code: "already_subscribed", message: "Change or cancel the plan from the billing portal" });
     }
 
@@ -693,7 +672,27 @@ export class BillingService {
         llmMonthlyCapUsd: planLimits(priced.plan).llmMonthlyCapUsd,
       });
     } else if (target === "trialing") {
-      data.billingStatus = "trialing";
+      const config = paddleConfig();
+      priced =
+        facts.priceIds
+          .map((id) => {
+            const match = planForPrice(id, config);
+            return match ? { id, ...match } : null;
+          })
+          .find((item) => item !== null) ?? null;
+      if (!priced) throw new Error(`Paddle price ${facts.priceIds.join(",") || "(none)"} is not a configured plan`);
+      const ends = facts.periodEnd ?? new Date(at.getTime() + trialLengthDays() * 24 * 60 * 60 * 1000);
+      Object.assign(data, {
+        billingStatus: "trialing",
+        plan: priced.plan,
+        paddlePriceId: priced.id,
+        trialEndsAt: ends,
+        paidUntil: ends,
+        shadowMode: true,
+        shadowForced: false,
+        pastDueSince: null,
+        llmMonthlyCapUsd: PLAN_LIMITS.trial.llmMonthlyCapUsd,
+      });
     } else if (target === "past_due") {
       data.billingStatus = "past_due";
       if (workspace.billingStatus !== "past_due" || !workspace.pastDueSince) data.pastDueSince = at;
@@ -879,9 +878,10 @@ export class BillingService {
   }
 
   /**
-   * Daily: a trial past `trialEndsAt` forces shadow so replies stay drafts for TRIAL_DRAFT_GRACE_DAYS.
-   * After that grace the trial is canceled. Data stays.
-   * The guarded update means a checkout that landed meanwhile is never overwritten.
+   * Daily: a cardless trial past `trialEndsAt` forces shadow so replies stay drafts for
+   * TRIAL_DRAFT_GRACE_DAYS. After that grace the trial is canceled. Data stays.
+   * A Paddle subscription is left alone: Paddle charges the card when the 7 days end and sends
+   * `active`. The guarded update means a checkout that landed meanwhile is never overwritten.
    */
   async expireTrials(now = new Date()): Promise<number> {
     const workspaces = this.prisma.workspace as { findMany?: unknown; updateMany?: unknown; findUnique?: unknown } | undefined;
@@ -905,10 +905,10 @@ export class BillingService {
         async () =>
           await this.prisma.workspace.findUnique({
             where: { id },
-            select: { billingStatus: true, trialEndsAt: true, shadowForced: true },
+            select: { billingStatus: true, trialEndsAt: true, shadowForced: true, paddleSubscriptionId: true },
           }),
       );
-      if (!current || current.billingStatus !== "trialing") continue;
+      if (!current || current.billingStatus !== "trialing" || current.paddleSubscriptionId) continue;
       const graceOver = trialDraftGraceOver(current.trialEndsAt, now);
       if (!graceOver && current.shadowForced) continue;
       const data = graceOver ? { billingStatus: "canceled" as const, shadowForced: true } : { shadowForced: true };

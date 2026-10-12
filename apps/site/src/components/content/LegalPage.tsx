@@ -1,8 +1,6 @@
 import { CookieSettings } from "../chrome/CookieSettings";
 import { Container, Section } from "../ui/primitives";
-import { Shell } from "../chrome/Shell";
 import { legalDoc, type LegalKind } from "@/content/legal";
-import { getCopy } from "@/lib/copy";
 import type { Locale } from "@/lib/config";
 
 const CHROME = {
@@ -12,11 +10,10 @@ const CHROME = {
 
 /** Renders an approved legal page. The markdown body is not edited. */
 export function LegalPage({ kind, locale }: { kind: LegalKind; locale: Locale }) {
-  const copy = getCopy(locale);
   const doc = legalDoc(kind, locale);
   const chrome = CHROME[locale];
   return (
-    <Shell locale={locale} copy={copy} suffix={`/${kind}`} legal>
+    <>
       <main id="content">
         <Section variant="prose">
         <Container>
@@ -46,7 +43,7 @@ export function LegalPage({ kind, locale }: { kind: LegalKind; locale: Locale })
         </Container>
         </Section>
       </main>
-    </Shell>
+    </>
   );
 }
 

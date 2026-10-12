@@ -378,8 +378,8 @@ export function foundingBar(locale: SiteLocale, numbers: SiteNumbers = siteNumbe
   const days = numbers.foundingTrialDays;
   const total = numbers.founding.total;
   const date = numbers.founding.endsLabel[locale];
-  if (locale === "ar") return `تجربة ${days} يوماً دون بطاقة* لأول ${total} وكالات أو حتى ${date}، أيهما أسبق`;
-  return `${days}-day trial, no card*: first ${total} brokerages or until ${date}, whichever comes first`;
+  if (locale === "ar") return `تجربة ${days} يوماً ببطاقة ودون خصم* لأول ${total} وكالات أو حتى ${date}، أيهما أسبق`;
+  return `${days}-day trial, card required, no charge*: first ${total} brokerages or until ${date}, whichever comes first`;
 }
 
 export function foundingPlaces(locale: SiteLocale, spotsLeft: number, numbers: SiteNumbers = siteNumbers): string {

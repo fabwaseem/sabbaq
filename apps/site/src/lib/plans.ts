@@ -146,12 +146,12 @@ const en: PricingCopy = {
     "Your WhatsApp number stays in your Meta account",
   ],
   trialH: `How the ${siteNumbers.trialDays}-day trial works`,
-  trialLede: "Every plan includes the same 7-day trial. The owner starts it in the app. No card for Sabbaq.",
+  trialLede: "Every plan includes the same 7-day trial. Subscribe and add a card. Nothing is charged for 7 days.",
   trial: [
     "The assistant drafts every reply. Nothing reaches the buyer until an agent approves it.",
     "Starter, Growth, Scale and Enterprise all include the same 7 days.",
     `It runs on your own WhatsApp Business account, with Meta’s payment method on file. The trial is ${standardTrialCaps("en")}. Soft cap: replies continue, no overage.`,
-    `The trial is ${siteNumbers.trialDays} days on every plan. It starts when the owner starts it in the app, not at signup, and it never converts automatically.`,
+    `The trial is ${siteNumbers.trialDays} days on every plan. It starts when you subscribe and add a card. Nothing is charged for 7 days. Then the plan you chose is billed, unless you cancel first.`,
   ],
   metaH: "Meta fees are billed separately",
   meta: [
@@ -174,7 +174,7 @@ const en: PricingCopy = {
   guaranteeH: `The ${siteNumbers.guaranteeMinutes}-minute guarantee`,
   guarantee: `If the median first reply on leads we handle in your first paid month isn’t under ${siteNumbers.guaranteeMinutes} minutes, that month is refunded. It covers reply time, not sales. Once you are live, Sabbaq typically replies in about 1–2 seconds.`,
   foundingH: "7-day trial",
-  founding: `Every plan includes a ${siteNumbers.trialDays}-day trial. No card for Sabbaq. The owner starts it in the app. It never converts automatically.`,
+  founding: `Every plan includes a ${siteNumbers.trialDays}-day trial. Subscribe and add a card. Nothing is charged for 7 days, then the plan you chose is billed unless you cancel.`,
   faqH: "Pricing questions",
   faq: [
     {
@@ -203,7 +203,7 @@ const en: PricingCopy = {
     },
   ],
   ctaH: "Start on your own leads.",
-  ctaSub: `A ${siteNumbers.trialDays}-day trial on every plan. The owner starts it in the app. Setup is free.`,
+  ctaSub: `A ${siteNumbers.trialDays}-day trial on every plan. Add a card when you subscribe. Nothing is charged for 7 days. Setup is free.`,
   trialCta: `Start ${siteNumbers.trialDays}-day trial`,
   demoCta: "Book a 15-min demo",
 };
@@ -284,12 +284,12 @@ const ar: PricingCopy = {
     "يبقى رقم واتساب في حسابكم لدى Meta",
   ],
   trialH: `كيف تعمل تجربة الـ ${n(String(siteNumbers.trialDays))} أيام`,
-  trialLede: "كل باقة تشمل التجربة نفسها لمدة 7 أيام. يبدأها المالك من التطبيق. ولا تُطلب بطاقة لسبّاق.",
+  trialLede: "كل باقة تشمل التجربة نفسها لمدة 7 أيام. اشتركوا وأضيفوا بطاقة. لا يُخصم شيء لمدة 7 أيام.",
   trial: [
     "يكتب المساعد كل رد، ولا يصل شيء إلى المشتري حتى يعتمده وكيل.",
     "الأساسية والنمو والتوسّع والمؤسسات تشمل الأيام السبعة نفسها.",
     `تعمل على حساب واتساب للأعمال الخاص بكم، مع وسيلة دفع Meta محفوظة. التجربة: ${standardTrialCaps("ar")}. حد مرن: يستمر الرد، ولا رسوم إضافية.`,
-    `التجربة ${n(String(siteNumbers.trialDays))} أيام في كل باقة. تبدأ عندما يبدأها المالك من التطبيق، لا عند التسجيل، ولا تتحول إلى اشتراك تلقائياً.`,
+    `التجربة ${n(String(siteNumbers.trialDays))} أيام في كل باقة. تبدأ عند الاشتراك وإضافة بطاقة. لا يُخصم شيء لمدة 7 أيام، ثم تُفوتر الباقة التي اخترتموها ما لم تلغوا قبل ذلك.`,
   ],
   metaH: "رسوم Meta تُفوتر على حدة",
   meta: [
@@ -312,7 +312,7 @@ const ar: PricingCopy = {
   guaranteeH: "ضمان الدقائق الخمس",
   guarantee: `إذا لم يكن وسيط أول رد على العملاء الذين نتولاهم في أول شهر مدفوع أقل من ${n(String(siteNumbers.guaranteeMinutes))} دقائق، نعيد رسوم ذلك الشهر. الضمان لزمن الرد، لا للمبيعات. بعد التشغيل، يرد سبّاق عادةً خلال ثانية إلى ثانيتين تقريباً.`,
   foundingH: "تجربة 7 أيام",
-  founding: `كل باقة تشمل تجربة ${n(String(siteNumbers.trialDays))} أيام. لا تُطلب بطاقة لسبّاق. يبدأها المالك من التطبيق، ولا تتحول إلى اشتراك تلقائياً.`,
+  founding: `كل باقة تشمل تجربة ${n(String(siteNumbers.trialDays))} أيام. اشتركوا وأضيفوا بطاقة. لا يُخصم شيء لمدة 7 أيام، ثم تُفوتر الباقة ما لم تلغوا.`,
   faqH: "أسئلة عن الأسعار",
   faq: [
     {
@@ -341,7 +341,7 @@ const ar: PricingCopy = {
     },
   ],
   ctaH: "ابدأوا على عملائكم.",
-  ctaSub: `تجربة ${n(String(siteNumbers.trialDays))} أيام في كل باقة. يبدأها المالك من التطبيق. والإعداد مجاني.`,
+  ctaSub: `تجربة ${n(String(siteNumbers.trialDays))} أيام في كل باقة. أضيفوا بطاقة عند الاشتراك. لا يُخصم شيء لمدة 7 أيام. والإعداد مجاني.`,
   trialCta: `ابدأوا تجربة ${n(String(siteNumbers.trialDays))} أيام`,
   demoCta: `احجزوا عرضاً توضيحياً (${n("15")} دقيقة)`,
 };

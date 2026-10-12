@@ -12,14 +12,14 @@
   "en": {
     "status": "published",
     "title": "What is shadow mode for an AI WhatsApp assistant?",
-    "description": "Shadow mode: the assistant drafts every reply and nothing reaches the buyer until an agent approves it. Sabbaq's trial (no card for Sabbaq) runs this way.",
+    "description": "Shadow mode: the assistant drafts every reply and nothing reaches the buyer until an agent approves it. The 7-day trial needs a card and charges nothing.",
     "h1": "What is shadow mode for an AI WhatsApp assistant?",
-    "answer": "Shadow mode means the assistant drafts every reply but nothing reaches the buyer until one of your agents approves it. You see exactly how it writes, in Arabic and English, on your real leads, before you let it reply alone. Sabbaq's trial runs this way for 7 days on every plan, with no card for Sabbaq.",
+    "answer": "Shadow mode means the assistant drafts every reply but nothing reaches the buyer until one of your agents approves it. You see exactly how it writes, in Arabic and English, on your real leads, before you let it reply alone. Sabbaq's trial runs this way for 7 days on every plan, with a card and no charge.",
     "sections": [
       {
         "h2": "Drafts first, live replies later",
         "paragraphs": [
-          "During the 7-day trial the assistant writes a draft and an agent approves it. The trial starts when the owner starts it on your number, not at signup. Every plan includes the same 7 days. No card is required for Sabbaq; Meta bills its own WhatsApp fees to your Meta account.",
+          "During the 7-day trial the assistant writes a draft and an agent approves it. The trial starts when you subscribe and add a card, not at signup. Every plan includes the same 7 days. Nothing is charged for 7 days, then that plan is billed unless you cancel. Meta bills its own WhatsApp fees to your Meta account.",
           "In shadow mode the speed of the first reply depends on the person approving it. The five-minute guarantee covers every paid month: if the median first reply in a month with at least 20 leads is not under five minutes, that month's fee is refunded in full. It does not promise sales. See the <a href=\"/en/refund#guarantee\">guarantee terms</a>."
         ]
       },
@@ -40,7 +40,7 @@
   "ar": {
     "status": "draft",
     "title": "ما هو «وضع الظل» لمساعد واتساب الذكي؟",
-    "description": "وضع الظل: لا يصل شيء حتى يعتمد الوكيل المسودة. تجربة 7 أيام في كل باقة، دون بطاقة لسبّاق.",
+    "description": "وضع الظل: لا يصل شيء حتى يعتمد الوكيل المسودة. تجربة 7 أيام في كل باقة، ببطاقة ودون خصم.",
     "h1": "ما هو «وضع الظل» لمساعد واتساب الذكي؟",
     "answer": "وضع الظل يعني أن المساعد يكتب كل رد، لكن لا يصل شيء إلى المشتري حتى يعتمده أحد وكلائكم. ترون كيف يكتب، بالعربية والإنجليزية، على استفساراتكم الحقيقية، قبل أن يرد وحده. تجربة سبّاق 7 أيام في كل باقة تسير على هذا النحو.",
     "sections": [

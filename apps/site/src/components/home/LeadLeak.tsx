@@ -20,7 +20,6 @@ export function LeadLeak({ locale, copy }: { locale: Locale; copy: Dict }) {
         <Reveal>
           <SectionHeader
             align="start"
-            kicker={text(s1.kick)}
             title={slot(locale, "home.s03.h1")}
             lede={`${text(s1.h)} ${text(s1.lede)}`}
           />

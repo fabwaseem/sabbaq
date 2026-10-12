@@ -1,4 +1,3 @@
-import { Shell } from "../chrome/Shell";
 import { Hero } from "./Hero";
 import { LeadLeak } from "./LeadLeak";
 import { HowItWorks } from "./HowItWorks";
@@ -14,7 +13,7 @@ export function Home({ locale }: { locale: Locale }) {
   const copy = getCopy(locale);
   const form = getFormCopy(locale);
   return (
-    <Shell locale={locale} copy={copy}>
+    <>
       <JsonLd graph={homeGraph(site.siteUrl, locale)} />
       <main id="content" className="home">
         <Hero locale={locale} copy={copy} />
@@ -24,6 +23,6 @@ export function Home({ locale }: { locale: Locale }) {
         <Pilot locale={locale} copy={copy} />
         <Book locale={locale} copy={copy} form={form} />
       </main>
-    </Shell>
+    </>
   );
 }

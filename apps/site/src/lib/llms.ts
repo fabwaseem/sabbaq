@@ -62,7 +62,7 @@ export function llmsText(siteUrl: string): string {
     `- Contact: ${brand.contact}`,
     `- SLA default: ${siteNumbers.sla}`,
     `- Plans, AED excluding VAT: Starter ${aed(siteNumbers.plans.starter.price)} (${siteNumbers.plans.starter.agents} agents, ${siteNumbers.plans.starter.numbers} number, ${aed(siteNumbers.plans.starter.conversations)} conversations); Growth ${aed(siteNumbers.plans.growth.price)} (${siteNumbers.plans.growth.agents} agents, ${siteNumbers.plans.growth.numbers} number, ${aed(siteNumbers.plans.growth.conversations)} conversations); Scale ${aed(siteNumbers.plans.scale.price)} (unlimited agents, ${siteNumbers.plans.scale.numbers} numbers, ${aed(siteNumbers.plans.scale.conversations ?? 0)} conversations); Enterprise from ${aed(siteNumbers.plans.enterprise.price)} (unlimited agents, up to ${siteNumbers.plans.enterprise.numbers} numbers, custom conversations).`,
-    `- Trial: ${siteNumbers.trialDays} days on every plan (${siteNumbers.trial.agents} agents, ${siteNumbers.trial.numbers} WhatsApp number, ${siteNumbers.trial.conversations} conversations). Soft cap: replies continue, no overage. No card for Sabbaq. It never converts automatically.`,
+    `- Trial: ${siteNumbers.trialDays} days on every plan (${siteNumbers.trial.agents} agents, ${siteNumbers.trial.numbers} WhatsApp number, ${siteNumbers.trial.conversations} conversations). Soft cap: replies continue, no overage. Subscribe and add a card. Nothing is charged for 7 days, then the plan you chose is billed unless you cancel.`,
     `- Extra conversations: AED ${siteNumbers.overage.aed} per ${siteNumbers.overage.per}, billed after the month closes, paid plans only.`,
     "",
     "## Pages",

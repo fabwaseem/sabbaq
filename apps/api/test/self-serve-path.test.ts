@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { HttpException } from "@nestjs/common";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AuthService } from "../src/modules/auth/auth.service";
 import { BillingService } from "../src/modules/billing/billing";
@@ -198,12 +199,27 @@ describe.skipIf(!enabled)("self-serve path against postgres", () => {
     expect(stored?.accessTokenEnc).not.toContain("meta-business-token");
     await inWorkspace(() => desk.completeOnboardingStep(workspaceId, "whatsapp"));
 
-    // 15 Jun 2026, with every other founding flag parked: the first 10 places are open, so this trial is 30 days.
-    const trial = await withFoundingPaused(() => inWorkspace(() => desk.startTrial(workspaceId, FOUNDING_OPEN)));
-    expect(trial).toMatchObject({ status: "trialing", plan: "trial", trialDaysLeft: 7, founding: false, shadowForced: false });
-    expect(trial.trialEndsAt).toBe(new Date(FOUNDING_OPEN.getTime() + 7 * DAY).toISOString());
-    expect(trial.onboarding.completed).toEqual(expect.arrayContaining(["profile", "team", "listings", "whatsapp", "billing"]));
-    expect(trial.onboarding.skipped).toEqual(["knowledge"]);
+    // A card subscription in its 7-day trial. Paddle is not called here; the webhook is what writes this row.
+    const trialEndsAt = new Date(FOUNDING_OPEN.getTime() + 7 * DAY);
+    await withFoundingPaused(() =>
+      withSystemScope(() =>
+        prisma.workspace.update({
+          where: { id: workspaceId },
+          data: {
+            plan: "growth",
+            billingStatus: "trialing",
+            trialEndsAt,
+            paidUntil: trialEndsAt,
+            shadowMode: true,
+            paddleSubscriptionId: "sub_card_trial",
+            founding: false,
+          },
+        }),
+      ),
+    );
+    const onboarding = await inWorkspace(() => desk.completeOnboardingStep(workspaceId, "billing"));
+    expect(onboarding.completed).toEqual(expect.arrayContaining(["profile", "team", "listings", "whatsapp", "billing"]));
+    expect(onboarding.skipped).toEqual(["knowledge"]);
 
     // Shadow is ready; live waits only on a paid plan.
     const report = await inWorkspace(() => desk.goLiveState(workspaceId));
@@ -248,9 +264,11 @@ describe.skipIf(!enabled)("self-serve path against postgres", () => {
         const subject = await desk.createWorkspace({ name: "After cap", slug: `after-cap-${stamp}`, brandName: "After cap" });
         created.push(subject.id);
         extraIds.push(subject.id);
-        const trial = await withWorkspace(subject.id, () => billing.startTrial(subject.id, FOUNDING_OPEN));
-        expect(trial).toMatchObject({ status: "trialing", plan: "trial", trialDaysLeft: 7, founding: false, shadowForced: false });
-        expect(trial.trialEndsAt).toBe(new Date(FOUNDING_OPEN.getTime() + 7 * DAY).toISOString());
+        await expect(withWorkspace(subject.id, () => billing.startTrial(subject.id, FOUNDING_OPEN))).rejects.toSatisfy(
+          (error: unknown) => error instanceof HttpException && (error.getResponse() as { code?: string }).code === "card_required",
+        );
+        const stored = await withSystemScope(() => prisma.workspace.findUnique({ where: { id: subject.id }, select: { founding: true, billingStatus: true } }));
+        expect(stored).toMatchObject({ founding: false, billingStatus: null });
       } finally {
         await withSystemScope(() => prisma.workspace.deleteMany({ where: { id: { in: created } } }));
       }
@@ -263,9 +281,11 @@ describe.skipIf(!enabled)("self-serve path against postgres", () => {
       const subject = await desk.createWorkspace({ name: "After date", slug: `after-date-${stamp}`, brandName: "After date" });
       extraIds.push(subject.id);
       try {
-        const trial = await withWorkspace(subject.id, () => billing.startTrial(subject.id, FOUNDING_CLOSED));
-        expect(trial).toMatchObject({ status: "trialing", plan: "trial", trialDaysLeft: 7, founding: false, shadowForced: false });
-        expect(trial.trialEndsAt).toBe(new Date(FOUNDING_CLOSED.getTime() + 7 * DAY).toISOString());
+        await expect(withWorkspace(subject.id, () => billing.startTrial(subject.id, FOUNDING_CLOSED))).rejects.toSatisfy(
+          (error: unknown) => error instanceof HttpException && (error.getResponse() as { code?: string }).code === "card_required",
+        );
+        const stored = await withSystemScope(() => prisma.workspace.findUnique({ where: { id: subject.id }, select: { founding: true, billingStatus: true } }));
+        expect(stored).toMatchObject({ founding: false, billingStatus: null });
       } finally {
         await withSystemScope(() => prisma.workspace.deleteMany({ where: { id: subject.id } }));
       }

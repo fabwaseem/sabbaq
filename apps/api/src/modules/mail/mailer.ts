@@ -173,7 +173,7 @@ export function trialEndingMail(input: {
       subject: `${name}: تنتهي الفترة التجريبية ${when}`,
       text:
         `تنتهي الفترة التجريبية لـ ${name} في سبّاق ${when} (${input.endsOn}).\n\n` +
-        `اختر باقة لتبقى الردود مستمرة. لا يُحذف شيء عند انتهاء التجربة، لكن المساعد يعود إلى وضع الظل حتى تختار باقة:\n${input.link}`,
+        `لا تُخصم البطاقة قبل ذلك. وما لم تلغوا الاشتراك، تُفوتر الباقة التي اخترتموها عند انتهاء التجربة. لا يُحذف شيء. أداروا الاشتراك:\n${input.link}`,
     };
   }
   const name = brand || "your brokerage";
@@ -182,7 +182,7 @@ export function trialEndingMail(input: {
     subject: `${name}: your Sabbaq trial ends ${when}`,
     text:
       `The Sabbaq trial for ${name} ends ${when} (${input.endsOn}).\n\n` +
-      `Choose a plan to keep replies going. Nothing is deleted when the trial ends, but the assistant goes back to shadow mode until you pick one: ${input.link}`,
+      `Your card is not charged until then. Unless you cancel, the plan you subscribed to is billed when the trial ends. Nothing is deleted. Manage the subscription: ${input.link}`,
   };
 }
 

@@ -469,7 +469,7 @@ describe("indexing files", () => {
     expect(blob).not.toContain("in the first paid month, or that month is refunded");
     expect(blob).not.toContain("in the first paid month is not under five minutes, that month is refunded");
     const shadowMeta =
-      "Shadow mode: the assistant drafts every reply and nothing reaches the buyer until an agent approves it. Sabbaq's trial (no card for Sabbaq) runs this way.";
+      "Shadow mode: the assistant drafts every reply and nothing reaches the buyer until an agent approves it. The 7-day trial needs a card and charges nothing.";
     expect(shadow.en.description).toBe(shadowMeta);
     expect(shadow.en.description.length).toBeLessThanOrEqual(155);
     const shadowHtml = renderToStaticMarkup(createElement(DocPage, { locale: "en", doc: shadow }));
@@ -491,7 +491,7 @@ describe("indexing files", () => {
     expect(shadow.en.sections[0].paragraphs[1]).toContain('href="/en/refund#guarantee"');
     expect(shadow.lastChecked).toBe("2026-10-11");
     const hub = renderToStaticMarkup(createElement(HubPage, { locale: "en", kind: "faq" }));
-    expect(hub).toContain("7 days on every plan, with no card for Sabbaq");
+    expect(hub).toContain("7 days on every plan, with a card and no charge");
     const shadowAr = renderToStaticMarkup(createElement(DocPage, { locale: "ar", doc: bySlug(shadow.slug)! }));
     expect(shadowAr).toContain("تجربة سبّاق 7 أيام في كل باقة");
     expect(shadowAr).toContain("وسيط الرد الأول");

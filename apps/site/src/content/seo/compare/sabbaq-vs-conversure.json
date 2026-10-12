@@ -81,7 +81,7 @@
         {
           "label": "Free trial",
           "cells": [
-            "7 days on every plan. The owner starts it in the app. It never converts automatically. Trial limits: 5 agents, 1 WhatsApp number and 100 conversations. Soft cap: replies continue, no overage.",
+            "7 days on every plan. Subscribe and add a card. Nothing is charged for 7 days, then the plan is billed unless you cancel. Trial limits: 5 agents, 1 WhatsApp number and 100 conversations. Soft cap: replies continue, no overage.",
             "3 days on every plan"
           ]
         },
@@ -193,7 +193,7 @@
     "cta": {
       "h2": "Try Sabbaq on your own leads",
       "paragraphs": [
-        "Start a free 7-day trial on every plan. The assistant drafts every reply and your agent approves it, so nothing reaches a buyer you have not seen. Setup is free, and the trial never converts automatically."
+        "Start a free 7-day trial on every plan. The assistant drafts every reply and your agent approves it, so nothing reaches a buyer you have not seen. Setup is free. Nothing is charged for 7 days, then the plan you chose is billed unless you cancel."
       ],
       "links": [
         {
@@ -421,13 +421,13 @@
       },
       {
         "q": "أيّهما تجربته أطول؟",
-        "a": "سبّاق: 7 أيام مجاناً في كل باقة. يبدأها المالك بتفعيل تجربة وضع الظل. Conversure: 3 أيام في كل الباقات، مع رسوم تفعيل 5 دراهم."
+        "a": "سبّاق: 7 أيام مجاناً في كل باقة. تشتركون وتضيفون بطاقة، ولا يُخصم شيء لمدة 7 أيام. Conversure: 3 أيام في كل الباقات، مع رسوم تفعيل 5 دراهم."
       }
     ],
     "cta": {
       "h2": "جرّبوا سبّاق على عملائكم",
       "paragraphs": [
-        "ابدأوا تجربة مجانية لمدة 7 أيام في كل باقة: يكتب المساعد كل رد، ولا يصل شيء إلى المشتري حتى يعتمده أحد وكلائكم. الإعداد مجاني، والتجربة لا تتحول إلى اشتراك مدفوع تلقائياً. وبعد تفعيل تجربة وضع الظل، يمكن أن يعمل الوضع خلال يوم (وحتى أسبوع إذا كان يجب تحرير الرقم من مزوّد آخر أولاً)."
+        "ابدأوا تجربة مجانية لمدة 7 أيام في كل باقة: يكتب المساعد كل رد، ولا يصل شيء إلى المشتري حتى يعتمده أحد وكلائكم. الإعداد مجاني. لا يُخصم شيء لمدة 7 أيام، ثم تُفوتر الباقة التي اخترتموها ما لم تلغوا. وبعد تفعيل تجربة وضع الظل، يمكن أن يعمل الوضع خلال يوم (وحتى أسبوع إذا كان يجب تحرير الرقم من مزوّد آخر أولاً)."
       ],
       "links": [
         {

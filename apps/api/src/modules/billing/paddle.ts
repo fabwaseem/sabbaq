@@ -2,6 +2,13 @@ import { paddleConfig, type PaddleConfig } from "../common/config";
 
 const PADDLE_TIMEOUT_MS = 10_000;
 
+/** Free for 7 days, and a card is required. A missing `requires_payment_method` defaults to required. */
+function isFreeCardTrial(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const trial = value as { interval?: unknown; frequency?: unknown; requires_payment_method?: unknown; unit_price?: unknown };
+  return trial.interval === "day" && trial.frequency === 7 && trial.requires_payment_method !== false && trial.unit_price == null;
+}
+
 export class PaddleError extends Error {
   constructor(
     readonly status: number,
@@ -35,8 +42,13 @@ export class PaddleClient {
     }
   }
 
-  /** A draft transaction the overlay opens. `customData` comes back on every webhook for it. */
+  /**
+   * A draft transaction the overlay opens. The catalog price is given a free 7-day trial that
+   * requires a card, so checkout saves the card and Paddle charges nothing until day 8.
+   * `customData` comes back on every webhook for it.
+   */
   async createTransaction(input: { priceId: string; customerId: string; customData: Record<string, string> }): Promise<{ id: string }> {
+    await this.ensureFreeCardTrial(input.priceId);
     const data = await this.call<{ id?: unknown }>("POST", "/transactions", {
       items: [{ price_id: input.priceId, quantity: 1 }],
       customer_id: input.customerId,
@@ -45,6 +57,16 @@ export class PaddleClient {
     });
     if (typeof data.id !== "string" || !data.id) throw new PaddleError(502, "bad_response", "Paddle returned no transaction id");
     return { id: data.id };
+  }
+
+  /** The catalog price must bill nothing for 7 days and still collect a card. */
+  private async ensureFreeCardTrial(priceId: string): Promise<void> {
+    if (!/^pri_[A-Za-z0-9_]{1,80}$/.test(priceId)) throw new PaddleError(400, "invalid_price", "Not a Paddle price id");
+    const data = await this.call<{ trial_period?: unknown }>("GET", `/prices/${priceId}`);
+    if (isFreeCardTrial(data.trial_period)) return;
+    await this.call("PATCH", `/prices/${priceId}`, {
+      trial_period: { interval: "day", frequency: 7, requires_payment_method: true, unit_price: null },
+    });
   }
 
   /** A short-lived, authenticated customer-portal link. Scoped to the customer we pass, never one the client names. */

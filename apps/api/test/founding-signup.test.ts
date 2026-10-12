@@ -34,9 +34,8 @@ describe("self-serve founding flag", () => {
     expect(created.founding).not.toBe(true);
     expect(db.locks).toBe(0);
 
-    const started = await new BillingService(db as never).startTrial(String(created.id), new Date("2026-10-10T08:00:00Z"));
-    expect(started.founding).not.toBe(true);
-    expect(started.trialEndsAt).toBe(new Date("2026-10-17T08:00:00Z").toISOString());
+    await expect(new BillingService(db as never).startTrial(String(created.id), new Date("2026-10-10T08:00:00Z"))).rejects.toBeInstanceOf(HttpException);
+    expect(db.rows.find((row) => row.id === created.id)?.founding).not.toBe(true);
     expect(db.rows.find((row) => row.id === created.id)?.priceLockedUntil ?? null).toBeNull();
     expect(db.locks).toBe(0);
 
@@ -53,15 +52,15 @@ describe("self-serve founding flag", () => {
     const b = await desk.createWorkspace({ name: "Eleventh", slug: "eleventh", brandName: "Eleventh" }, { ...owner, userId: "user-2" });
     const billing = new BillingService(db as never);
     const now = new Date("2026-12-31T19:59:59Z");
-    await Promise.all([billing.startTrial(String(a.id), now), billing.startTrial(String(b.id), now)]);
+    await expect(billing.startTrial(String(a.id), now)).rejects.toBeInstanceOf(HttpException);
+    await expect(billing.startTrial(String(b.id), now)).rejects.toBeInstanceOf(HttpException);
     expect(db.rows.filter((row) => row.founding === true)).toHaveLength(9);
 
     vi.setSystemTime(new Date("2026-12-31T20:00:00Z"));
     const late = signupDb(0);
     const closed = await deskOf(late).createWorkspace({ name: "Late", slug: "late", brandName: "Late" }, owner);
-    const started = await new BillingService(late as never).startTrial(String(closed.id), new Date("2026-12-31T20:00:00Z"));
-    expect(started.founding).toBe(false);
-    expect(started.trialEndsAt).toBe(new Date("2027-01-07T20:00:00Z").toISOString());
+    await expect(new BillingService(late as never).startTrial(String(closed.id), new Date("2026-12-31T20:00:00Z"))).rejects.toBeInstanceOf(HttpException);
+    expect(late.rows.find((row) => row.id === closed.id)?.founding).not.toBe(true);
   });
 });
 

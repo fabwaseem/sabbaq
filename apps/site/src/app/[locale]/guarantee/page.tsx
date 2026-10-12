@@ -57,7 +57,6 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const refundHref = `/${locale}/refund`;
-  const ar = locale === "ar";
   const termsLabel = slot(locale, "guar.c.link") || slot(locale, "guar.close.terms");
   return (
     <DeckArticle
@@ -65,7 +64,6 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
       path="/guarantee"
       h1={slot(locale, "guar.h1")}
       lede={slot(locale, "guar.sub")}
-      eyebrow={slot(locale, "guar.eyebrow")}
       cta={slot(locale, "guar.cta")}
       graph={[
         webPageNode({
@@ -79,11 +77,10 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
       closeH={slot(locale, "guar.close.h2")}
       closeBody={slot(locale, "guar.close.body")}
       closeCta={slot(locale, "guar.close.cta")}
-      closeKicker={ar ? "التالي" : "Next"}
     >
       <Section id="measure" labelledBy="measure-heading">
         <Container>
-          <SectionHeader id="measure-heading" kicker={ar ? "القياس" : "Measurement"} title={slot(locale, "guar.m.h2")} />
+          <SectionHeader id="measure-heading" title={slot(locale, "guar.m.h2")} />
           <figure className="guarantee" aria-labelledby="measure-heading">
             <bdi className="sla-badge tnum">{slot(locale, "guar.badge")}</bdi>
             <ol className="measure-steps">
@@ -102,7 +99,7 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
       </Section>
       <Section id="example">
         <Container>
-          <SectionHeader title={slot(locale, "guar.ex.h2")} kicker={slot(locale, "guar.ex.chip")} />
+          <SectionHeader title={slot(locale, "guar.ex.h2")} />
           {(() => {
             const lines = EXAMPLE.map((n) => slot(locale, `guar.ex.${n}`));
             const chips = workedChips(lines, locale);
@@ -116,7 +113,7 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
       </Section>
       <Section id="claim">
         <Container>
-          <SectionHeader kicker={ar ? "المطالبة" : "A claim"} title={slot(locale, "guar.c.h2")} />
+          <SectionHeader title={slot(locale, "guar.c.h2")} />
           <Grid className="trust-grid" cols={2}>
             <article className="trust">
               <h3>{coverHeads(slot(locale, "guar.c.h2"))[0]}</h3>
@@ -148,7 +145,7 @@ export default async function GuaranteePage({ params }: { params: Promise<{ loca
       </Section>
       <Section id="report">
         <Container>
-          <SectionHeader title={slot(locale, "guar.r.h2")} kicker={slot(locale, "guar.r.chip")} />
+          <SectionHeader title={slot(locale, "guar.r.h2")} />
           <ReportSheet locale={locale} fields={slotList(locale, "guar.r.fields")} />
           <p className="fine">
             <AppLink href={refundHref}>{termsLabel}</AppLink>

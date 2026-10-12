@@ -69,7 +69,7 @@ The following leads and periods are left out of the calculation:
 
 ## B1. Trials
 
-Sabbaq charges nothing during a trial. No card is required for Sabbaq. Meta's WhatsApp fees are billed by Meta directly. A trial never turns into a paid plan automatically. When a trial ends, the workspace stays in shadow mode and your data is kept.
+Sabbaq charges nothing during the 7-day trial. A card is required when you subscribe. Unless you cancel before the trial ends, the plan you chose is billed to that card. Meta's WhatsApp fees are billed by Meta directly. If you cancel during the trial, nothing is charged for Sabbaq and your data is kept.
 
 ## B2. Cancellation
 

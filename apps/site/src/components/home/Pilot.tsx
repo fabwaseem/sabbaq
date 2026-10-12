@@ -1,21 +1,15 @@
 import { AppLink } from "../chrome/AppLink";
-import { InfoTip } from "./InfoTip";
 import { Reveal } from "../content/Reveal";
 import { Arrow, Check } from "../Icons";
 import { Rich, stripSoon } from "../content/Rich";
 import { Container, Section, SectionHeader } from "../ui/primitives";
 import type { Locale } from "@/lib/config";
-import { planTeaserLine, type PublicPlanId } from "@/lib/site-numbers";
 import { text, type Dict } from "@/lib/types";
 
-const TEASE: PublicPlanId[] = ["starter", "growth", "scale", "enterprise"];
-
-export function Pilot({ locale, copy }: { locale: Locale; copy: Dict }) {
+export function Pilot({ copy }: { locale: Locale; copy: Dict }) {
   const s4 = copy.s4 as Dict;
   const tl = s4.tl as [string, string][];
   const incl = s4.incl as string[];
-  const terms = s4.terms as [string, string][];
-  const fine = [text(s4.fine), text(s4.fine_append)].filter(Boolean).join(" ");
   return (
     <Section className="pilot" id="pilot">
       <Container>
@@ -52,20 +46,12 @@ export function Pilot({ locale, copy }: { locale: Locale; copy: Dict }) {
                 ))}
               </div>
             </div>
-            <ul className="plan-tease">
-              {TEASE.map((id) => (
-                <li key={id}>{planTeaserLine(locale, id)}</li>
-              ))}
-            </ul>
             <AppLink className="btn btn-primary" href="#request">
               {text(s4.btn)}
               <span className="ic-nest">
                 <Arrow />
               </span>
             </AppLink>
-            <p className="after-pilot">
-              <Rich html={text(s4.after_pilot)} />
-            </p>
           </Reveal>
           <Reveal className="incl card" delay={120}>
             <h3>{text(s4.incl_h)}</h3>
@@ -91,23 +77,6 @@ export function Pilot({ locale, copy }: { locale: Locale; copy: Dict }) {
                 </p>
               </div>
             </div>
-            <div className="terms">
-              {terms.map(([title, body]) => (
-                <div key={title}>
-                  <b>
-                    {title}
-                    <InfoTip label={title}>
-                      <Rich html={body} />
-                    </InfoTip>
-                  </b>
-                </div>
-              ))}
-            </div>
-            <p className="fine">
-              <InfoTip label={locale === "ar" ? "تفاصيل الأسعار" : "Pricing details"}>
-                <Rich html={fine} />
-              </InfoTip>
-            </p>
           </Reveal>
         </div>
       </Container>

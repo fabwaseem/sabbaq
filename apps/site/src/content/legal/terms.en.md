@@ -51,12 +51,12 @@ Every feature is included on every plan. Plans differ only by their limits.
 
 ## 5. Trials
 
-- Every plan includes one 7-day trial. No card is required for Sabbaq. Meta's WhatsApp fees are billed by Meta directly.
-- The trial starts when the account owner starts it on the connected WhatsApp number, not at signup.
+- Every plan includes one 7-day trial. You subscribe to a plan and add a card. Sabbaq does not charge that card for 7 days. Meta's WhatsApp fees are billed by Meta directly.
+- The trial starts when the subscription is confirmed, not at signup.
 - During the trial the assistant drafts every reply and an agent approves it before it is sent.
 - Trial limits: up to 5 agents, 1 WhatsApp number and 100 lead conversations. We may extend a trial at our discretion.
 - One trial per brokerage. We may refuse or end a trial if we reasonably suspect misuse.
-- **No automatic conversion.** A trial never turns into a paid plan unless you choose a plan and pay. If you don't, when the trial ends drafts can no longer be approved or sent, and your data is kept. If the account is closed, section 14 applies.
+- **After 7 days.** Unless you cancel before the trial ends, the plan you subscribed to is billed to the card. If you cancel during the trial, nothing is charged for Sabbaq and your data is kept. If the account is closed, section 14 applies.
 
 ## 6. Plans
 

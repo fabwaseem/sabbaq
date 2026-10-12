@@ -1,6 +1,5 @@
 import { AppLink } from "../chrome/AppLink";
 import { Rich } from "./Rich";
-import { Shell } from "../chrome/Shell";
 import { TrackedLink } from "../chrome/TrackedLink";
 import { JsonLd } from "./JsonLd";
 import {
@@ -14,10 +13,9 @@ import {
 } from "@/content/seo";
 import type { Section as SeoSection, SeoDocument } from "@/content/seo/types";
 import { Container, Section } from "../ui/primitives";
-import { getCopy } from "@/lib/copy";
 import type { Locale } from "@/lib/config";
 import { site } from "@/lib/config";
-import { breadcrumbNode, faqNode, languageSwitchHref, organizationNode, webPageNode, websiteNode } from "@/lib/seo";
+import { breadcrumbNode, faqNode, organizationNode, webPageNode, websiteNode } from "@/lib/seo";
 
 const UI = {
   en: {
@@ -51,9 +49,6 @@ const UI = {
 export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
   const copy = doc[locale];
   const ui = UI[locale];
-  const siteCopy = getCopy(locale);
-  const other: Locale = locale === "en" ? "ar" : "en";
-  const langHref = languageSwitchHref(locale, pathFor(doc), doc[other].status === "published");
   const hub = hubCopy(doc.kind, locale);
   const hubVisible = isViewable(hub.status);
   const crumbs = [
@@ -98,23 +93,11 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
     );
   }
   return (
-    <Shell locale={locale} copy={siteCopy} suffix={pathFor(doc)} langHref={langHref} legal>
+    <>
       <JsonLd graph={graph} />
       <main id="content" className="doc">
         <Section variant="prose">
         <Container>
-        <nav className="crumbs" aria-label={locale === "ar" ? "مسار التنقل" : "Breadcrumb"}>
-          {crumbs.map((crumb, index) => (
-            <span key={crumb.path}>
-              {index > 0 ? <span aria-hidden="true"> · </span> : null}
-              {index < crumbs.length - 1 ? (
-                <AppLink href={`/${locale}${crumb.path}`}>{crumb.name}</AppLink>
-              ) : (
-                <span>{crumb.name}</span>
-              )}
-            </span>
-          ))}
-        </nav>
         <h1>
           <Rich html={copy.h1} />
         </h1>
@@ -306,7 +289,7 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
         </Container>
         </Section>
       </main>
-    </Shell>
+    </>
   );
 }
 

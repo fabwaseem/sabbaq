@@ -94,7 +94,7 @@ describe("site numbers", () => {
     expect(applySiteNumbers("A trial emails the owner once, at 100%. Paid plans are emailed at 80% and at 100%.", shifted)).toBe(
       "A trial emails the owner once, at 90%. Paid plans are emailed at 70% and at 100%.",
     );
-    expect(foundingBar("en")).toBe("30-day trial, no card*: first 10 brokerages or until 31 Dec 2026, whichever comes first");
+    expect(foundingBar("en")).toBe("30-day trial, card required, no charge*: first 10 brokerages or until 31 Dec 2026, whichever comes first");
     expect(foundingPlaces("ar", 3)).toBe("بقي 3 من 10");
 
     const en = renderToStaticMarkup(createElement(Pricing, { locale: "en" }));

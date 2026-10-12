@@ -18,9 +18,9 @@ function contentFiles(dir: string): string[] {
 
 describe("verbatim copy", () => {
   it("matches the kit byte for byte", () => {
-    expect(sha("src/content/copy.json")).toBe("c3aefc6b081e4acb74106a52f402901e0c7c3ba911f7eabcb36bfe6eaefc448c");
+    expect(sha("src/content/copy.json")).toBe("3ead2cf63deae040e589627b83b31b6a6844498c696574cd9d8060ad541babe5");
     expect(sha("src/content/copy.overrides.json")).toBe("cba2b08026465e92913bf042b289e18e86846c74fd1bd2d0abaf800f0d0ad43f");
-    expect(sha("src/content/form.copy.json")).toBe("92ccc9c5b3cfcb48819fc1527cfaaec3c2124eb1b5666bdd9261b2fb4c1ac703");
+    expect(sha("src/content/form.copy.json")).toBe("cf1cac86df4236a098549e9de64f4a9aef78fbcbcee2bef2bc0da1c0cb71d623");
   });
 
   it("renders overrides and form copy", () => {
@@ -42,7 +42,7 @@ describe("verbatim copy", () => {
     expect(content).not.toContain("يستخدمه " + "وكلاؤكم");
     expect(content).not.toContain("agents already " + "use");
     expect(String(en.s4 && (en.s4 as { fine: string }).fine)).toContain(
-      "No card: nothing to pay Sabbaq during the trial",
+      "Card required: you subscribe to a plan and add a card",
     );
     expect((getFormCopy("en").next as [string, string][])[2][1]).toContain(
       "7 days on every plan",

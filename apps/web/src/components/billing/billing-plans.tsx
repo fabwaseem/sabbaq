@@ -26,7 +26,7 @@ export function BillingPlans({ t, state, allowed }: { t: Copy; state: BillingSta
   const [error, setError] = useState<FieldError | null>(null);
   const [blocked, setBlocked] = useState(false);
   const number = (value: number) => value.toLocaleString(locale === "ar" ? "ar-AE" : "en-US");
-  const paying = state.status === "active" || state.status === "past_due" || state.status === "paused";
+  const paying = state.status === "active" || state.status === "past_due" || state.status === "paused" || (state.status === "trialing" && state.plan !== "trial" && state.plan !== null);
 
   if (!state.checkoutEnabled || !state.checkout) return <p className="text-sm text-text-muted">{b.paidSoon}</p>;
   if (state.plan === "enterprise") return <p className="text-sm text-text-muted">{b.enterpriseNote}</p>;

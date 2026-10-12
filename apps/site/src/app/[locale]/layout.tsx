@@ -4,9 +4,12 @@ import Script from "next/script";
 import { notFound } from "next/navigation";
 import { ConsentBar } from "@/components/chrome/ConsentBar";
 import { MotionRoot } from "@/components/chrome/MotionRoot";
+import { SiteFrame } from "@/components/chrome/SiteFrame";
 import { jakarta, plexArabic, plexMono } from "@/fonts";
 import { gaBootstrapScript, publicAnalytics } from "@/lib/analytics";
 import { isLocale, site } from "@/lib/config";
+import { getCopy } from "@/lib/copy";
+import { languageSwitchMap } from "@/lib/lang-hrefs";
 import { UMAMI_DOMAIN } from "../../../site.config";
 import "@/styles/globals.css";
 
@@ -39,6 +42,7 @@ export default async function LocaleLayout({
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const analytics = publicAnalytics();
+  const copy = getCopy(locale);
   return (
     <html
       lang={locale}
@@ -67,7 +71,11 @@ export default async function LocaleLayout({
             defer
           />
         ) : null}
-        <MotionRoot>{children}</MotionRoot>
+        <MotionRoot>
+          <SiteFrame locale={locale} copy={copy} langHrefs={languageSwitchMap(locale)}>
+            {children}
+          </SiteFrame>
+        </MotionRoot>
         {analytics.gaId ? <ConsentBar locale={locale} measurementId={analytics.gaId} /> : null}
       </body>
     </html>
