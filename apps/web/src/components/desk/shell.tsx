@@ -116,7 +116,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const name = settings?.brokerageName?.trim() ?? "";
   const section = sectionLabel(path, tab, t);
-  const person = sidebarPerson(settings?.managerName, session?.email);
+  const person = sidebarPerson(session, session?.membership);
   const agentLine = sidebarAgents(agents ? agents.length : null, locale, session);
 
   useEffect(() => {
@@ -565,7 +565,10 @@ interface WhatsappNumberHealth {
 interface DeskSession {
   superadmin: boolean;
   role?: string;
+  displayName?: string | null;
+  name?: string | null;
   email?: string;
+  membership?: { displayName?: string | null; name?: string | null; email?: string | null } | null;
   workspaceId?: string;
   impersonating?: boolean;
   viewOnly?: boolean;

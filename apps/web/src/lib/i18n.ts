@@ -2218,12 +2218,29 @@ export function agentsLine(count: number, locale: Locale): string {
   return count === 1 ? "1 agent" : `${count} agents`;
 }
 
-/** Footer name. A blank manager falls through to the signed-in email. */
-export function sidebarPerson(managerName: string | null | undefined, email: string | null | undefined): string | null {
-  const name = managerName?.trim();
-  if (name && name !== "—") return name;
-  const mail = email?.trim();
-  return mail || null;
+export interface SidebarIdentity {
+  displayName?: string | null;
+  name?: string | null;
+  email?: string | null;
+}
+
+/** Footer name. The signed-in person's display name, then their email. */
+export function sidebarPerson(session: SidebarIdentity | null | undefined, membership?: SidebarIdentity | null): string | null {
+  return (
+    personLabel(session?.displayName) ??
+    personLabel(session?.name) ??
+    personLabel(membership?.displayName) ??
+    personLabel(membership?.name) ??
+    personLabel(session?.email) ??
+    personLabel(membership?.email)
+  );
+}
+
+function personLabel(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const label = value.trim();
+  if (!label || label === "—") return null;
+  return label;
 }
 
 /**
