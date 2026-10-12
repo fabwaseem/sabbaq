@@ -1,7 +1,8 @@
 import { BadRequestException, HttpException, NotFoundException } from "@nestjs/common";
-import { EMBEDDING_DIMS, MAX_INGEST_ATTEMPTS } from "@sabbaq/core";
+import { EMBEDDING_DIMS, MAX_INGEST_ATTEMPTS, chunkKnowledge } from "@sabbaq/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { EmbeddingError, parseVector, retryDelaySeconds, sha256, vectorLiteral } from "../src/modules/knowledge/knowledge-ingest";
+import { crawlText } from "../src/modules/knowledge/knowledge-crawl";
+import { EmbeddingError, parseVector, passageCapMessage, retryDelaySeconds, sha256, vectorLiteral, websitePassageCap } from "../src/modules/knowledge/knowledge-ingest";
 import { memory, rejection } from "./knowledge-memory";
 
 const previousMode = process.env.PRODUCT_MODE;
@@ -212,6 +213,123 @@ describe("knowledge ingest", () => {
     expect(retryDelaySeconds(1)).toBe(30);
     expect(retryDelaySeconds(4)).toBe(240);
     expect(retryDelaySeconds(100)).toBe(240);
+  });
+
+  it("one website crawl keeps at most 60% of the passage cap, and a later note displaces crawled pages", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const text = Array.from({ length: 400 }, (_, index) => `# Section ${index}\n\nLine ${index} about the brokerage.`).join("\n\n");
+    const pages = [{ url: "https://site.test/", title: "Home", text }];
+    const total = chunkKnowledge(crawlText(pages)).length;
+    const share = websitePassageCap(500);
+    expect(share).toBe(300);
+    expect(websitePassageCap(2000)).toBe(1200);
+    expect(total).toBeGreaterThan(share);
+
+    const { db, ingest } = memory({
+      crawler: { crawl: async () => ({ pages, warning: null }) },
+    });
+    db.sources.push({
+      id: "src-url",
+      workspaceId: "ws-1",
+      kind: "url",
+      status: "queued",
+      title: "site.test",
+      config: { url: "https://site.test/" },
+      contentHash: null,
+      attempts: 0,
+      nextAttemptAt: null,
+      error: null,
+      updatedAt: new Date(0),
+    });
+    const crawled = await ingest.process("src-url", "ws-1");
+    expect(crawled).toMatchObject({ status: "partial", chunks: share, message: passageCapMessage(share, total, 500) });
+    expect(db.chunks).toHaveLength(share);
+
+    const note = await ingest.createNote("ws-1", { title: "Brochure", text: Array.from({ length: 250 }, (_, index) => `# Fee ${index}\n\nAgency fee line ${index}.`).join("\n\n") });
+    const noteChunks = chunkKnowledge(Array.from({ length: 250 }, (_, index) => `# Fee ${index}\n\nAgency fee line ${index}.`).join("\n\n")).length;
+    expect(noteChunks).toBeGreaterThan(500 - share);
+    expect(await ingest.process(note.id, "ws-1")).toMatchObject({ status: "ready", chunks: noteChunks });
+    const urlDoc = db.documents.find((doc) => doc.sourceId === "src-url" && doc.active);
+    const urlLeft = db.chunks.filter((chunk) => chunk.documentId === urlDoc?.id);
+    expect(urlLeft.length).toBe(500 - noteChunks);
+    expect(db.chunks).toHaveLength(500);
+    expect(urlLeft.map((chunk) => chunk.ordinal)).toEqual(Array.from({ length: urlLeft.length }, (_, index) => index));
+  });
+
+  it("a note that cannot fit even after dropping crawled pages stays over the limit and leaves those pages in place", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const { db, ingest } = memory();
+    db.sources.push({
+      id: "src-url",
+      workspaceId: "ws-1",
+      kind: "url",
+      status: "ready",
+      title: "site.test",
+      config: { url: "https://site.test/" },
+      contentHash: "site",
+      attempts: 0,
+      nextAttemptAt: null,
+      error: null,
+      updatedAt: new Date(0),
+    });
+    db.documents.push({ id: "doc-url", sourceId: "src-url", workspaceId: "ws-1", active: true });
+    for (let index = 0; index < 300; index += 1) {
+      db.chunks.push({ id: `url-${index}`, documentId: "doc-url", workspaceId: "ws-1", ordinal: index, contentHash: `url-${index}` });
+    }
+    const huge = Array.from({ length: 520 }, (_, index) => `# Section ${index}\n\nLine ${index}.`).join("\n\n");
+    const note = await ingest.createNote("ws-1", { title: "Huge", text: huge });
+    expect(await ingest.process(note.id, "ws-1")).toMatchObject({ status: "error", code: "plan_limit", retryInSeconds: null });
+    expect(db.chunks.filter((chunk) => chunk.documentId === "doc-url")).toHaveLength(300);
+    expect(db.sources.find((row) => row.id === note.id)).toMatchObject({ status: "error", error: "plan_limit" });
+  });
+
+  it("deleting a source requeues passages that failed with plan_limit", async () => {
+    process.env.PRODUCT_MODE = "1";
+    const { db, ingest } = memory();
+    db.sources.push({
+      id: "src-big",
+      workspaceId: "ws-1",
+      kind: "note",
+      status: "ready",
+      title: "Big",
+      config: { text: "kept" },
+      contentHash: "big",
+      attempts: 0,
+      nextAttemptAt: null,
+      error: null,
+      updatedAt: new Date(0),
+    });
+    db.documents.push({ id: "doc-big", sourceId: "src-big", workspaceId: "ws-1", active: true });
+    for (let index = 0; index < 400; index += 1) {
+      db.chunks.push({ id: `big-${index}`, documentId: "doc-big", workspaceId: "ws-1", ordinal: index, contentHash: `big-${index}` });
+    }
+    db.sources.push({
+      id: "src-other-ws",
+      workspaceId: "ws-2",
+      kind: "note",
+      status: "error",
+      title: "Elsewhere",
+      config: { text: "no" },
+      contentHash: null,
+      attempts: 1,
+      nextAttemptAt: null,
+      error: "plan_limit",
+      updatedAt: new Date(0),
+    });
+    const later = await ingest.createNote("ws-1", {
+      title: "Later",
+      text: Array.from({ length: 150 }, (_, index) => `# Note ${index}\n\nDetail ${index}.`).join("\n\n"),
+    });
+    expect(await ingest.process(later.id, "ws-1")).toMatchObject({ status: "error", code: "plan_limit" });
+    const queued: string[] = [];
+    ingest.attach(async (sourceId) => {
+      queued.push(sourceId);
+    });
+    expect(await ingest.remove("ws-1", "src-big")).toEqual({ ok: true });
+    expect(db.sources.find((row) => row.id === later.id)).toMatchObject({ status: "queued", attempts: 0, error: null, nextAttemptAt: null });
+    expect(db.sources.find((row) => row.id === "src-other-ws")).toMatchObject({ status: "error", error: "plan_limit" });
+    expect(queued).toEqual([later.id]);
+    expect(await ingest.process(later.id, "ws-1")).toMatchObject({ status: "ready" });
   });
 });
 
