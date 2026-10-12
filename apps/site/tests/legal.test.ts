@@ -8,17 +8,25 @@ const LOCALES = ["en", "ar"] as const;
 const APAC = /Asia-Pacific|APAC|آسيا والمحيط الهادئ/;
 
 describe("legal pages v1.1", () => {
-  it("privacy and DPA are v1.1 with a What changed note; terms, refund and cookies stay v1.0", () => {
+  it("privacy is v1.2 and the DPA is v1.1, each with a What changed note; terms, refund and cookies stay v1.0", () => {
     for (const locale of LOCALES) {
-      for (const kind of ["privacy", "dpa"] as const) {
-        const doc = loadLegal(kind, locale);
-        expect(doc.version).toBe("1.1");
-        expect(doc.html).toMatch(locale === "en" ? /What changed in version 1\.1/ : /ما الذي تغيّر في الإصدار 1\.1/);
-        expect(doc.html).toContain("<hr />");
-        expect(doc.html).toContain("<!--email_off-->");
-        expect(doc.html).toContain('href="mailto:hello@getsabbaq.com"');
-        expect(doc.html).not.toContain("<p>---</p>");
-      }
+      const privacy = loadLegal("privacy", locale);
+      expect(privacy.version).toBe("1.2");
+      expect(privacy.effective).toBe(locale === "en" ? "12 October 2026" : "12 أكتوبر 2026");
+      expect(privacy.html).toMatch(locale === "en" ? /What changed in version 1\.2/ : /ما الذي تغيّر في الإصدار 1\.2/);
+      expect(privacy.html).toMatch(locale === "en" ? /What changed in version 1\.1/ : /ما الذي تغيّر في الإصدار 1\.1/);
+      expect(privacy.html).toContain("<hr />");
+      expect(privacy.html).toContain("<!--email_off-->");
+      expect(privacy.html).toContain('href="mailto:hello@getsabbaq.com"');
+      expect(privacy.html).not.toContain("<p>---</p>");
+
+      const dpa = loadLegal("dpa", locale);
+      expect(dpa.version).toBe("1.1");
+      expect(dpa.html).toMatch(locale === "en" ? /What changed in version 1\.1/ : /ما الذي تغيّر في الإصدار 1\.1/);
+      expect(dpa.html).toContain("<hr />");
+      expect(dpa.html).toContain("<!--email_off-->");
+      expect(dpa.html).toContain('href="mailto:hello@getsabbaq.com"');
+      expect(dpa.html).not.toContain("<p>---</p>");
       for (const kind of ["terms", "refund", "cookies"] as const) {
         expect(loadLegal(kind, locale).version).toBe("1.0");
       }
