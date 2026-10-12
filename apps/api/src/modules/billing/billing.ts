@@ -36,7 +36,7 @@ import { paddleConfig, planForPrice } from "../common/config";
 import { billingStatusAudit, projectBillingTransaction, saveBillingTransaction } from "../admin/billing-transactions";
 import { appOrigin, deliverAuthMail, mailConfigured, usageNoticeMail } from "../mail/mailer";
 import { PaddleClient, PaddleError } from "./paddle";
-import { paddleFacts, type PaddleEvent, type PaddleFacts } from "./paddle-webhook";
+import { paddleFacts, paddleStateAt, type PaddleEvent, type PaddleFacts } from "./paddle-webhook";
 import { isUniqueViolation } from "../common/prisma-errors";
 import type { PrismaService } from "../common/prisma.service";
 import { withSystemScope, withWorkspace } from "../workspace/workspace-scope";
@@ -618,10 +618,11 @@ export class BillingService {
   }
 
   /**
-   * The doc 05 state machine, driven by a signature-checked Paddle event. The subscription's own
-   * `status` decides the write, so created/activated/updated/resumed all converge. An event older
-   * than the last one applied is skipped, because Paddle does not promise delivery order. Every
-   * write is absolute (period end, not "+1 month"), so a replay changes nothing.
+   * The doc 05 state machine, driven by a signature-checked Paddle event. `data.status` decides
+   * the write for every subscription event, so created/activated/updated/resumed all converge.
+   * The event name does not. A snapshot older than the last one applied is skipped, because
+   * Paddle does not promise delivery order. Every write is absolute (period end, not "+1 month"),
+   * so a replay changes nothing.
    */
   async applyPaddleEvent(event: PaddleEvent): Promise<PaddleOutcome> {
     await this.rememberTransaction(event);
@@ -645,12 +646,13 @@ export class BillingService {
       return { applied: false, reason: "other_subscription", workspaceId: workspace.id };
     }
 
+    const stateAt = paddleStateAt(facts);
     const data: Prisma.WorkspaceUpdateManyMutationInput = {
       paddleSubscriptionId: facts.subscriptionId,
-      ...(facts.occurredAt ? { paddleEventAt: facts.occurredAt } : {}),
+      ...(stateAt ? { paddleEventAt: stateAt } : {}),
       ...(!workspace.paddleCustomerId && facts.customerId ? { paddleCustomerId: facts.customerId } : {}),
     };
-    const at = facts.occurredAt ?? new Date();
+    const at = stateAt ?? new Date();
     let priced: { id: string; plan: PaidPlan; interval: BillingInterval } | null = null;
     if (target === "active") {
       const config = paddleConfig();
@@ -702,8 +704,8 @@ export class BillingService {
       data.pastDueSince = null;
     }
 
-    const where: Prisma.WorkspaceWhereInput = facts.occurredAt
-      ? { id: workspace.id, OR: [{ paddleEventAt: null }, { paddleEventAt: { lte: facts.occurredAt } }] }
+    const where: Prisma.WorkspaceWhereInput = stateAt
+      ? { id: workspace.id, OR: [{ paddleEventAt: null }, { paddleEventAt: { lte: stateAt } }] }
       : { id: workspace.id };
     const apply = async (db: PrismaService) => {
       const result = await db.workspace.updateMany({ where, data });

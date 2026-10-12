@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BillingService } from "../src/modules/billing/billing";
 import { DeskController } from "../src/modules/desk/desk.controller";
 import type { DeskService } from "../src/modules/desk/desk.service";
-import { parsePaddleEvent, paddleFacts, verifyPaddleSignature, type PaddleEvent } from "../src/modules/billing/paddle-webhook";
+import { parsePaddleEvent, paddleFacts, paddleStateAt, verifyPaddleSignature, type PaddleEvent } from "../src/modules/billing/paddle-webhook";
 import type { PrismaService } from "../src/modules/common/prisma.service";
 import { permissionFor } from "../src/modules/auth/product-auth";
 import {
@@ -46,7 +46,7 @@ function subscriptionEvent(
   eventType: string,
   status: string,
   occurredAt: string,
-  fields: { sub?: string; customer?: string; price?: string; workspaceId?: string | null; endsAt?: string; transaction?: string } = {},
+  fields: { sub?: string; customer?: string; price?: string; workspaceId?: string | null; endsAt?: string; transaction?: string; updatedAt?: string } = {},
 ) {
   return {
     event_id: eventId,
@@ -57,6 +57,7 @@ function subscriptionEvent(
       id: fields.sub ?? "sub_01",
       status,
       customer_id: fields.customer ?? "ctm_01",
+      ...(fields.updatedAt ? { updated_at: fields.updatedAt } : {}),
       ...(fields.transaction ? { transaction_id: fields.transaction } : {}),
       custom_data: fields.workspaceId === null ? null : { workspaceId: fields.workspaceId ?? "ws-1" },
       items: [{ price: { id: fields.price ?? "pri_growth_m" }, quantity: 1 }],
@@ -96,6 +97,11 @@ describe("Paddle signature", () => {
     const facts = paddleFacts(parsed(JSON.parse(raw)));
     expect(facts).toMatchObject({ subscriptionId: "sub_01", customerId: "ctm_01", status: "active", priceIds: ["pri_growth_m"], workspaceId: "ws-1" });
     expect(facts.periodEnd?.toISOString()).toBe("2026-12-01T00:00:00.000Z");
+    expect(facts.updatedAt).toBeNull();
+    expect(paddleStateAt(facts)?.toISOString()).toBe("2026-11-01T00:00:00.000Z");
+    const versioned = paddleFacts(parsed(subscriptionEvent("evt_02", "subscription.created", "trialing", "2026-11-01T00:00:05Z", { updatedAt: "2026-11-01T00:00:00Z" })));
+    expect(versioned.updatedAt?.toISOString()).toBe("2026-11-01T00:00:00.000Z");
+    expect(paddleStateAt(versioned)?.toISOString()).toBe("2026-11-01T00:00:00.000Z");
     expect(parsePaddleEvent({ event_type: "subscription.updated", data: {} })).toBeNull();
   });
 
@@ -230,6 +236,47 @@ describe("Paddle state machine", () => {
     expect(db.rows[0]).toMatchObject({ billingStatus: "paused", shadowForced: true, shadowMode: false });
     await billing.applyPaddleEvent(parsed(subscriptionEvent("p2", "subscription.resumed", "active", "2026-11-06T00:00:00Z", { price: "pri_starter_m" })));
     expect(db.rows[0]).toMatchObject({ billingStatus: "active", plan: "starter", shadowForced: false, shadowMode: false });
+  });
+
+  it("keeps trialing when subscription.created arrives after the trialing event", async () => {
+    const db = workspaceDb([workspace("ws-1", { billingStatus: null, plan: null, shadowMode: false })]);
+    db.checkouts.push({ transactionId: "txn_bind", workspaceId: "ws-1" });
+    const billing = new BillingService(db as unknown as PrismaService);
+    const trialing = await billing.applyPaddleEvent(
+      parsed(
+        subscriptionEvent("t-trial", "subscription.updated", "trialing", "2026-11-01T00:00:02Z", {
+          transaction: "txn_bind",
+          endsAt: "2026-11-08T00:00:00Z",
+          updatedAt: "2026-11-01T00:00:02Z",
+        }),
+      ),
+    );
+    expect(trialing).toMatchObject({ applied: true, status: "trialing" });
+    expect(db.rows[0].billingStatus).toBe("trialing");
+
+    const created = await billing.applyPaddleEvent(
+      parsed(
+        subscriptionEvent("t-created", "subscription.created", "trialing", "2026-11-01T00:00:05Z", {
+          transaction: "txn_bind",
+          endsAt: "2026-11-08T00:00:00Z",
+          updatedAt: "2026-11-01T00:00:00Z",
+        }),
+      ),
+    );
+    expect(created).toMatchObject({ applied: false, reason: "stale" });
+    expect(db.rows[0]).toMatchObject({ billingStatus: "trialing", plan: "growth", shadowMode: true });
+
+    const later = await billing.applyPaddleEvent(
+      parsed(
+        subscriptionEvent("t-created-again", "subscription.created", "trialing", "2026-11-01T00:00:06Z", {
+          transaction: "txn_bind",
+          endsAt: "2026-11-08T00:00:00Z",
+          updatedAt: "2026-11-01T00:00:06Z",
+        }),
+      ),
+    );
+    expect(later).toMatchObject({ applied: true, status: "trialing" });
+    expect(db.rows[0].billingStatus).toBe("trialing");
   });
 
   it("skips an older event that arrives after a newer one", async () => {
