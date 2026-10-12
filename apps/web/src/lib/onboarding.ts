@@ -296,7 +296,7 @@ export function apiErrorRecord(payload: unknown): ApiErrorRecord {
     };
   }
   if (Array.isArray(nested)) {
-    const text = nested.filter((item): item is string => typeof item === "string" && item.trim()).join(" ");
+    const text = nested.filter((item): item is string => typeof item === "string" && item.trim().length > 0).join(" ");
     return { code: record.code, field: record.field, limit: record.limit, missing: record.missing, message: text || undefined };
   }
   return record;
