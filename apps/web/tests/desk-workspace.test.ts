@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  answeredKpi,
   conversationMiddle,
   decideDeskProxy,
   deskFailureAction,
@@ -11,6 +12,14 @@ import {
 } from "../src/lib/desk-workspace.ts";
 
 const nest = JSON.stringify({ message: "Workspace required", error: "Unauthorized", statusCode: 401 });
+
+test("zero leads in both periods show an em dash and no answered delta", () => {
+  assert.deepEqual(answeredKpi(null), { value: "—", unit: false, delta: null });
+  assert.deepEqual(answeredKpi({ leads: 0, answeredPct: 0, beforeUnansweredPct: 0 }), { value: "—", unit: false, delta: null });
+  assert.deepEqual(answeredKpi({ leads: 0, answeredPct: 0, beforeUnansweredPct: null }), { value: "—", unit: false, delta: null });
+  assert.deepEqual(answeredKpi({ leads: 4, answeredPct: 75, beforeUnansweredPct: 19 }), { value: 75, unit: true, delta: -6 });
+  assert.deepEqual(answeredKpi({ leads: 4, answeredPct: 80, beforeUnansweredPct: null }), { value: 80, unit: true, delta: null });
+});
 
 test("zero leads leave the middle column empty instead of on the skeleton", () => {
   assert.equal(conversationMiddle(null, undefined), "open");
