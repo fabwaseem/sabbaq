@@ -23,7 +23,10 @@ test("dashboard responses carry the security baseline and a Next-compatible CSP"
   assert.match(csp, /connect-src[^;]*https:\/\/cloudflareinsights\.com/);
   assert.match(csp, /script-src[^;]*https:\/\/challenges\.cloudflare\.com/);
   assert.match(csp, /frame-src https:\/\/challenges\.cloudflare\.com https:\/\/buy\.paddle\.com https:\/\/sandbox-buy\.paddle\.com https:\/\/www\.facebook\.com https:\/\/web\.facebook\.com(;|$)/);
-  assert.match(csp, /script-src[^;]*https:\/\/cdn\.paddle\.com/);
+  assert.match(csp, /script-src[^;]*https:\/\/cdn\.paddle\.com[^;]*https:\/\/sandbox-cdn\.paddle\.com/);
+  assert.match(csp, /style-src[^;]*https:\/\/cdn\.paddle\.com[^;]*https:\/\/sandbox-cdn\.paddle\.com/);
+  assert.match(csp, /connect-src[^;]*https:\/\/cdn\.paddle\.com[^;]*https:\/\/sandbox-cdn\.paddle\.com/);
+  assert.match(csp, /connect-src[^;]*https:\/\/buy\.paddle\.com[^;]*https:\/\/sandbox-buy\.paddle\.com/);
   assert.match(csp, /script-src[^;]*https:\/\/connect\.facebook\.net/);
   assert.match(csp, /connect-src[^;]*https:\/\/connect\.facebook\.net/);
   assert.match(csp, /connect-src[^;]*https:\/\/graph\.facebook\.com/);
