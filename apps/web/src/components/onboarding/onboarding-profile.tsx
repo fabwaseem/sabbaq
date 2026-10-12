@@ -36,8 +36,8 @@ interface ProfileForm {
 }
 
 export interface StepFormHandle {
-  /** Saves the form. False keeps the user on the step with the field errors shown. */
-  save(): Promise<boolean>;
+  /** Saves the form. False, or the error, keeps the user on the step. */
+  save(): Promise<boolean | FieldError>;
 }
 
 export interface FieldError {
@@ -47,6 +47,8 @@ export interface FieldError {
   missing?: GoLiveCheck[];
   /** Meta's redacted reason, for signup failures only. */
   detail?: string;
+  /** API sentence when the code has no desk copy, or the body nested the real error. */
+  message?: string;
 }
 
 function formOf(settings: Settings): ProfileForm {

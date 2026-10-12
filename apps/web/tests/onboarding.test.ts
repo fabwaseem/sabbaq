@@ -24,7 +24,11 @@ import {
   neighbourSteps,
   withArea,
   withHoliday,
+  apiErrorRecord,
+  apiErrorText,
+  approverMatchesManager,
   onboardingErrorCode,
+  teamSaveIssue,
   stepEditHref,
   stepHref,
   wizardStep,
@@ -212,6 +216,37 @@ test("steps without a form yet link to the settings section that holds their fie
   assert.equal(stepEditHref("team"), "/settings#agents");
   assert.equal(stepEditHref("whatsapp"), null);
   assert.equal(stepEditHref("billing"), null);
+});
+
+test("a nested API body still names the team-step failure", () => {
+  const nested = { statusCode: 400, error: "Bad Request", message: { code: "agent_required", field: "agents", message: "Add at least one active agent" } };
+  assert.deepEqual(apiErrorRecord(nested), {
+    code: "agent_required",
+    field: "agents",
+    limit: undefined,
+    message: "Add at least one active agent",
+    missing: undefined,
+  });
+  assert.equal(onboardingErrorCode(400, nested), "agent_required");
+  assert.equal(apiErrorText(["Phone must be a valid E.164 number", "Name is required"].join(" ")), "Phone must be a valid E.164 number Name is required");
+  assert.equal(apiErrorRecord({ message: ["Phone must be a valid E.164 number"] }).message, "Phone must be a valid E.164 number");
+  assert.equal(apiErrorText("Bad Request"), undefined);
+  assert.equal(approverMatchesManager("", ""), true);
+  assert.equal(approverMatchesManager("+971501234567", ""), true);
+  assert.equal(approverMatchesManager("+971501234567", "+971501234567"), true);
+  assert.equal(approverMatchesManager("+971501234567", "+971509999999"), false);
+  assert.deepEqual(teamSaveIssue({ activeAgents: 0, fallbackAgents: 0, managerPhone: "", approverPhone: "", approverSame: true }), {
+    code: "agent_required",
+    field: "agents",
+  });
+  assert.deepEqual(
+    teamSaveIssue({ activeAgents: 1, fallbackAgents: 1, managerPhone: "", approverPhone: "", approverSame: true }),
+    { code: "manager_phone_required", field: "managerPhone" },
+  );
+  assert.equal(
+    teamSaveIssue({ activeAgents: 1, fallbackAgents: 1, managerPhone: "+971501234567", approverPhone: "", approverSame: true }),
+    null,
+  );
 });
 
 test("API failures become known codes", () => {
