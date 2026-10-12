@@ -47,15 +47,46 @@ test("settings copy matches the desk, and the weekly report follows the toggle",
 });
 
 test("the sidebar uses the signed-in email and hides an unknown agent count", () => {
-  assert.equal(sidebarPerson("", "waseem@getsabbaq.com"), "waseem@getsabbaq.com");
-  assert.equal(sidebarPerson("—", "waseem@getsabbaq.com"), "waseem@getsabbaq.com");
-  assert.equal(sidebarPerson("Noor Haddad", "noor@palm.ae"), "Noor Haddad");
-  assert.equal(sidebarPerson("  ", null), null);
+  assert.equal(sidebarPerson({ displayName: "", email: "waseem@getsabbaq.com" }), "waseem@getsabbaq.com");
+  assert.equal(sidebarPerson({ displayName: "—", email: "waseem@getsabbaq.com" }), "waseem@getsabbaq.com");
+  assert.equal(sidebarPerson({ displayName: "Noor Haddad", email: "noor@palm.ae" }), "Noor Haddad");
+  assert.equal(sidebarPerson({ displayName: "  ", email: null }), null);
   assert.equal(sidebarAgents(null, "en", { superadmin: true }), null);
   assert.equal(sidebarAgents(0, "en", { superadmin: true }), null);
   assert.equal(sidebarAgents(0, "ar", { superadmin: true, impersonating: true }), "0 وكلاء");
   assert.equal(sidebarAgents(1, "en", { superadmin: false }), "1 agent");
   assert.equal(sidebarAgents(3, "ar", null), "3 وكلاء");
+});
+
+test("the sidebar names the signed-in user, never the escalation manager or contact", () => {
+  assert.equal(
+    sidebarPerson(
+      { displayName: "Waseem Khan", email: "waseem@getsabbaq.com", managerName: "QA Manager", contact: "qa@palm.ae" },
+      { displayName: "Noor Haddad", contact: "qa@palm.ae" },
+    ),
+    "Waseem Khan",
+  );
+  assert.equal(
+    sidebarPerson({ name: "Noor Haddad", email: "noor@palm.ae", managerName: "QA Manager" }, { displayName: "QA Manager" }),
+    "Noor Haddad",
+  );
+  assert.equal(
+    sidebarPerson({ email: "waseem@getsabbaq.com", managerName: "QA Manager", contact: "Ada" }, { displayName: "  Noor Haddad  " }),
+    "Noor Haddad",
+  );
+  assert.equal(
+    sidebarPerson({ email: "waseem@getsabbaq.com", managerName: "QA Manager" }, { name: "Noor Haddad", contact: "Ada" }),
+    "Noor Haddad",
+  );
+  assert.equal(
+    sidebarPerson(
+      { displayName: "—", email: "  waseem@getsabbaq.com  ", managerName: "QA Manager", contact: "Ada" },
+      { displayName: " ", contact: "Ada" },
+    ),
+    "waseem@getsabbaq.com",
+  );
+  assert.equal(sidebarPerson({ managerName: "QA Manager", contact: "Ada" }, { contact: "Ada" }), null);
+  assert.equal(sidebarPerson(null, { email: "noor@palm.ae", managerName: "QA Manager" }), "noor@palm.ae");
 });
 
 test("portal email waits until 08:00 only during quiet hours", () => {
