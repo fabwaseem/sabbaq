@@ -13,7 +13,7 @@ import { llmsText } from "@/lib/llms";
 import { plain } from "@/components/content/Rich";
 import { pricingFaqs, slot } from "@/lib/deck";
 import { AI_CRAWLERS, homeGraph, languageSwitchHref, pageMetadata, pricingGraph, robotsPolicy } from "@/lib/seo";
-import { decideIndexing, DEFAULT_APP_URL, PRODUCTION_SITE_URL } from "../site.config";
+import { decideAppLinks, decideIndexing, DEFAULT_APP_URL, PRODUCTION_SITE_URL, siteConfig } from "../site.config";
 import { legalDoc, legalMode } from "@/content/legal";
 import { Pricing } from "@/components/home/Pricing";
 import { LegalPage } from "@/components/content/LegalPage";
@@ -262,6 +262,17 @@ describe("indexing files", () => {
   });
 
   it("points trial buttons at app signup with the locale", () => {
+    expect(decideAppLinks(undefined)).toBe(false);
+    expect(decideAppLinks("")).toBe(false);
+    expect(decideAppLinks("false")).toBe(false);
+    expect(decideAppLinks("1")).toBe(false);
+    expect(decideAppLinks("true")).toBe(true);
+    expect(siteConfig.appLinksEnabled).toBe(decideAppLinks());
+    expect(siteConfig.appUrl).toBe(process.env.NEXT_PUBLIC_APP_URL || DEFAULT_APP_URL);
+    expect(site.appUrl).toBe(validApp(siteConfig.appUrl));
+    const dockerfile = readFileSync("Dockerfile", "utf8");
+    expect(dockerfile).toContain("NEXT_PUBLIC_APP_LINKS_ENABLED");
+    expect(dockerfile).toContain("NEXT_PUBLIC_APP_URL");
     expect(signupHref("en", DEFAULT_APP_URL)).toBe(`${DEFAULT_APP_URL}/signup?locale=en`);
     expect(signupHref("ar", "https://app.example.com")).toBe("https://app.example.com/signup?locale=ar");
     expect(validApp("javascript:alert(1)")).toBe(DEFAULT_APP_URL);
