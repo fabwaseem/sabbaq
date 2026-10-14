@@ -21,6 +21,7 @@ export function MobileMenu({
   links,
   ctaHref,
   ctaLabel,
+  ctaEvent = "cta_start_trial",
   langHref,
   langLabel,
   openLabel,
@@ -30,6 +31,7 @@ export function MobileMenu({
   links: LinkItem[];
   ctaHref: string;
   ctaLabel: string;
+  ctaEvent?: string;
   langHref: string;
   langLabel: string;
   openLabel: string;
@@ -132,7 +134,7 @@ export function MobileMenu({
               </nav>
               <div className="nav-overlay-foot">
                 <LangSwitch locale={locale} href={langHref} label={langLabel} />
-                <TrackedLink className="btn btn-primary" href={ctaHref} event="cta_start_trial" eventParams={{ section: "nav-menu", locale }}>
+                <TrackedLink className="btn btn-primary" href={ctaHref} event={ctaEvent} eventParams={{ section: "nav-menu", locale }}>
                   {ctaLabel}
                 </TrackedLink>
               </div>

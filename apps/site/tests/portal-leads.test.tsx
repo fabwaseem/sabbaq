@@ -8,7 +8,7 @@ import sitemap from "@/app/sitemap";
 import deck from "@/content/deck.json";
 import { slot } from "@/lib/deck";
 import { splitPortalRoutes } from "@/lib/portal-routes";
-import type { Locale } from "@/lib/config";
+import { site, type Locale } from "@/lib/config";
 
 const PFB_IDS = (deck as { id: string }[]).map((row) => row.id).filter((id) => id.startsWith("pfb."));
 
@@ -80,13 +80,23 @@ describe("Property Finder and Bayut leads", () => {
         expect(page, `${locale} ${id}`).toContain(text);
       }
       for (const id of ["pfb.cta", "pfb.close.cta"] as const) {
-        for (const part of slot(locale, id).split(" · ")) expect(page, `${locale} ${id}`).toContain(part);
+        const parts = slot(locale, id).split(" · ");
+        if (site.appLinksEnabled) {
+          for (const part of parts) expect(page, `${locale} ${id}`).toContain(part);
+        } else {
+          expect(page, `${locale} ${id}`).toContain(parts[1]);
+          expect(page, `${locale} ${id}`).not.toContain(parts[0]);
+        }
       }
 
       const demo = slot(locale, "pfb.cta").split(" · ")[1] ?? "";
-      expect(page.match(new RegExp(demo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"))?.length).toBe(2);
-      expect(html).toMatch(new RegExp(`pricing-top[\\s\\S]*class="btn btn-ghost"[^>]*>${demo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
-      expect(html).toMatch(new RegExp(`closing[\\s\\S]*class="btn btn-ghost-dark"[^>]*>${demo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+      const demoPattern = demo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      expect(page.match(new RegExp(demoPattern, "g"))?.length).toBe(2);
+      const button = site.appLinksEnabled ? "btn btn-ghost" : "btn btn-primary";
+      const closeButton = site.appLinksEnabled ? "btn btn-ghost-dark" : "btn btn-primary";
+      expect(html).toMatch(new RegExp(`pricing-top[\\s\\S]*class="${button}"[^>]*>${demoPattern}`));
+      expect(html).toMatch(new RegExp(`closing[\\s\\S]*class="${closeButton}"[^>]*>${demoPattern}`));
+      if (!site.appLinksEnabled) expect(html).not.toMatch(/\/signup|\/login|app\.getsabbaq\.com/);
 
       const routes = splitPortalRoutes(slot(locale, "pfb.route.body"));
       expect(html).toContain('class="route-grid"');
