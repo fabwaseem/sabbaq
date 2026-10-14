@@ -267,7 +267,7 @@ describe("indexing files", () => {
     }
   });
 
-  it("publishes one AED offer per plan and a FAQ that matches the page", () => {
+  it("publishes one USD offer per plan and a FAQ that matches the page", () => {
     const names = {
       en: ["Starter", "Growth", "Scale", "Enterprise"],
       ar: ["الأساسية", "النمو", "التوسّع", "المؤسسات"],
@@ -282,14 +282,14 @@ describe("indexing files", () => {
         priceCurrency: string;
         priceSpecification: Record<string, unknown>;
       }[];
-      expect(offers.map((offer) => offer.price)).toEqual(["790", "1490", "2990", "4990"]);
+      expect(offers.map((offer) => offer.price)).toEqual(["199", "399", "799", "1349"]);
       expect(offers.map((offer) => offer.name)).toEqual(names[locale]);
       for (const offer of offers) {
-        expect(offer.priceCurrency).toBe("AED");
+        expect(offer.priceCurrency).toBe("USD");
         expect(offer.priceSpecification).toMatchObject({
           "@type": "UnitPriceSpecification",
           price: offer.price,
-          priceCurrency: "AED",
+          priceCurrency: "USD",
           valueAddedTaxIncluded: false,
           billingDuration: "P1M",
         });
@@ -315,7 +315,7 @@ describe("indexing files", () => {
       name: string;
       price: string;
     }[];
-    expect(homeOffers.map((offer) => offer.price)).toEqual(["790", "1490", "2990", "4990"]);
+    expect(homeOffers.map((offer) => offer.price)).toEqual(["199", "399", "799", "1349"]);
     expect(homeOffers.map((offer) => offer.name)).toEqual(names.en);
     const homeAr = homeGraph("https://example.test", "ar");
     const homeArOffers = (homeAr.find((node) => node["@type"] === "SoftwareApplication")?.offers ?? []) as {
@@ -538,7 +538,8 @@ describe("indexing files", () => {
     expect(pricing).toContain("soft cap: replies continue");
     expect(pricing).toContain("A trial is emailed once, at 100%");
     expect(pricing).toContain("Paid plans are emailed at 80% and at 100%");
-    expect(pricing).toContain("USD figures are approximate at the 3.6725 peg.");
+    expect(pricing).toContain("Prices are in US dollars and exclude VAT");
+    expect(pricing).not.toContain("3.6725");
     expect(pricing).not.toContain("bank transfer fees");
     const pricingAr = renderToStaticMarkup(createElement(Pricing, { locale: "ar" }));
     expect(pricingAr).toContain("الإلغاء في أي وقت");
@@ -560,12 +561,13 @@ describe("indexing files", () => {
     expect(replyAr).toContain("لا متوسط للسوق");
     expect(replyAr).toContain("ليس متوسطاً حالياً للسوق");
     expect(pricingAr).not.toContain("دون حد لعدد الوكلاء خلال التجربة");
-    expect(pricingAr).toContain("مبالغ الدولار تقريبية.");
+    expect(pricingAr).toContain("بالدولار الأمريكي");
+    expect(pricingAr).not.toContain("مبالغ الدولار تقريبية");
     expect(pricingAr).not.toContain("رسوم التحويل البنكي");
     const pricingMeta = slot("en", "pricing.seo.meta");
     const pricingMetaAr = slot("ar", "pricing.seo.meta");
     expect(pricingMeta).toBe(
-      "From AED 790/month per office. Free setup, 7-day trial on every plan, Meta fees at cost. Median reply under 5 min or your month back.",
+      "From $199/month per office. Free setup, 7-day trial on every plan, Meta fees at cost. Median reply under 5 min or your month back.",
     );
     expect([...pricingMeta].length).toBeLessThanOrEqual(155);
     expect(pricingMetaAr).toContain("7 أيام");

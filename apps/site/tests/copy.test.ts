@@ -18,7 +18,7 @@ function contentFiles(dir: string): string[] {
 
 describe("verbatim copy", () => {
   it("matches the kit byte for byte", () => {
-    expect(sha("src/content/copy.json")).toBe("7831eb655932b86794979c6ff25da68b5074f9ab55671ac3fc299ca322dad5c1");
+    expect(sha("src/content/copy.json")).toBe("aab957aacc245682a4c636e91650518291e4e6b6f34c8cc4da5645e8949e09f2");
     expect(sha("src/content/copy.overrides.json")).toBe("7c92bcde51a8a8acfcb961c4bedf25cf363ed21500220ea78eb8373798cf85ac");
     expect(sha("src/content/form.copy.json")).toBe("b83677ce7d293ba485aaf88080d604859c25de7eb06befd412982347ae7d780e");
   });
@@ -31,7 +31,7 @@ describe("verbatim copy", () => {
     expect(en.offer).toContain("7-day trial");
     expect(en.offer).not.toContain("founding");
     expect(en.offer).not.toContain("price locked");
-    expect(en.offer).toContain("AED 790/month");
+    expect(en.offer).toContain("$199/month");
     expect(en.sub).toBe(
       "Every Property Finder and Bayut lead answered in seconds, in Arabic or English, on your existing WhatsApp number. Median under 5 minutes, or your month back.",
     );

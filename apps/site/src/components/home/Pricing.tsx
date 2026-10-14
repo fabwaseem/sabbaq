@@ -13,12 +13,9 @@ import { pricingGraph } from "@/lib/seo";
 import { aed, overageNote, siteNumbers, trialCapNote, trialUsageNote } from "@/lib/site-numbers";
 
 function money(locale: Locale, id: PricingPlan["id"], from: boolean): string {
-  const price = PLAN_PRICE[id].display;
-  if (locale === "ar") {
-    const amount = `<bdi dir="ltr">${price}</bdi>`;
-    return from ? `ابتداءً من ${amount} درهماً` : `${amount} درهماً`;
-  }
-  return from ? `From AED ${price}` : `AED ${price}`;
+  const price = `<bdi dir="ltr">$${PLAN_PRICE[id].display}</bdi>`;
+  if (locale === "ar") return from ? `ابتداءً من ${price}` : price;
+  return from ? `From $${PLAN_PRICE[id].display}` : `$${PLAN_PRICE[id].display}`;
 }
 
 export function Pricing({ locale }: { locale: Locale }) {
@@ -79,7 +76,6 @@ export function Pricing({ locale }: { locale: Locale }) {
           <Container>
             <div className="plan-grid">
               {plans.map((plan, index) => {
-                const price = PLAN_PRICE[plan.id];
                 return (
                   <Reveal key={plan.id} className={plan.id === "growth" ? "plan is-popular" : "plan"} delay={index * 90}>
                     <p className="plan-badge">{plan.id === "growth" ? page.popular : ""}</p>
@@ -90,12 +86,7 @@ export function Pricing({ locale }: { locale: Locale }) {
                     <p className="amt">
                       <Rich html={money(locale, plan.id, plan.from)} />
                     </p>
-                    <p className="per">
-                      {page.per}
-                      {" · "}
-                      <Rich html={page.usd(price.usd)} />
-                      {plan.from ? "+" : ""}
-                    </p>
+                    <p className="per">{page.per}</p>
                     <ul>
                       {plan.features.map((feature) => (
                         <li key={feature}>
@@ -123,12 +114,7 @@ export function Pricing({ locale }: { locale: Locale }) {
                   <p className="amt">
                     <Rich html={money(locale, enterprise.id, enterprise.from)} />
                   </p>
-                  <p className="per">
-                    {page.per}
-                    {" · "}
-                    <Rich html={page.usd(PLAN_PRICE[enterprise.id].usd)} />
-                    {enterprise.from ? "+" : ""}
-                  </p>
+                  <p className="per">{page.per}</p>
                 </div>
                 <ul>
                   {enterprise.features.map((feature) => (
@@ -227,7 +213,7 @@ export function Pricing({ locale }: { locale: Locale }) {
               </article>
               <article className="card fact-card deal-card">
                 <p className="deal-figure tnum">
-                  <bdi dir="ltr">{`AED ${siteNumbers.overage.aed} / ${siteNumbers.overage.per}`}</bdi>
+                  <bdi dir="ltr">{`$${siteNumbers.overage.usd} / ${siteNumbers.overage.per}`}</bdi>
                 </p>
                 <p>
                   <Rich html={overParts[0] ?? page.overage} />

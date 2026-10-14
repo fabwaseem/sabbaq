@@ -29,7 +29,7 @@
         "h2": "Cost",
         "paragraphs": [
           "A night-shift hire has salary, visa and commission. This page does not quote a Dubai salary. Ask your HR, or a current UAE salary guide, for a range.",
-          "Sabbaq publishes a 7-day free trial on every plan, then Starter at AED 790 (one number, up to 5 agents), Growth at AED 1,490 and Scale at AED 2,990 a month. Setup is free, excluding VAT. Meta bills message fees to you, at cost, with no Sabbaq markup."
+          "Sabbaq publishes a 7-day free trial on every plan, then Starter at $199 (one number, up to 5 agents), Growth at $399 and Scale at $799 a month. Setup is free, excluding VAT. Meta bills message fees to you, at cost, with no Sabbaq markup."
         ]
       },
       {
@@ -83,7 +83,7 @@
         {
           "label": "Monthly cost",
           "cells": [
-            "7-day free trial, then from AED 790 a month, plus Meta's fees",
+            "7-day free trial, then from $199 a month, plus Meta's fees",
             "Salary, visa and commission. Ask HR for a range"
           ]
         },
@@ -149,7 +149,7 @@
         "h2": "التكلفة",
         "paragraphs": [
           "لموظف المناوبة راتب وتأشيرة وعمولة. لا تذكر هذه الصفحة راتباً في دبي. اسألوا مواردكم البشرية، أو دليل رواتب حالياً في الإمارات.",
-          "ينشر سبّاق تجربة مجانية لمدة 7 أيام، ثم الأساسية <bdi dir=\"ltr\">790</bdi> درهماً (رقم واحد وحتى <bdi dir=\"ltr\">5</bdi> وكلاء)، والنمو <bdi dir=\"ltr\">1,490</bdi>، والتوسّع <bdi dir=\"ltr\">2,990</bdi> شهرياً. والإعداد مجاني، من دون الضريبة. وتفوتر <bdi dir=\"ltr\">Meta</bdi> رسوم الرسائل عليكم بسعر التكلفة ومن دون هامش."
+          "ينشر سبّاق تجربة مجانية لمدة 7 أيام، ثم الأساسية <bdi dir=\"ltr\">$199</bdi> (رقم واحد وحتى <bdi dir=\"ltr\">5</bdi> وكلاء)، والنمو <bdi dir=\"ltr\">$399</bdi>، والتوسّع <bdi dir=\"ltr\">$799</bdi> شهرياً. والإعداد مجاني، من دون الضريبة. وتفوتر <bdi dir=\"ltr\">Meta</bdi> رسوم الرسائل عليكم بسعر التكلفة ومن دون هامش."
         ]
       },
       {
@@ -203,7 +203,7 @@
         {
           "label": "التكلفة الشهرية",
           "cells": [
-            "تجربة مجانية لمدة 7 أيام، ثم من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً، إضافة إلى رسوم <bdi dir=\"ltr\">Meta</bdi>",
+            "تجربة مجانية لمدة 7 أيام، ثم من <bdi dir=\"ltr\">$199</bdi> شهرياً، إضافة إلى رسوم <bdi dir=\"ltr\">Meta</bdi>",
             "راتب وتأشيرة وعمولة. اسألوا الموارد البشرية"
           ]
         },

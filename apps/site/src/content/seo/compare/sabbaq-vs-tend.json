@@ -46,7 +46,7 @@
         {
           "label": "Monthly price (excl. VAT)",
           "cells": [
-            "Starter AED 790 (1–5 agents) · Growth AED 1,490 (6–20) · Scale AED 2,990 (20+) · Enterprise from AED 4,990",
+            "Starter $199 (1–5 agents) · Growth $399 (6–20) · Scale $799 (20+) · Enterprise from $1,349",
             "Starter AED 499 (3 agents incl., max 5) · Team AED 999 (5 incl., max 15) · Growth AED 1,999 (15 incl., max 30) · Pro from AED 3,499 · extra agents AED 99 each"
           ]
         },
@@ -60,7 +60,7 @@
         {
           "label": "Conversations included",
           "cells": [
-            "300 / 1,000 / 3,000 lead conversations a month; extra AED 50 per 100",
+            "300 / 1,000 / 3,000 lead conversations a month; extra $15 per 100",
             "300 / 1,000 / 3,000 AI conversations a month on Starter / Team / Growth; custom on Pro"
           ]
         },
@@ -161,7 +161,7 @@
       {
         "h2": "What it costs by team size",
         "paragraphs": [
-          "Monthly licence, excluding VAT and Meta's WhatsApp fees, from each company's published prices (checked 10 Oct 2026): at 3 agents, Tend Starter AED 499 vs Sabbaq Starter AED 790. At 10 agents, Tend Team AED 1,494 (999 + 5 × 99) vs Sabbaq Growth AED 1,490. At 15 agents, Tend Team AED 1,989 (Tend's own example) vs Sabbaq Growth AED 1,490. At 20 agents, Tend Growth AED 1,999 plus AED 1,500 one-time onboarding vs Sabbaq Growth AED 1,490. Tend's features differ by plan, so compare what each Tend plan includes, not only the price."
+          "Monthly licence, excluding VAT and Meta's WhatsApp fees, from each company's published prices (checked 10 Oct 2026): at 3 agents, Tend Starter AED 499 vs Sabbaq Starter $199. At 10 agents, Tend Team AED 1,494 (999 + 5 × 99) vs Sabbaq Growth $399. At 15 agents, Tend Team AED 1,989 (Tend's own example) vs Sabbaq Growth $399. At 20 agents, Tend Growth AED 1,999 plus AED 1,500 one-time onboarding vs Sabbaq Growth $399. Tend's features differ by plan, so compare what each Tend plan includes, not only the price."
         ]
       },
       {
@@ -179,7 +179,7 @@
         "h2": "Choose Sabbaq if…",
         "paragraphs": [],
         "items": [
-          "You have about 10–20 agents: Sabbaq Growth is AED 1,490 for up to 20 agents, with no onboarding fee.",
+          "You have about 10–20 agents: Sabbaq Growth is $399 for up to 20 agents, with no onboarding fee.",
           "You want a written reply-time guarantee: median first reply under 5 minutes in your first paid month, or that month is refunded.",
           "You want guardrails in code (no price negotiation, no legal or mortgage advice) and an agent to confirm every viewing.",
           "You want to start in shadow mode, approving every AI draft on your own leads before anything goes out.",
@@ -191,7 +191,7 @@
     "faqs": [
       {
         "q": "Is Sabbaq cheaper than Tend?",
-        "a": "It depends on team size. For 1–9 agents Tend's published prices are lower (Starter AED 499, Team AED 999 plus AED 99 per extra agent). At 10 agents they are about equal (AED 1,494 vs AED 1,490). From 11 to 20 agents Sabbaq Growth at AED 1,490 costs less, and Sabbaq has no onboarding fee on any plan. Prices checked 10 Oct 2026, excluding VAT and Meta fees."
+        "a": "It depends on team size. For 1–9 agents Tend's published prices are lower (Starter AED 499, Team AED 999 plus AED 99 per extra agent). At 10 agents they are about equal (AED 1,494 vs $399). From 11 to 20 agents Sabbaq Growth at $399 costs less, and Sabbaq has no onboarding fee on any plan. Prices checked 10 Oct 2026, excluding VAT and Meta fees."
       },
       {
         "q": "Which has the longer free trial?",
@@ -320,7 +320,7 @@
         {
           "label": "السعر الشهري (دون الضريبة)",
           "cells": [
-            "الأساسية <bdi dir=\"ltr\">790</bdi> درهماً (1–5 وكلاء) · النمو <bdi dir=\"ltr\">1,490</bdi> (6–20) · التوسّع <bdi dir=\"ltr\">2,990</bdi> (20+) · المؤسسات ابتداءً من <bdi dir=\"ltr\">4,990</bdi>",
+            "الأساسية <bdi dir=\"ltr\">$199</bdi> (1–5 وكلاء) · النمو <bdi dir=\"ltr\">$399</bdi> (6–20) · التوسّع <bdi dir=\"ltr\">$799</bdi> (20+) · المؤسسات ابتداءً من <bdi dir=\"ltr\">$1,349</bdi>",
             "الأساسية <bdi dir=\"ltr\">499</bdi> (3 وكلاء، والحد 5) · الفريق <bdi dir=\"ltr\">999</bdi> (5، والحد 15) · النمو <bdi dir=\"ltr\">1,999</bdi> (15، والحد 30) · الاحتراف ابتداءً من <bdi dir=\"ltr\">3,499</bdi> · الوكيل الإضافي <bdi dir=\"ltr\">99</bdi> درهماً"
           ]
         },
@@ -334,7 +334,7 @@
         {
           "label": "المحادثات المشمولة",
           "cells": [
-            "<bdi dir=\"ltr\">300</bdi> / <bdi dir=\"ltr\">1,000</bdi> / <bdi dir=\"ltr\">3,000</bdi> محادثة عملاء شهرياً؛ والزيادة <bdi dir=\"ltr\">50</bdi> درهماً لكل 100",
+            "<bdi dir=\"ltr\">300</bdi> / <bdi dir=\"ltr\">1,000</bdi> / <bdi dir=\"ltr\">3,000</bdi> محادثة عملاء شهرياً؛ والزيادة <bdi dir=\"ltr\">$15</bdi> لكل 100",
             "<bdi dir=\"ltr\">300</bdi> / <bdi dir=\"ltr\">1,000</bdi> / <bdi dir=\"ltr\">3,000</bdi> محادثة ذكاء اصطناعي شهرياً على الأساسية / الفريق / النمو؛ ومخصص على الاحتراف"
           ]
         },
@@ -435,7 +435,7 @@
       {
         "h2": "الكلفة حسب حجم الفريق",
         "paragraphs": [
-          "الرخصة الشهرية، دون الضريبة ودون رسوم واتساب من <bdi dir=\"ltr\">Meta</bdi>، من الأسعار المنشورة لكل شركة (تحقق في 10 أكتوبر 2026): عند 3 وكلاء، Tend الأساسية <bdi dir=\"ltr\">499</bdi> مقابل سبّاق الأساسية <bdi dir=\"ltr\">790</bdi>. عند 10 وكلاء، فريق Tend <bdi dir=\"ltr\">1,494</bdi> (<bdi dir=\"ltr\">999</bdi> + 5 × <bdi dir=\"ltr\">99</bdi>) مقابل نمو سبّاق <bdi dir=\"ltr\">1,490</bdi>. عند 15 وكيلاً، فريق Tend <bdi dir=\"ltr\">1,989</bdi> (مثال Tend نفسه) مقابل نمو سبّاق <bdi dir=\"ltr\">1,490</bdi>. عند 20 وكيلاً، نمو Tend <bdi dir=\"ltr\">1,999</bdi> زائد <bdi dir=\"ltr\">1,500</bdi> درهم إعداداً مرة واحدة مقابل نمو سبّاق <bdi dir=\"ltr\">1,490</bdi>. ميزات Tend تختلف حسب الباقة، لذا قارنوا ما تشمله كل باقة من Tend لا السعر وحده."
+          "الرخصة الشهرية، دون الضريبة ودون رسوم واتساب من <bdi dir=\"ltr\">Meta</bdi>، من الأسعار المنشورة لكل شركة (تحقق في 10 أكتوبر 2026): عند 3 وكلاء، Tend الأساسية <bdi dir=\"ltr\">499</bdi> مقابل سبّاق الأساسية <bdi dir=\"ltr\">$199</bdi>. عند 10 وكلاء، فريق Tend <bdi dir=\"ltr\">1,494</bdi> (<bdi dir=\"ltr\">999</bdi> + 5 × <bdi dir=\"ltr\">99</bdi>) مقابل نمو سبّاق <bdi dir=\"ltr\">$399</bdi>. عند 15 وكيلاً، فريق Tend <bdi dir=\"ltr\">1,989</bdi> (مثال Tend نفسه) مقابل نمو سبّاق <bdi dir=\"ltr\">$399</bdi>. عند 20 وكيلاً، نمو Tend <bdi dir=\"ltr\">1,999</bdi> زائد <bdi dir=\"ltr\">1,500</bdi> درهم إعداداً مرة واحدة مقابل نمو سبّاق <bdi dir=\"ltr\">$399</bdi>. ميزات Tend تختلف حسب الباقة، لذا قارنوا ما تشمله كل باقة من Tend لا السعر وحده."
         ]
       },
       {
@@ -453,7 +453,7 @@
         "h2": "اختاروا سبّاق إذا…",
         "paragraphs": [],
         "items": [
-          "لديكم نحو 10–20 وكيلاً: نمو سبّاق <bdi dir=\"ltr\">1,490</bdi> درهماً حتى 20 وكيلاً، بلا رسوم إعداد.",
+          "لديكم نحو 10–20 وكيلاً: نمو سبّاق <bdi dir=\"ltr\">$399</bdi> حتى 20 وكيلاً، بلا رسوم إعداد.",
           "تريدون ضمان زمن رد مكتوباً: وسيط أول رد أقل من 5 دقائق في أول شهر مدفوع، أو يُسترد رسم ذلك الشهر.",
           "تريدون ضوابط في النظام (لا تفاوض على السعر، ولا استشارة قانونية أو تمويلية) ووكيلاً يؤكد كل معاينة.",
           "تريدون البدء في وضع الظل، واعتماد كل مسودة على عملائكم قبل أن يخرج أي رد.",
@@ -465,7 +465,7 @@
     "faqs": [
       {
         "q": "هل سبّاق أرخص من Tend؟",
-        "a": "يعتمد على حجم الفريق. لـ1–9 وكلاء أسعار Tend المنشورة أقل (الأساسية <bdi dir=\"ltr\">499</bdi>، والفريق <bdi dir=\"ltr\">999</bdi> زائد <bdi dir=\"ltr\">99</bdi> لكل وكيل إضافي). عند 10 وكلاء يكادان يتساويان (<bdi dir=\"ltr\">1,494</bdi> مقابل <bdi dir=\"ltr\">1,490</bdi>). ومن 11 إلى 20 وكيلاً يكلف نمو سبّاق <bdi dir=\"ltr\">1,490</bdi> أقل، ولا رسوم إعداد لسبّاق في أي باقة. الأسعار تحققت في 10 أكتوبر 2026، دون الضريبة ودون رسوم Meta."
+        "a": "يعتمد على حجم الفريق. لـ1–9 وكلاء أسعار Tend المنشورة أقل (الأساسية <bdi dir=\"ltr\">499</bdi>، والفريق <bdi dir=\"ltr\">999</bdi> زائد <bdi dir=\"ltr\">99</bdi> لكل وكيل إضافي). عند 10 وكلاء يكادان يتساويان (<bdi dir=\"ltr\">1,494</bdi> مقابل <bdi dir=\"ltr\">$399</bdi>). ومن 11 إلى 20 وكيلاً يكلف نمو سبّاق <bdi dir=\"ltr\">$399</bdi> أقل، ولا رسوم إعداد لسبّاق في أي باقة. الأسعار تحققت في 10 أكتوبر 2026، دون الضريبة ودون رسوم Meta."
       },
       {
         "q": "أيّهما تجربته المجانية أطول؟",

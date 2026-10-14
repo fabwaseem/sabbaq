@@ -46,14 +46,14 @@
         {
           "label": "Upfront cost",
           "cells": [
-            "Standard setup free; custom CRM integration AED 1,500 once; bespoke flows quoted",
+            "Standard setup free; custom CRM integration $399 once; bespoke flows quoted",
             "Ask: setup or build fee, and what it covers"
           ]
         },
         {
           "label": "Monthly cost",
           "cells": [
-            "Published: AED 790 / 1,490 / 2,990 / from 4,990, excl. VAT",
+            "Published: $199 / $399 / $799 / from $1,349, excl. VAT",
             "Ask: retainer, hosting and AI usage, and whether they're fixed"
           ]
         },
@@ -149,7 +149,7 @@
     "faqs": [
       {
         "q": "Is it cheaper to build a WhatsApp AI chatbot myself?",
-        "a": "The licence can be, but add the build fee, AI usage, hosting, Meta template changes and someone to maintain it. Sabbaq's standard setup is free and plans start at AED 790 a month, excluding VAT, with Meta fees billed to you at cost."
+        "a": "The licence can be, but add the build fee, AI usage, hosting, Meta template changes and someone to maintain it. Sabbaq's standard setup is free and plans start at $199 a month, excluding VAT, with Meta fees billed to you at cost."
       },
       {
         "q": "What should I ask an AI agency before signing?",
@@ -258,14 +258,14 @@
         {
           "label": "الكلفة المقدمة",
           "cells": [
-            "الإعداد القياسي مجاني؛ وتكامل نظام العملاء المخصص <bdi dir=\"ltr\">1,500</bdi> درهم مرة واحدة؛ والمسارات الخاصة بعرض سعر",
+            "الإعداد القياسي مجاني؛ وتكامل نظام العملاء المخصص <bdi dir=\"ltr\">$399</bdi> مرة واحدة؛ والمسارات الخاصة بعرض سعر",
             "اسألوا: رسوم الإعداد أو البناء، وماذا تغطي"
           ]
         },
         {
           "label": "الكلفة الشهرية",
           "cells": [
-            "منشور: <bdi dir=\"ltr\">790</bdi> / <bdi dir=\"ltr\">1,490</bdi> / <bdi dir=\"ltr\">2,990</bdi> / ابتداءً من <bdi dir=\"ltr\">4,990</bdi>، دون الضريبة",
+            "منشور: <bdi dir=\"ltr\">$199</bdi> / <bdi dir=\"ltr\">$399</bdi> / <bdi dir=\"ltr\">$799</bdi> / ابتداءً من <bdi dir=\"ltr\">$1,349</bdi>، دون الضريبة",
             "اسألوا: الأتعاب الشهرية والاستضافة واستهلاك الذكاء، وهل هي ثابتة"
           ]
         },
@@ -361,7 +361,7 @@
     "faqs": [
       {
         "q": "هل بناء واتساب بالذكاء بنفسي أرخص؟",
-        "a": "قد تكون الرخصة كذلك، لكن أضيفوا رسوم البناء، واستهلاك الذكاء، والاستضافة، وتغييرات قوالب Meta، ومن يصونه. إعداد سبّاق القياسي مجاني والباقات تبدأ من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً، دون الضريبة، ورسوم Meta تُفوتر لكم بالكلفة."
+        "a": "قد تكون الرخصة كذلك، لكن أضيفوا رسوم البناء، واستهلاك الذكاء، والاستضافة، وتغييرات قوالب Meta، ومن يصونه. إعداد سبّاق القياسي مجاني والباقات تبدأ من <bdi dir=\"ltr\">$199</bdi> شهرياً، دون الضريبة، ورسوم Meta تُفوتر لكم بالكلفة."
       },
       {
         "q": "ماذا أسأل وكالة الذكاء قبل التوقيع؟",

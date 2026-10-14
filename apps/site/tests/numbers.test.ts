@@ -23,7 +23,7 @@ import {
 
 describe("site numbers", () => {
   it("reproduces the deck at the default config and rewrites a changed price", () => {
-    expect(applySiteNumbers("from AED 790/month")).toBe("from AED 790/month");
+    expect(applySiteNumbers("from $199/month")).toBe("from $199/month");
     expect(applySiteNumbers("Agent SLA 4:12")).toBe("Agent SLA 4:12");
     expect(applySiteNumbers("alarm at 5:00")).toBe("alarm at 5:00");
     const changed = {
@@ -31,7 +31,7 @@ describe("site numbers", () => {
       plans: { ...siteNumbers.plans, starter: { ...siteNumbers.plans.starter, price: 890 } },
       sla: "4:00",
     } as unknown as SiteNumbers;
-    expect(applySiteNumbers("from AED 790/month and AED 790", changed)).toBe("from AED 890/month and AED 890");
+    expect(applySiteNumbers("from $199/month and $199", changed)).toBe("from $890/month and $890");
     expect(applySiteNumbers("alarm at 5:00 and Agent SLA 4:12", changed)).toBe("alarm at 4:00 and Agent SLA 4:12");
     expect(slot("en", "home.s03.h1")).toBe("Stop losing leads to slow replies.");
     expect(slot("ar", "home.s03.h1")).toBe("لا تخسروا عميلاً بسبب ردٍّ متأخر.");
@@ -40,17 +40,17 @@ describe("site numbers", () => {
   });
 
   it("holds the approved prices, caps, trial, founding, overage, SLA and guarantee", () => {
-    expect(siteNumbers.plans.starter).toMatchObject({ price: 790, agents: 5, numbers: 1, conversations: 300 });
-    expect(siteNumbers.plans.growth).toMatchObject({ price: 1490, agents: 20, numbers: 1, conversations: 1000 });
-    expect(siteNumbers.plans.scale).toMatchObject({ price: 2990, agents: null, numbers: 3, conversations: 3000 });
-    expect(siteNumbers.plans.enterprise).toMatchObject({ price: 4990, agents: null, numbers: 10, conversations: null });
+    expect(siteNumbers.plans.starter).toMatchObject({ price: 199, agents: 5, numbers: 1, conversations: 300 });
+    expect(siteNumbers.plans.growth).toMatchObject({ price: 399, agents: 20, numbers: 1, conversations: 1000 });
+    expect(siteNumbers.plans.scale).toMatchObject({ price: 799, agents: null, numbers: 3, conversations: 3000 });
+    expect(siteNumbers.plans.enterprise).toMatchObject({ price: 1349, agents: null, numbers: 10, conversations: null });
     expect(siteNumbers.trial).toMatchObject({ agents: 5, numbers: 1, conversations: 100, soft: true });
     expect(siteNumbers.trialDays).toBe(7);
     expect(siteNumbers.foundingTrial).toMatchObject({ agents: null, numbers: 1, conversations: 100, soft: true });
     expect(siteNumbers.foundingTrialDays).toBe(30);
     expect(siteNumbers.founding.total).toBe(10);
     expect(siteNumbers.founding.endsLabel).toEqual({ en: "31 Dec 2026", ar: "31 ديسمبر 2026" });
-    expect(siteNumbers.overage).toMatchObject({ aed: 50, per: 100, paidPlansOnly: true });
+    expect(siteNumbers.overage).toMatchObject({ usd: 15, per: 100, paidPlansOnly: true });
     expect(siteNumbers.usageEmailAtPercent).toEqual([80, 100]);
     expect(siteNumbers.trialUsageEmailAtPercent).toBe(100);
     expect(siteNumbers.slaMinutes).toBe(5);
@@ -79,9 +79,9 @@ describe("site numbers", () => {
     expect(trialCapNote("ar")).toContain("5 وكلاء");
     expect(trialCapNote("ar")).toContain("100 محادثة");
     expect(trialCapNote("ar")).toContain("في كل باقة");
-    expect(overageNote("en")).toContain("AED 50 per 100");
+    expect(overageNote("en")).toContain("$15 per 100");
     expect(overageNote("en")).toContain("paid plans only");
-    expect(overageNote("ar")).toContain("50 درهماً لكل 100");
+    expect(overageNote("ar")).toContain("$15 لكل 100");
     expect(trialUsageNote("en")).toContain("A trial is emailed once, at 100%");
     expect(trialUsageNote("en")).toContain("Paid plans are emailed at 80% and at 100%");
     expect(trialUsageNote("en")).not.toContain("at 80% and at 100% of those conversations");
@@ -101,7 +101,7 @@ describe("site numbers", () => {
     const ar = renderToStaticMarkup(createElement(Pricing, { locale: "ar" }));
     const home = renderToStaticMarkup(createElement(Home, { locale: "en" }));
     const homeAr = renderToStaticMarkup(createElement(Home, { locale: "ar" }));
-    for (const amount of ["790", "1,490", "2,990", "4,990"]) {
+    for (const amount of ["199", "399", "799", "1,349"]) {
       expect(en).toContain(amount);
       expect(ar).toContain(amount);
       expect(home).toContain(amount);

@@ -143,19 +143,19 @@ export function planOffer(locale: Locale, id: keyof typeof PLAN_PRICE): GraphNod
     "@type": "Offer",
     name,
     price: price.price,
-    priceCurrency: "AED",
+    priceCurrency: "USD",
     description:
       locale === "ar"
         ? plan.from
-          ? `ابتداءً من ${price.display} درهماً شهرياً`
-          : `${price.display} درهماً شهرياً`
+          ? `ابتداءً من $${price.display} شهرياً`
+          : `$${price.display} شهرياً`
         : plan.from
-          ? `From AED ${price.display} a month`
-          : `AED ${price.display} a month`,
+          ? `From $${price.display} a month`
+          : `$${price.display} a month`,
     priceSpecification: {
       "@type": "UnitPriceSpecification",
       price: price.price,
-      priceCurrency: "AED",
+      priceCurrency: "USD",
       valueAddedTaxIncluded: false,
       billingDuration: "P1M",
     },
