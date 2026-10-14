@@ -1,8 +1,18 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { HTMLAttributes, ReactNode, Ref } from "react";
 
 /** One max-width. Pages add a modifier class, never a second width. */
-export function Container({ className, style, children }: { className?: string; style?: CSSProperties; children: ReactNode }) {
-  return <div className={["wrap", className].filter(Boolean).join(" ")} style={style}>{children}</div>;
+export function Container({
+  className,
+  style,
+  children,
+  ref,
+  ...rest
+}: HTMLAttributes<HTMLDivElement> & { ref?: Ref<HTMLDivElement> }) {
+  return (
+    <div ref={ref} {...rest} className={["wrap", className].filter(Boolean).join(" ")} style={style}>
+      {children}
+    </div>
+  );
 }
 
 type SectionVariant = "band" | "hero" | "prose" | "plain";

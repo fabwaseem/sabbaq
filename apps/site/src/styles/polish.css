@@ -27,9 +27,12 @@ body { background: var(--sb-c-paper); color: #171816; }
 
 /* Detached glass island: deliberately narrow, airy, and separated from the viewport edge. */
 .nav { top: 18px; padding: 0; transition: transform 620ms var(--sb-ease-standard); }
-.nav .wrap {
+.nav .wrap,
+.sabbaq-consent.wrap {
   width: min(calc(100% - 2 * var(--sb-gutter)), calc(var(--sb-page) - 2 * var(--sb-gutter)));
   max-width: calc(var(--sb-page) - 2 * var(--sb-gutter));
+}
+.nav .wrap {
   height: 72px;
   padding-inline: 22px 9px;
   gap: 10px 18px;
