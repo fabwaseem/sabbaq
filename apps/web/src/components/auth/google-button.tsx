@@ -23,11 +23,13 @@ export function GoogleButton({
   requireTerms = false,
   accepted = true,
   invite,
+  onTermsRequired,
 }: {
   className?: string;
   requireTerms?: boolean;
   accepted?: boolean;
   invite?: string;
+  onTermsRequired?: () => void;
 }) {
   const { locale } = usePrefs();
   const t = copy(locale);
@@ -35,7 +37,11 @@ export function GoogleButton({
   const [error, setError] = useState("");
 
   async function start() {
-    if (busy || (requireTerms && !accepted)) return;
+    if (busy) return;
+    if (requireTerms && !accepted) {
+      onTermsRequired?.();
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -63,7 +69,7 @@ export function GoogleButton({
       <button
         type="button"
         onClick={() => void start()}
-        disabled={busy || (requireTerms && !accepted)}
+        disabled={busy}
         className={cn(
           "flex h-10 w-full items-center justify-center gap-2 rounded-md border border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-surface-sunken disabled:opacity-60",
         )}
@@ -85,13 +91,23 @@ export function GoogleSignIn({
   requireTerms = false,
   accepted = true,
   invite,
+  onTermsRequired,
 }: {
   className?: string;
   requireTerms?: boolean;
   accepted?: boolean;
   invite?: string;
+  onTermsRequired?: () => void;
 }) {
-  return <GoogleButton className={className} requireTerms={requireTerms} accepted={accepted} invite={invite} />;
+  return (
+    <GoogleButton
+      className={className}
+      requireTerms={requireTerms}
+      accepted={accepted}
+      invite={invite}
+      onTermsRequired={onTermsRequired}
+    />
+  );
 }
 
 export function OrDivider() {
