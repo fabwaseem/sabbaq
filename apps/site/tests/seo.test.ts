@@ -17,7 +17,7 @@ import { decideIndexing, DEFAULT_APP_URL, PRODUCTION_SITE_URL } from "../site.co
 import { legalDoc, legalMode } from "@/content/legal";
 import { Pricing } from "@/components/home/Pricing";
 import { LegalPage } from "@/components/content/LegalPage";
-import { signupHref, validApp } from "@/lib/config";
+import { isProductHref, signupHref, site, validApp } from "@/lib/config";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { foundingScope, siteNumbers } from "@/lib/site-numbers";
@@ -212,6 +212,13 @@ describe("indexing files", () => {
     expect(home).not.toContain('href="#request"');
     expect(home).not.toContain('href="/en#request"');
     expect(home).toContain('href="/en/pricing"');
+    if (site.appLinksEnabled) {
+      expect(home).toContain("/signup?locale=en");
+    } else {
+      expect(home).toContain('href="/en/book"');
+      expect(home).toContain(slot("en", "home.s02.demo"));
+      expect(home).not.toMatch(/\/signup|\/login|app\.getsabbaq\.com/);
+    }
   });
 
   it("lists pricing and published legal pages with hreflang", () => {
@@ -260,10 +267,23 @@ describe("indexing files", () => {
     expect(validApp("javascript:alert(1)")).toBe(DEFAULT_APP_URL);
     expect(validApp("http://evil.example")).toBe(DEFAULT_APP_URL);
     expect(validApp("http://localhost:3000/x")).toBe("http://localhost:3000");
+    expect(isProductHref("https://app.getsabbaq.com/signup?locale=en")).toBe(true);
+    expect(isProductHref("https://app.getsabbaq.com/login")).toBe(true);
+    expect(isProductHref("/signup")).toBe(true);
+    expect(isProductHref("/login")).toBe(true);
+    expect(isProductHref("/en/pricing")).toBe(false);
+    expect(isProductHref("/en/book")).toBe(false);
     for (const locale of ["en", "ar"] as const) {
       const html = renderToStaticMarkup(createElement(Pricing, { locale }));
-      expect(html).toContain(`/signup?locale=${locale}`);
       expect(html).toContain(`href="/${locale}/refund"`);
+      if (site.appLinksEnabled) {
+        expect(html).toContain(`/signup?locale=${locale}`);
+      } else {
+        expect(html).not.toMatch(/\/signup|\/login|app\.getsabbaq\.com/);
+        expect(html).toContain(pricingCopy(locale).demoCta);
+        expect(html).toContain(`href="/${locale}/book"`);
+        expect(html).not.toContain(pricingCopy(locale).trialCta);
+      }
     }
   });
 
@@ -330,6 +350,10 @@ describe("indexing files", () => {
     expect(hub.description.length).toBeLessThanOrEqual(155);
     const hubHtml = renderToStaticMarkup(createElement(HubPage, { locale: "en", kind: "compare" }));
     expect(hubHtml).toContain("How Sabbaq compares");
+    if (!site.appLinksEnabled) {
+      expect(hubHtml).not.toMatch(/\/signup|\/login|app\.getsabbaq\.com/);
+      expect(hubHtml).toContain('href="/en/pricing"');
+    }
     expect(hubHtml).not.toContain('"@type":"FAQPage"');
     expect(hubHtml).toContain("BreadcrumbList");
     expect(hubHtml).not.toContain("sabbaq-vs-respond-io");

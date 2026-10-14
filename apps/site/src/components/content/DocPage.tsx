@@ -13,8 +13,8 @@ import {
 } from "@/content/seo";
 import type { Section as SeoSection, SeoDocument } from "@/content/seo/types";
 import { Container, Section } from "../ui/primitives";
-import type { Locale } from "@/lib/config";
-import { site } from "@/lib/config";
+import { allowHref, bookDemoHref, site, type Locale } from "@/lib/config";
+import { slot } from "@/lib/deck";
 import { breadcrumbNode, faqNode, organizationNode, webPageNode, websiteNode } from "@/lib/seo";
 
 const UI = {
@@ -197,16 +197,7 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
                 <Rich html={paragraph} />
               </p>
             ))}
-            <p>
-              {copy.cta.links.map((link, index) => (
-                <span key={link.href}>
-                  {index > 0 ? <span aria-hidden="true"> · </span> : null}
-                  <TrackedLink href={link.href} event="cta_book_demo" eventParams={{ section: "doc", locale }}>
-                    {link.label}
-                  </TrackedLink>
-                </span>
-              ))}
-            </p>
+            <CtaLinks locale={locale} links={copy.cta.links} />
           </Section>
         ) : (
           <Section variant="plain" className="cta">
@@ -228,7 +219,7 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
           <Section variant="prose">
             <h2>{copy.linksHeading || ui.related}</h2>
             <ul className="sources">
-              {copy.links.map((link) => (
+              {copy.links.filter((link) => allowHref(link.href)).map((link) => (
                 <li key={link.href}>
                   <AppLink href={link.href}>
                     <Rich html={link.label} />
@@ -290,6 +281,26 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
         </Section>
       </main>
     </>
+  );
+}
+
+function CtaLinks({ locale, links }: { locale: Locale; links: { href: string; label: string }[] }) {
+  const kept = links.filter((link) => allowHref(link.href));
+  const visible = kept.length || site.appLinksEnabled || !links.length
+    ? kept
+    : [{ href: bookDemoHref(locale), label: slot(locale, "home.s02.demo") }];
+  if (!visible.length) return null;
+  return (
+    <p>
+      {visible.map((link, index) => (
+        <span key={link.href}>
+          {index > 0 ? <span aria-hidden="true"> · </span> : null}
+          <TrackedLink href={link.href} event="cta_book_demo" eventParams={{ section: "doc", locale }}>
+            {link.label}
+          </TrackedLink>
+        </span>
+      ))}
+    </p>
   );
 }
 
