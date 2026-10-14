@@ -116,7 +116,7 @@
         {
           "label": "Campaigns",
           "cells": [
-            "Not offered",
+            "Replies only",
             "Template campaigns with daily limits, warm-up and opt-outs"
           ]
         },
@@ -350,7 +350,7 @@
         {
           "label": "الحملات",
           "cells": [
-            "غير معروضة",
+            "الرد فقط",
             "حملات قوالب بحدود يومية، وإحماء، وإلغاء الاشتراك"
           ]
         },

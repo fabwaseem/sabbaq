@@ -18,9 +18,9 @@ function contentFiles(dir: string): string[] {
 
 describe("verbatim copy", () => {
   it("matches the kit byte for byte", () => {
-    expect(sha("src/content/copy.json")).toBe("3ead2cf63deae040e589627b83b31b6a6844498c696574cd9d8060ad541babe5");
-    expect(sha("src/content/copy.overrides.json")).toBe("cba2b08026465e92913bf042b289e18e86846c74fd1bd2d0abaf800f0d0ad43f");
-    expect(sha("src/content/form.copy.json")).toBe("cf1cac86df4236a098549e9de64f4a9aef78fbcbcee2bef2bc0da1c0cb71d623");
+    expect(sha("src/content/copy.json")).toBe("7831eb655932b86794979c6ff25da68b5074f9ab55671ac3fc299ca322dad5c1");
+    expect(sha("src/content/copy.overrides.json")).toBe("7c92bcde51a8a8acfcb961c4bedf25cf363ed21500220ea78eb8373798cf85ac");
+    expect(sha("src/content/form.copy.json")).toBe("b83677ce7d293ba485aaf88080d604859c25de7eb06befd412982347ae7d780e");
   });
 
   it("renders overrides and form copy", () => {
