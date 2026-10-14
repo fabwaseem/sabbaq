@@ -104,7 +104,7 @@
       "hot": [
         "32%",
         "vs 12%",
-        "close rate for leads contacted in under 5 minutes, vs 12% for leads first contacted after 24 hours or more."
+        "close rate when the first reply is under 5 minutes, vs 12% when the first reply is after 24 hours or more."
       ],
       "src": {
         "1": "One 32-agent Dubai brokerage · vendor-written case study",
@@ -380,7 +380,7 @@
       "hot": [
         "<bdi dir=\"ltr\">32%</bdi>",
         "مقابل <bdi dir=\"ltr\">12%</bdi>",
-        "نسبة الإغلاق عند التواصل مع العميل خلال أقل من <bdi dir=\"ltr\">5</bdi> دقائق، مقابل <bdi dir=\"ltr\">12%</bdi> عند أول تواصل بعد <bdi dir=\"ltr\">24</bdi> ساعة أو أكثر."
+        "نسبة الإغلاق عند أول رد خلال أقل من <bdi dir=\"ltr\">5</bdi> دقائق، مقابل <bdi dir=\"ltr\">12%</bdi> عندما يأتي أول رد بعد <bdi dir=\"ltr\">24</bdi> ساعة أو أكثر."
       ],
       "src": {
         "1": "وكالة في دبي تضم <bdi dir=\"ltr\">32</bdi> وكيلاً · دراسة حالة كتبها مزوّد الخدمة",

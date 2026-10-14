@@ -18,12 +18,12 @@
     "title": "Will using the WhatsApp Business API get our number banned?",
     "description": "Restrictions usually follow bulk messages to people who did not ask for them, plus blocks and reports. A desk that only replies to buyers who wrote first avoids most of that pattern. There is still no such thing as no risk.",
     "h1": "Will using the WhatsApp Business API get our number banned?",
-    "answer": "Bans usually follow bulk messages to people who didn't ask for them, plus blocks and reports. A lead desk that only replies to buyers who messaged you first, on Meta's official Cloud API, avoids most of that pattern. Keep marketing templates for opted-in leads only, and watch your number's quality rating every week. Nothing here says there is no risk.",
+    "answer": "Bans usually follow bulk messages to people who didn't ask for them, plus blocks and reports. A lead desk that only replies to buyers who messaged you first, on Meta's official Cloud API, avoids most of that pattern. WhatsApp templates are only used for leads who enquired, and you should watch your number's quality rating every week. Nothing here says there is no risk.",
     "sections": [
       {
         "h2": "What Sabbaq sends",
         "paragraphs": [
-          "The assistant replies to an inbound enquiry. It is not a tool for blasting a list. Marketing templates, when you use them, are for people who opted in. Meta's fees are billed by Meta to your account."
+          "The assistant replies to an inbound enquiry. It only replies to people who contacted you first. WhatsApp templates are only used for leads who enquired. Meta's fees are billed by Meta to your account."
         ]
       },
       {
@@ -49,12 +49,12 @@
     "title": "هل يؤدي استخدام WhatsApp Business API إلى حظر رقمنا؟",
     "description": "عادةً ما تأتي القيود بعد رسائل جماعية لمن لم يطلبوها، ومع الحظر والبلاغات. مكتب يرد فقط على من راسل أولاً يتجنب أكثر هذا النمط. ولا يوجد شيء اسمه انعدام الخطر.",
     "h1": "هل يؤدي استخدام <bdi dir=\"ltr\">WhatsApp</bdi> <bdi dir=\"ltr\">Business</bdi> <bdi dir=\"ltr\">API</bdi> إلى حظر رقمنا؟",
-    "answer": "عادةً ما يأتي الحظر بعد رسائل جماعية إلى أناس لم يطلبوها، إضافة إلى الحظر والبلاغات. مكتب استقبال يرد فقط على المشترين الذين راسلوكم أولاً، عبر واجهة <bdi dir=\"ltr\">Meta</bdi> الرسمية، يتجنب أكثر هذا النمط. أبقوا قوالب التسويق لمن وافق على استلامها، وراجعوا تقييم جودة الرقم كل أسبوع. لا شيء هنا يقول إن الخطر معدوم.",
+    "answer": "عادةً ما يأتي الحظر بعد رسائل جماعية إلى أناس لم يطلبوها، إضافة إلى الحظر والبلاغات. مكتب استقبال يرد فقط على المشترين الذين راسلوكم أولاً، عبر واجهة <bdi dir=\"ltr\">Meta</bdi> الرسمية، يتجنب أكثر هذا النمط. وتُستخدم قوالب واتساب فقط للعملاء الذين استفسروا. راجعوا تقييم جودة الرقم كل أسبوع. لا شيء هنا يقول إن الخطر معدوم.",
     "sections": [
       {
         "h2": "ماذا يرسل سبّاق",
         "paragraphs": [
-          "يرد المساعد على استفسار وارد. وهو ليس أداة لإرسال قائمة دفعة واحدة. قوالب التسويق، إن استخدمتموها، لمن وافق. وتنص التجربة على أن <bdi dir=\"ltr\">Meta</bdi> تفوتر رسومها على حسابكم."
+          "يرد المساعد على استفسار وارد، ولا يرد إلا على من تواصل معكم أولاً. وتُستخدم قوالب واتساب فقط للعملاء الذين استفسروا. وتنص التجربة على أن <bdi dir=\"ltr\">Meta</bdi> تفوتر رسومها على حسابكم."
         ]
       },
       {

@@ -51,7 +51,7 @@ export function homeFaqs(locale: Locale): { q: string; a: string }[] {
 }
 
 export function pricingFaqs(locale: Locale): { q: string; a: string }[] {
-  return Array.from({ length: 9 }, (_, index) => {
+  return Array.from({ length: 10 }, (_, index) => {
     const n = index + 1;
     return { q: slot(locale, `pricing.d1.faq.q${n}`), a: slot(locale, `pricing.d1.faq.a${n}`) };
   }).filter((item) => item.q && item.a);
