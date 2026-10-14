@@ -1,11 +1,11 @@
-/* Floating consent island. Same outer width as .wrap, glass like the nav.
+/* Floating consent island. Same width as the nav: the page container, plus its inner padding.
    Logical properties only, so dir="rtl" mirrors the row for free. */
 
 .sabbaq-consent {
   position: fixed;
   z-index: 40;
-  inset-inline: max(20px, calc((100% - 1200px) / 2));
-  inset-inline: max(var(--sb-gutter, 20px), calc((100% - var(--sb-page, 1200px)) / 2));
+  inset-inline: calc(20px + max(0px, (100% - 1200px) / 2));
+  inset-inline: calc(var(--sb-gutter, 20px) + max(0px, (100% - var(--sb-page, 1200px)) / 2));
   bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 12px));
   display: flex;
   align-items: center;
