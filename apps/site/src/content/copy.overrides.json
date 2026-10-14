@@ -1,6 +1,7 @@
 {
  "_note": "Brand Bot answers to design-gaps.md (2026-10-08). Keys mirror copy.json; only changed/new keys are listed. s5.* is superseded by form.copy.json (the #book-with-form partial). Arabic: native-speaker review still pending.",
  "en": {
+  "inbound": "Sabbaq only replies to people who contacted you first. No cold messages, no bulk sends.",
   "nav_cta": "Book a call",
   "cta1": "Book a call",
   "f1_chip": "0:01",
@@ -22,6 +23,7 @@
   "s5.alt_h_booking_only": "Prefer to pick a time yourself?"
  },
  "ar": {
+  "inbound": "سبّاق يرد فقط على من تواصل معك أولاً. لا رسائل باردة، ولا إرسال جماعي.",
   "nav_cta": "احجزوا مكالمة",
   "cta1": "احجزوا مكالمة",
   "f1_chip": "0:01",

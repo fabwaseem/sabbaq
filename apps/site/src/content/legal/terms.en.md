@@ -73,6 +73,8 @@ Every feature is included on every plan. Plans differ only by their limits.
 
 ## 8. Acceptable use
 
+Customers may only use Sabbaq to respond to people who contacted them or opted in. Cold outreach, bulk or broadcast marketing, purchased lists and spam are prohibited, and accounts that do this are suspended.
+
 You must not, and must not let anyone else: send spam, bulk unsolicited messages or messages to purchased lists; send misleading property advertising; collect sensitive data such as Emirates ID or passport numbers, card details or health information through the assistant; impersonate another business; harass or discriminate; use Sabbaq as a general-purpose chatbot unrelated to your brokerage's business; try to bypass guardrails, break security, reverse engineer or overload the service; or use it for anything unlawful.
 
 ## 9. AI output and human review
