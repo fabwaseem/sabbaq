@@ -63,11 +63,13 @@ export function BookArticle({ locale }: { locale: Locale }) {
                     {slot(locale, "book.calendly.cta")}
                   </a>
                 </div>
-                <p className="alt">
-                  <TrackedLink href={signupHref(locale, undefined, { src: "book" })} event="cta_start_trial" eventParams={{ section: "book", locale }}>
-                    {slot(locale, "book.trial")}
-                  </TrackedLink>
-                </p>
+                {site.appLinksEnabled ? (
+                  <p className="alt">
+                    <TrackedLink href={signupHref(locale, undefined, { src: "book" })} event="cta_start_trial" eventParams={{ section: "book", locale }}>
+                      {slot(locale, "book.trial")}
+                    </TrackedLink>
+                  </p>
+                ) : null}
               </div>
             </div>
             <DemoRequestForm

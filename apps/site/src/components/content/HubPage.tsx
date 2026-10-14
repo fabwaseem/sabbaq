@@ -4,8 +4,8 @@ import { Rich, plain } from "./Rich";
 import { JsonLd } from "./JsonLd";
 import { hubCopy, hubGroups, pathFor, publishedIn } from "@/content/seo";
 import type { SeoKind } from "@/content/seo/types";
-import type { Locale } from "@/lib/config";
-import { site } from "@/lib/config";
+import { allowHref, bookDemoHref, site, type Locale } from "@/lib/config";
+import { slot } from "@/lib/deck";
 import { breadcrumbNode, faqNode, organizationNode, webPageNode, websiteNode } from "@/lib/seo";
 
 const LABELS = {
@@ -97,21 +97,32 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
         {hub.closing ? (
           <p>
             <Rich html={hub.closing} />
-            {hub.links?.length
-              ? hub.links.map((link, index) => (
-                  <span key={link.href}>
-                    {index === 0 ? " " : null}
-                    {index > 0 ? <span aria-hidden="true"> · </span> : null}
-                    <AppLink href={link.href}>{link.label}</AppLink>
-                  </span>
-                ))
-              : null}
+            <HubLinks locale={locale} links={hub.links ?? []} />
           </p>
         ) : null}
         {items.length === 0 ? <p className="stub">{ui.empty}</p> : null}
         </Container>
         </Section>
       </main>
+    </>
+  );
+}
+
+function HubLinks({ locale, links }: { locale: Locale; links: { href: string; label: string }[] }) {
+  const kept = links.filter((link) => allowHref(link.href));
+  const visible = kept.length || site.appLinksEnabled || !links.length
+    ? kept
+    : [{ href: bookDemoHref(locale), label: slot(locale, "home.s02.demo") }];
+  if (!visible.length) return null;
+  return (
+    <>
+      {visible.map((link, index) => (
+        <span key={link.href}>
+          {index === 0 ? " " : null}
+          {index > 0 ? <span aria-hidden="true"> · </span> : null}
+          <AppLink href={link.href}>{link.label}</AppLink>
+        </span>
+      ))}
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { allowHref } from "@/lib/config";
 import { mailtoLink } from "@/lib/email-off";
 import { AppLink } from "../chrome/AppLink";
 
@@ -29,7 +30,7 @@ function attrs(raw: string, tag: string): Record<string, string> | null {
   }
   if (tag === "a") {
     const href = props.href ? safeHref(props.href) : null;
-    if (!href) return null;
+    if (!href || !allowHref(href)) return null;
     return { href };
   }
   if (tag === "span") {

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import HowItWorksPage, { generateMetadata } from "@/app/[locale]/how-it-works/page";
 import { Home } from "@/components/home/Home";
 import deckJson from "@/content/deck.json";
+import { site } from "@/lib/config";
 import { slot } from "@/lib/deck";
 import { siteNumbers } from "@/lib/site-numbers";
 
@@ -69,7 +70,13 @@ describe("how it works", () => {
         expect(text, id).not.toBe("");
         if (id === "hiw.seo.title") continue;
         if (id === "hiw.cta" || id.endsWith(".cta")) {
-          for (const part of text.split(" · ")) expect(html, id).toContain(part);
+          const parts = text.split(" · ");
+          if (site.appLinksEnabled) {
+            for (const part of parts) expect(html, id).toContain(part);
+          } else {
+            expect(html, id).toContain(parts[1] ?? slot(locale, "home.s02.demo"));
+            expect(html, id).not.toContain(parts[0]);
+          }
           continue;
         }
         expect(html, id).toContain(text);

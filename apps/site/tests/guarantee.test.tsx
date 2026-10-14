@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import GuaranteePage, { generateMetadata } from "@/app/[locale]/guarantee/page";
 import { Home } from "@/components/home/Home";
 import deckJson from "@/content/deck.json";
+import { site } from "@/lib/config";
 import { slot } from "@/lib/deck";
 
 const deck = deckJson as { id: string; en: string; ar: string; removed: boolean }[];
@@ -60,7 +61,14 @@ describe("reply-time guarantee page", () => {
       expect(html).toContain(`href="/${locale}/refund"`);
       expect(html).not.toContain(`href="/${locale}/refund#`);
       expect(html.split(slot(locale, "guar.ex.h2")).length - 1).toBe(1);
-      expect(html).toContain(slot(locale, "guar.cta"));
+      if (site.appLinksEnabled) {
+        expect(html).toContain(slot(locale, "guar.cta"));
+      } else {
+        expect(html).toContain(slot(locale, "home.s02.demo"));
+        expect(html).toContain(slot(locale, "guar.close.cta").split(" · ")[1]);
+        expect(html).not.toContain(slot(locale, "guar.cta"));
+        expect(html).not.toMatch(/\/signup|\/login|app\.getsabbaq\.com/);
+      }
       expect(html).toContain(slot(locale, "guar.badge"));
       for (const name of competitors) expect(html).not.toContain(name);
     }

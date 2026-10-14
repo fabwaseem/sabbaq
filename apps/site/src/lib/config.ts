@@ -88,7 +88,37 @@ export const site = {
   billingEmail: /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(siteConfig.billingEmail) ? siteConfig.billingEmail : DEFAULT_BILLING_EMAIL,
   replyKeywordAr: siteConfig.replyKeywordAr,
   hostname: siteConfig.siteUrlIsFinal ? new URL(siteConfig.siteUrl).host : null,
+  appLinksEnabled: siteConfig.appLinksEnabled,
 };
+
+/** A link into the product app, or a signup / login path. */
+export function isProductHref(href: string): boolean {
+  const value = href.trim();
+  if (!value || value.startsWith("#") || value.startsWith("mailto:") || value.startsWith("tel:")) return false;
+  let url: URL;
+  try {
+    url = new URL(value, "http://localhost");
+  } catch {
+    return false;
+  }
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  if (/(?:^|\/)(signup|login)$/i.test(path)) return true;
+  try {
+    const hosts = new Set([new URL(site.appUrl).host, new URL(DEFAULT_APP_URL).host]);
+    if (hosts.has(url.host)) return true;
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+export function allowHref(href: string): boolean {
+  return site.appLinksEnabled || !isProductHref(href);
+}
+
+export function bookDemoHref(locale: Locale): string {
+  return `/${locale}/book`;
+}
 
 export function isLocale(value: string): value is Locale {
   return value === "en" || value === "ar";
