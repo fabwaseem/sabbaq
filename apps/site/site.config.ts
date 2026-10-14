@@ -27,6 +27,11 @@ export function decideIndexing(url: string, siteIndexing: string | undefined = p
   }
 }
 
+/** Trial and sign-in links. Off unless the build sets this to the string true. */
+export function decideAppLinks(value: string | undefined = process.env.NEXT_PUBLIC_APP_LINKS_ENABLED): boolean {
+  return value === "true";
+}
+
 export const siteConfig = {
   siteUrl,
   siteUrlIsFinal: Boolean(process.env.NEXT_PUBLIC_SITE_URL),
@@ -44,6 +49,6 @@ export const siteConfig = {
   // Read at build time from the resolved site URL. Draft pages stay hidden unless CONTENT_PREVIEW=true.
   allowIndexing: decideIndexing(siteUrl),
   contentPreview: process.env.CONTENT_PREVIEW === "true",
-  /** Trial, sign-in, and other links into the product app. Off while the app is still being set up. */
-  appLinksEnabled: false,
+  /** Trial, sign-in, and other links into the product app. Inlined at build from NEXT_PUBLIC_APP_LINKS_ENABLED. */
+  appLinksEnabled: decideAppLinks(),
 } as const;

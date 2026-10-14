@@ -67,7 +67,7 @@ pnpm --dir apps/site test
 
 ## Environment
 
-Names only. Put values in the secret store or in an uncommitted `.env`. `.env.example` lists the API and dashboard names. Do not commit values.
+Names only. Put values in the secret store or in an uncommitted `.env`. `.env.example` lists the API and dashboard names, plus the marketing-site app link names. Do not commit values.
 
 API and dashboard:
 
@@ -75,7 +75,9 @@ API and dashboard:
 
 Marketing site (`apps/site`):
 
-`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_BOOKING_URL`, `NEXT_PUBLIC_CALENDAR_URL`, `NEXT_PUBLIC_WHATSAPP_NUMBER`, `NEXT_PUBLIC_WHATSAPP`, `NEXT_PUBLIC_VIDEO_URL`, `NEXT_PUBLIC_REPLY_KEYWORD_AR`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_ALLOW_INDEXING`, `NEXT_PUBLIC_PRIVACY_URL`, `NEXT_PUBLIC_TERMS_URL`, `SITE_INDEXING`, `CONTENT_PREVIEW`, `RAILWAY_PUBLIC_DOMAIN`.
+`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_BOOKING_URL`, `NEXT_PUBLIC_CALENDAR_URL`, `NEXT_PUBLIC_WHATSAPP_NUMBER`, `NEXT_PUBLIC_WHATSAPP`, `NEXT_PUBLIC_VIDEO_URL`, `NEXT_PUBLIC_REPLY_KEYWORD_AR`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_ALLOW_INDEXING`, `NEXT_PUBLIC_PRIVACY_URL`, `NEXT_PUBLIC_TERMS_URL`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_APP_LINKS_ENABLED`, `SITE_INDEXING`, `CONTENT_PREVIEW`, `RAILWAY_PUBLIC_DOMAIN`.
+
+`NEXT_PUBLIC_APP_URL` and `NEXT_PUBLIC_APP_LINKS_ENABLED` are read when the site image builds. Unset, product links stay off and the app origin stays `https://app.getsabbaq.com`. See [apps/site/README.md](apps/site/README.md).
 
 Admin (`apps/admin`):
 
