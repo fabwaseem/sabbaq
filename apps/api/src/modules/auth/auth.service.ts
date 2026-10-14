@@ -603,13 +603,13 @@ export class AuthService {
       if (options?.invite) return await this.acceptGoogleInvite(identity, email, options.invite, unusable);
       const linked = (await this.prisma.user.findUnique({ where: { googleSub: identity.sub } })) as GoogleUserRow | null;
       if (linked) {
-        if (linked.superadmin) throw accountError("google_failed", "Use your password for this account");
+        if (linked.superadmin) throw accountError("google_password", "Use your password for this account");
         if (linked.emailVerifiedAt === null) throw accountError("email_unverified", "Confirm your email first");
         return await this.sessionFor(linked.email);
       }
       const existing = (await this.prisma.user.findUnique({ where: { email } })) as GoogleUserRow | null;
       if (existing) {
-        if (existing.superadmin) throw accountError("google_failed", "Use your password for this account");
+        if (existing.superadmin) throw accountError("google_password", "Use your password for this account");
         if (existing.emailVerifiedAt === null) {
           throw accountError("email_unverified", "Finish the link we emailed you, then sign in with Google");
         }
@@ -671,7 +671,7 @@ export class AuthService {
     if (bySub && byEmail && bySub.id !== byEmail.id) throw accountError("google_failed", "Google sign-in failed. Try again.");
     const user = byEmail ?? bySub;
     if (user && normalizeEmail(user.email) !== email) throw accountError("invalid_token", "This link is invalid or expired");
-    if (user?.superadmin) throw accountError("google_failed", "Use your password for this account");
+    if (user?.superadmin) throw accountError("google_password", "Use your password for this account");
     const marked = await this.markUsed(row.id);
     if (!marked) throw accountError("invalid_token", "This link is invalid or expired");
     if (user) {

@@ -778,7 +778,7 @@ describe("google sign-in", () => {
     expect(code(await rejection(service.googleSignIn({ sub: "g-wait", email: "wait@broker.ae", emailVerified: true })))).toBe("email_unverified");
     expect(db.users[1]?.googleSub).toBeUndefined();
     expect(code(await rejection(service.googleSignIn({ sub: "g-other", email: "ok@broker.ae", emailVerified: true })))).toBe("google_failed");
-    expect(code(await rejection(service.googleSignIn({ sub: "g-root", email: "root@getsabbaq.com", emailVerified: true })))).toBe("google_failed");
+    expect(code(await rejection(service.googleSignIn({ sub: "g-root", email: "root@getsabbaq.com", emailVerified: true })))).toBe("google_password");
     expect(code(await rejection(service.googleSignIn({ sub: "g-x", email: "x@broker.ae", emailVerified: false })))).toBe("google_unverified");
     expect(db.users).toHaveLength(3);
   });
