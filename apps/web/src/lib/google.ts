@@ -29,6 +29,7 @@ export function googleStateBlob(value: unknown): string | null {
 
 const LOGIN_ERRORS = new Set<AuthErrorCode>([
   "google_failed",
+  "google_password",
   "google_state",
   "google_unverified",
   "email_unverified",

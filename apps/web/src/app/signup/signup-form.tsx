@@ -67,7 +67,14 @@ export function SignupForm({
   const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState(noticeCode ? t.authErrors.terms_required : "");
   const [busy, setBusy] = useState(false);
+  const termsRef = useRef<HTMLInputElement>(null);
   const human = useTurnstile("signup", locale);
+  const termsMissing = error === t.authErrors.terms_required;
+
+  function showTermsRequired() {
+    setError(t.authErrors.terms_required);
+    termsRef.current?.focus();
+  }
 
   useEffect(() => {
     if (applied.current) return;
@@ -79,7 +86,7 @@ export function SignupForm({
     event.preventDefault();
     if (busy) return;
     if (!accepted) {
-      setError(t.authErrors.terms_required);
+      showTermsRequired();
       return;
     }
     setBusy(true);
@@ -116,7 +123,7 @@ export function SignupForm({
       <form onSubmit={(event) => void submit(event)} className="space-y-3" noValidate>
         {google ? (
           <>
-            <GoogleSignIn requireTerms accepted={accepted} />
+            <GoogleSignIn requireTerms accepted={accepted} onTermsRequired={showTermsRequired} />
             <OrDivider />
           </>
         ) : null}
@@ -145,12 +152,15 @@ export function SignupForm({
         />
         <label className="flex items-start gap-2.5 text-sm">
           <input
+            ref={termsRef}
             type="checkbox"
             name="acceptTerms"
             checked={accepted}
             onChange={(event) => setAccepted(event.target.checked)}
             className="mt-0.5 h-4 w-4 shrink-0"
             required
+            aria-invalid={termsMissing || undefined}
+            aria-describedby={termsMissing ? "signup-terms-error" : undefined}
           />
           <span>
             {t.signupConsentBefore}
@@ -164,8 +174,13 @@ export function SignupForm({
             {t.signupConsentAfter}
           </span>
         </label>
+        {termsMissing ? (
+          <p id="signup-terms-error" role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        ) : null}
         {human.slot}
-        {error ? (
+        {error && !termsMissing ? (
           <p role="alert" className="text-sm text-danger">
             {error}
           </p>

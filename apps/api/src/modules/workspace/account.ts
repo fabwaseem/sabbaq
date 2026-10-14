@@ -33,6 +33,7 @@ export type AccountErrorCode =
   | "workspace_limit"
   | "captcha_failed"
   | "google_failed"
+  | "google_password"
   | "google_state"
   | "google_unverified"
   | "invite_unverified"
