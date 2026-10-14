@@ -51,6 +51,16 @@ export function validApp(value: string | null): string {
   }
 }
 
+/** True when the href is the product app's trial signup. */
+export function isTrialSignupHref(href: string): boolean {
+  try {
+    const path = new URL(href, "https://example.invalid").pathname.replace(/\/+$/, "") || "/";
+    return path === "/signup";
+  } catch {
+    return false;
+  }
+}
+
 /** Self-serve trial signup in the product app, opened in the visitor's language. */
 export function signupHref(locale: Locale, appUrl: string = site.appUrl, extra?: Record<string, string>): string {
   const url = new URL("/signup", `${appUrl}/`);
@@ -88,6 +98,7 @@ export const site = {
   billingEmail: /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(siteConfig.billingEmail) ? siteConfig.billingEmail : DEFAULT_BILLING_EMAIL,
   replyKeywordAr: siteConfig.replyKeywordAr,
   hostname: siteConfig.siteUrlIsFinal ? new URL(siteConfig.siteUrl).host : null,
+  trialSignupEnabled: siteConfig.trialSignupEnabled,
 };
 
 export function isLocale(value: string): value is Locale {

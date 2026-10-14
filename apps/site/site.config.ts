@@ -44,4 +44,6 @@ export const siteConfig = {
   // Read at build time from the resolved site URL. Draft pages stay hidden unless CONTENT_PREVIEW=true.
   allowIndexing: decideIndexing(siteUrl),
   contentPreview: process.env.CONTENT_PREVIEW === "true",
+  /** Self-serve trial signup. Off while the product app is still being set up. */
+  trialSignupEnabled: false,
 } as const;

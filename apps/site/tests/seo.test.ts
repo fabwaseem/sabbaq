@@ -254,7 +254,7 @@ describe("indexing files", () => {
     }
   });
 
-  it("points trial buttons at app signup with the locale", () => {
+  it("keeps signup urls ready and hides trial buttons while signup is off", () => {
     expect(signupHref("en", DEFAULT_APP_URL)).toBe(`${DEFAULT_APP_URL}/signup?locale=en`);
     expect(signupHref("ar", "https://app.example.com")).toBe("https://app.example.com/signup?locale=ar");
     expect(validApp("javascript:alert(1)")).toBe(DEFAULT_APP_URL);
@@ -262,7 +262,15 @@ describe("indexing files", () => {
     expect(validApp("http://localhost:3000/x")).toBe("http://localhost:3000");
     for (const locale of ["en", "ar"] as const) {
       const html = renderToStaticMarkup(createElement(Pricing, { locale }));
-      expect(html).toContain(`/signup?locale=${locale}`);
+      const nav = renderToStaticMarkup(createElement(Nav, { locale, copy: getCopy(locale) }));
+      expect(html).not.toContain("/signup?");
+      expect(nav).not.toContain("/signup?");
+      expect(html).not.toContain(slot(locale, "home.s02.cta"));
+      expect(nav).not.toContain(slot(locale, "home.s02.cta"));
+      expect(nav).toContain(slot(locale, "home.s02.demo"));
+      expect(nav).toContain(`href="/${locale}/book"`);
+      expect(html).toContain(locale === "ar" ? "احجزوا عرضاً توضيحياً" : "Book a 15-min demo");
+      expect(html).toContain(`href="/${locale}/book"`);
       expect(html).toContain(`href="/${locale}/refund"`);
     }
   });

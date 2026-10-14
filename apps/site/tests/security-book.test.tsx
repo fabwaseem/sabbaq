@@ -7,6 +7,7 @@ import { Home } from "@/components/home/Home";
 import deck from "@/content/deck.json";
 import { getFormCopy } from "@/lib/copy";
 import { slot } from "@/lib/deck";
+import { site } from "@/lib/config";
 import { text } from "@/lib/types";
 import { backupLine, hostingLine, siteNumbers, type SiteNumbers } from "@/lib/site-numbers";
 
@@ -99,26 +100,31 @@ describe("security page", () => {
 });
 
 describe("book page", () => {
-  it("keeps a plain Calendly link and sends the trial to signup", () => {
+  it("keeps a plain Calendly link and hides trial signup while it is off", () => {
     for (const locale of ["en", "ar"] as const) {
       const raw = renderToStaticMarkup(createElement(BookArticle, { locale }));
       const html = visible(raw);
       expect(html).toContain(slot(locale, "book.calendly.h"));
       expect(html).toContain(slot(locale, "book.calendly.cta"));
-      expect(html).toContain(slot(locale, "book.trial"));
       expect(html).toContain(text(getFormCopy(locale).l_name));
       expect(html).toContain(text(getFormCopy(locale).ph_phone));
       expect(html).toContain("<select");
       expect(html).toContain(`href="${CALENDLY}"`);
       expect(html).toContain('target="_blank"');
       expect(html).toContain('rel="noopener noreferrer"');
-      expect(html).toContain("/signup?");
-      expect(html).toContain(`locale=${locale}`);
-      expect(html).toContain("src=book");
       expect(html).toContain("<form");
       expect(html).not.toContain("= home.s14");
       expect(raw).not.toContain("<iframe");
       expect(raw).not.toMatch(/assets\.calendly\.com|calendly\.com\/assets|calendly-widget/);
+      if (site.trialSignupEnabled) {
+        expect(html).toContain(slot(locale, "book.trial"));
+        expect(html).toContain("/signup?");
+        expect(html).toContain(`locale=${locale}`);
+        expect(html).toContain("src=book");
+      } else {
+        expect(html).not.toContain(slot(locale, "book.trial"));
+        expect(html).not.toContain("/signup?");
+      }
     }
   });
 });

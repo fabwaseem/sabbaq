@@ -13,8 +13,7 @@ import {
 } from "@/content/seo";
 import type { Section as SeoSection, SeoDocument } from "@/content/seo/types";
 import { Container, Section } from "../ui/primitives";
-import type { Locale } from "@/lib/config";
-import { site } from "@/lib/config";
+import { isTrialSignupHref, site, type Locale } from "@/lib/config";
 import { breadcrumbNode, faqNode, organizationNode, webPageNode, websiteNode } from "@/lib/seo";
 
 const UI = {
@@ -58,6 +57,7 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
   ];
   const related = relatedFaqs(doc, locale);
   const comparison = doc.kind === "faq" ? linkedComparison(doc, locale) : undefined;
+  const ctaLinks = (copy.cta?.links ?? []).filter((link) => site.trialSignupEnabled || !isTrialSignupHref(link.href));
   const graph = [
     organizationNode(site.siteUrl),
     websiteNode(site.siteUrl),
@@ -197,16 +197,18 @@ export function DocPage({ locale, doc }: { locale: Locale; doc: SeoDocument }) {
                 <Rich html={paragraph} />
               </p>
             ))}
-            <p>
-              {copy.cta.links.map((link, index) => (
-                <span key={link.href}>
-                  {index > 0 ? <span aria-hidden="true"> · </span> : null}
-                  <TrackedLink href={link.href} event="cta_book_demo" eventParams={{ section: "doc", locale }}>
-                    {link.label}
-                  </TrackedLink>
-                </span>
-              ))}
-            </p>
+            {ctaLinks.length ? (
+              <p>
+                {ctaLinks.map((link, index) => (
+                  <span key={link.href}>
+                    {index > 0 ? <span aria-hidden="true"> · </span> : null}
+                    <TrackedLink href={link.href} event="cta_book_demo" eventParams={{ section: "doc", locale }}>
+                      {link.label}
+                    </TrackedLink>
+                  </span>
+                ))}
+              </p>
+            ) : null}
           </Section>
         ) : (
           <Section variant="plain" className="cta">

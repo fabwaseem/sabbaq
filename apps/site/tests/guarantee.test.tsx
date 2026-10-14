@@ -60,7 +60,8 @@ describe("reply-time guarantee page", () => {
       expect(html).toContain(`href="/${locale}/refund"`);
       expect(html).not.toContain(`href="/${locale}/refund#`);
       expect(html.split(slot(locale, "guar.ex.h2")).length - 1).toBe(1);
-      expect(html).toContain(slot(locale, "guar.cta"));
+      expect(html).not.toContain(slot(locale, "guar.cta"));
+      expect(html).toContain(slot(locale, "guar.close.cta").split(" · ")[1]);
       expect(html).toContain(slot(locale, "guar.badge"));
       for (const name of competitors) expect(html).not.toContain(name);
     }

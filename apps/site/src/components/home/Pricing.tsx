@@ -33,18 +33,19 @@ export function Pricing({ locale }: { locale: Locale }) {
   const overParts = page.overage.split(/(?<=\.)\s+/);
 
   const cta = (plan: PricingPlan, className: string) => {
-    const href = plan.cta === "demo" ? demoHref : trialHref;
-    const event = plan.cta === "demo" ? "cta_pricing_demo" : "cta_pricing_trial";
+    const demo = plan.cta === "demo" || !site.trialSignupEnabled;
+    const href = demo ? demoHref : trialHref;
+    const event = demo ? "cta_pricing_demo" : "cta_pricing_trial";
     return (
       <TrackedLink
         className={className}
         href={href}
         event={event}
         eventParams={{ section: "plan", locale, plan: plan.id }}
-        {...(plan.cta === "demo" && demoExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+        {...(demo && demoExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       >
         <span className="btn-copy">
-          <Rich html={plan.cta === "demo" ? page.demoCta : page.trialCta} />
+          <Rich html={demo ? page.demoCta : page.trialCta} />
         </span>
         <span className="ic-nest">
           <Arrow />
@@ -328,14 +329,16 @@ export function Pricing({ locale }: { locale: Locale }) {
               <Rich html={page.ctaSub} />
             </p>
             <div className="ctas">
-              <TrackedLink className="btn btn-primary" href={trialHref} event="cta_pricing_trial" eventParams={{ section: "band", locale }}>
-                <span className="btn-copy">
-                  <Rich html={page.trialCta} />
-                </span>
-                <span className="ic-nest">
-                  <Arrow />
-                </span>
-              </TrackedLink>
+              {site.trialSignupEnabled ? (
+                <TrackedLink className="btn btn-primary" href={trialHref} event="cta_pricing_trial" eventParams={{ section: "band", locale }}>
+                  <span className="btn-copy">
+                    <Rich html={page.trialCta} />
+                  </span>
+                  <span className="ic-nest">
+                    <Arrow />
+                  </span>
+                </TrackedLink>
+              ) : null}
               <TrackedLink
                 className="btn btn-ghost-dark"
                 href={demoHref}

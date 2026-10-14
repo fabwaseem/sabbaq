@@ -80,7 +80,9 @@ describe("Property Finder and Bayut leads", () => {
         expect(page, `${locale} ${id}`).toContain(text);
       }
       for (const id of ["pfb.cta", "pfb.close.cta"] as const) {
-        for (const part of slot(locale, id).split(" · ")) expect(page, `${locale} ${id}`).toContain(part);
+        const parts = slot(locale, id).split(" · ").filter(Boolean);
+        for (const part of parts.slice(1)) expect(page, `${locale} ${id}`).toContain(part);
+        expect(page, `${locale} ${id}`).not.toContain(parts[0] ?? "");
       }
 
       const demo = slot(locale, "pfb.cta").split(" · ")[1] ?? "";

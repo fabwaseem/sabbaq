@@ -5,7 +5,7 @@ import { Check, Cross } from "../Icons";
 import { JsonLd } from "./JsonLd";
 import { TrackedLink } from "../chrome/TrackedLink";
 import { balanceCols, Container, Section, SectionHeader } from "../ui/primitives";
-import { signupHref, type Locale } from "@/lib/config";
+import { signupHref, site, type Locale } from "@/lib/config";
 import { slot } from "@/lib/deck";
 
 function CtaPair({
@@ -22,17 +22,19 @@ function CtaPair({
   ghost: "btn-ghost" | "btn-ghost-dark";
 }) {
   const parts = label.split(" · ").filter(Boolean);
-  if (!parts.length) return null;
+  const trial = site.trialSignupEnabled ? parts[0] : "";
+  const demo = parts[1] ?? "";
+  if (!trial && !demo) return null;
   return (
     <div className="ctas">
-      {parts[0] ? (
+      {trial ? (
         <TrackedLink className="btn btn-primary" href={signupHref(locale, undefined, { src: path })} event="cta_start_trial" eventParams={{ section, locale }}>
-          {parts[0]}
+          {trial}
         </TrackedLink>
       ) : null}
-      {parts[1] ? (
+      {demo ? (
         <TrackedLink className={`btn ${ghost}`} href={`/${locale}/book`} event="cta_book_demo" eventParams={{ section, locale }}>
-          {parts[1]}
+          {demo}
         </TrackedLink>
       ) : null}
     </div>

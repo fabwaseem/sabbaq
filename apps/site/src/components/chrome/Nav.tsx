@@ -5,7 +5,7 @@ import { LangSwitch } from "./LangSwitch";
 import { MobileMenu } from "./MobileMenu";
 import { NavMotion } from "./NavMotion";
 import { TrackedLink } from "./TrackedLink";
-import { signupHref, type Locale } from "@/lib/config";
+import { signupHref, site, type Locale } from "@/lib/config";
 import { slot } from "@/lib/deck";
 import { text, type Dict } from "@/lib/types";
 
@@ -28,8 +28,10 @@ export function Nav({
     { href: `/${locale}/security`, label: slot(locale, "home.s02.nav.security") },
     { href: `/${locale}/faq`, label: slot(locale, "home.s02.nav.faq") },
   ];
-  const trial = signupHref(locale, undefined, { src: "header" });
-  const trialLabel = slot(locale, "home.s02.cta");
+  const trialOn = site.trialSignupEnabled;
+  const ctaHref = trialOn ? signupHref(locale, undefined, { src: "header" }) : `/${locale}/book`;
+  const ctaLabel = trialOn ? slot(locale, "home.s02.cta") : slot(locale, "home.s02.demo");
+  const ctaEvent = trialOn ? "cta_start_trial" : "cta_book_demo";
   const languageHref = langHref ?? `/${other}${suffix}`;
   const languageLabel = text(ui.lang_aria);
   return (
@@ -48,14 +50,17 @@ export function Nav({
           ))}
         </nav>
         <LangSwitch locale={locale} href={languageHref} label={languageLabel} />
-        <TrackedLink className="btn btn-primary btn-sm nav-cta" href={trial} event="cta_start_trial" eventParams={{ section: "nav", locale }}>
-          {trialLabel}
-        </TrackedLink>
+        {ctaLabel ? (
+          <TrackedLink className="btn btn-primary btn-sm nav-cta" href={ctaHref} event={ctaEvent} eventParams={{ section: "nav", locale }}>
+            {ctaLabel}
+          </TrackedLink>
+        ) : null}
         <MobileMenu
           locale={locale}
           links={links}
-          ctaHref={trial}
-          ctaLabel={trialLabel}
+          ctaHref={ctaHref}
+          ctaLabel={ctaLabel}
+          ctaEvent={ctaEvent}
           langHref={languageHref}
           langLabel={languageLabel}
           openLabel={locale === "ar" ? "القائمة" : "Menu"}

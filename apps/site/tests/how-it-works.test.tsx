@@ -69,7 +69,10 @@ describe("how it works", () => {
         expect(text, id).not.toBe("");
         if (id === "hiw.seo.title") continue;
         if (id === "hiw.cta" || id.endsWith(".cta")) {
-          for (const part of text.split(" · ")) expect(html, id).toContain(part);
+          const parts = text.split(" · ").filter(Boolean);
+          const shown = parts.length > 1 ? parts.slice(1) : [];
+          for (const part of shown) expect(html, id).toContain(part);
+          expect(html, id).not.toContain(parts[0] ?? "");
           continue;
         }
         expect(html, id).toContain(text);

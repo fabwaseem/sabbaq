@@ -4,8 +4,7 @@ import { Rich, plain } from "./Rich";
 import { JsonLd } from "./JsonLd";
 import { hubCopy, hubGroups, pathFor, publishedIn } from "@/content/seo";
 import type { SeoKind } from "@/content/seo/types";
-import type { Locale } from "@/lib/config";
-import { site } from "@/lib/config";
+import { isTrialSignupHref, site, type Locale } from "@/lib/config";
 import { breadcrumbNode, faqNode, organizationNode, webPageNode, websiteNode } from "@/lib/seo";
 
 const LABELS = {
@@ -19,6 +18,7 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
   const items = publishedIn(kind, locale);
   const groups = kind === "faq" ? hubGroups() : [];
   const path = kind === "faq" ? "/faq" : "/compare";
+  const actionLinks = (hub.links ?? []).filter((link) => site.trialSignupEnabled || !isTrialSignupHref(link.href));
   const crumbs = [
     { name: ui.home, path: "" },
     { name: kind === "faq" ? ui.faq : ui.compare, path },
@@ -97,15 +97,13 @@ export function HubPage({ locale, kind }: { locale: Locale; kind: SeoKind }) {
         {hub.closing ? (
           <p>
             <Rich html={hub.closing} />
-            {hub.links?.length
-              ? hub.links.map((link, index) => (
-                  <span key={link.href}>
-                    {index === 0 ? " " : null}
-                    {index > 0 ? <span aria-hidden="true"> · </span> : null}
-                    <AppLink href={link.href}>{link.label}</AppLink>
-                  </span>
-                ))
-              : null}
+            {actionLinks.map((link, index) => (
+              <span key={link.href}>
+                {index === 0 ? " " : null}
+                {index > 0 ? <span aria-hidden="true"> · </span> : null}
+                <AppLink href={link.href}>{link.label}</AppLink>
+              </span>
+            ))}
           </p>
         ) : null}
         {items.length === 0 ? <p className="stub">{ui.empty}</p> : null}
