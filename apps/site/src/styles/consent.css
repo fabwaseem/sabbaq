@@ -1,18 +1,20 @@
-/* Floating consent island. Same width as the nav: the page container, plus its inner padding.
+/* Floating consent island. The panel is the same Container as the nav,
+   and .nav .wrap shares its width rule with .sabbaq-consent.wrap.
    Logical properties only, so dir="rtl" mirrors the row for free. */
 
-.sabbaq-consent {
+.sabbaq-consent-dock {
   position: fixed;
   z-index: 40;
-  inset-inline: calc(20px + max(0px, (100% - 1200px) / 2));
-  inset-inline: calc(var(--sb-gutter, 20px) + max(0px, (100% - var(--sb-page, 1200px)) / 2));
+  inset-inline: 0;
   bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 12px));
+  pointer-events: none;
+}
+.sabbaq-consent.wrap {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px 24px;
-  width: auto;
-  max-width: var(--sb-page, 1200px);
   padding-block: 14px;
   padding-inline: 20px 14px;
   border-radius: 24px;
@@ -82,7 +84,7 @@
 .foot button.cookie-settings:focus-visible { outline: 2px solid var(--sb-focus); outline-offset: 3px; }
 
 @media (max-width: 640px) {
-  .sabbaq-consent {
+  .sabbaq-consent.wrap {
     flex-direction: column;
     align-items: stretch;
     gap: 14px;

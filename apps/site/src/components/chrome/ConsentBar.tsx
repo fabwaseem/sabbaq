@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Container } from "../ui/primitives";
 import { AppLink } from "./AppLink";
 import { configureGa, CONSENT_KEY, readConsent, updateConsent, type ConsentChoice } from "@/lib/analytics";
 import type { Locale } from "@/lib/config";
@@ -57,26 +58,28 @@ export function ConsentBar({ locale, measurementId }: { locale: Locale; measurem
   if (!open) return null;
 
   return (
-    <div
-      ref={region}
-      id="cookie-consent"
-      className="sabbaq-consent"
-      role="region"
-      aria-label={copy.region}
-      tabIndex={-1}
-    >
-      <p>
-        {copy.text}{" "}
-        <AppLink href={`/${locale}/privacy`}>{copy.privacy}</AppLink>
-      </p>
-      <div className="acts">
-        <button type="button" className="btn btn-ghost-dark btn-sm" onClick={() => choose("denied")}>
-          {copy.decline}
-        </button>
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => choose("granted")}>
-          {copy.accept}
-        </button>
-      </div>
+    <div className="sabbaq-consent-dock">
+      <Container
+        ref={region}
+        id="cookie-consent"
+        className="sabbaq-consent"
+        role="region"
+        aria-label={copy.region}
+        tabIndex={-1}
+      >
+        <p>
+          {copy.text}{" "}
+          <AppLink href={`/${locale}/privacy`}>{copy.privacy}</AppLink>
+        </p>
+        <div className="acts">
+          <button type="button" className="btn btn-ghost-dark btn-sm" onClick={() => choose("denied")}>
+            {copy.decline}
+          </button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => choose("granted")}>
+            {copy.accept}
+          </button>
+        </div>
+      </Container>
     </div>
   );
 }
