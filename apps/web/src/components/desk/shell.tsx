@@ -30,7 +30,7 @@ import { holdDeskPage, missingProductWorkspace } from "@/lib/desk-workspace";
 import { billingAttention, fill, whatsappAttention, type OnboardingErrorCode } from "@/lib/onboarding";
 import { usePoll } from "@/lib/use-poll";
 import type { Agent, BillingState, ConversationSummary, Settings as DeskSettings } from "@/lib/types";
-import { agentsLine, copy } from "@/lib/i18n";
+import { copy, sidebarAgents, sidebarPerson } from "@/lib/i18n";
 import { slaOf } from "@/lib/sla";
 import { cn } from "@/lib/utils";
 import { workspaceInitials } from "@/lib/assistant";
@@ -116,7 +116,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const name = settings?.brokerageName?.trim() ?? "";
   const section = sectionLabel(path, tab, t);
-  const manager = settings?.managerName?.trim() || "—";
+  const person = sidebarPerson(session, session?.membership);
+  const agentLine = sidebarAgents(agents ? agents.length : null, locale, session);
 
   useEffect(() => {
     document.title = name ? `${name} · ${section} — Sabbaq` : "Sabbaq";
@@ -225,7 +226,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 {noWorkspace ? null : parked ? (
                   <span className="inline-block h-3 w-14 animate-pulse rounded bg-surface-sunken align-middle" />
                 ) : (
-                  agentsLine(agents?.length ?? 0, locale)
+                  agentLine
                 )}
               </small>
             </div>
@@ -275,10 +276,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
           )}
           <div className="mt-auto flex items-center gap-2.5 border-t border-border px-2.5 pt-3">
             <div className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface-sunken text-[12px] font-semibold">
-              {workspaceInitials(manager)}
+              {workspaceInitials(person || "")}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-medium">{manager}</div>
+              <div className="truncate text-[13px] font-medium" dir={person?.includes("@") ? "ltr" : undefined}>
+                {person ? <bdi>{person}</bdi> : settings || session ? null : "…"}
+              </div>
               <button type="button" onClick={() => void logout()} className="text-[11.5px] text-text-muted hover:text-text">
                 {t.signOut}
               </button>
@@ -562,7 +565,10 @@ interface WhatsappNumberHealth {
 interface DeskSession {
   superadmin: boolean;
   role?: string;
+  displayName?: string | null;
+  name?: string | null;
   email?: string;
+  membership?: { displayName?: string | null; name?: string | null; email?: string | null } | null;
   workspaceId?: string;
   impersonating?: boolean;
   viewOnly?: boolean;

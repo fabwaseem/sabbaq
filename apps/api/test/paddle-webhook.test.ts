@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BillingService } from "../src/modules/billing/billing";
 import { DeskController } from "../src/modules/desk/desk.controller";
 import type { DeskService } from "../src/modules/desk/desk.service";
-import { parsePaddleEvent, paddleFacts, verifyPaddleSignature, type PaddleEvent } from "../src/modules/billing/paddle-webhook";
+import { configuredPaddlePriceIds, ignoredPaddleEvent, parsePaddleEvent, paddleFacts, paddleStateAt, verifyPaddleSignature, type PaddleEvent } from "../src/modules/billing/paddle-webhook";
 import type { PrismaService } from "../src/modules/common/prisma.service";
 import { permissionFor } from "../src/modules/auth/product-auth";
 import {
@@ -46,7 +46,7 @@ function subscriptionEvent(
   eventType: string,
   status: string,
   occurredAt: string,
-  fields: { sub?: string; customer?: string; price?: string; workspaceId?: string | null; endsAt?: string; transaction?: string } = {},
+  fields: { sub?: string; customer?: string; price?: string; workspaceId?: string | null; endsAt?: string; transaction?: string; updatedAt?: string } = {},
 ) {
   return {
     event_id: eventId,
@@ -57,12 +57,35 @@ function subscriptionEvent(
       id: fields.sub ?? "sub_01",
       status,
       customer_id: fields.customer ?? "ctm_01",
+      ...(fields.updatedAt ? { updated_at: fields.updatedAt } : {}),
       ...(fields.transaction ? { transaction_id: fields.transaction } : {}),
       custom_data: fields.workspaceId === null ? null : { workspaceId: fields.workspaceId ?? "ws-1" },
       items: [{ price: { id: fields.price ?? "pri_growth_m" }, quantity: 1 }],
       current_billing_period: { starts_at: "2026-11-01T00:00:00Z", ends_at: fields.endsAt ?? "2026-12-01T00:00:00Z" },
     },
   };
+}
+
+function transactionEvent(eventId: string, price: string, workspaceId: string | null) {
+  return {
+    event_id: eventId,
+    event_type: "transaction.completed",
+    occurred_at: "2026-11-01T00:00:00Z",
+    data: {
+      id: "txn_01",
+      status: "completed",
+      subscription_id: "sub_01",
+      customer_id: "ctm_01",
+      custom_data: workspaceId === null ? null : { workspaceId },
+      items: [{ price: { id: price }, quantity: 1 }],
+    },
+  };
+}
+
+function captureDebug(controller: DeskController): string[] {
+  const notes: string[] = [];
+  (controller as unknown as { log: { debug: (message: unknown) => void } }).log.debug = (message) => notes.push(String(message));
+  return notes;
 }
 
 function parsed(body: unknown): PaddleEvent {
@@ -96,6 +119,11 @@ describe("Paddle signature", () => {
     const facts = paddleFacts(parsed(JSON.parse(raw)));
     expect(facts).toMatchObject({ subscriptionId: "sub_01", customerId: "ctm_01", status: "active", priceIds: ["pri_growth_m"], workspaceId: "ws-1" });
     expect(facts.periodEnd?.toISOString()).toBe("2026-12-01T00:00:00.000Z");
+    expect(facts.updatedAt).toBeNull();
+    expect(paddleStateAt(facts)?.toISOString()).toBe("2026-11-01T00:00:00.000Z");
+    const versioned = paddleFacts(parsed(subscriptionEvent("evt_02", "subscription.created", "trialing", "2026-11-01T00:00:05Z", { updatedAt: "2026-11-01T00:00:00Z" })));
+    expect(versioned.updatedAt?.toISOString()).toBe("2026-11-01T00:00:00.000Z");
+    expect(paddleStateAt(versioned)?.toISOString()).toBe("2026-11-01T00:00:00.000Z");
     expect(parsePaddleEvent({ event_type: "subscription.updated", data: {} })).toBeNull();
   });
 
@@ -155,6 +183,56 @@ describe("Paddle webhook route", () => {
     expect(store.rows[0].status).toBe("done");
   });
 
+  it("returns 200 and stores nothing when a subscription or transaction names no Sabbaq price", async () => {
+    const store = new PaddleStore();
+    const enqueued: string[][] = [];
+    const controller = controllerFor(new WebhookInbox(store, desk()), enqueued);
+    const notes = captureDebug(controller);
+    const subscription = subscriptionEvent("evt_cladly_sub", "subscription.activated", "active", "2026-11-01T00:00:00Z", { price: "pri_cladly", workspaceId: "ws-1" });
+    const transaction = transactionEvent("evt_cladly_txn", "pri_cladly", "ws-1");
+    const subRes = mockRes();
+    await post(controller, subscription, sign(JSON.stringify(subscription)), subRes);
+    const txnRes = mockRes();
+    await post(controller, transaction, sign(JSON.stringify(transaction)), txnRes);
+    expect([subRes.state.status, txnRes.state.status]).toEqual([200, 200]);
+    expect(store.rows).toHaveLength(0);
+    expect(enqueued).toHaveLength(0);
+    expect(notes.join("\n")).toContain("evt_cladly_sub");
+    expect(notes.join("\n")).toContain("evt_cladly_txn");
+    expect(notes.join("\n")).toMatch(/price/i);
+  });
+
+  it("returns 200 and stores nothing when custom_data has no Sabbaq workspace id", async () => {
+    const store = new PaddleStore();
+    const enqueued: string[][] = [];
+    const controller = controllerFor(new WebhookInbox(store, desk()), enqueued);
+    const notes = captureDebug(controller);
+    const body = subscriptionEvent("evt_nows", "subscription.updated", "active", "2026-11-01T00:00:00Z", { price: "pri_growth_m", workspaceId: null });
+    const res = mockRes();
+    await post(controller, body, sign(JSON.stringify(body)), res);
+    const other = { event_id: "evt_addr", event_type: "address.created", occurred_at: "2026-11-01T00:00:00Z", data: { id: "add_01" } };
+    const otherRes = mockRes();
+    await post(controller, other, sign(JSON.stringify(other)), otherRes);
+    expect([res.state.status, otherRes.state.status]).toEqual([200, 200]);
+    expect(store.rows).toHaveLength(0);
+    expect(enqueued).toHaveLength(0);
+    expect(notes.join("\n")).toContain("evt_nows");
+    expect(notes.join("\n")).toContain("evt_addr");
+    expect(notes.join("\n")).toMatch(/workspace/i);
+  });
+
+  it("does not apply a shared-account event when the inbox is off", async () => {
+    const applied: string[] = [];
+    const controller = new DeskController({ applyPaddleEvent: async (event: PaddleEvent) => void applied.push(event.eventId) } as unknown as DeskService, {} as WhatsAppService);
+    const notes = captureDebug(controller);
+    const body = subscriptionEvent("evt_shared", "subscription.activated", "active", "2026-11-01T00:00:00Z", { price: "pri_cladly" });
+    const res = mockRes();
+    await post(controller, body, sign(JSON.stringify(body)), res);
+    expect(res.state.status).toBe(200);
+    expect(applied).toEqual([]);
+    expect(notes.join("\n")).toContain("evt_shared");
+  });
+
   it("leaves an unpriced activation failed so it shows in the admin list", async () => {
     const db = workspaceDb([workspace("ws-1", { billingStatus: "trialing", plan: "trial" })]);
     db.checkouts.push({ transactionId: "txn_bind", workspaceId: "ws-1" });
@@ -166,6 +244,46 @@ describe("Paddle webhook route", () => {
     expect(store.rows[0]).toMatchObject({ status: "failed", provider: "paddle" });
     expect(db.rows[0].billingStatus).toBe("trialing");
     expect((await inbox.list()).events[0]).toMatchObject({ provider: "paddle" });
+  });
+});
+
+describe("shared Paddle account filter", () => {
+  const ours = ["pri_starter_m", "pri_growth_m", "pri_growth_y", "pri_overage"];
+
+  it("reads the configured PADDLE_PRICE_* ids", () => {
+    expect(configuredPaddlePriceIds()).toEqual(expect.arrayContaining(ours));
+    expect(configuredPaddlePriceIds()).not.toContain("");
+  });
+
+  it("keeps a subscription or transaction that names a configured price and a workspace id", () => {
+    const subscription = parsed(subscriptionEvent("evt_keep", "subscription.activated", "active", "2026-11-01T00:00:00Z", { price: "pri_overage" }));
+    expect(ignoredPaddleEvent(subscription, ours)).toBeNull();
+    const mixed = parsed({
+      event_id: "evt_mix",
+      event_type: "transaction.completed",
+      occurred_at: "2026-11-01T00:00:00Z",
+      data: {
+        id: "txn_mix",
+        status: "completed",
+        custom_data: { workspaceId: "ws-1" },
+        items: [{ price_id: "pri_cladly" }, { price: { id: "pri_growth_y" } }],
+      },
+    });
+    expect(ignoredPaddleEvent(mixed, ours)).toBeNull();
+  });
+
+  it("ignores billable events with no configured price, and any event without a workspace id", () => {
+    const foreign = parsed(subscriptionEvent("evt_f", "subscription.updated", "active", "2026-11-01T00:00:00Z", { price: "pri_cladly" }));
+    expect(ignoredPaddleEvent(foreign, ours)).toMatch(/price/i);
+    const blank = parsed(subscriptionEvent("evt_b", "transaction.completed", "completed", "2026-11-01T00:00:00Z", { price: "pri_growth_m", workspaceId: null }));
+    expect(ignoredPaddleEvent(blank, ours)).toMatch(/workspace/i);
+    const both = parsed(subscriptionEvent("evt_both", "subscription.canceled", "canceled", "2026-11-01T00:00:00Z", { price: "pri_cladly", workspaceId: null }));
+    expect(ignoredPaddleEvent(both, ours)).toMatch(/price/i);
+    expect(ignoredPaddleEvent(both, ours)).toMatch(/workspace/i);
+    const other = parsed({ event_id: "evt_addr", event_type: "address.created", occurred_at: "2026-11-01T00:00:00Z", data: { id: "add_01", custom_data: { product: "cladly" } } });
+    expect(ignoredPaddleEvent(other, ours)).toMatch(/workspace/i);
+    const keptOther = parsed({ event_id: "evt_addr_ok", event_type: "address.created", occurred_at: "2026-11-01T00:00:00Z", data: { id: "add_02", custom_data: { workspaceId: "ws-1" } } });
+    expect(ignoredPaddleEvent(keptOther, ours)).toBeNull();
   });
 });
 
@@ -230,6 +348,47 @@ describe("Paddle state machine", () => {
     expect(db.rows[0]).toMatchObject({ billingStatus: "paused", shadowForced: true, shadowMode: false });
     await billing.applyPaddleEvent(parsed(subscriptionEvent("p2", "subscription.resumed", "active", "2026-11-06T00:00:00Z", { price: "pri_starter_m" })));
     expect(db.rows[0]).toMatchObject({ billingStatus: "active", plan: "starter", shadowForced: false, shadowMode: false });
+  });
+
+  it("keeps trialing when subscription.created arrives after the trialing event", async () => {
+    const db = workspaceDb([workspace("ws-1", { billingStatus: null, plan: null, shadowMode: false })]);
+    db.checkouts.push({ transactionId: "txn_bind", workspaceId: "ws-1" });
+    const billing = new BillingService(db as unknown as PrismaService);
+    const trialing = await billing.applyPaddleEvent(
+      parsed(
+        subscriptionEvent("t-trial", "subscription.updated", "trialing", "2026-11-01T00:00:02Z", {
+          transaction: "txn_bind",
+          endsAt: "2026-11-08T00:00:00Z",
+          updatedAt: "2026-11-01T00:00:02Z",
+        }),
+      ),
+    );
+    expect(trialing).toMatchObject({ applied: true, status: "trialing" });
+    expect(db.rows[0].billingStatus).toBe("trialing");
+
+    const created = await billing.applyPaddleEvent(
+      parsed(
+        subscriptionEvent("t-created", "subscription.created", "trialing", "2026-11-01T00:00:05Z", {
+          transaction: "txn_bind",
+          endsAt: "2026-11-08T00:00:00Z",
+          updatedAt: "2026-11-01T00:00:00Z",
+        }),
+      ),
+    );
+    expect(created).toMatchObject({ applied: false, reason: "stale" });
+    expect(db.rows[0]).toMatchObject({ billingStatus: "trialing", plan: "growth", shadowMode: true });
+
+    const later = await billing.applyPaddleEvent(
+      parsed(
+        subscriptionEvent("t-created-again", "subscription.created", "trialing", "2026-11-01T00:00:06Z", {
+          transaction: "txn_bind",
+          endsAt: "2026-11-08T00:00:00Z",
+          updatedAt: "2026-11-01T00:00:06Z",
+        }),
+      ),
+    );
+    expect(later).toMatchObject({ applied: true, status: "trialing" });
+    expect(db.rows[0].billingStatus).toBe("trialing");
   });
 
   it("skips an older event that arrives after a newer one", async () => {

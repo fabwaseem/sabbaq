@@ -217,9 +217,9 @@ describe.skipIf(!enabled)("self-serve path against postgres", () => {
         }),
       ),
     );
-    const onboarding = await inWorkspace(() => desk.completeOnboardingStep(workspaceId, "billing"));
-    expect(onboarding.completed).toEqual(expect.arrayContaining(["profile", "team", "listings", "whatsapp", "billing"]));
-    expect(onboarding.skipped).toEqual(["knowledge"]);
+    const billingStep = await inWorkspace(() => desk.completeOnboardingStep(workspaceId, "billing"));
+    expect(billingStep.completed).toEqual(expect.arrayContaining(["profile", "team", "listings", "whatsapp", "billing"]));
+    expect(billingStep.skipped).toEqual(["knowledge"]);
 
     // Shadow is ready; live waits only on a paid plan.
     const report = await inWorkspace(() => desk.goLiveState(workspaceId));

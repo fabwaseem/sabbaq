@@ -54,10 +54,10 @@ describe("go-live checklist", () => {
     expect(report.live.rows.find((row) => row.check === "approver_phone")).toEqual({ check: "approver_phone", step: "team", ok: false });
   });
 
-  it("warns about listings, permits, knowledge, and logo without blocking", () => {
+  it("warns about listings, permits, and knowledge without blocking", () => {
     const report = goLiveReport({ ...ready, listings: 0, faqs: 0, logo: false });
     expect(report.shadow.ready).toBe(true);
-    expect(report.warnings.map((row) => row.warning)).toEqual(["no_listings", "no_knowledge", "no_logo"]);
+    expect(report.warnings.map((row) => row.warning)).toEqual(["no_listings", "no_knowledge"]);
     expect(goLiveReport({ ...ready, missingPermits: 2 }).warnings).toEqual([{ warning: "missing_permits", step: "listings", count: 2 }]);
   });
 

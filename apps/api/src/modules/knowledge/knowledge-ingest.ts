@@ -111,6 +111,18 @@ export function passageCapMessage(kept: number, total: number, cap: number): str
   return `Kept ${kept} of ${total} passages (plan cap ${cap}).`;
 }
 
+/**
+ * Share of the plan passage cap one website crawl may keep.
+ * The rest stays free for files, notes, and FAQs.
+ */
+export const WEBSITE_PASSAGE_SHARE = 0.6;
+
+/** Passages a single website crawl may store. Trial (500) keeps 300. */
+export function websitePassageCap(planChunks: number): number {
+  if (!Number.isFinite(planChunks) || planChunks <= 0) return 0;
+  return Math.floor(planChunks * WEBSITE_PASSAGE_SHARE);
+}
+
 export type IngestSender = (sourceId: string, workspaceId: string, delaySeconds?: number) => Promise<void>;
 
 const EMBED_BATCH = 64;
@@ -485,12 +497,23 @@ export class KnowledgeIngest {
         throw new BadRequestException({ code: "faq_source", field: null, message: "Edit the FAQ list instead of deleting its source" });
       }
       await this.prisma.knowledgeSource.delete({ where: { id } });
-      return current;
+      const blocked = await this.prisma.knowledgeSource.findMany({
+        where: { workspaceId, status: "error", error: "plan_limit" },
+        select: { id: true },
+      });
+      for (const row of blocked) {
+        await this.prisma.knowledgeSource.update({
+          where: { id: row.id },
+          data: { status: "queued", attempts: 0, nextAttemptAt: null, error: null },
+        });
+      }
+      return { current, blocked: blocked.map((row) => row.id) };
     });
-    const key = removed.kind === "file" ? fileConfig(removed.config)?.key : undefined;
+    const key = removed.current.kind === "file" ? fileConfig(removed.current.config)?.key : undefined;
     if (key && this.store) {
       await this.store.delete(key).catch((error: unknown) => this.log.warn(`Stored file for source ${id} was not deleted: ${message(error)}`));
     }
+    for (const sourceId of removed.blocked) await this.request(sourceId, workspaceId);
     return { ok: true };
   }
 
@@ -749,6 +772,55 @@ export class KnowledgeIngest {
     }
   }
 
+  /**
+   * Room under the plan cap. Files, notes, and FAQs count ahead of crawled pages:
+   * `priorityFree` ignores website chunks so a later upload can displace them.
+   */
+  private async passageRoom(source: SourceRow, planChunks: number): Promise<{ free: number; priorityFree: number }> {
+    const others = await this.prisma.knowledgeChunk.count({
+      where: { workspaceId: source.workspaceId, document: { sourceId: { not: source.id }, active: true } },
+    });
+    const urlIds = await this.urlSourceIds(source);
+    const crawled = urlIds.length
+      ? await this.prisma.knowledgeChunk.count({
+          where: { workspaceId: source.workspaceId, document: { sourceId: { in: urlIds }, active: true } },
+        })
+      : 0;
+    const priority = Math.max(0, others - crawled);
+    return {
+      free: Math.max(0, planChunks - others),
+      priorityFree: Math.max(0, planChunks - priority),
+    };
+  }
+
+  private async urlSourceIds(source: SourceRow): Promise<string[]> {
+    const rows = await this.prisma.knowledgeSource.findMany({
+      where: { workspaceId: source.workspaceId, kind: "url", id: { not: source.id } },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
+  }
+
+  /** Tail passages of other website crawls, highest ordinal first, so a file or note can take their slots. */
+  private async crawledChunkIds(source: SourceRow, take: number): Promise<string[]> {
+    if (take <= 0) return [];
+    const urlIds = await this.urlSourceIds(source);
+    if (!urlIds.length) return [];
+    const docs = await this.prisma.knowledgeDocument.findMany({
+      where: { workspaceId: source.workspaceId, sourceId: { in: urlIds }, active: true },
+      select: { id: true },
+    });
+    const docIds = docs.map((doc) => doc.id);
+    if (!docIds.length) return [];
+    const chunks = await this.prisma.knowledgeChunk.findMany({
+      where: { workspaceId: source.workspaceId, documentId: { in: docIds } },
+      orderBy: { ordinal: "desc" },
+      take,
+      select: { id: true },
+    });
+    return chunks.map((chunk) => chunk.id);
+  }
+
   /** Trial caps when the workspace row is missing, so a failed lookup never opens a paid cap. */
   private async capsFor(workspaceId: string) {
     if (!productMode()) return null;
@@ -770,14 +842,23 @@ export class KnowledgeIngest {
     if (drafts.length === 0 && source.kind !== "faq") throw new IngestError("No text found", false);
     const caps = await this.capsFor(source.workspaceId);
     let partial: { kept: number; total: number; cap: number } | undefined;
+    let evictIds: string[] = [];
     if (caps) {
-      const others = await this.prisma.knowledgeChunk.count({ where: { workspaceId: source.workspaceId, document: { sourceId: { not: source.id }, active: true } } });
-      if (others + drafts.length > caps.chunks) {
-        const room = Math.max(0, caps.chunks - others);
-        if (source.kind !== "url" || room === 0) throw new IngestError("plan_limit", false);
-        const total = drafts.length;
-        drafts = drafts.slice(0, room);
-        partial = { kept: drafts.length, total, cap: caps.chunks };
+      const room = await this.passageRoom(source, caps.chunks);
+      if (source.kind === "url") {
+        const allowed = Math.min(websitePassageCap(caps.chunks), room.free);
+        if (drafts.length > allowed) {
+          if (allowed <= 0) throw new IngestError("plan_limit", false);
+          const total = drafts.length;
+          drafts = drafts.slice(0, allowed);
+          partial = { kept: drafts.length, total, cap: caps.chunks };
+        }
+      } else if (drafts.length > room.priorityFree) {
+        throw new IngestError("plan_limit", false);
+      } else if (drafts.length > room.free) {
+        const overflow = drafts.length - room.free;
+        evictIds = await this.crawledChunkIds(source, overflow);
+        if (evictIds.length < overflow) throw new IngestError("plan_limit", false);
       }
     }
     const unconfirmed = unconfirmedMarkers(input.unconfirmed, drafts);
@@ -794,6 +875,9 @@ export class KnowledgeIngest {
 
     let written: Array<{ id: string; contentHash: string }> = [];
     const write = async (tx: PrismaService) => {
+      if (evictIds.length) {
+        await tx.knowledgeChunk.deleteMany({ where: { workspaceId: source.workspaceId, id: { in: evictIds } } });
+      }
       const previous = await tx.knowledgeDocument.findMany({ where: { sourceId: source.id, workspaceId: source.workspaceId }, select: { id: true, version: true } });
       const version = previous.reduce((max, doc) => Math.max(max, doc.version), 0) + 1;
       if (previous.length) {

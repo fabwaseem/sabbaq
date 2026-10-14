@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asksForIdDocument, classifyGuardrail } from "../src/assistant/guardrails";
+import { asksForIdDocument, classifyGuardrail, isBrokerageQuestion } from "../src/assistant/guardrails";
 import { groundingIssues } from "../src/assistant/reply-guards";
 import { EVAL_CASES } from "./eval-set";
 
@@ -88,5 +88,27 @@ describe("visa and abuse handoffs", () => {
     expect(classifyGuardrail("The killer view from this 2 bed is amazing")).toBe("ok");
     expect(classifyGuardrail("I want a 2 bed in JVC")).toBe("ok");
     expect(classifyGuardrail("this apartment is a bit small")).toBe("ok");
+  });
+});
+
+describe("brokerage questions stay on topic", () => {
+  it("treats fees, commission, viewings, process, and the company as on-topic in English and Arabic", () => {
+    for (const text of [
+      "Do you charge an agency fee?",
+      "What is your commission?",
+      "How do viewings work?",
+      "What is the buying process?",
+      "Tell me about your company",
+      "هل تأخذون عمولة؟",
+      "كم رسوم الوكالة؟",
+      "كيف تتم المعاينة؟",
+      "وش إجراءات الشراء؟",
+      "عندكم معلومات عن الشركة؟",
+    ]) {
+      expect(isBrokerageQuestion(text), text).toBe(true);
+      expect(classifyGuardrail(text), text).toBe("ok");
+    }
+    expect(classifyGuardrail("What's the weather in Dubai tomorrow?")).toBe("off_topic");
+    expect(isBrokerageQuestion("What's the weather in Dubai tomorrow?")).toBe(false);
   });
 });

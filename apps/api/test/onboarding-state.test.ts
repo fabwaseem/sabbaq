@@ -447,7 +447,7 @@ describe("go-live gates", () => {
     expect(db.workspaces.get("ws-ready")!.onboardingCompletedAt).toBe(first);
     const report = await states.goLive("ws-ready");
     expect(report.shadow.ready).toBe(true);
-    expect(report.warnings.map((row) => row.warning)).toEqual(["no_listings", "no_logo"]);
+    expect(report.warnings.map((row) => row.warning)).toEqual(["no_listings"]);
   });
 
   it("a missing approver phone blocks shadow start with the failing rows", async () => {

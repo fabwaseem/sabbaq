@@ -4,7 +4,7 @@ import { DEFAULT_SLA_MINUTES } from "@sabbaq/core";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Star, Trash2 } from "lucide-react";
 import type { Copy } from "@/lib/i18n";
-import { AGENT_TEMPLATE_CSV, SPECIALITY_TAGS, csvErrorText, errorField, fill, nameHint, slaInput, type CsvRowError } from "@/lib/onboarding";
+import { AGENT_TEMPLATE_CSV, SPECIALITY_TAGS, approverMatchesManager, csvErrorText, errorField, fill, nameHint, slaInput, teamSaveIssue, type CsvRowError } from "@/lib/onboarding";
 import type { Agent, Settings } from "@/lib/types";
 import { usePoll } from "@/lib/use-poll";
 import { cn } from "@/lib/utils";
@@ -45,13 +45,13 @@ const EMPTY_DRAFT: AgentDraft = { name: "", phone: "", languages: ["en", "ar"], 
 
 function peopleOf(settings: Settings): PeopleForm {
   const approverPhone = settings.approverPhone ?? "";
-  const same = Boolean(settings.managerPhone) && (!approverPhone || approverPhone === settings.managerPhone);
+  const managerPhone = settings.managerPhone ?? "";
   return {
     managerName: settings.managerName ?? "",
-    managerPhone: settings.managerPhone ?? "",
+    managerPhone,
     approverName: settings.approverName ?? "",
     approverPhone,
-    approverSame: same,
+    approverSame: approverMatchesManager(managerPhone, approverPhone),
     sla: String(settings.slaMinutes ?? DEFAULT_SLA_MINUTES),
   };
 }
@@ -77,15 +77,33 @@ export const TeamStep = forwardRef<StepFormHandle, { t: Copy; external: FieldErr
   const [invitePhone, setInvitePhone] = useState("");
   const [inviteNotice, setInviteNotice] = useState("");
   const nameInput = useRef<HTMLInputElement | null>(null);
+  const agentsRef = useRef<Agent[] | null>(null);
+  const inflight = useRef<Promise<void> | null>(null);
   const areaNames = settings.data?.areas?.map((area) => area.name) ?? [];
 
   const load = useCallback(async () => {
     const result = await deskJson<Agent[]>("/api/desk/agents", "GET");
-    if (result.ok) setAgents(Array.isArray(result.data) ? result.data : []);
+    if (result.ok) {
+      const rows = Array.isArray(result.data) ? result.data : [];
+      agentsRef.current = rows;
+      setAgents(rows);
+    }
   }, []);
 
+  function hold(work: () => Promise<void>): Promise<void> {
+    const run = work().finally(() => {
+      if (inflight.current === run) inflight.current = null;
+    });
+    inflight.current = run;
+    return run;
+  }
+
   useEffect(() => {
-    void load();
+    let run: Promise<void> | null = null;
+    run = load().finally(() => {
+      if (run && inflight.current === run) inflight.current = null;
+    });
+    inflight.current = run;
   }, [load]);
 
   useEffect(() => {
@@ -99,19 +117,36 @@ export const TeamStep = forwardRef<StepFormHandle, { t: Copy; external: FieldErr
     else setAgentError(external);
   }, [external]);
 
-  const describe = (error: FieldError) => fill(errors[error.code], { limit: error.limit ?? 5 });
+  const describe = (error: FieldError) => error.message || fill(errors[error.code], { limit: error.limit ?? 5 });
 
   useImperativeHandle(
     ref,
     () => ({
       async save() {
-        if (!people) return false;
+        if (inflight.current) await inflight.current;
+        if (!people) return { code: "generic", field: null };
         const sla = slaInput(people.sla);
         if (sla === null) {
-          setPeopleError({ code: "generic", field: "sla" });
-          return false;
+          const error: FieldError = { code: "generic", field: "sla" };
+          setPeopleError(error);
+          return error;
+        }
+        const rows = agentsRef.current;
+        const issue = teamSaveIssue({
+          activeAgents: rows ? rows.filter((agent) => agent.active).length : 1,
+          fallbackAgents: rows ? rows.filter((agent) => agent.active && agent.isFallback).length : 1,
+          managerPhone: people.managerPhone,
+          approverPhone: people.approverPhone,
+          approverSame: people.approverSame,
+        });
+        if (issue) {
+          const error: FieldError = issue;
+          if (issue.field === "managerPhone" || issue.field === "approverPhone") setPeopleError(error);
+          else setAgentError(error);
+          return error;
         }
         setPeopleError(null);
+        setAgentError(null);
         const result = await deskJson<Settings>("/api/desk/settings", "PUT", {
           managerName: people.managerName.trim(),
           managerPhone: people.managerPhone.trim(),
@@ -121,7 +156,7 @@ export const TeamStep = forwardRef<StepFormHandle, { t: Copy; external: FieldErr
         });
         if (!result.ok) {
           setPeopleError(result.error);
-          return false;
+          return result.error;
         }
         setPeople(peopleOf(result.data));
         return true;
@@ -155,21 +190,23 @@ export const TeamStep = forwardRef<StepFormHandle, { t: Copy; external: FieldErr
   async function addAgent(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
-    setBusy("add");
-    setAgentError(null);
-    const result = await deskJson<Agent>("/api/desk/agents", "POST", {
-      ...draft,
-      name: draft.name.trim(),
-      phone: draft.phone.trim(),
-      isFallback: draft.isFallback || !agents?.some((agent) => agent.isFallback),
+    await hold(async () => {
+      setBusy("add");
+      setAgentError(null);
+      const result = await deskJson<Agent>("/api/desk/agents", "POST", {
+        ...draft,
+        name: draft.name.trim(),
+        phone: draft.phone.trim(),
+        isFallback: draft.isFallback || !agentsRef.current?.some((agent) => agent.isFallback),
+      });
+      setBusy(null);
+      if (!result.ok) {
+        setAgentError(result.error);
+        return;
+      }
+      setDraft({ ...EMPTY_DRAFT, languages: draft.languages });
+      await load();
     });
-    setBusy(null);
-    if (!result.ok) {
-      setAgentError(result.error);
-      return;
-    }
-    setDraft({ ...EMPTY_DRAFT, languages: draft.languages });
-    await load();
   }
 
   async function patchAgent(id: string, patch: Record<string, unknown>) {
@@ -329,7 +366,7 @@ export const TeamStep = forwardRef<StepFormHandle, { t: Copy; external: FieldErr
               className={cn(inputClass, "mt-1.5")}
               maxLength={80}
               required
-              placeholder={agents?.length === 0 ? nameHint(session.data?.email) : undefined}
+              placeholder={agents?.length === 0 ? nameHint(session.data?.email, settings.data?.managerName) || undefined : undefined}
               value={draft.name}
               aria-invalid={agentField === "name"}
               onChange={(event) => setDraft({ ...draft, name: event.target.value })}
@@ -569,7 +606,7 @@ export const TeamStep = forwardRef<StepFormHandle, { t: Copy; external: FieldErr
         ) : (
           <div className="mt-3 h-24 animate-pulse rounded-md bg-surface-sunken" aria-busy="true" />
         )}
-        {peopleError && !["managerPhone", "approverPhone", "sla"].includes(peopleField ?? "") ? (
+        {peopleError && !(people && (peopleField === "managerPhone" || (peopleField === "approverPhone" && !people.approverSame) || peopleField === "sla")) ? (
           <p role="alert" className="mt-2 text-[13px] text-danger">
             {describe(peopleError)}
           </p>

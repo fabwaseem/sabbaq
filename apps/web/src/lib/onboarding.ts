@@ -269,8 +269,76 @@ export function stepEditHref(step: OnboardingStep): string | null {
   return null;
 }
 
+export interface ApiErrorRecord {
+  code?: unknown;
+  field?: unknown;
+  limit?: unknown;
+  message?: unknown;
+  missing?: unknown;
+}
+
+/**
+ * Nest sometimes nests `{ code, field, message }` under `message`, and class-validator
+ * sends `message` as a string list. Flatten both so the wizard can name the failure.
+ */
+export function apiErrorRecord(payload: unknown): ApiErrorRecord {
+  if (!payload || typeof payload !== "object") return {};
+  const record = payload as ApiErrorRecord;
+  const nested = record.message;
+  if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+    const inner = nested as ApiErrorRecord;
+    return {
+      code: inner.code ?? record.code,
+      field: inner.field ?? record.field,
+      limit: inner.limit ?? record.limit,
+      message: typeof inner.message === "string" ? inner.message : record.message,
+      missing: inner.missing ?? record.missing,
+    };
+  }
+  if (Array.isArray(nested)) {
+    const text = nested.filter((item): item is string => typeof item === "string" && item.trim().length > 0).join(" ");
+    return { code: record.code, field: record.field, limit: record.limit, missing: record.missing, message: text || undefined };
+  }
+  return record;
+}
+
+/** A usable sentence from an API body. Status labels such as "Bad Request" are not one. */
+export function apiErrorText(message: unknown): string | undefined {
+  if (typeof message !== "string") return undefined;
+  const text = message.replace(/\s+/g, " ").trim();
+  if (!text || /^(bad request|http exception|internal server error|error)$/i.test(text)) return undefined;
+  return text.length > 240 ? `${text.slice(0, 239)}…` : text;
+}
+
+/** Checked when the approver phone is blank, including a brand-new workspace where both numbers are empty. */
+export function approverMatchesManager(managerPhone: string, approverPhone: string): boolean {
+  const approver = approverPhone.trim();
+  return !approver || approver === managerPhone.trim();
+}
+
+export type TeamSaveIssue = {
+  code: "agent_required" | "fallback_required" | "manager_phone_required" | "approver_phone_required";
+  field: "agents" | "fallback" | "managerPhone" | "approverPhone";
+};
+
+/** Same order as the API team step, so the form can say what failed before the 400 comes back. */
+export function teamSaveIssue(input: {
+  activeAgents: number;
+  fallbackAgents: number;
+  managerPhone: string;
+  approverPhone: string;
+  approverSame: boolean;
+}): TeamSaveIssue | null {
+  if (input.activeAgents <= 0) return { code: "agent_required", field: "agents" };
+  if (input.fallbackAgents <= 0) return { code: "fallback_required", field: "fallback" };
+  if (!input.managerPhone.trim()) return { code: "manager_phone_required", field: "managerPhone" };
+  const approver = input.approverSame ? input.managerPhone : input.approverPhone;
+  if (!approver.trim()) return { code: "approver_phone_required", field: "approverPhone" };
+  return null;
+}
+
 export function onboardingErrorCode(status: number, payload: unknown): OnboardingErrorCode {
-  const code = payload && typeof payload === "object" ? (payload as { code?: unknown }).code : undefined;
+  const code = apiErrorRecord(payload).code;
   // These 403s are about the workspace or the account, not the caller's role.
   if (status === 403) return code === "billing_required" || code === "email_unverified" || code === "plan_limit" ? code : "forbidden";
   if (typeof code === "string" && (ONBOARDING_ERROR_CODES as readonly string[]).includes(code)) return code as OnboardingErrorCode;
@@ -279,7 +347,7 @@ export function onboardingErrorCode(status: number, payload: unknown): Onboardin
 
 /** The check ids in a `golive_blocked` or `billing_required` body. Unknown ids are dropped. */
 export function goLiveMissing(payload: unknown): GoLiveCheck[] {
-  const missing = payload && typeof payload === "object" ? (payload as { missing?: unknown }).missing : undefined;
+  const missing = apiErrorRecord(payload).missing;
   if (!Array.isArray(missing)) return [];
   return missing.filter((item): item is GoLiveCheck => typeof item === "string" && (GO_LIVE_CHECK_IDS as readonly string[]).includes(item));
 }
@@ -467,6 +535,11 @@ export function fill(template: string, values: Record<string, string | number>):
   return template.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
 }
 
+/** Singular copy when the count is one, otherwise the plural template. */
+export function pluralLine(count: number, one: string, many: string): string {
+  return fill(count === 1 ? one : many, { count });
+}
+
 /** SLA minutes as typed. Null when outside 0.1 to 1440. */
 export function slaInput(value: string): number | null {
   const minutes = Number(value.trim().replace(",", "."));
@@ -474,15 +547,9 @@ export function slaInput(value: string): number | null {
   return minutes;
 }
 
-/** Suggested first-agent name from the signed-in email. Only ever a placeholder the owner replaces. */
-export function nameHint(email: string | undefined): string {
-  const local = (email ?? "").split("@")[0] ?? "";
-  return local
-    .split(/[._-]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ")
-    .slice(0, 80);
+/** Placeholder for the first agent. A saved profile name, never the email local part. */
+export function nameHint(_email: string | undefined, profileName?: string | null): string {
+  return (profileName ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
 }
 
 export function stepIndex(step: OnboardingStep): number {

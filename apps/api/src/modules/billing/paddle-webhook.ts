@@ -1,4 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
+import { BILLING_INTERVALS, PAID_PLANS } from "@sabbaq/core";
+import { paddleConfig } from "../common/config";
 
 /** Paddle retries for days, so replays are expected; the dedupe key makes them harmless. This bounds a stolen body. */
 export const PADDLE_SIGNATURE_TOLERANCE_SECONDS = 300;
@@ -22,6 +24,8 @@ export interface PaddleFacts {
   periodStart: Date | null;
   periodEnd: Date | null;
   occurredAt: Date | null;
+  /** `data.updated_at`. The subscription object's version, which can be older than `occurred_at`. */
+  updatedAt: Date | null;
 }
 
 /**
@@ -89,13 +93,46 @@ export function paddleFacts(event: PaddleEvent): PaddleFacts {
     periodStart: date(period?.starts_at),
     periodEnd: date(period?.ends_at),
     occurredAt: date(event.occurredAt),
+    updatedAt: date(data.updated_at),
   };
+}
+
+/**
+ * When this subscription snapshot was current. `updated_at` wins; `occurred_at` is only the fallback.
+ * A `subscription.created` notification can be delivered after a newer `trialing` event.
+ */
+export function paddleStateAt(facts: PaddleFacts): Date | null {
+  return facts.updatedAt ?? facts.occurredAt;
 }
 
 /** The inbox row's workspace hint. Not trusted for writes; see BillingService. */
 export function paddleWorkspaceHint(body: unknown): string | null {
   const event = parsePaddleEvent(body);
   return event ? workspaceIdFrom(asRecord(event.data.custom_data)?.workspaceId) : null;
+}
+
+/** Non-empty `PADDLE_PRICE_*` values. Sandbox and live ids differ; neither is hardcoded. */
+export function configuredPaddlePriceIds(env: NodeJS.ProcessEnv = process.env): string[] {
+  const config = paddleConfig(env);
+  const ids = PAID_PLANS.flatMap((plan) => BILLING_INTERVALS.map((interval) => config.prices[plan][interval]));
+  if (config.overagePrice) ids.push(config.overagePrice);
+  return [...new Set(ids.filter((id) => id.length > 0))];
+}
+
+/**
+ * A shared Paddle account delivers every product's notifications here.
+ * Subscription and transaction events that name none of our prices are not ours.
+ * Any event whose `custom_data` has no Sabbaq workspace id is not ours either.
+ * The caller answers 200 so Paddle does not retry the other product's event.
+ */
+export function ignoredPaddleEvent(event: PaddleEvent, configuredPriceIds: readonly string[]): string | null {
+  const facts = paddleFacts(event);
+  const reasons: string[] = [];
+  const billable = event.eventType.startsWith("subscription.") || event.eventType.startsWith("transaction.");
+  const ours = new Set(configuredPriceIds.filter((id) => id.length > 0));
+  if (billable && !facts.priceIds.some((id) => ours.has(id))) reasons.push("no Sabbaq price");
+  if (!facts.workspaceId) reasons.push("custom_data has no workspace id");
+  return reasons.length > 0 ? reasons.join("; ") : null;
 }
 
 function workspaceIdFrom(value: unknown): string | null {
