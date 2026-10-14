@@ -53,14 +53,14 @@
         {
           "label": "Monthly price (excl. VAT)",
           "cells": [
-            "Starter AED 790 · Growth AED 1,490 · Scale AED 2,990 · Enterprise from AED 4,990",
+            "Starter $199 · Growth $399 · Scale $799 · Enterprise from $1,349",
             "Launch offer until 31 Dec 2026: Starter AED 150 (list 299) · Growth AED 299 (list 699) · Pro AED 799 (list 1,499) · Enterprise custom"
           ]
         },
         {
           "label": "What's metered",
           "cells": [
-            "Lead conversations (unique leads a month): 300 / 1,000 / 3,000; extra AED 50 per 100",
+            "Lead conversations (unique leads a month): 300 / 1,000 / 3,000; extra $15 per 100",
             "Messages a month: 1,000 / 5,000 / 20,000; Enterprise 100,000+"
           ]
         },
@@ -171,7 +171,7 @@
     "faqs": [
       {
         "q": "Is Conversure cheaper than Sabbaq?",
-        "a": "Yes, on published price. Conversure's launch offer is AED 150, 299 or 799 a month until 31 Dec 2026 (list AED 299, 699, 1,499). Sabbaq starts at AED 790. The products differ: Conversure's AI drafts replies for your team to approve, while Sabbaq sends the first reply itself and routes the lead. Prices checked 10 Oct 2026, excluding VAT and Meta fees."
+        "a": "Yes, on published price. Conversure's launch offer is AED 150, 299 or 799 a month until 31 Dec 2026 (list AED 299, 699, 1,499). Sabbaq starts at $199. The products differ: Conversure's AI drafts replies for your team to approve, while Sabbaq sends the first reply itself and routes the lead. Prices checked 10 Oct 2026, excluding VAT and Meta fees."
       },
       {
         "q": "Does Conversure reply automatically?",
@@ -287,14 +287,14 @@
         {
           "label": "السعر الشهري (دون الضريبة)",
           "cells": [
-            "الأساسية <bdi dir=\"ltr\">790</bdi> · النمو <bdi dir=\"ltr\">1,490</bdi> · التوسّع <bdi dir=\"ltr\">2,990</bdi> · المؤسسات ابتداءً من <bdi dir=\"ltr\">4,990</bdi>",
+            "الأساسية <bdi dir=\"ltr\">$199</bdi> · النمو <bdi dir=\"ltr\">$399</bdi> · التوسّع <bdi dir=\"ltr\">$799</bdi> · المؤسسات ابتداءً من <bdi dir=\"ltr\">$1,349</bdi>",
             "عرض الإطلاق حتى 31 ديسمبر 2026: الأساسية <bdi dir=\"ltr\">150</bdi> (السعر <bdi dir=\"ltr\">299</bdi>) · النمو <bdi dir=\"ltr\">299</bdi> (السعر <bdi dir=\"ltr\">699</bdi>) · <bdi dir=\"ltr\">Pro</bdi> <bdi dir=\"ltr\">799</bdi> (السعر <bdi dir=\"ltr\">1,499</bdi>) · المؤسسات حسب الاتفاق"
           ]
         },
         {
           "label": "ما الذي يُحسب",
           "cells": [
-            "محادثات العملاء (عملاء فريدون في الشهر): <bdi dir=\"ltr\">300</bdi> / <bdi dir=\"ltr\">1,000</bdi> / <bdi dir=\"ltr\">3,000</bdi>؛ والزيادة <bdi dir=\"ltr\">50</bdi> درهماً لكل 100",
+            "محادثات العملاء (عملاء فريدون في الشهر): <bdi dir=\"ltr\">300</bdi> / <bdi dir=\"ltr\">1,000</bdi> / <bdi dir=\"ltr\">3,000</bdi>؛ والزيادة <bdi dir=\"ltr\">$15</bdi> لكل 100",
             "رسائل في الشهر: <bdi dir=\"ltr\">1,000</bdi> / <bdi dir=\"ltr\">5,000</bdi> / <bdi dir=\"ltr\">20,000</bdi>؛ والمؤسسات <bdi dir=\"ltr\">100,000</bdi>+"
           ]
         },
@@ -405,7 +405,7 @@
     "faqs": [
       {
         "q": "هل Conversure أرخص من سبّاق؟",
-        "a": "نعم، في السعر المنشور. عرض إطلاق Conversure <bdi dir=\"ltr\">150</bdi> أو <bdi dir=\"ltr\">299</bdi> أو <bdi dir=\"ltr\">799</bdi> درهماً شهرياً حتى 31 ديسمبر 2026 (السعر المعلن <bdi dir=\"ltr\">299</bdi> و<bdi dir=\"ltr\">699</bdi> و<bdi dir=\"ltr\">1,499</bdi>). يبدأ سبّاق من <bdi dir=\"ltr\">790</bdi> درهماً. والمنتجان مختلفان: ذكاء Conversure يصوغ المسودات ليعتمدها الفريق، بينما يرسل سبّاق الرد الأول بنفسه ويوجّه العميل. الأسعار تحققت في 10 أكتوبر 2026، دون الضريبة ودون رسوم Meta."
+        "a": "نعم، في السعر المنشور. عرض إطلاق Conversure <bdi dir=\"ltr\">150</bdi> أو <bdi dir=\"ltr\">299</bdi> أو <bdi dir=\"ltr\">799</bdi> درهماً شهرياً حتى 31 ديسمبر 2026 (السعر المعلن <bdi dir=\"ltr\">299</bdi> و<bdi dir=\"ltr\">699</bdi> و<bdi dir=\"ltr\">1,499</bdi>). يبدأ سبّاق من <bdi dir=\"ltr\">$199</bdi>. والمنتجان مختلفان: ذكاء Conversure يصوغ المسودات ليعتمدها الفريق، بينما يرسل سبّاق الرد الأول بنفسه ويوجّه العميل. الأسعار تحققت في 10 أكتوبر 2026، دون الضريبة ودون رسوم Meta."
       },
       {
         "q": "هل يرد Conversure تلقائياً؟",

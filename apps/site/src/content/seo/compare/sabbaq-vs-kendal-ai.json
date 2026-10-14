@@ -46,7 +46,7 @@
         {
           "label": "Price",
           "cells": [
-            "Published: Starter AED 790 · Growth AED 1,490 · Scale AED 2,990 · Enterprise from AED 4,990 a month, excl. VAT",
+            "Published: Starter $199 · Growth $399 · Scale $799 · Enterprise from $1,349 a month, excl. VAT",
             "Not stated publicly (plans: WhatsApp Lead Assistant, Full Suite CRM, Enterprise; prices via demo)"
           ]
         },
@@ -138,7 +138,7 @@
         "paragraphs": [],
         "items": [
           "You're happy with your CRM and only want the first reply fixed, without a CRM migration.",
-          "You want to see the price before a call: plans start at AED 790 a month, setup free.",
+          "You want to see the price before a call: plans start at $199 a month, setup free.",
           "You want buyers answered in Arabic or English, including voice notes, with real-estate guardrails in code.",
           "You want a free 7-day trial on every plan and a written reply-time guarantee."
         ]
@@ -152,11 +152,11 @@
       },
       {
         "q": "How much does Kendal AI cost?",
-        "a": "Kendal doesn't publish prices on its plans page (checked 10 Oct 2026); it lists three plans and asks you to book a demo. Sabbaq's prices are published: Starter AED 790, Growth AED 1,490, Scale AED 2,990, Enterprise from AED 4,990 a month, excluding VAT."
+        "a": "Kendal doesn't publish prices on its plans page (checked 10 Oct 2026); it lists three plans and asks you to book a demo. Sabbaq's prices are published: Starter $199, Growth $399, Scale $799, Enterprise from $1,349 a month, excluding VAT."
       },
       {
         "q": "Can I use Sabbaq with my current CRM?",
-        "a": "Yes. Leads can be sent to any system by webhook today. A CRM push and a custom integration (AED 1,500 once) are set up on request."
+        "a": "Yes. Leads can be sent to any system by webhook today. A CRM push and a custom integration ($399 once) are set up on request."
       },
       {
         "q": "Does Kendal AI reply in Arabic?",
@@ -261,7 +261,7 @@
         {
           "label": "السعر",
           "cells": [
-            "منشور: الأساسية <bdi dir=\"ltr\">790</bdi> · النمو <bdi dir=\"ltr\">1,490</bdi> · التوسّع <bdi dir=\"ltr\">2,990</bdi> · المؤسسات ابتداءً من <bdi dir=\"ltr\">4,990</bdi> درهماً شهرياً، دون الضريبة",
+            "منشور: الأساسية <bdi dir=\"ltr\">$199</bdi> · النمو <bdi dir=\"ltr\">$399</bdi> · التوسّع <bdi dir=\"ltr\">$799</bdi> · المؤسسات ابتداءً من <bdi dir=\"ltr\">$1,349</bdi> شهرياً، دون الضريبة",
             "غير مذكور علناً (الباقات: مساعد عملاء واتساب، ونظام العملاء الكامل، والمؤسسات؛ والأسعار عبر عرض)"
           ]
         },
@@ -353,7 +353,7 @@
         "paragraphs": [],
         "items": [
           "نظامكم يناسبكم وتريدون إصلاح الرد الأول فقط، بلا نقل إلى نظام جديد.",
-          "تريدون رؤية السعر قبل المكالمة: الباقات تبدأ من <bdi dir=\"ltr\">790</bdi> درهماً شهرياً، والإعداد مجاني.",
+          "تريدون رؤية السعر قبل المكالمة: الباقات تبدأ من <bdi dir=\"ltr\">$199</bdi> شهرياً، والإعداد مجاني.",
           "تريدون الرد على المشترين بالعربية أو الإنجليزية، بما فيها الرسائل الصوتية، مع ضوابط عقارية في النظام.",
           "تريدون تجربة مجانية لـ7 أيام في وضع الظل وضمان زمن رد مكتوباً."
         ]
@@ -367,11 +367,11 @@
       },
       {
         "q": "كم يكلف Kendal AI؟",
-        "a": "لا ينشر Kendal الأسعار في صفحة باقاته (تحقق في 10 أكتوبر 2026)؛ يعرض ثلاث باقات ويطلب حجز عرض. وأسعار سبّاق منشورة: الأساسية <bdi dir=\"ltr\">790</bdi>، والنمو <bdi dir=\"ltr\">1,490</bdi>، والتوسّع <bdi dir=\"ltr\">2,990</bdi>، والمؤسسات ابتداءً من <bdi dir=\"ltr\">4,990</bdi> درهماً شهرياً، دون الضريبة."
+        "a": "لا ينشر Kendal الأسعار في صفحة باقاته (تحقق في 10 أكتوبر 2026)؛ يعرض ثلاث باقات ويطلب حجز عرض. وأسعار سبّاق منشورة: الأساسية <bdi dir=\"ltr\">$199</bdi>، والنمو <bdi dir=\"ltr\">$399</bdi>، والتوسّع <bdi dir=\"ltr\">$799</bdi>، والمؤسسات ابتداءً من <bdi dir=\"ltr\">$1,349</bdi> شهرياً، دون الضريبة."
       },
       {
         "q": "هل أستخدم سبّاق مع نظامي الحالي؟",
-        "a": "نعم. يمكن إرسال العملاء إلى أي نظام عبر webhook اليوم. ويُجهَّز الدفع إلى نظام العملاء وتكامل مخصص (<bdi dir=\"ltr\">1,500</bdi> درهم مرة واحدة) عند الطلب."
+        "a": "نعم. يمكن إرسال العملاء إلى أي نظام عبر webhook اليوم. ويُجهَّز الدفع إلى نظام العملاء وتكامل مخصص (<bdi dir=\"ltr\">$399</bdi> مرة واحدة) عند الطلب."
       },
       {
         "q": "هل يرد Kendal AI بالعربية؟",

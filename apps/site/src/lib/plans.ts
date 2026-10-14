@@ -1,10 +1,19 @@
 import type { Locale } from "./config";
 import { slot } from "./deck";
-import { aed, siteNumbers, standardTrialCaps, usdFromAed, withNumbers } from "./site-numbers";
+import { aed, siteNumbers, standardTrialCaps, usd, withNumbers } from "./site-numbers";
 
-/** Public prices. AED figures exclude VAT. USD is the peg in siteNumbers, rounded. */
+/** Public prices in USD, excluding VAT. These are the amounts Paddle charges. */
 function priceOf(amount: number) {
-  return { price: String(amount), display: aed(amount), usd: usdFromAed(amount) };
+  return { price: String(amount), display: aed(amount) };
+}
+
+function yearlyList(locale: "en" | "ar"): string {
+  const months = siteNumbers.annual.payMonths;
+  const amounts = [siteNumbers.plans.starter.price, siteNumbers.plans.growth.price, siteNumbers.plans.scale.price].map(
+    (price) => usd(price * months),
+  );
+  if (locale === "ar") return amounts.map((amount) => n(amount)).join(" و");
+  return `${amounts[0]}, ${amounts[1]} and ${amounts[2]}`;
 }
 
 export const PLAN_PRICE = {
@@ -40,7 +49,6 @@ export type PricingCopy = {
   plans: PricingPlan[];
   popular: string;
   per: string;
-  usd: (amount: string) => string;
   includedH: string;
   includedLede: string;
   included: string[];
@@ -74,12 +82,10 @@ const en: PricingCopy = {
   description: slot("en", "pricing.seo.meta"),
   h1: "Pricing",
   sub: "A lead desk for your brokerage, priced per office. Growth is the plan most brokerages start on.",
-  currency:
-    "Prices exclude 5% VAT. Our charges are in AED. US dollar amounts are approximate at 3.6725. You pay all bank transfer fees, so we receive the full amount.",
+  currency: "Prices are in US dollars and exclude 5% VAT. You pay all bank transfer fees, so we receive the full amount.",
   home: "Home",
   popular: "Most popular",
   per: "a month",
-  usd: (amount) => `about $${amount}`,
   plans: [
     {
       id: "starter",
@@ -156,21 +162,21 @@ const en: PricingCopy = {
   metaH: "Meta fees are billed separately",
   meta: [
     "WhatsApp fees are billed by Meta to your brokerage’s own account, at cost, with no markup from Sabbaq.",
-    "Since 1 October 2026, a service reply to a UAE number is about USD 0.0157 (about AED 0.0576). Each number includes 1,000 free service messages a month. After that, a lead conversation is roughly AED 0.46.",
+    "Since 1 October 2026, a service reply to a UAE number is about $0.0157. Each number includes 1,000 free service messages a month. After that, a lead conversation is roughly $0.13.",
   ],
   metaLink: "Meta’s WhatsApp pricing",
   setupH: "Setup and extras",
   setupLede: "Standard setup is free on every plan.",
   setup: [
     `Free: connecting the WhatsApp Business number, importing listings from a CSV, FAQs, routing rules, Arabic and English prompt tuning, and the ${siteNumbers.trialDays}-day trial.`,
-    `A custom CRM integration is AED ${aed(siteNumbers.crmAed)}, once, set up on request. Leads can be sent to any system by webhook today.`,
-    `Each extra number migration is AED 500. ${soonEn}`,
+    `A custom CRM integration is ${usd(siteNumbers.crmUsd)}, once, set up on request. Leads can be sent to any system by webhook today.`,
+    `Each extra number migration is ${usd(siteNumbers.extraNumber)}. ${soonEn}`,
     "Bespoke flows are quoted.",
   ],
   annualH: "Annual billing",
-  annual: `Pay for ${siteNumbers.annual.payMonths} months and get ${siteNumbers.annual.receiveMonths}, about 17% off.`,
+  annual: `Pay for ${siteNumbers.annual.payMonths} months and get ${siteNumbers.annual.receiveMonths}, about 17% off (${yearlyList("en")} a year).`,
   overageH: "Extra conversations",
-  overage: `A lead conversation is one unique lead who messages you in a calendar month. Extra conversations are AED ${siteNumbers.overage.aed} per ${siteNumbers.overage.per}, or you can move to the next plan.`,
+  overage: `A lead conversation is one unique lead who messages you in a calendar month. Extra conversations are ${usd(siteNumbers.overage.usd)} per ${siteNumbers.overage.per}, or you can move to the next plan.`,
   guaranteeH: `The ${siteNumbers.guaranteeMinutes}-minute guarantee`,
   guarantee: `If the median first reply on leads we handle in your first paid month isn’t under ${siteNumbers.guaranteeMinutes} minutes, that month is refunded. It covers reply time, not sales. Once you are live, Sabbaq typically replies in about 1–2 seconds.`,
   foundingH: "7-day trial",
@@ -179,7 +185,7 @@ const en: PricingCopy = {
   faq: [
     {
       q: "Do the prices include WhatsApp fees?",
-      a: "No. Plans exclude 5% VAT and Meta’s WhatsApp fees. Meta bills your brokerage directly, with no markup. After 1,000 free service messages on a number each month, a reply to a UAE number is about AED 0.0576, roughly AED 0.46 for a lead conversation.",
+      a: "No. Plans exclude 5% VAT and Meta’s WhatsApp fees. Meta bills your brokerage directly, with no markup. After 1,000 free service messages on a number each month, a reply to a UAE number is about $0.0157, roughly $0.13 for a lead conversation.",
     },
     {
       q: "What counts as a conversation?",
@@ -187,7 +193,7 @@ const en: PricingCopy = {
     },
     {
       q: "What happens if we go over the limit?",
-      a: `Extra conversations are AED ${siteNumbers.overage.aed} per ${siteNumbers.overage.per}. You can also move to the next plan.`,
+      a: `Extra conversations are ${usd(siteNumbers.overage.usd)} per ${siteNumbers.overage.per}. You can also move to the next plan.`,
     },
     {
       q: "Do we keep our WhatsApp number?",
@@ -199,7 +205,7 @@ const en: PricingCopy = {
     },
     {
       q: "Does Sabbaq sync with our CRM?",
-      a: `Leads can be sent to any system by webhook today. A custom CRM integration is AED ${aed(siteNumbers.crmAed)} once, on every plan.`,
+      a: `Leads can be sent to any system by webhook today. A custom CRM integration is ${usd(siteNumbers.crmUsd)} once, on every plan.`,
     },
   ],
   ctaH: "Start on your own leads.",
@@ -213,11 +219,10 @@ const ar: PricingCopy = {
   description: slot("ar", "pricing.seo.meta"),
   h1: "الأسعار",
   sub: "مكتب استقبال لوكالتكم، والسعر للوكالة لا للوكيل. باقة النمو هي التي تبدأ بها أغلب الوكالات.",
-  currency: `الأسعار بالدرهم الإماراتي ولا تشمل ضريبة القيمة المضافة ${n("5%")}. مبالغ الدولار تقريبية عند سعر الصرف الثابت ${n("3.6725")}. تتحمّلون جميع رسوم التحويل البنكي، لنستلم المبلغ كاملاً.`,
+  currency: `الأسعار بالدولار الأمريكي ولا تشمل ضريبة القيمة المضافة ${n("5%")}. تتحمّلون جميع رسوم التحويل البنكي، لنستلم المبلغ كاملاً.`,
   home: "الرئيسية",
   popular: "الأكثر طلباً",
   per: "شهرياً",
-  usd: (amount) => `نحو ${n(`$${amount}`)}`,
   plans: [
     {
       id: "starter",
@@ -294,21 +299,21 @@ const ar: PricingCopy = {
   metaH: "رسوم Meta تُفوتر على حدة",
   meta: [
     "رسوم واتساب تفوترها Meta على حساب الوكالة مباشرة، بسعر التكلفة، ومن دون هامش من سبّاق.",
-    `منذ ${n("1")} أكتوبر ${n("2026")}، رد الخدمة إلى رقم إماراتي نحو ${n("0.0157")} دولار (نحو ${n("0.0576")} درهم). يشمل كل رقم ${n("1,000")} رسالة خدمة مجانية في الشهر. بعد ذلك، محادثة العميل نحو ${n("0.46")} درهم.`,
+    `منذ ${n("1")} أكتوبر ${n("2026")}، رد الخدمة إلى رقم إماراتي نحو ${n("$0.0157")}. يشمل كل رقم ${n("1,000")} رسالة خدمة مجانية في الشهر. بعد ذلك، محادثة العميل نحو ${n("$0.13")}.`,
   ],
   metaLink: `تسعير واتساب من ${n("Meta")}`,
   setupH: "الإعداد والإضافات",
   setupLede: "الإعداد القياسي مجاني في كل باقة.",
   setup: [
     `مجاناً: ربط رقم واتساب للأعمال، واستيراد العقارات من ${n("CSV")}، والأسئلة الشائعة، وقواعد التوجيه، وضبط الرد بالعربية والإنجليزية، وتجربة ${n(String(siteNumbers.trialDays))} أيام.`,
-    `ربط مخصص مع نظام العملاء ${n(aed(siteNumbers.crmAed))} درهم، مرة واحدة، يُجهَّز عند الطلب. ويمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم.`,
-    `نقل كل رقم إضافي ${n("500")} درهم. ${soonAr}`,
+    `ربط مخصص مع نظام العملاء ${n(usd(siteNumbers.crmUsd))}، مرة واحدة، يُجهَّز عند الطلب. ويمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم.`,
+    `نقل كل رقم إضافي ${n(usd(siteNumbers.extraNumber))}. ${soonAr}`,
     "مسارات العمل الخاصة تُسعَّر على حدة.",
   ],
   annualH: "الدفع السنوي",
-  annual: `ادفعوا ${n(String(siteNumbers.annual.payMonths))} أشهر واحصلوا على ${n(String(siteNumbers.annual.receiveMonths))}، أي خصم نحو ${n("17%")}.`,
+  annual: `ادفعوا ${n(String(siteNumbers.annual.payMonths))} أشهر واحصلوا على ${n(String(siteNumbers.annual.receiveMonths))}، أي خصم نحو ${n("17%")} (${yearlyList("ar")} سنوياً).`,
   overageH: "محادثات إضافية",
-  overage: `محادثة العميل هي عميل واحد يراسلكم خلال شهر تقويمي. المحادثات الإضافية ${n(String(siteNumbers.overage.aed))} درهماً لكل ${n(String(siteNumbers.overage.per))}، أو يمكنكم الانتقال إلى الباقة التالية.`,
+  overage: `محادثة العميل هي عميل واحد يراسلكم خلال شهر تقويمي. المحادثات الإضافية ${n(usd(siteNumbers.overage.usd))} لكل ${n(String(siteNumbers.overage.per))}، أو يمكنكم الانتقال إلى الباقة التالية.`,
   guaranteeH: "ضمان الدقائق الخمس",
   guarantee: `إذا لم يكن وسيط أول رد على العملاء الذين نتولاهم في أول شهر مدفوع أقل من ${n(String(siteNumbers.guaranteeMinutes))} دقائق، نعيد رسوم ذلك الشهر. الضمان لزمن الرد، لا للمبيعات. بعد التشغيل، يرد سبّاق عادةً خلال ثانية إلى ثانيتين تقريباً.`,
   foundingH: "تجربة 7 أيام",
@@ -317,7 +322,7 @@ const ar: PricingCopy = {
   faq: [
     {
       q: "هل تشمل الأسعار رسوم واتساب؟",
-      a: `لا. الباقات لا تشمل ضريبة ${n("5%")} ولا رسوم واتساب من Meta. تفوتر Meta الوكالة مباشرة ومن دون هامش. بعد ${n("1,000")} رسالة خدمة مجانية لكل رقم في الشهر، الرد إلى رقم إماراتي نحو ${n("0.0576")} درهم، أي نحو ${n("0.46")} درهم لمحادثة العميل.`,
+      a: `لا. الباقات لا تشمل ضريبة ${n("5%")} ولا رسوم واتساب من Meta. تفوتر Meta الوكالة مباشرة ومن دون هامش. بعد ${n("1,000")} رسالة خدمة مجانية لكل رقم في الشهر، الرد إلى رقم إماراتي نحو ${n("$0.0157")}، أي نحو ${n("$0.13")} لمحادثة العميل.`,
     },
     {
       q: "ما الذي يُحسب محادثة؟",
@@ -325,7 +330,7 @@ const ar: PricingCopy = {
     },
     {
       q: "ماذا لو تجاوزنا الحد؟",
-      a: `المحادثات الإضافية ${n(String(siteNumbers.overage.aed))} درهماً لكل ${n(String(siteNumbers.overage.per))}. ويمكنكم الانتقال إلى الباقة التالية.`,
+      a: `المحادثات الإضافية ${n(usd(siteNumbers.overage.usd))} لكل ${n(String(siteNumbers.overage.per))}. ويمكنكم الانتقال إلى الباقة التالية.`,
     },
     {
       q: "هل نحتفظ برقم واتساب؟",
@@ -337,7 +342,7 @@ const ar: PricingCopy = {
     },
     {
       q: "هل يتزامن سبّاق مع نظام العملاء؟",
-      a: `يمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. الربط المخصص بنظام CRM بسعر ${n(aed(siteNumbers.crmAed))} درهم لمرة واحدة في كل الباقات.`,
+      a: `يمكن إرسال العملاء إلى أي نظام عبر ${n("webhook")} اليوم. الربط المخصص بنظام CRM بسعر ${n(usd(siteNumbers.crmUsd))} لمرة واحدة في كل الباقات.`,
     },
   ],
   ctaH: "ابدأوا على عملائكم.",

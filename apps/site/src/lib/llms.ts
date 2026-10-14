@@ -1,6 +1,6 @@
 import { brand } from "./brand-facts";
 import { slot } from "./deck";
-import { aed, backupLine, hostingLine, siteNumbers } from "./site-numbers";
+import { aed, backupLine, hostingLine, siteNumbers, usd } from "./site-numbers";
 import { LEGAL_KINDS, legalDoc } from "@/content/legal";
 import { allDocuments, hubCopy, pathFor, presentDocument, publishedIn } from "@/content/seo";
 import type { Locale } from "./config";
@@ -61,9 +61,11 @@ export function llmsText(siteUrl: string): string {
     `- Location: ${brand.location}`,
     `- Contact: ${brand.contact}`,
     `- SLA default: ${siteNumbers.sla}`,
-    `- Plans, AED excluding VAT: Starter ${aed(siteNumbers.plans.starter.price)} (${siteNumbers.plans.starter.agents} agents, ${siteNumbers.plans.starter.numbers} number, ${aed(siteNumbers.plans.starter.conversations)} conversations); Growth ${aed(siteNumbers.plans.growth.price)} (${siteNumbers.plans.growth.agents} agents, ${siteNumbers.plans.growth.numbers} number, ${aed(siteNumbers.plans.growth.conversations)} conversations); Scale ${aed(siteNumbers.plans.scale.price)} (unlimited agents, ${siteNumbers.plans.scale.numbers} numbers, ${aed(siteNumbers.plans.scale.conversations ?? 0)} conversations); Enterprise from ${aed(siteNumbers.plans.enterprise.price)} (unlimited agents, up to ${siteNumbers.plans.enterprise.numbers} numbers, custom conversations).`,
+    `- Plans, USD excluding VAT: Starter ${usd(siteNumbers.plans.starter.price)} (${siteNumbers.plans.starter.agents} agents, ${siteNumbers.plans.starter.numbers} number, ${aed(siteNumbers.plans.starter.conversations)} conversations); Growth ${usd(siteNumbers.plans.growth.price)} (${siteNumbers.plans.growth.agents} agents, ${siteNumbers.plans.growth.numbers} number, ${aed(siteNumbers.plans.growth.conversations)} conversations); Scale ${usd(siteNumbers.plans.scale.price)} (unlimited agents, ${siteNumbers.plans.scale.numbers} numbers, ${aed(siteNumbers.plans.scale.conversations ?? 0)} conversations); Enterprise from ${usd(siteNumbers.plans.enterprise.price)} (unlimited agents, up to ${siteNumbers.plans.enterprise.numbers} numbers, custom conversations).`,
     `- Trial: ${siteNumbers.trialDays} days on every plan (${siteNumbers.trial.agents} agents, ${siteNumbers.trial.numbers} WhatsApp number, ${siteNumbers.trial.conversations} conversations). Soft cap: replies continue, no overage. Subscribe and add a card. Nothing is charged for 7 days, then the plan you chose is billed unless you cancel.`,
-    `- Extra conversations: AED ${siteNumbers.overage.aed} per ${siteNumbers.overage.per}, billed after the month closes, paid plans only.`,
+    `- Annual: pay ${siteNumbers.annual.payMonths} months, get ${siteNumbers.annual.receiveMonths} (${usd(siteNumbers.plans.starter.price * siteNumbers.annual.payMonths)}, ${usd(siteNumbers.plans.growth.price * siteNumbers.annual.payMonths)} and ${usd(siteNumbers.plans.scale.price * siteNumbers.annual.payMonths)} a year).`,
+    `- Extra conversations: ${usd(siteNumbers.overage.usd)} per ${siteNumbers.overage.per}, billed after the month closes, paid plans only.`,
+    `- Custom CRM integration: ${usd(siteNumbers.crmUsd)} one-off.`,
     "",
     "## Pages",
     ...pageLines(siteUrl, false),
@@ -84,7 +86,7 @@ export function llmsFullText(siteUrl: string): string {
     `- Location: ${brand.location}`,
     `- Contact: ${brand.contact}`,
     `- SLA default: ${siteNumbers.sla}`,
-    `- Plans, AED excluding VAT: Starter ${aed(siteNumbers.plans.starter.price)}, Growth ${aed(siteNumbers.plans.growth.price)}, Scale ${aed(siteNumbers.plans.scale.price)}, Enterprise from ${aed(siteNumbers.plans.enterprise.price)}.`,
+    `- Plans, USD excluding VAT: Starter ${usd(siteNumbers.plans.starter.price)}, Growth ${usd(siteNumbers.plans.growth.price)}, Scale ${usd(siteNumbers.plans.scale.price)}, Enterprise from ${usd(siteNumbers.plans.enterprise.price)}.`,
     "",
     "## Pages",
     ...pageLines(siteUrl, true),
