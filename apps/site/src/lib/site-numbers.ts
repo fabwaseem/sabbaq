@@ -5,12 +5,11 @@
  * every page that still carries those digits.
  */
 export const siteNumbers = {
-  peg: 3.6725,
   plans: {
-    starter: { price: 790, agents: 5, numbers: 1, conversations: 300 },
-    growth: { price: 1490, agents: 20, numbers: 1, conversations: 1000 },
-    scale: { price: 2990, agents: null, numbers: 3, conversations: 3000 },
-    enterprise: { price: 4990, agents: null, numbers: 10, conversations: null },
+    starter: { price: 199, agents: 5, numbers: 1, conversations: 300 },
+    growth: { price: 399, agents: 20, numbers: 1, conversations: 1000 },
+    scale: { price: 799, agents: null, numbers: 3, conversations: 3000 },
+    enterprise: { price: 1349, agents: null, numbers: 10, conversations: null },
   },
   trialDays: 7,
   /** Standard trial. Soft: replies continue, and trials are not billed overage. */
@@ -28,7 +27,7 @@ export const siteNumbers = {
     en: "one lead with at least one inbound message in a calendar month",
     ar: "عميل واحد أرسل رسالة واحدة على الأقل خلال شهر ميلادي",
   },
-  overage: { aed: 50, per: 100, paidPlansOnly: true },
+  overage: { usd: 15, per: 100, paidPlansOnly: true },
   /** Owner email when a paid plan reaches these shares of its conversation cap. */
   usageEmailAtPercent: [80, 100],
   /** A trial is emailed once, at this share of the soft cap. */
@@ -38,7 +37,8 @@ export const siteNumbers = {
   sla: "5:00",
   guaranteeMinutes: 5,
   guaranteeMinLeads: 20,
-  crmAed: 1500,
+  crmUsd: 399,
+  extraNumber: 136,
   annual: { payMonths: 10, receiveMonths: 12 },
   hosting: {
     primaryVendor: "Contabo",
@@ -57,8 +57,8 @@ export function aed(amount: number): string {
   return amount.toLocaleString("en-US");
 }
 
-export function usdFromAed(amount: number, numbers: SiteNumbers = siteNumbers): string {
-  return String(Math.round(amount / numbers.peg));
+export function usd(amount: number): string {
+  return `$${aed(amount)}`;
 }
 
 export function foundingScope(locale: "en" | "ar", numbers: SiteNumbers = siteNumbers): string {
@@ -74,18 +74,20 @@ function pairs(numbers: SiteNumbers): Array<[string, string]> {
   const trial = numbers.trialDays;
   const foundingDays = numbers.foundingTrialDays;
   const total = numbers.founding.total;
+  const yearly = (monthly: number) => usd(monthly * numbers.annual.payMonths);
   return [
-    ["AED 4,990", `AED ${aed(p.enterprise.price)}`],
-    ["AED 2,990", `AED ${aed(p.scale.price)}`],
-    ["AED 1,500", `AED ${aed(numbers.crmAed)}`],
-    ["AED 1,490", `AED ${aed(p.growth.price)}`],
-    ["AED 790", `AED ${aed(p.starter.price)}`],
-    ["AED 50 per 100", `AED ${numbers.overage.aed} per ${numbers.overage.per}`],
-    ["50 درهماً لكل 100", `${numbers.overage.aed} درهماً لكل ${numbers.overage.per}`],
-    ["1,500 درهم", `${aed(numbers.crmAed)} درهم`],
-    ["790 درهماً", `${aed(p.starter.price)} درهماً`],
-    ["from AED 790/month", `from AED ${aed(p.starter.price)}/month`],
-    ["From AED 790/month", `From AED ${aed(p.starter.price)}/month`],
+    [yearly(799), yearly(p.scale.price)],
+    [yearly(399), yearly(p.growth.price)],
+    [yearly(199), yearly(p.starter.price)],
+    ["$1,349", usd(p.enterprise.price)],
+    ["$799", usd(p.scale.price)],
+    ["$399", usd(p.growth.price)],
+    ["$199", usd(p.starter.price)],
+    ["$136", usd(numbers.extraNumber)],
+    ["$15 per 100", `${usd(numbers.overage.usd)} per ${numbers.overage.per}`],
+    ["$15 لكل 100", `${usd(numbers.overage.usd)} لكل ${numbers.overage.per}`],
+    ["from $199/month", `from ${usd(p.starter.price)}/month`],
+    ["From $199/month", `From ${usd(p.starter.price)}/month`],
     ["Up to 5 agents and 100 lead conversations", `Up to ${numbers.trial.agents} agents and ${aed(numbers.trial.conversations)} lead conversations`],
     ["5 agents and 100 conversations", `${numbers.trial.agents} agents and ${aed(numbers.trial.conversations)} conversations`],
     ["حتى 5 وكلاء و100 محادثة", `حتى ${numbers.trial.agents} وكلاء و${aed(numbers.trial.conversations)} محادثة`],
@@ -195,7 +197,7 @@ function pairs(numbers: SiteNumbers): Array<[string, string]> {
   ];
 }
 
-/** Longest deck literal first, so "AED 1,500" is not clipped by a shorter token. */
+/** Longest deck literal first, so "$1,990" is not clipped by "$199". */
 export function applySiteNumbers(text: string, numbers: SiteNumbers = siteNumbers): string {
   const list = [...pairs(numbers)].sort((a, b) => b[0].length - a[0].length);
   let out = text;
@@ -334,9 +336,9 @@ export function overageNote(locale: SiteLocale, numbers: SiteNumbers = siteNumbe
   const paidEn = numbers.overage.paidPlansOnly ? ", on paid plans only" : "";
   const paidAr = numbers.overage.paidPlansOnly ? "، في الباقات المدفوعة فقط" : "";
   if (locale === "ar") {
-    return `المحادثة ${numbers.conversation.ar}، لا نافذة 24 ساعة. والإضافية بسعر ${numbers.overage.aed} درهماً لكل ${numbers.overage.per}، تُحتسب بعد إغلاق الشهر${paidAr}.`;
+    return `المحادثة ${numbers.conversation.ar}، لا نافذة 24 ساعة. والإضافية بسعر ${usd(numbers.overage.usd)} لكل ${numbers.overage.per}، تُحتسب بعد إغلاق الشهر${paidAr}.`;
   }
-  return `A conversation is ${numbers.conversation.en}, not a 24-hour window. Extra ones are AED ${numbers.overage.aed} per ${numbers.overage.per}, billed after the month closes${paidEn}.`;
+  return `A conversation is ${numbers.conversation.en}, not a 24-hour window. Extra ones are ${usd(numbers.overage.usd)} per ${numbers.overage.per}, billed after the month closes${paidEn}.`;
 }
 
 export function trialUsageNote(locale: SiteLocale, numbers: SiteNumbers = siteNumbers): string {

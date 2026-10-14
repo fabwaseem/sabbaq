@@ -19,9 +19,11 @@ describe("honesty and placeholders", () => {
     for (const banned of ["under a second", "1.3 s", "1.3s", "3–5 s", "3-5 s", "testimonial", "trusted by"]) {
       expect(blob.toLowerCase()).not.toContain(banned);
     }
-    expect(blob).toContain("AED 790");
-    expect(blob).toContain("1,490");
-    expect(blob).toContain("AED 2,990");
+    expect(blob).toContain("$199");
+    expect(blob).toContain('"amt":"399"');
+    expect(blob).toContain("$799");
+    expect(blob).toContain("$1,349");
+    expect(blob).not.toContain("AED 790");
     expect(blob).not.toContain("AED 990");
     expect(blob).not.toContain("AED 3,500");
     expect(blob).toContain("about 1–2 seconds");

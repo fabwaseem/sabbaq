@@ -33,17 +33,17 @@ You are responsible for your users (owners, managers, agents), for keeping crede
 
 Every feature is included on every plan. Plans differ only by their limits.
 
-| Plan | Price (AED per month, per office) | Agents | WhatsApp numbers | Lead conversations per month |
+| Plan | Price (USD per month, per office) | Agents | WhatsApp numbers | Lead conversations per month |
 |---|---|---|---|---|
-| Starter | 790 | 5 | 1 | 300 |
-| Growth | 1,490 | 20 | 1 | 1,000 |
-| Scale | 2,990 | Unlimited | 3 | 3,000 |
-| Enterprise | From 4,990 (custom quote) | Unlimited | Up to 10 | Custom |
+| Starter | 199 | 5 | 1 | 300 |
+| Growth | 399 | 20 | 1 | 1,000 |
+| Scale | 799 | Unlimited | 3 | 3,000 |
+| Enterprise | From 1,349 (custom quote) | Unlimited | Up to 10 | Custom |
 
-- Prices are in UAE dirhams (AED). Prices exclude VAT; VAT is added where required by law. As merchant of record, Paddle calculates and collects any VAT due.
-- Plans are billed monthly in advance, or annually in advance at the price of 10 months for 12. Annual plans get no pro-rata refund on cancellation, except under the guarantee, for billing errors, or where the law requires it. The reply-time guarantee does apply to annual plans: for a qualifying month that misses it, we refund 1/12 of the annual fee as paid, including any VAT charged (see /refund).
-- Extra lead conversations above the plan's monthly limit cost AED 50 per 100, billed in arrears.
-- Setup is free. A custom CRM integration costs AED 1,500 one-off on every plan.
+- Prices are in US dollars. Prices exclude VAT; VAT is added where required by law. As merchant of record, Paddle calculates and collects any VAT due.
+- Plans are billed monthly in advance, or annually in advance at the price of 10 months for 12 ($1,990, $3,990 and $7,990). Annual plans get no pro-rata refund on cancellation, except under the guarantee, for billing errors, or where the law requires it. The reply-time guarantee does apply to annual plans: for a qualifying month that misses it, we refund 1/12 of the annual fee as paid, including any VAT charged (see /refund).
+- Extra lead conversations above the plan's monthly limit cost $15 per 100, billed in arrears.
+- Setup is free. A custom CRM integration costs $399 one-off on every plan.
 - **Meta fees:** WhatsApp messaging fees are charged by Meta directly to the Customer's Meta account. They are not part of Sabbaq's fees, and the Customer must keep a valid payment method with Meta.
 - **How you pay:** either through Paddle, which processes payments as merchant of record and whose checkout terms then also apply, or by invoice from us, payable by bank transfer or Payoneer within the time stated on the invoice. Your plan starts once we have set it up on your account. Where Paddle processes the payment, it calculates and collects any VAT due.
 - **Late payment:** if a payment is overdue, we will email you. After a 3-day grace period, the workspace switches to shadow mode until the payment is received. Your data is kept.
