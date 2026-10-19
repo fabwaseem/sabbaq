@@ -33,9 +33,9 @@ export function devBypassActive(input: AccessEnv): boolean {
   return input.nodeEnv === "development" && input.devBypass === "1";
 }
 
-/** Coolify can probe this path on the container. It returns no data. */
+/** Coolify can probe these paths on the container. They return no data. */
 export function accessExemptPath(pathname: string): boolean {
-  return pathname === "/health";
+  return pathname === "/health" || pathname === "/api/health";
 }
 
 export function normalizeTeamDomain(raw: string): string {

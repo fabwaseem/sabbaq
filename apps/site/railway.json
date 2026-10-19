@@ -6,7 +6,7 @@
     "watchPatterns": ["/apps/site/**"]
   },
   "deploy": {
-    "healthcheckPath": "/en",
+    "healthcheckPath": "/api/health",
     "healthcheckTimeout": 120,
     "restartPolicyType": "ON_FAILURE"
   }

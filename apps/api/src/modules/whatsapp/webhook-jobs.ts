@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from "@nestjs/common";
+import { isDraining } from "../common/drain-flag";
 import { productMode, schedulerEnabled, WEEKLY_REPORT_CRON, WEEKLY_REPORT_QUEUE } from "@sabbaq/core";
 import { CRM_EXPIRE_SECONDS, CRM_RETRY_DELAY_SECONDS, CRM_RETRY_LIMIT, CRM_WEBHOOK_QUEUE } from "./crm-webhook";
 import { DeskService, SCHEDULER_TICK_TIMEOUT_MS } from "../desk/desk.service";
@@ -128,6 +129,12 @@ export class WebhookJobs implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
+    if (isDraining()) return;
+    await this.stopGracefully();
+  }
+
+  /** Finish the current job or let pg-boss release it when the timeout lands. */
+  async stopGracefully(): Promise<void> {
     this.stopped = true;
     this.knowledge?.attach(null);
     this.inboundEmail?.attach(null);

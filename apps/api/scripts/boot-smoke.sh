@@ -8,6 +8,7 @@ cd "$ROOT"
 
 PORT="${PORT:-3001}"
 export PORT
+export SHUTDOWN_DRAIN_MS="${SHUTDOWN_DRAIN_MS:-200}"
 
 LOG="$(mktemp)"
 # Line-buffer so the Nest startup line is on disk before /v1/health returns 200.
@@ -61,6 +62,25 @@ fi
 if ! grep -q "Nest application successfully started" "$LOG"; then
   echo "API health returned 200 without the Nest startup line"
   cat "$LOG"
+  exit 1
+fi
+
+probe_body="$(mktemp)"
+probe_headers="$(mktemp)"
+probe="$(curl -s -D "$probe_headers" -o "$probe_body" -w '%{http_code}' "http://127.0.0.1:${PORT}/api/health" || true)"
+if [ "$probe" != "200" ]; then
+  echo "API /api/health did not return 200"
+  cat "$probe_body" "$LOG"
+  exit 1
+fi
+if ! grep -q '"status":"ok"' "$probe_body"; then
+  echo "API /api/health body was not {\"status\":\"ok\"}"
+  cat "$probe_body"
+  exit 1
+fi
+if ! grep -qi 'cache-control: no-store' "$probe_headers"; then
+  echo "API /api/health did not set Cache-Control: no-store"
+  cat "$probe_headers"
   exit 1
 fi
 

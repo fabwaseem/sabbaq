@@ -37,7 +37,7 @@ export function requestPath(raw: string): string {
 }
 
 export function isHealthPath(path: string): boolean {
-  return path === "/health" || path === "/v1/health";
+  return path === "/health" || path === "/v1/health" || path === "/api/health";
 }
 
 /** Paddle signs its body; the route checks that instead of a desk key or session. */

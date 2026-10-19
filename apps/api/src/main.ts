@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "fs";
 import type { IncomingMessage } from "node:http";
 import { resolve } from "path";
 import { json, raw, type NextFunction, type Request, type Response } from "express";
+import { RequestMethod, ShutdownSignal } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { INBOUND_EMAIL_MAX_BYTES } from "@sabbaq/core";
@@ -10,6 +11,7 @@ import { AppModule } from "./app.module";
 import { loadConfig } from "./modules/common/config";
 import { adminDemoCorsMiddleware, adminDemoCorsOverride } from "./modules/admin/admin-demo";
 import { demoRequestCorsMiddleware, demoRequestCorsOverride } from "./modules/demo/demo-request";
+import { armShutdownSignals } from "./modules/common/drain-flag";
 import { securityHeadersMiddleware } from "./modules/common/security-headers";
 
 function inboundEmailPath(req: Request): boolean {
@@ -70,7 +72,9 @@ async function bootstrap() {
     limit: "21mb",
     type: ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/octet-stream"],
   });
-  app.setGlobalPrefix("v1");
+  app.setGlobalPrefix("v1", {
+    exclude: [{ path: "api/health", method: RequestMethod.GET }],
+  });
   app.use(securityHeadersMiddleware);
   // Restricts only POST /v1/public/demo-request. Every other route keeps global CORS.
   app.use(demoRequestCorsMiddleware);
@@ -79,6 +83,8 @@ async function bootstrap() {
   app.use(demoRequestCorsOverride);
   app.use(adminDemoCorsOverride);
   const { port } = loadConfig();
+  armShutdownSignals();
+  app.enableShutdownHooks([ShutdownSignal.SIGTERM, ShutdownSignal.SIGINT], { useProcessExit: true });
   await app.listen(port, "0.0.0.0");
 }
 
