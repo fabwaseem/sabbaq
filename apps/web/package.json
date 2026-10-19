@@ -5,8 +5,8 @@
   "scripts": {
     "dev": "next dev --port 3000",
     "build": "next build",
-    "start": "next start --port 3000",
-    "test": "node --experimental-strip-types --test tests/isolate-runs.test.ts tests/poll-pace.test.ts tests/product-mode.test.ts tests/security-headers.test.ts tests/desk-workspace.test.ts tests/enter.test.ts tests/account.test.ts tests/onboarding.test.ts tests/i18n.test.ts tests/signup-status.test.ts tests/public-url.test.ts tests/maintenance.test.ts tests/embedded-signup.test.ts"
+    "start": "node scripts/server-entry.cjs",
+    "test": "node --experimental-strip-types --test tests/isolate-runs.test.ts tests/poll-pace.test.ts tests/product-mode.test.ts tests/security-headers.test.ts tests/desk-workspace.test.ts tests/enter.test.ts tests/account.test.ts tests/onboarding.test.ts tests/i18n.test.ts tests/signup-status.test.ts tests/public-url.test.ts tests/maintenance.test.ts tests/embedded-signup.test.ts tests/health.test.ts"
   },
   "dependencies": {
     "@sabbaq/core": "workspace:*",

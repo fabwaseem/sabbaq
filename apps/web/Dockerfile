@@ -13,6 +13,6 @@ ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY \
     NEXT_PUBLIC_DPA_URL=$NEXT_PUBLIC_DPA_URL
 RUN pnpm --filter @sabbaq/core build && pnpm --filter @sabbaq/web build
 WORKDIR /app/apps/web
-ENV PORT=3000
+ENV PORT=3000 NEXT_MANUAL_SIG_HANDLE=true
 EXPOSE 3000
-CMD ["pnpm", "start"]
+CMD ["node", "scripts/server-entry.cjs"]

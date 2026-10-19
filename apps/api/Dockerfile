@@ -11,4 +11,4 @@ RUN pnpm --filter @sabbaq/core build && pnpm --filter @sabbaq/api build
 WORKDIR /app/apps/api
 ENV PORT=3001
 EXPOSE 3001
-CMD ["sh", "-c", "pnpm exec prisma migrate deploy && node dist/main.js"]
+CMD ["sh", "-c", "pnpm exec prisma migrate deploy && exec node dist/main.js"]

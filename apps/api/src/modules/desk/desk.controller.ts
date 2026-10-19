@@ -24,6 +24,7 @@ import {
 import type { RawBodyRequest } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { agentReplyCsv, parseCloudWebhook, productMode, resolveSessionSecret, weeklyReportCsv } from "@sabbaq/core";
+import { isDraining } from "../common/drain-flag";
 import { checkInboundSignature, InboundEmailService } from "../mail/inbound-email";
 import {
   ACCOUNT_LIMITS,
@@ -91,7 +92,12 @@ export class DeskController {
   }
 
   @Get("health")
-  health() {
+  health(@Res({ passthrough: true }) res: Response) {
+    if (isDraining()) {
+      res.setHeader("cache-control", "no-store");
+      res.status(503);
+      return { status: "draining" };
+    }
     return this.desk.health();
   }
 

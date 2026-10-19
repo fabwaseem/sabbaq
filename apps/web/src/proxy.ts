@@ -29,6 +29,7 @@ async function maintenanceOn(): Promise<boolean> {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (pathname === "/api/health") return withSecurityHeaders(NextResponse.next());
   const host = request.headers.get("host") ?? "";
   if (maintenanceRedirect(pathname, true, host) && (await maintenanceOn())) {
     return withSecurityHeaders(NextResponse.redirect(publicUrl("/maintenance", request)));

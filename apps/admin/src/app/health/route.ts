@@ -1,3 +1,8 @@
-export function GET() {
-  return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
+import { healthResponse } from "@/lib/health";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+export function GET(request: Request) {
+  return healthResponse(request);
 }

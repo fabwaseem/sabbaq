@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "async_hooks";
 import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
+import { isDraining } from "./drain-flag";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../generated/prisma/client";
 import { assertTenantRawWorkspace } from "../workspace/raw-sql-scope";
@@ -236,6 +237,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   }
 
   async onModuleDestroy() {
+    if (isDraining()) return;
     await this.$disconnect();
   }
 }

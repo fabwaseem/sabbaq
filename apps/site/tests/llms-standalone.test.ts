@@ -89,5 +89,73 @@ describe("standalone llms routes", () => {
     expect(summary).not.toContain("Lahore");
     expect(summary).not.toContain("Waseem");
     expect(summary).not.toContain("Dubai Marina");
-  }, 180_000);
+
+    const drainPort = await freePort();
+    const drainLogs: string[] = [];
+    const drained = spawn(process.execPath, [path.join(root, "scripts/server-entry.cjs")], {
+      cwd: root,
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        HOSTNAME: "127.0.0.1",
+        PORT: String(drainPort),
+        SHUTDOWN_DRAIN_MS: "900",
+        SHUTDOWN_PROBE: "1",
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    drained.stdout?.on("data", (chunk: Buffer) => drainLogs.push(chunk.toString()));
+    drained.stderr?.on("data", (chunk: Buffer) => drainLogs.push(chunk.toString()));
+    const healthUrl = `http://127.0.0.1:${drainPort}/api/health`;
+    const started = Date.now();
+    let healthy = false;
+    while (Date.now() - started < 20_000) {
+      if (drained.exitCode != null) throw new Error(`drain server exited ${drained.exitCode}: ${drainLogs.join("")}`);
+      try {
+        const response = await fetch(healthUrl);
+        if (response.status === 200) {
+          expect(response.headers.get("cache-control")).toContain("no-store");
+          expect(await response.json()).toEqual({ status: "ok" });
+          healthy = true;
+          break;
+        }
+      } catch {
+        /* not listening yet */
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    expect(healthy, drainLogs.join("")).toBe(true);
+    const slow = fetch(`${healthUrl}?hold=1600`).then(async (response) => ({
+      status: response.status,
+      body: await response.json(),
+      at: Date.now(),
+    }));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const signaled = Date.now();
+    drained.kill("SIGTERM");
+    let draining = false;
+    while (Date.now() - signaled < 5_000) {
+      if (drained.exitCode != null) break;
+      const response = await fetch(healthUrl);
+      if (response.status === 503) {
+        expect(response.headers.get("cache-control")).toContain("no-store");
+        expect(await response.json()).toEqual({ status: "draining" });
+        draining = true;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    }
+    expect(draining, drainLogs.join("")).toBe(true);
+    expect(drained.exitCode).toBeNull();
+    const finished = await slow;
+    expect(finished.status).toBe(200);
+    expect(finished.body).toEqual({ status: "ok" });
+    expect(finished.at).toBeGreaterThan(signaled);
+    const exit = await new Promise<number>((resolve) => {
+      if (drained.exitCode != null) resolve(drained.exitCode);
+      else drained.once("exit", (code) => resolve(code ?? -1));
+    });
+    expect(exit, drainLogs.join("")).toBe(0);
+    expect(Date.now() - signaled).toBeGreaterThanOrEqual(800);
+  }, 240_000);
 });

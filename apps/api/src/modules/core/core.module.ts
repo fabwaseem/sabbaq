@@ -18,7 +18,9 @@ import { KnowledgeIngest } from "../knowledge/knowledge-ingest";
 import { KnowledgeSearch } from "../knowledge/knowledge-search";
 import { objectStoreFromEnv } from "../common/object-store";
 import { OnboardingService } from "../onboarding/onboarding";
+import { ProbeController } from "../common/probe.controller";
 import { PrismaService } from "../common/prisma.service";
+import { ShutdownCoordinator } from "../common/shutdown";
 import { WhatsAppService } from "../whatsapp/whatsapp";
 import { PrismaWebhookStore, WebhookInbox } from "../whatsapp/webhook-inbox";
 import { InboundEmailService } from "../mail/inbound-email";
@@ -28,6 +30,7 @@ import { WorkspaceScopeInterceptor } from "../workspace/workspace-scope.intercep
 
 @Global()
 @Module({
+  controllers: [ProbeController],
   providers: [
     PrismaService,
     AuditLog,
@@ -59,6 +62,7 @@ import { WorkspaceScopeInterceptor } from "../workspace/workspace-scope.intercep
     },
     InboundEmailService,
     WebhookJobs,
+    ShutdownCoordinator,
     { provide: APP_GUARD, useClass: DeskGuard },
     { provide: APP_GUARD, useClass: ProductAuthGuard },
     { provide: APP_INTERCEPTOR, useClass: WorkspaceScopeInterceptor },

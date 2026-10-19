@@ -11,5 +11,7 @@ ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
+COPY --from=build /app/scripts/server-entry.cjs ./server-entry.cjs
+ENV NEXT_MANUAL_SIG_HANDLE=true
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["node", "server-entry.cjs"]

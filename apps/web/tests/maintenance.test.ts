@@ -5,6 +5,7 @@ import { maintenanceRedirect } from "../src/lib/maintenance.ts";
 
 test("maintenance leaves login, health, and the admin host alone", () => {
   assert.equal(maintenanceRedirect("/health", true), false);
+  assert.equal(maintenanceRedirect("/api/health", true), false);
   assert.equal(maintenanceRedirect("/login", true), false);
   assert.equal(maintenanceRedirect("/inbox", true), true);
   assert.equal(maintenanceRedirect("/inbox", true, "admin.getsabbaq.com"), false);

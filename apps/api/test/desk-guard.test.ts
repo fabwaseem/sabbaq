@@ -21,7 +21,7 @@ describe("DeskGuard", () => {
   const guard = new DeskGuard();
   const key = loadConfig().internalKey;
 
-  it.each(["/health", "/v1/health", "/v1/health/", "/health/"])("allows %s without a desk key", (path) => {
+  it.each(["/health", "/v1/health", "/v1/health/", "/health/", "/api/health", "/api/health/"])("allows %s without a desk key", (path) => {
     expect(guard.canActivate(context(path))).toBe(true);
   });
 

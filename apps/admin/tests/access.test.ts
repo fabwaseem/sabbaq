@@ -114,9 +114,11 @@ describe("cloudflare access", () => {
     ).rejects.toMatchObject({ reason: "missing" });
   });
 
-  it("leaves only the empty health check outside the jwt", () => {
+  it("leaves only the empty health checks outside the jwt", () => {
     expect(accessExemptPath("/health")).toBe(true);
+    expect(accessExemptPath("/api/health")).toBe(true);
     expect(accessExemptPath("/health/")).toBe(false);
+    expect(accessExemptPath("/api/health/")).toBe(false);
     expect(accessExemptPath("/")).toBe(false);
     expect(accessExemptPath("/healthz")).toBe(false);
   });
