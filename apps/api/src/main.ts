@@ -11,8 +11,9 @@ import { AppModule } from "./app.module";
 import { loadConfig } from "./modules/common/config";
 import { adminDemoCorsMiddleware, adminDemoCorsOverride } from "./modules/admin/admin-demo";
 import { demoRequestCorsMiddleware, demoRequestCorsOverride } from "./modules/demo/demo-request";
-import { armShutdownSignals } from "./modules/common/drain-flag";
+import { armShutdownSignals, noteRequest } from "./modules/common/drain-flag";
 import { securityHeadersMiddleware } from "./modules/common/security-headers";
+import { configureHttpTimeouts, installDrainHeaders } from "./modules/common/shutdown";
 
 function inboundEmailPath(req: Request): boolean {
   const path = (req.originalUrl || req.url || "").split("?")[0] ?? "";
@@ -48,6 +49,11 @@ loadEnvFile();
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
+  installDrainHeaders();
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    noteRequest(res);
+    next();
+  });
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (!inboundEmailPath(req)) return next();
     const length = Number(req.headers["content-length"] ?? 0);
@@ -86,6 +92,7 @@ async function bootstrap() {
   armShutdownSignals();
   app.enableShutdownHooks([ShutdownSignal.SIGTERM, ShutdownSignal.SIGINT], { useProcessExit: true });
   await app.listen(port, "0.0.0.0");
+  configureHttpTimeouts(app.getHttpServer());
 }
 
 void bootstrap();

@@ -619,15 +619,28 @@ export class DeskService implements OnModuleInit {
     return { ok: true };
   }
 
+  private whatsappHealthAt = 0;
+  private whatsappHealthUp = false;
+
   async health() {
-    const line = productMode() ? null : await this.onboarding.context("demo");
     return {
       ok: true,
       llm: this.llm.provider,
       gemini: this.llm.provider === "gemini" && this.llm.configured,
-      whatsapp: Boolean(line),
+      whatsapp: await this.whatsappProbe(),
       time: new Date().toISOString(),
     };
+  }
+
+  /** The deploy probe must not query Postgres on every request. */
+  private async whatsappProbe(): Promise<boolean> {
+    if (productMode()) return false;
+    const now = Date.now();
+    if (now - this.whatsappHealthAt < 5_000) return this.whatsappHealthUp;
+    const value = Boolean(await this.onboarding.context("demo"));
+    this.whatsappHealthAt = Date.now();
+    this.whatsappHealthUp = value;
+    return value;
   }
 
   signupConfig() {

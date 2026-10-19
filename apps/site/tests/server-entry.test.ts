@@ -62,10 +62,14 @@ describe("server entry", () => {
     const ready = await until(`${base}/api/health`, child);
     expect(ready.status).toBe(200);
     expect(ready.headers.get("cache-control")).toBe("no-store");
+    expect(ready.headers.get("connection")).not.toBe("close");
     expect(await ready.json()).toEqual({ status: "ok", path: "/api/health" });
+    const meta = await fetch(`${base}/meta`);
+    expect(await meta.json()).toEqual({ keepAliveTimeout: 65_000, headersTimeout: 66_000 });
 
     const slow = fetch(`${base}/slow?hold=1200`).then(async (response) => ({
       status: response.status,
+      connection: response.headers.get("connection"),
       body: await response.json(),
       at: Date.now(),
     }));
@@ -86,11 +90,13 @@ describe("server entry", () => {
     if (!health) throw new Error(`health stayed ok: ${logs.join("")}`);
     expect(health.status, logs.join("")).toBe(503);
     expect(health.headers.get("cache-control")).toBe("no-store");
+    expect(health.headers.get("connection")).toBe("close");
     expect(await health.json()).toEqual({ status: "draining" });
     expect(child.exitCode).toBeNull();
 
     const finished = await slow;
     expect(finished.status).toBe(200);
+    expect(finished.connection).toBe("close");
     expect(finished.body).toMatchObject({ path: "/slow" });
     const exit = await new Promise<number>((resolve) => {
       if (child.exitCode != null) resolve(child.exitCode);
@@ -99,5 +105,9 @@ describe("server entry", () => {
     expect(exit).toBe(0);
     expect(Date.now() - signaled).toBeGreaterThanOrEqual(650);
     expect(finished.at).toBeGreaterThan(signaled);
+    const text = logs.join("");
+    expect(text).toContain("closing server");
+    expect(text).toMatch(/closed, in-flight=\d+/);
+    expect(text).toContain("exiting 0");
   }, 20_000);
 });
