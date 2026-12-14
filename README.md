@@ -129,3 +129,7 @@ Production runs on Coolify on a VPS, with Cloudflare in front of the public host
 Product environment and bootstrap: [docs/product-deploy.md](docs/product-deploy.md). Admin environment and Access: [docs/admin-deploy.md](docs/admin-deploy.md). Site notes: [apps/site/README.md](apps/site/README.md).
 
 The image start commands do not use a pnpm `--filter`. A Coolify app that overrides the Dockerfile build needs the `@sabbaq/*` filters above.
+
+## License and author
+
+MIT. See [LICENSE](LICENSE). Built by [Waseem Anjum](https://fabwaseem.com) · [project write-up](https://fabwaseem.com/projects/sabbaq).
