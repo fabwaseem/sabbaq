@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/fabwaseem/sabbaq/actions/workflows/ci.yml/badge.svg)](https://github.com/fabwaseem/sabbaq/actions/workflows/ci.yml)
 
-Sabbaq (سبّاق) is the WhatsApp lead desk at [getsabbaq.com](https://getsabbaq.com). A lead messages a brokerage number. The assistant replies in Arabic or English, qualifies the enquiry, suggests that brokerage's listings, and hands the lead to an agent. A viewing is confirmed only when an agent confirms it.
+Sabbaq (سبّاق) is the WhatsApp lead desk at [sabbaq-site.vercel.app](https://sabbaq-site.vercel.app/en). A lead messages a brokerage number. The assistant replies in Arabic or English, qualifies the enquiry, suggests that brokerage's listings, and hands the lead to an agent. A viewing is confirmed only when an agent confirms it.
 
 ## Monorepo
 
