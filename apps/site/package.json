@@ -18,24 +18,24 @@
     "indexnow": "node scripts/indexnow.mjs"
   },
   "dependencies": {
-    "libphonenumber-js": "^1.13.15",
-    "motion": "^14.1.0",
-    "next": "16.4.0",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "sharp": "^0.35.5"
+    "libphonenumber-js": "^1.13.19",
+    "motion": "^15.0.3",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
-    "@playwright/test": "^1.64.0",
-    "@tailwindcss/postcss": "4.3.3",
-    "@types/node": "^26.6.5",
-    "@types/react": "19.3.0",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "happy-dom": "^20.14.6",
-    "lighthouse": "^13.5.0",
-    "postcss": "8.5.29",
-    "tailwindcss": "4.3.3",
-    "typescript": "^7.0.2",
-    "vitest": "^5.0.3"
+    "happy-dom": "^21.0.4",
+    "lighthouse": "^13.9.0",
+    "postcss": "8.5.35",
+    "tailwindcss": "4.3.5",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }
